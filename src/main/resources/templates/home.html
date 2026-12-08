@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
+
+<main class="text-center">
+    <h3>Bienvenido, <span th:text="${currentUsername}"></span></h3>
+    <p>Elige una partida o crea la tuya.</p>
+    <a th:href="@{/games}" class="btn" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+        Ver partidas
+    </a>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
+
+</body>
+</html>

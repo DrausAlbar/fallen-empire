@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
+
+<main>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Partidas</h3>
+        <a th:href="@{/games/new}" class="btn" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+            Crear partida
+        </a>
+    </div>
+
+    <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+    <div th:if="${errors}" class="alert alert-danger">
+        <ul class="mb-0">
+            <li th:each="error : ${errors}" th:text="${error}"></li>
+        </ul>
+    </div>
+
+    <p th:if="${#lists.isEmpty(games)}">No hay partidas disponibles. ¡Crea la primera!</p>
+
+    <div th:unless="${#lists.isEmpty(games)}" class="table-responsive p-3"
+         style="background-color:#1E293B; border-radius:10px; border:1px solid #475569;">
+        <table class="table table-dark align-middle mb-0">
+            <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Tipo</th>
+                <th>Estado</th>
+                <th>Jugadores</th>
+                <th>Velocidad</th>
+                <th>Inicio</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="game : ${games}">
+                <td th:text="${game.name()}"></td>
+                <td th:text="${game.typeName()}"></td>
+                <td th:text="${game.status().name() == 'LOBBY' ? 'Por empezar' : 'En curso'}"></td>
+                <td th:text="${game.players()} + ' / ' + ${game.maxPlayers()}"></td>
+                <td th:text="'x' + ${game.speedFactor()}"></td>
+                <td th:text="${#temporals.format(game.startsAt(), 'dd/MM/yyyy HH:mm')}"></td>
+                <td class="text-end">
+                    <form th:if="${game.canJoin()}" th:action="@{/games/{id}/join(id=${game.id()})}" method="post">
+                        <button type="submit" class="btn btn-sm"
+                                style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">Unirme</button>
+                    </form>
+                    <span th:if="${game.joined()}" class="badge text-bg-success">Ya participas</span>
+                    <span th:if="${!game.joined() and !game.canJoin()}" class="badge text-bg-secondary">Completa</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
+
+</body>
+</html>

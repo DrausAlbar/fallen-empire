@@ -1,0 +1,65 @@
+package com.microgames.fallenempire.game.entities;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** Catálogo de tipos de partida. Un tipo de pago es una fila con premium = true y otros límites. */
+@Entity
+@Table(name = "fe_game_type")
+public class GameType {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 40)
+    private String code;
+
+    @Column(nullable = false, length = 80)
+    private String name;
+
+    @Column(nullable = false)
+    private boolean premium = false;
+
+    @Column(nullable = false)
+    private int minPlayers;
+
+    @Column(nullable = false)
+    private int maxPlayersLimit;
+
+    @Column(nullable = false)
+    private double maxSpeedFactor;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private VictoryType victoryType;
+
+    public GameType() {
+    }
+
+    public GameType(String code, String name, boolean premium, int minPlayers,
+                    int maxPlayersLimit, double maxSpeedFactor, VictoryType victoryType) {
+        this.code = code;
+        this.name = name;
+        this.premium = premium;
+        this.minPlayers = minPlayers;
+        this.maxPlayersLimit = maxPlayersLimit;
+        this.maxSpeedFactor = maxSpeedFactor;
+        this.victoryType = victoryType;
+    }
+
+    public Long getId() { return id; }
+    public String getCode() { return code; }
+    public String getName() { return name; }
+    public boolean isPremium() { return premium; }
+    public int getMinPlayers() { return minPlayers; }
+    public int getMaxPlayersLimit() { return maxPlayersLimit; }
+    public double getMaxSpeedFactor() { return maxSpeedFactor; }
+    public VictoryType getVictoryType() { return victoryType; }
+}

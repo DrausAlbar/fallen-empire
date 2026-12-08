@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
+
+<main class="text-center">
+    <h3>No se pudo iniciar la sesión del juego</h3>
+    <p>El enlace de acceso no es válido o ha caducado. Vuelve a entrar desde la web.</p>
+    <a th:href="${webUrl} + '/home'">Ir a MicroGames</a>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
+
+</body>
+</html>

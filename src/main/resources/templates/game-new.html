@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
+
+<main class="d-flex justify-content-center">
+    <div class="col-11 col-sm-8 col-md-6 col-lg-5">
+
+        <div class="p-4" style="background-color:#1E293B; border-radius:10px; border:1px solid #475569;">
+
+            <h4 class="text-center mb-4">Crear partida</h4>
+
+            <div th:if="${errors}" class="alert alert-danger">
+                <ul class="mb-0">
+                    <li th:each="error : ${errors}" th:text="${error}"></li>
+                </ul>
+            </div>
+
+            <form th:action="@{/games}" th:object="${createGameDTO}" method="post">
+
+                <div class="mb-3">
+                    <label for="name" class="form-label">Nombre</label>
+                    <input type="text" id="name" class="form-control" th:field="*{name}" maxlength="60">
+                    <div class="text-danger small" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="gameTypeId" class="form-label">Tipo de partida</label>
+                    <select id="gameTypeId" class="form-select" th:field="*{gameTypeId}">
+                        <option th:each="t : ${gameTypes}" th:value="${t.id}"
+                                th:text="${t.name} + ' (hasta ' + ${t.maxPlayersLimit} + ' jugadores, velocidad máx. x' + ${t.maxSpeedFactor} + ')'">
+                        </option>
+                    </select>
+                    <div class="text-danger small" th:if="${#fields.hasErrors('gameTypeId')}" th:errors="*{gameTypeId}"></div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="maxPlayers" class="form-label">Número de jugadores</label>
+                    <input type="number" id="maxPlayers" class="form-control" th:field="*{maxPlayers}" min="2">
+                    <div class="text-danger small" th:if="${#fields.hasErrors('maxPlayers')}" th:errors="*{maxPlayers}"></div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="speedFactor" class="form-label">Velocidad del juego (x1 = tiempo real)</label>
+                    <input type="number" id="speedFactor" class="form-control" th:field="*{speedFactor}" min="1" step="0.5">
+                    <div class="text-danger small" th:if="${#fields.hasErrors('speedFactor')}" th:errors="*{speedFactor}"></div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="startDelayHours" class="form-label">Empieza dentro de</label>
+                    <select id="startDelayHours" class="form-select" th:field="*{startDelayHours}">
+                        <option value="0">Cuanto antes</option>
+                        <option value="1">1 hora</option>
+                        <option value="12">12 horas</option>
+                        <option value="24">24 horas</option>
+                        <option value="48">48 horas</option>
+                        <option value="168">1 semana</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn w-100" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+                    Crear partida
+                </button>
+            </form>
+
+            <p class="text-center mt-3 mb-0"><a th:href="@{/games}">Volver a las partidas</a></p>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
+
+</body>
+</html>

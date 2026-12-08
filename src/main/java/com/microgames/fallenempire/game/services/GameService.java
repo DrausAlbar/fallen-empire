@@ -1,0 +1,164 @@
+package com.microgames.fallenempire.game.services;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.microgames.fallenempire.game.dto.CreateGameDTO;
+import com.microgames.fallenempire.game.dto.GameSummary;
+import com.microgames.fallenempire.game.entities.Game;
+import com.microgames.fallenempire.game.entities.GamePlayer;
+import com.microgames.fallenempire.game.entities.GameStatus;
+import com.microgames.fallenempire.game.entities.GameType;
+import com.microgames.fallenempire.game.repository.GamePlayerRepository;
+import com.microgames.fallenempire.game.repository.GameRepository;
+import com.microgames.fallenempire.game.repository.GameTypeRepository;
+
+@Service
+public class GameService {
+
+    private final GameRepository gameRepository;
+    private final GameTypeRepository gameTypeRepository;
+    private final GamePlayerRepository gamePlayerRepository;
+
+    public GameService(GameRepository gameRepository,
+                       GameTypeRepository gameTypeRepository,
+                       GamePlayerRepository gamePlayerRepository) {
+        this.gameRepository = gameRepository;
+        this.gameTypeRepository = gameTypeRepository;
+        this.gamePlayerRepository = gamePlayerRepository;
+    }
+
+    // ---------- Crear ----------
+
+    @Transactional(readOnly = true)
+    public List<GameType> availableTypes() {
+        return gameTypeRepository.findByPremiumFalse();
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> validate(CreateGameDTO dto) {
+        List<String> errors = new ArrayList<>();
+
+        GameType type = gameTypeRepository.findById(dto.getGameTypeId()).orElse(null);
+        if (type == null) {
+            errors.add("El tipo de partida no existe.");
+            return errors;
+        }
+        if (type.isPremium()) {
+            // TODO: comprobar aquí el derecho de acceso cuando existan los pagos
+            errors.add("Este tipo de partida requiere acceso premium.");
+        }
+        if (dto.getMaxPlayers() < type.getMinPlayers() || dto.getMaxPlayers() > type.getMaxPlayersLimit()) {
+            errors.add("El número de jugadores debe estar entre " + type.getMinPlayers()
+                    + " y " + type.getMaxPlayersLimit() + ".");
+        }
+        if (dto.getSpeedFactor() < 1.0 || dto.getSpeedFactor() > type.getMaxSpeedFactor()) {
+            errors.add("La velocidad debe estar entre x1 y x" + type.getMaxSpeedFactor() + ".");
+        }
+        return errors;
+    }
+
+    /** Fase 2: aquí se llamará al generador del mapa. */
+    @Transactional
+    public Game createGame(CreateGameDTO dto, Long creatorUserId) {
+        Instant now = Instant.now();
+
+        Game game = new Game();
+        game.setName(dto.getName().trim());
+        game.setGameType(gameTypeRepository.getReferenceById(dto.getGameTypeId()));
+        game.setCreatedById(creatorUserId);
+        game.setMaxPlayers(dto.getMaxPlayers());
+        game.setSpeedFactor(dto.getSpeedFactor());
+        game.setCreatedAt(now);
+        game.setStartsAt(now.plus(Duration.ofHours(dto.getStartDelayHours())));
+        game.setClockRealAt(now);
+        return gameRepository.save(game);
+    }
+
+    // ---------- Unirse ----------
+
+    /**
+     * Valida y une en una sola transacción, con la partida bloqueada, para que dos personas
+     * no ocupen a la vez la última plaza. Devuelve los errores (lista vacía = éxito).
+     * Fase 2: recibirá el sector elegido y asignará el planeta inicial aquí mismo.
+     */
+    @Transactional
+    public List<String> join(Long gameId, Long userId) {
+        Game game = gameRepository.findByIdForUpdate(gameId).orElse(null);
+        if (game == null) {
+            return List.of("La partida no existe.");
+        }
+        if (game.getStatus() == GameStatus.FINISHED) {
+            return List.of("La partida ya ha terminado.");
+        }
+        if (gamePlayerRepository.existsByGameIdAndUserId(gameId, userId)) {
+            return List.of("Ya estás en esta partida.");
+        }
+        if (gamePlayerRepository.countByGameId(gameId) >= game.getMaxPlayers()) {
+            return List.of("La partida está completa.");
+        }
+
+        GamePlayer player = new GamePlayer();
+        player.setGame(game);
+        player.setUserId(userId);
+        gamePlayerRepository.save(player);
+        return List.of();
+    }
+
+    // ---------- Listado ----------
+
+    @Transactional(readOnly = true)
+    public List<GameSummary> listGames(Long userId) {
+        List<Game> games = gameRepository.findByStatusInOrderByCreatedAtDesc(
+                List.of(GameStatus.LOBBY, GameStatus.RUNNING));
+        if (games.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = games.stream().map(Game::getId).toList();
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : gamePlayerRepository.countPlayersByGameIds(ids)) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        Set<Long> joinedIds = new HashSet<>(gamePlayerRepository.findGameIdsByUserId(userId));
+
+        ZoneId zone = ZoneId.systemDefault();
+        return games.stream().map(g -> {
+            long players = counts.getOrDefault(g.getId(), 0L);
+            boolean joined = joinedIds.contains(g.getId());
+            return new GameSummary(
+                    g.getId(),
+                    g.getName(),
+                    g.getGameType().getName(),
+                    g.getStatus(),
+                    players,
+                    g.getMaxPlayers(),
+                    g.getSpeedFactor(),
+                    LocalDateTime.ofInstant(g.getStartsAt(), zone),
+                    joined,
+                    !joined && players < g.getMaxPlayers());
+        }).toList();
+    }
+
+    // ---------- Ciclo de vida (lo llama el scheduler) ----------
+
+    @Transactional
+    public int startDueGames(Instant now) {
+        List<Game> due = gameRepository.findByStatusAndStartsAtLessThanEqual(GameStatus.LOBBY, now);
+        for (Game game : due) {
+            game.start(now); // el reloj de juego arranca en 0
+        }
+        return due.size();
+    }
+}
