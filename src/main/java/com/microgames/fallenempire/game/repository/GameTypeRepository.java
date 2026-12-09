@@ -13,4 +13,5 @@ public interface GameTypeRepository extends JpaRepository<GameType, Long> {
 
     List<GameType> findByPremiumFalse();
     Optional<GameType> findByCode(String code);
+    List<GameType> findByPremiumFalseOrCode(String code);
 }

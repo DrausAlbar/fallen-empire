@@ -43,10 +43,11 @@ public class SsoService {
             return Optional.empty();
         }
 
-        GamePrincipal principal = jdbc.queryForObject(
-                "SELECT user_id, username FROM login_token WHERE token_hash = ?",
-                (rs, rowNum) -> new GamePrincipal(rs.getLong("user_id"), rs.getString("username")),
-                hash);
+GamePrincipal principal = jdbc.queryForObject(
+        "SELECT user_id, username, authority_name FROM login_token WHERE token_hash = ?",
+        (rs, rowNum) -> new GamePrincipal(rs.getLong("user_id"), rs.getString("username"),
+                rs.getString("authority_name")),
+        hash);
 
         playerAccountService.registerLogin(principal.getUserId(), principal.getUsername());
         return Optional.of(principal);

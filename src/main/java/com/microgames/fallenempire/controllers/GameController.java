@@ -32,9 +32,9 @@ public class GameController {
     }
 
     @GetMapping("/games/new")
-    public String newForm(Model model) {
+    public String newForm(@AuthenticationPrincipal GamePrincipal principal, Model model) {
         model.addAttribute("createGameDTO", new CreateGameDTO());
-        model.addAttribute("gameTypes", gameService.availableTypes());
+        model.addAttribute("gameTypes", gameService.availableTypes(principal.isStaff()));
         return "game-new";
     }
 
@@ -46,14 +46,14 @@ public class GameController {
                          Model model) {
 
         if (bindingResult.hasErrors()) {
-            model.addAttribute("gameTypes", gameService.availableTypes());
+            model.addAttribute("gameTypes", gameService.availableTypes(principal.isStaff()));
             return "game-new";
         }
 
-        var errors = gameService.validate(createGameDTO);
+        var errors = gameService.validate(createGameDTO, principal.isStaff());
         if (!errors.isEmpty()) {
             model.addAttribute("errors", errors);
-            model.addAttribute("gameTypes", gameService.availableTypes());
+            model.addAttribute("gameTypes", gameService.availableTypes(principal.isStaff()));
             return "game-new";
         }
 
@@ -67,7 +67,7 @@ public class GameController {
                        @AuthenticationPrincipal GamePrincipal principal,
                        RedirectAttributes redirectAttributes) {
 
-        var errors = gameService.join(id, principal.getUserId());
+        var errors = gameService.join(id, principal.getUserId(), principal.isStaff());
         if (errors.isEmpty()) {
             redirectAttributes.addFlashAttribute("message", "Te has unido a la partida.");
         } else {

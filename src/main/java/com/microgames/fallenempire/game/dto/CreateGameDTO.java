@@ -16,7 +16,7 @@ public class CreateGameDTO {
     private Long gameTypeId;
 
     @NotNull
-    @Min(value = 2, message = "Mínimo 2 jugadores")
+    @Min(value = 1, message = "Mínimo 1 jugador")
     private Integer maxPlayers = 10;
 
     @NotNull
