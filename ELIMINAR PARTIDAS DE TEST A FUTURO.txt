@@ -1,0 +1,6 @@
+DELETE gp FROM fe_game_player gp
+  JOIN fe_game g ON g.id = gp.game_id
+  JOIN fe_game_type t ON t.id = g.game_type_id WHERE t.code = 'TEST';
+DELETE g FROM fe_game g
+  JOIN fe_game_type t ON t.id = g.game_type_id WHERE t.code = 'TEST';
+DELETE FROM fe_game_type WHERE code = 'TEST';

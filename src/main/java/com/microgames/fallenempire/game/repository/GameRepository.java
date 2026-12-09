@@ -25,4 +25,5 @@ public interface GameRepository extends JpaRepository<Game, Long> {
     List<Game> findByStatusInOrderByCreatedAtDesc(Collection<GameStatus> statuses);
 
     List<Game> findByStatusAndStartsAtLessThanEqual(GameStatus status, Instant instant);
+    boolean existsByGameTypeCode(String code);
 }

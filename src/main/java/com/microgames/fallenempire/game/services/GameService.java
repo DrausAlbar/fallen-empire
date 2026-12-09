@@ -71,20 +71,28 @@ public class GameService {
 
     /** Fase 2: aquí se llamará al generador del mapa. */
     @Transactional
-    public Game createGame(CreateGameDTO dto, Long creatorUserId) {
-        Instant now = Instant.now();
+public Game createGame(CreateGameDTO dto, Long creatorUserId) {
+    Instant now = Instant.now();
 
-        Game game = new Game();
-        game.setName(dto.getName().trim());
-        game.setGameType(gameTypeRepository.getReferenceById(dto.getGameTypeId()));
-        game.setCreatedById(creatorUserId);
-        game.setMaxPlayers(dto.getMaxPlayers());
-        game.setSpeedFactor(dto.getSpeedFactor());
-        game.setCreatedAt(now);
-        game.setStartsAt(now.plus(Duration.ofHours(dto.getStartDelayHours())));
-        game.setClockRealAt(now);
-        return gameRepository.save(game);
-    }
+    Game game = new Game();
+    game.setName(dto.getName().trim());
+    game.setGameType(gameTypeRepository.getReferenceById(dto.getGameTypeId()));
+    game.setCreatedById(creatorUserId);
+    game.setMaxPlayers(dto.getMaxPlayers());
+    game.setSpeedFactor(dto.getSpeedFactor());
+    game.setCreatedAt(now);
+    game.setStartsAt(now.plus(Duration.ofHours(dto.getStartDelayHours())));
+    game.setClockRealAt(now);
+    Game saved = gameRepository.save(game);
+
+    // El creador entra automáticamente (siempre hay hueco: maxPlayers >= 2)
+    GamePlayer creator = new GamePlayer();
+    creator.setGame(saved);
+    creator.setUserId(creatorUserId);
+    gamePlayerRepository.save(creator);
+
+    return saved;
+}
 
     // ---------- Unirse ----------
 
@@ -153,12 +161,17 @@ public class GameService {
 
     // ---------- Ciclo de vida (lo llama el scheduler) ----------
 
-    @Transactional
-    public int startDueGames(Instant now) {
-        List<Game> due = gameRepository.findByStatusAndStartsAtLessThanEqual(GameStatus.LOBBY, now);
-        for (Game game : due) {
+@Transactional
+public int startDueGames(Instant now) {
+    List<Game> due = gameRepository.findByStatusAndStartsAtLessThanEqual(GameStatus.LOBBY, now);
+    int started = 0;
+    for (Game game : due) {
+        long players = gamePlayerRepository.countByGameId(game.getId());
+        if (players >= game.getGameType().getMinPlayers()) {
             game.start(now); // el reloj de juego arranca en 0
+            started++;
         }
-        return due.size();
     }
+    return started;
+}
 }
