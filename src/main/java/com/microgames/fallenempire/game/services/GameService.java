@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.microgames.fallenempire.game.dto.CreateGameDTO;
 import com.microgames.fallenempire.game.dto.GameSummary;
+import com.microgames.fallenempire.game.dto.GameView;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.entities.GameStatus;
@@ -34,8 +36,8 @@ public class GameService {
     private final GamePlayerRepository gamePlayerRepository;
 
     public GameService(GameRepository gameRepository,
-                       GameTypeRepository gameTypeRepository,
-                       GamePlayerRepository gamePlayerRepository) {
+            GameTypeRepository gameTypeRepository,
+            GamePlayerRepository gamePlayerRepository) {
         this.gameRepository = gameRepository;
         this.gameTypeRepository = gameTypeRepository;
         this.gamePlayerRepository = gamePlayerRepository;
@@ -43,7 +45,9 @@ public class GameService {
 
     // ---------- Permisos ----------
 
-    /** Un tipo de pago solo se permite al personal, y solo el tipo TEST por ahora. */
+    /**
+     * Un tipo de pago solo se permite al personal, y solo el tipo TEST por ahora.
+     */
     private boolean isAllowed(GameType type, boolean staff) {
         return !type.isPremium() || (staff && TEST_TYPE_CODE.equals(type.getCode()));
     }
@@ -109,8 +113,10 @@ public class GameService {
     // ---------- Unirse ----------
 
     /**
-     * Valida y une en una sola transacción, con la partida bloqueada, para que dos personas
-     * no ocupen a la vez la última plaza. Devuelve los errores (lista vacía = éxito).
+     * Valida y une en una sola transacción, con la partida bloqueada, para que dos
+     * personas
+     * no ocupen a la vez la última plaza. Devuelve los errores (lista vacía =
+     * éxito).
      * Fase 2: recibirá el sector elegido y asignará el planeta inicial aquí mismo.
      */
     @Transactional
@@ -174,6 +180,20 @@ public class GameService {
         }).toList();
     }
 
+    /** Vacío si la partida no existe o el usuario no participa en ella. */
+    @Transactional(readOnly = true)
+    public Optional<GameView> getGameView(Long gameId, Long userId) {
+        if (!gamePlayerRepository.existsByGameIdAndUserId(gameId, userId)) {
+            return Optional.empty();
+        }
+        return gameRepository.findById(gameId).map(g -> new GameView(
+                g.getId(),
+                g.getName(),
+                g.getStatus(),
+                g.getSpeedFactor(),
+                g.currentGameSeconds(Instant.now()),
+                LocalDateTime.ofInstant(g.getStartsAt(), ZoneId.systemDefault())));
+    }
     // ---------- Ciclo de vida (lo llama el scheduler) ----------
 
     @Transactional

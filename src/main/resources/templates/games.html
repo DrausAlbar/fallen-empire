@@ -53,6 +53,8 @@
                                 style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">Unirme</button>
                     </form>
                     <span th:if="${game.joined()}" class="badge text-bg-success">Ya participas</span>
+                    <a th:if="${game.joined()}" th:href="@{/games/{id}(id=${game.id()})}"
+   class="btn btn-sm" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">Entrar</a>
                     <span th:if="${!game.joined() and !game.canJoin()}" class="badge text-bg-secondary">Completa</span>
                 </td>
             </tr>

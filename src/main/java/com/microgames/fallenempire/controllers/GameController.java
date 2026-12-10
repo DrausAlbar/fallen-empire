@@ -1,5 +1,8 @@
 package com.microgames.fallenempire.controllers;
 
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -11,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.game.dto.CreateGameDTO;
+import com.microgames.fallenempire.game.dto.GameView;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.security.GamePrincipal;
 
@@ -38,12 +42,27 @@ public class GameController {
         return "game-new";
     }
 
+    @GetMapping("/games/{id}")
+    public String view(@PathVariable Long id,
+            @AuthenticationPrincipal GamePrincipal principal,
+            RedirectAttributes redirectAttributes,
+            Model model) {
+
+        Optional<GameView> view = gameService.getGameView(id, principal.getUserId());
+        if (view.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", List.of("No participas en esa partida."));
+            return "redirect:/games";
+        }
+        model.addAttribute("game", view.get());
+        return "game";
+    }
+
     @PostMapping("/games")
     public String create(@Valid @ModelAttribute CreateGameDTO createGameDTO,
-                         BindingResult bindingResult,
-                         @AuthenticationPrincipal GamePrincipal principal,
-                         RedirectAttributes redirectAttributes,
-                         Model model) {
+            BindingResult bindingResult,
+            @AuthenticationPrincipal GamePrincipal principal,
+            RedirectAttributes redirectAttributes,
+            Model model) {
 
         if (bindingResult.hasErrors()) {
             model.addAttribute("gameTypes", gameService.availableTypes(principal.isStaff()));
@@ -64,8 +83,8 @@ public class GameController {
 
     @PostMapping("/games/{id}/join")
     public String join(@PathVariable Long id,
-                       @AuthenticationPrincipal GamePrincipal principal,
-                       RedirectAttributes redirectAttributes) {
+            @AuthenticationPrincipal GamePrincipal principal,
+            RedirectAttributes redirectAttributes) {
 
         var errors = gameService.join(id, principal.getUserId(), principal.isStaff());
         if (errors.isEmpty()) {

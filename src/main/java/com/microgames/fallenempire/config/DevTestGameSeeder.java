@@ -34,7 +34,7 @@ public class DevTestGameSeeder {
                 game.setGameType(testType);
                 game.setCreatedById(0L); // 0 = sistema; no se une nadie automáticamente
                 game.setMaxPlayers(5);
-                game.setSpeedFactor(60.0); // 1 minuto real = 1 hora de juego
+                game.setSpeedFactor(1.0); // 1 minuto real = 1 hora de juego
                 games.save(game);
             }
         };

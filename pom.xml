@@ -69,11 +69,11 @@
 		</dependency>
 
 		<!-- Carga variables desde .env al Environment de Spring -->
-		<dependency>
+		<!-- <dependency>
 			<groupId>me.paulschwarz</groupId>
 			<artifactId>spring-dotenv</artifactId>
 			<version>4.0.0</version>
-		</dependency>
+		</dependency> -->
 	</dependencies>
 
 	<build>

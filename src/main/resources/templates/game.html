@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
+
+<main class="text-center">
+    <h3 th:text="${game.name()}"></h3>
+
+    <p th:if="${game.status().name() == 'LOBBY'}">
+        La partida aún no ha empezado. Empieza el
+        <span th:text="${#temporals.format(game.startsAt(), 'dd/MM/yyyy HH:mm')}"></span>
+        (si hay jugadores suficientes).
+    </p>
+
+    <p class="mb-1">Tiempo de juego</p>
+    <div id="clock" class="display-4"
+         th:data-seconds="${game.gameSeconds()}"
+         th:data-speed="${game.speedFactor()}"
+         th:data-running="${game.status().name() == 'RUNNING'}">00:00:00</div>
+    <p class="small">Velocidad x<span th:text="${game.speedFactor()}"></span></p>
+
+    <a th:href="@{/games}">Volver a las partidas</a>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
+
+<script>
+(function () {
+    const el = document.getElementById('clock');
+    const base = parseFloat(el.dataset.seconds);
+    const speed = parseFloat(el.dataset.speed);
+    const running = el.dataset.running === 'true';
+    const t0 = performance.now();
+
+    const pad = n => String(n).padStart(2, '0');
+    function fmt(total) {
+        total = Math.floor(total);
+        const d = Math.floor(total / 86400);
+        const h = Math.floor((total % 86400) / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        return (d > 0 ? d + 'd ' : '') + pad(h) + ':' + pad(m) + ':' + pad(s);
+    }
+    function tick() {
+        const elapsedReal = running ? (performance.now() - t0) / 1000 : 0;
+        el.textContent = fmt(base + elapsedReal * speed);
+    }
+    tick();
+    if (running) setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>

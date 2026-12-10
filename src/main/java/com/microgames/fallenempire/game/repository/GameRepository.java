@@ -26,4 +26,7 @@ public interface GameRepository extends JpaRepository<Game, Long> {
 
     List<Game> findByStatusAndStartsAtLessThanEqual(GameStatus status, Instant instant);
     boolean existsByGameTypeCode(String code);
+
+    @Query("select g.id from Game g where g.status = :status")
+List<Long> findIdsByStatus(@Param("status") GameStatus status);
 }
