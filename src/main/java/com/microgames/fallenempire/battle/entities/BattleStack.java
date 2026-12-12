@@ -1,0 +1,111 @@
+package com.microgames.fallenempire.battle.entities;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+/**
+ * N naves de la clase X en la zona Y, en un estado concreto.
+ */
+@Entity
+@Table(name = "fe_battle_stack",
+       indexes = @Index(columnList = "side_id"))
+public class BattleStack {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "side_id")
+    private BattleSide side;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ship_class_id")
+    private ShipClass shipClass;
+
+    @Column(nullable = false)
+    private int zoneIndex;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StackStatus status = StackStatus.IN_POSITION;
+
+    @Column(nullable = false)
+    private int shipCount;
+
+    /** Casco total acumulado del grupo (las bajas salen de aquí). */
+    @Column(nullable = false)
+    private double hullPool;
+
+    @Column(nullable = false)
+    private double shieldPool;
+
+    @Column(nullable = false)
+    private int slot1ReadyAtTurn = 0;
+
+    @Column(nullable = false)
+    private int slot2ReadyAtTurn = 0;
+
+    /** Orden preseleccionada. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "default_order_id")
+    private OrderType defaultOrder;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "mission_order_id")
+    private OrderType missionOrder;
+
+    @Column
+    private Integer originZone;
+
+    @Column
+    private Integer destinationZone;
+
+    @Column
+    private Integer arrivesAtTurn;
+
+    @Column
+    private Integer returnAtTurn;
+
+    public Long getId() { return id; }
+    public BattleSide getSide() { return side; }
+    public void setSide(BattleSide side) { this.side = side; }
+    public ShipClass getShipClass() { return shipClass; }
+    public void setShipClass(ShipClass shipClass) { this.shipClass = shipClass; }
+    public int getZoneIndex() { return zoneIndex; }
+    public void setZoneIndex(int zoneIndex) { this.zoneIndex = zoneIndex; }
+    public StackStatus getStatus() { return status; }
+    public void setStatus(StackStatus status) { this.status = status; }
+    public int getShipCount() { return shipCount; }
+    public void setShipCount(int shipCount) { this.shipCount = shipCount; }
+    public double getHullPool() { return hullPool; }
+    public void setHullPool(double hullPool) { this.hullPool = hullPool; }
+    public double getShieldPool() { return shieldPool; }
+    public void setShieldPool(double shieldPool) { this.shieldPool = shieldPool; }
+    public int getSlot1ReadyAtTurn() { return slot1ReadyAtTurn; }
+    public void setSlot1ReadyAtTurn(int slot1ReadyAtTurn) { this.slot1ReadyAtTurn = slot1ReadyAtTurn; }
+    public int getSlot2ReadyAtTurn() { return slot2ReadyAtTurn; }
+    public void setSlot2ReadyAtTurn(int slot2ReadyAtTurn) { this.slot2ReadyAtTurn = slot2ReadyAtTurn; }
+    public OrderType getDefaultOrder() { return defaultOrder; }
+    public void setDefaultOrder(OrderType defaultOrder) { this.defaultOrder = defaultOrder; }
+    public OrderType getMissionOrder() { return missionOrder; }
+    public void setMissionOrder(OrderType missionOrder) { this.missionOrder = missionOrder; }
+    public Integer getOriginZone() { return originZone; }
+    public void setOriginZone(Integer originZone) { this.originZone = originZone; }
+    public Integer getDestinationZone() { return destinationZone; }
+    public void setDestinationZone(Integer destinationZone) { this.destinationZone = destinationZone; }
+    public Integer getArrivesAtTurn() { return arrivesAtTurn; }
+    public void setArrivesAtTurn(Integer arrivesAtTurn) { this.arrivesAtTurn = arrivesAtTurn; }
+    public Integer getReturnAtTurn() { return returnAtTurn; }
+    public void setReturnAtTurn(Integer returnAtTurn) { this.returnAtTurn = returnAtTurn; }
+}

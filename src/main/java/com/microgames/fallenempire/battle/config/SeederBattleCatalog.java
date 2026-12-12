@@ -1,0 +1,244 @@
+package com.microgames.fallenempire.battle.config;
+
+import java.util.Map;
+
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import com.microgames.fallenempire.battle.entities.BattleZone;
+import com.microgames.fallenempire.battle.entities.ModifierOperation;
+import com.microgames.fallenempire.battle.entities.ModifierStat;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
+import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
+import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
+import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository;
+import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
+import com.microgames.fallenempire.battle.repository.ShipClassRepository;
+import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
+import com.microgames.fallenempire.battle.repository.WeaponRepository;
+
+/**
+ * Datos iniciales del catálogo de batalla. Todos los números son PROVISIONALES:
+ * se ajustarán con el simulador de equilibrio. Cada bloque solo se carga si su
+ * tabla está vacía, así que cambiar un valor aquí no pisa lo que ya esté en la BD.
+ * La matriz de eficacia (fe_damage_multiplier) y las estrategias quedan vacías a propósito.
+ */
+@Configuration
+public class SeederBattleCatalog {
+
+    @Bean
+    CommandLineRunner initBattleCatalog(BattleZoneRepository zones,
+                                        WeaponRepository weapons,
+                                        ShipClassRepository classes,
+                                        ShipClassWeaponRepository loadouts,
+                                        OrderTypeRepository orders,
+                                        OrderTypeModifierRepository orderModifiers) {
+        return args -> {
+            seedZones(zones);
+            if (weapons.count() == 0) {
+                seedWeapons(weapons);
+            }
+            if (classes.count() == 0) {
+                seedClasses(classes);
+            }
+            if (loadouts.count() == 0) {
+                seedLoadouts(loadouts, classes, weapons);
+            }
+            if (orders.count() == 0) {
+                seedOrders(orders, orderModifiers, classes);
+            }
+        };
+    }
+
+    // ---------- Zonas ----------
+
+    private void seedZones(BattleZoneRepository repo) {
+        if (repo.count() > 0) {
+            return;
+        }
+        // eje, código, nombre, unidades desde la anterior, penalización de alcance
+        zone(repo, 0, "A_RESERVE", "Reserva (atacante)", 0, 1);
+        zone(repo, 1, "A_REAR", "Retaguardia (atacante)", 100, 0);
+        zone(repo, 2, "A_LINE", "Línea (atacante)", 100, 0);
+        zone(repo, 3, "A_FRONT", "Frente (atacante)", 150, 0);
+        zone(repo, 4, "NO_MANS_LAND", "Tierra de nadie", 200, 0);
+        zone(repo, 5, "B_FRONT", "Frente (defensor)", 200, 0);
+        zone(repo, 6, "B_LINE", "Línea (defensor)", 150, 0);
+        zone(repo, 7, "B_REAR", "Retaguardia (defensor)", 100, 0);
+        zone(repo, 8, "B_RESERVE", "Reserva (defensor)", 100, 1);
+    }
+
+    private void zone(BattleZoneRepository repo, int axis, String code, String name, int units, int penalty) {
+        BattleZone z = new BattleZone();
+        z.setAxisIndex(axis);
+        z.setCode(code);
+        z.setName(name);
+        z.setTravelUnitsFromPrevious(units);
+        z.setReachPenalty(penalty);
+        repo.save(z);
+    }
+
+    // ---------- Armas ----------
+
+    private void seedWeapons(WeaponRepository repo) {
+        // código, nombre, daño, penetración, seguimiento, precisión, alcance, cooldown, interceptable, visMin, intercepción
+        weapon(repo, "AUTOCANNON", "Autocañón", 2, 4, 0.7, 0.9, 0, 0, false, 2, 0);
+        weapon(repo, "LIGHT_MISSILE", "Misil ligero", 15, 20, 0.5, 0.8, 1, 2, true, 2, 0);
+        weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 6, 10, 0.6, 0.85, 1, 0, false, 2, 0);
+        weapon(repo, "HEAVY_MISSILE", "Misil pesado", 40, 45, 0.4, 0.8, 2, 2, true, 2, 0);
+        weapon(repo, "ANTI_AIR", "Antiaéreo", 4, 5, 0.8, 0.9, 0, 0, false, 2, 1);
+        weapon(repo, "DESTROYER_CANNON", "Cañón de destructor", 30, 40, 0.3, 0.8, 2, 1, false, 2, 0);
+        weapon(repo, "ARTILLERY", "Artillería", 40, 70, 0.2, 0.75, 4, 1, false, 1, 0);
+        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 10, 25, 0.4, 0.85, 1, 0, false, 2, 0);
+        weapon(repo, "BATTLESHIP_CANNON", "Cañón de acorazado", 80, 120, 0.1, 0.7, 4, 1, false, 1, 0);
+        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 8, 20, 0.35, 0.85, 1, 0, false, 2, 0);
+        weapon(repo, "CAPITAL_CANNON", "Cañón de capital", 35, 70, 0.2, 0.75, 4, 1, false, 1, 0);
+    }
+
+    private void weapon(WeaponRepository repo, String code, String name, double damage, double penetration,
+                        double tracking, double accuracy, int range, int cooldown, boolean interceptable,
+                        int minVisibility, int interceptCapacity) {
+        Weapon w = new Weapon();
+        w.setCode(code);
+        w.setName(name);
+        w.setDamage(damage);
+        w.setPenetration(penetration);
+        w.setTracking(tracking);
+        w.setAccuracy(accuracy);
+        w.setRangeZones(range);
+        w.setCooldownTurns(cooldown);
+        w.setInterceptable(interceptable);
+        w.setMinVisibility(minVisibility);
+        w.setInterceptCapacity(interceptCapacity);
+        repo.save(w);
+    }
+
+    // ---------- Clases de nave ----------
+
+    private void seedClasses(ShipClassRepository repo) {
+        // código, nombre, casco, escudo, regen, blindaje, evasión, firma, velocidad, sensores, adquisición
+        ship(repo, "LIGHT_FIGHTER", "Caza ligero", 20, 10, 2, 5, 40, 10, 150, 20, 0.6);
+        ship(repo, "HEAVY_FIGHTER", "Caza pesado", 40, 15, 3, 10, 30, 15, 120, 20, 0.5);
+        ship(repo, "DESTROYER", "Destructor", 150, 80, 15, 30, 20, 30, 80, 40, 0.5);
+        ship(repo, "CRUISER", "Crucero", 300, 150, 25, 50, 10, 50, 60, 50, 0.4);
+        ship(repo, "BATTLESHIP", "Acorazado", 800, 400, 60, 80, 5, 100, 40, 40, 0.25);
+        ship(repo, "CAPITAL", "Capital", 500, 300, 40, 60, 8, 80, 50, 80, 0.4);
+    }
+
+    private void ship(ShipClassRepository repo, String code, String name, int hull, int shield, int shieldRegen,
+                      int armor, int evasion, int signature, int speed, int sensors, double acquisition) {
+        ShipClass s = new ShipClass();
+        s.setCode(code);
+        s.setName(name);
+        s.setHull(hull);
+        s.setShield(shield);
+        s.setShieldRegen(shieldRegen);
+        s.setArmor(armor);
+        s.setEvasion(evasion);
+        s.setSignature(signature);
+        s.setSpeed(speed);
+        s.setSensors(sensors);
+        s.setAcquisition(acquisition);
+        if ("CAPITAL".equals(code)) {
+            s.setCommandRadius(2);
+        }
+        repo.save(s);
+    }
+
+    // ---------- Armas por clase ----------
+
+    private void seedLoadouts(ShipClassWeaponRepository repo, ShipClassRepository classes, WeaponRepository weapons) {
+        loadout(repo, classes, weapons, "LIGHT_FIGHTER", "AUTOCANNON", 4, "LIGHT_MISSILE", 2);
+        loadout(repo, classes, weapons, "HEAVY_FIGHTER", "ASSAULT_CANNON", 4, "HEAVY_MISSILE", 1);
+        loadout(repo, classes, weapons, "DESTROYER", "ANTI_AIR", 6, "DESTROYER_CANNON", 2);
+        loadout(repo, classes, weapons, "CRUISER", "ARTILLERY", 4, "MEDIUM_CANNON", 6);
+        loadout(repo, classes, weapons, "BATTLESHIP", "BATTLESHIP_CANNON", 4, "SECONDARY_BATTERY", 10);
+        loadout(repo, classes, weapons, "CAPITAL", "CAPITAL_CANNON", 3, "MEDIUM_CANNON", 6);
+    }
+
+    private void loadout(ShipClassWeaponRepository repo, ShipClassRepository classes, WeaponRepository weapons,
+                         String classCode, String weapon1, int mounts1, String weapon2, int mounts2) {
+        ShipClass sc = classes.findByCode(classCode).orElseThrow();
+        slot(repo, sc, 1, weapons.findByCode(weapon1).orElseThrow(), mounts1);
+        slot(repo, sc, 2, weapons.findByCode(weapon2).orElseThrow(), mounts2);
+    }
+
+    private void slot(ShipClassWeaponRepository repo, ShipClass sc, int slot, Weapon weapon, int mounts) {
+        ShipClassWeapon scw = new ShipClassWeapon();
+        scw.setShipClass(sc);
+        scw.setSlot(slot);
+        scw.setWeapon(weapon);
+        scw.setMounts(mounts);
+        repo.save(scw);
+    }
+
+    // ---------- Órdenes (placeholders, se irán ampliando) ----------
+
+    private void seedOrders(OrderTypeRepository repo, OrderTypeModifierRepository modRepo, ShipClassRepository classes) {
+        Map<String, ShipClass> byCode = new java.util.HashMap<>();
+        classes.findAll().forEach(c -> byCode.put(c.getCode(), c));
+
+        // Mantener posición: orden predeterminada neutra, cualquier clase
+        order(repo, "HOLD", "Mantener posición", 100, 1, 0, 0, 0.0, true, true);
+
+        OrderType recon = order(repo, "RECON", "Reconocimiento", 20, 3, 2, 1, 5.0, true, false);
+        recon.getAllowedClasses().add(byCode.get("LIGHT_FIGHTER"));
+        repo.save(recon);
+        modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 0.5);
+        modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.DAMAGE, ModifierOperation.MULTIPLY, 0.5);
+
+        OrderType artillery = order(repo, "ARTILLERY_MISSION", "Misión de artillería", 100, 2, 2, 0, 0.0, true, false);
+        for (String c : new String[] { "CRUISER", "BATTLESHIP", "CAPITAL" }) {
+            artillery.getAllowedClasses().add(byCode.get(c));
+            modifier(modRepo, artillery, byCode.get(c), ModifierStat.DAMAGE, ModifierOperation.MULTIPLY, 1.3);
+            modifier(modRepo, artillery, byCode.get(c), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 1.4);
+        }
+        repo.save(artillery);
+
+        OrderType assault = order(repo, "ASSAULT", "Asalto a la zona siguiente", 100, 1, 0, 1, 0.0, false, false);
+        for (String c : new String[] { "LIGHT_FIGHTER", "HEAVY_FIGHTER" }) {
+            assault.getAllowedClasses().add(byCode.get(c));
+            modifier(modRepo, assault, byCode.get(c), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 1.2);
+        }
+        repo.save(assault);
+
+        OrderType cover = order(repo, "COVER", "Cobertura antiaérea", 100, 2, 1, 0, 0.0, true, false);
+        cover.getAllowedClasses().add(byCode.get("DESTROYER"));
+        repo.save(cover);
+        modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.INTERCEPTION, ModifierOperation.MULTIPLY, 1.5);
+        modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.SPEED, ModifierOperation.MULTIPLY, 0.5);
+
+        order(repo, "FALL_BACK", "Repliegue", 100, 1, 0, -1, 0.0, false, false);
+    }
+
+    private OrderType order(OrderTypeRepository repo, String code, String name, int commitment, int duration,
+                            int cooldown, int zoneOffset, double intelligence, boolean autoReturn,
+                            boolean inRandomPool) {
+        OrderType o = new OrderType();
+        o.setCode(code);
+        o.setName(name);
+        o.setCommitmentPercent(commitment);
+        o.setDurationTurns(duration);
+        o.setCooldownTurns(cooldown);
+        o.setZoneOffset(zoneOffset);
+        o.setIntelligencePerTurn(intelligence);
+        o.setAutoReturn(autoReturn);
+        o.setInRandomPool(inRandomPool);
+        return repo.save(o);
+    }
+
+    private void modifier(OrderTypeModifierRepository repo, OrderType order, ShipClass shipClass,
+                          ModifierStat stat, ModifierOperation op, double amount) {
+        OrderTypeModifier m = new OrderTypeModifier();
+        m.setOrderType(order);
+        m.setShipClass(shipClass);
+        m.setStat(stat);
+        m.setOperation(op);
+        m.setAmount(amount);
+        repo.save(m);
+    }
+}

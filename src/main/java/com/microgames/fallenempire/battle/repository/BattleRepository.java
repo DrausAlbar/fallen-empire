@@ -1,0 +1,11 @@
+package com.microgames.fallenempire.battle.repository;
+
+import com.microgames.fallenempire.battle.entities.Battle;
+import com.microgames.fallenempire.battle.entities.BattleStatus;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface BattleRepository extends JpaRepository<Battle, Long> {
+
+    List<Battle> findByStatus(BattleStatus status);
+}

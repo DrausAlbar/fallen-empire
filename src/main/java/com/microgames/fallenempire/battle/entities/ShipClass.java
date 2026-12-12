@@ -1,0 +1,97 @@
+package com.microgames.fallenempire.battle.entities;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/**
+ * Catálogo de clases de nave.
+ */
+@Entity
+@Table(name = "fe_ship_class")
+public class ShipClass {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 30)
+    private String code;
+
+    @Column(nullable = false, length = 60)
+    private String name;
+
+    /** Casco por nave. Solo se regenera en Retaguardia (mecánica pendiente). */
+    @Column(nullable = false)
+    private int hull;
+
+    /** Escudo máximo por nave. */
+    @Column(nullable = false)
+    private int shield;
+
+    /** Escudo regenerado por tic, tras el cálculo de batalla. */
+    @Column(nullable = false)
+    private int shieldRegen = 0;
+
+    /** Blindaje: se compara con la penetración del arma. */
+    @Column(nullable = false)
+    private int armor;
+
+    /** Evasión/agilidad (0-100). */
+    @Column(nullable = false)
+    private int evasion;
+
+    /** Firma (0-100). Sirve para detección y para la probabilidad de impacto. */
+    @Column(nullable = false)
+    private int signature;
+
+    /** Unidades de distancia por turno. */
+    @Column(nullable = false)
+    private int speed;
+
+    @Column(nullable = false)
+    private int sensors;
+
+    /** Progreso de adquisición de objetivo que gana por turno (0-1). */
+    @Column(nullable = false)
+    private double acquisition;
+
+    /** Zonas alrededor en las que da bufos (Capital). */
+    @Column(nullable = false)
+    private int commandRadius = 0;
+
+    /** Suministros que aporta por turno (naves de carga en Reserva). */
+    @Column(nullable = false)
+    private int supplyPerTurn = 0;
+
+    public Long getId() { return id; }
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public int getHull() { return hull; }
+    public void setHull(int hull) { this.hull = hull; }
+    public int getShield() { return shield; }
+    public void setShield(int shield) { this.shield = shield; }
+    public int getShieldRegen() { return shieldRegen; }
+    public void setShieldRegen(int shieldRegen) { this.shieldRegen = shieldRegen; }
+    public int getArmor() { return armor; }
+    public void setArmor(int armor) { this.armor = armor; }
+    public int getEvasion() { return evasion; }
+    public void setEvasion(int evasion) { this.evasion = evasion; }
+    public int getSignature() { return signature; }
+    public void setSignature(int signature) { this.signature = signature; }
+    public int getSpeed() { return speed; }
+    public void setSpeed(int speed) { this.speed = speed; }
+    public int getSensors() { return sensors; }
+    public void setSensors(int sensors) { this.sensors = sensors; }
+    public double getAcquisition() { return acquisition; }
+    public void setAcquisition(double acquisition) { this.acquisition = acquisition; }
+    public int getCommandRadius() { return commandRadius; }
+    public void setCommandRadius(int commandRadius) { this.commandRadius = commandRadius; }
+    public int getSupplyPerTurn() { return supplyPerTurn; }
+    public void setSupplyPerTurn(int supplyPerTurn) { this.supplyPerTurn = supplyPerTurn; }
+}
