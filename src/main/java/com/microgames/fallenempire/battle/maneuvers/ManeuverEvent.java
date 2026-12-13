@@ -1,0 +1,15 @@
+package com.microgames.fallenempire.battle.maneuvers;
+
+/** Hecho ocurrido al ejecutar órdenes; alimenta el informe del turno. */
+public record ManeuverEvent(Type type, Long stackId, Long otherStackId) {
+
+    public enum Type {
+        SPLIT,              // stackId = padre, otherStackId = hijo
+        REINFORCED,         // stackId = grupo absorbido (ya borrado), otherStackId = receptor
+        MISSION_STARTED,
+        MISSION_CANCELLED,
+        ARRIVED,
+        RETURN_STARTED,
+        MISSION_ENDED
+    }
+}

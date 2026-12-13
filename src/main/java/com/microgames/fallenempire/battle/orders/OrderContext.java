@@ -1,0 +1,31 @@
+package com.microgames.fallenempire.battle.orders;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.microgames.fallenempire.battle.entities.OrderType;
+
+/**
+ * Datos de un bando necesarios para validar sus órdenes en un turno. Se construye una vez por bando y turno,
+ * cargando los datos de golpe (sin consultas dentro del bucle de grupos).
+ *
+ * @param currentTurn          turno que se está resolviendo
+ * @param cooldownsByStack     stackId -> (orderTypeId -> primer turno en que vuelve a estar disponible)
+ * @param reinforcingStackIds  grupos que PIDIERON reforzar a otro este turno (sin validar, criterio conservador)
+ * @param sideGroupCount       número actual de grupos del bando
+ * @param hold                 orden HOLD, último recurso garantizado
+ * @param randomPool           órdenes con inRandomPool, ordenadas por id para que el azar sea reproducible
+ */
+public record OrderContext(
+        int currentTurn,
+        Map<Long, Map<Long, Integer>> cooldownsByStack,
+        Set<Long> reinforcingStackIds,
+        int sideGroupCount,
+        OrderType hold,
+        List<OrderType> randomPool) {
+
+    public int availableFromTurn(Long stackId, Long orderTypeId) {
+        return cooldownsByStack.getOrDefault(stackId, Map.of()).getOrDefault(orderTypeId, 0);
+    }
+}

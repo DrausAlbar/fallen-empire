@@ -20,6 +20,7 @@ import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
 
 /**
  * Datos iniciales del catálogo de batalla. Todos los números son PROVISIONALES:
@@ -51,9 +52,30 @@ public class SeederBattleCatalog {
             if (orders.count() == 0) {
                 seedOrders(orders, orderModifiers, classes);
             }
+            // al final del return args -> { ... }:
+ensureStructuralOrders(orders);
+            
         };
+        
     }
 
+    private void ensureStructuralOrders(OrderTypeRepository repo) {
+    repo.findByCode("HOLD").ifPresent(o -> { o.setBehavior(OrderBehavior.HOLD); repo.save(o); });
+    repo.findByCode("FALL_BACK").ifPresent(o -> { o.setBehavior(OrderBehavior.FALL_BACK); repo.save(o); });
+
+    if (!repo.existsByCode("REINFORCE")) {
+        OrderType r = new OrderType();
+        r.setCode("REINFORCE");
+        r.setName("Reforzar");
+        r.setBehavior(OrderBehavior.REINFORCE);
+        r.setCommitmentPercent(100);
+        r.setDurationTurns(1);
+        r.setCooldownTurns(0);
+        r.setAutoReturn(false);
+        r.setInRandomPool(false);   // necesita un grupo destino, nunca sale al azar
+        repo.save(r);
+    }
+}
     // ---------- Zonas ----------
 
     private void seedZones(BattleZoneRepository repo) {

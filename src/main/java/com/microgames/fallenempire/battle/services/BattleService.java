@@ -1,0 +1,129 @@
+package com.microgames.fallenempire.battle.services;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.microgames.fallenempire.battle.entities.Battle;
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.BattleStatus;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.repository.BattleRepository;
+import com.microgames.fallenempire.battle.repository.BattleSideRepository;
+import com.microgames.fallenempire.battle.repository.BattleStackRepository;
+import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
+import com.microgames.fallenempire.battle.repository.ShipClassRepository;
+import com.microgames.fallenempire.battle.rules.BattleRules;
+import com.microgames.fallenempire.game.entities.Game;
+import com.microgames.fallenempire.game.entities.GameStatus;
+import com.microgames.fallenempire.game.repository.GamePlayerRepository;
+import com.microgames.fallenempire.game.repository.GameRepository;
+
+/** Crea batallas. De momento solo la escaramuza: un jugador (atacante) contra un bot (defensor). */
+@Service
+public class BattleService {
+
+    /** Código de clase, profundidad propia (0 = tu reserva ... 3 = tu frente) y número de naves. */
+    private record FleetEntry(String classCode, int depth, int ships) {
+    }
+
+    /** Flota prefijada y simétrica para los dos bandos; provisional, para probar y equilibrar. */
+    private static final List<FleetEntry> SKIRMISH_FLEET = List.of(
+            new FleetEntry("CAPITAL", 0, 1),
+            new FleetEntry("BATTLESHIP", 1, 1),
+            new FleetEntry("CRUISER", 2, 2),
+            new FleetEntry("LIGHT_FIGHTER", 2, 20),
+            new FleetEntry("HEAVY_FIGHTER", 2, 6),
+            new FleetEntry("DESTROYER", 3, 4));
+
+    private final GameRepository games;
+    private final GamePlayerRepository players;
+    private final BattleRepository battles;
+    private final BattleSideRepository sides;
+    private final BattleStackRepository stacks;
+    private final ShipClassRepository classes;
+    private final OrderTypeRepository orderTypes;
+
+    public BattleService(GameRepository games, GamePlayerRepository players, BattleRepository battles,
+                         BattleSideRepository sides, BattleStackRepository stacks, ShipClassRepository classes,
+                         OrderTypeRepository orderTypes) {
+        this.games = games;
+        this.players = players;
+        this.battles = battles;
+        this.sides = sides;
+        this.stacks = stacks;
+        this.classes = classes;
+        this.orderTypes = orderTypes;
+    }
+
+    /**
+     * Crea una escaramuza para un jugador de la partida. Lanza IllegalStateException con un mensaje
+     * para el usuario si no se puede (partida sin empezar, no participa, ya tiene una batalla activa).
+     */
+    @Transactional
+    public Battle createSkirmish(Long gameId, Long userId) {
+        Game game = games.findByIdForUpdate(gameId)
+                .orElseThrow(() -> new IllegalStateException("La partida no existe."));
+        if (game.getStatus() != GameStatus.RUNNING) {
+            throw new IllegalStateException("La partida todavía no está en curso.");
+        }
+        if (!players.existsByGameIdAndUserId(gameId, userId)) {
+            throw new IllegalStateException("No participas en esta partida.");
+        }
+        if (sides.existsByBattleGameIdAndBattleStatusAndUserId(gameId, BattleStatus.ACTIVE, userId)) {
+            throw new IllegalStateException("Ya tienes una batalla en curso en esta partida.");
+        }
+
+        long now = game.currentGameSeconds(Instant.now());
+
+        Battle battle = new Battle();
+        battle.setGame(game);
+        battle.setSeed(ThreadLocalRandom.current().nextLong());
+        battle.setStartedAtGameSeconds(now);
+        battle.setNextTurnAtGameSeconds(now + battle.getTurnDurationSeconds());
+        battle = battles.save(battle);
+
+        OrderType hold = orderTypes.findByCode("HOLD")
+                .orElseThrow(() -> new IllegalStateException("Falta la orden HOLD en el catálogo."));
+
+        BattleSide attacker = newSide(battle, SideRole.ATTACKER, userId);
+        BattleSide defender = newSide(battle, SideRole.DEFENDER, null);   // bot
+
+        for (FleetEntry entry : SKIRMISH_FLEET) {
+            ShipClass shipClass = classes.findByCode(entry.classCode())
+                    .orElseThrow(() -> new IllegalStateException("Falta la clase " + entry.classCode()));
+            // La profundidad se traduce a zona del eje: el defensor la cuenta desde el otro extremo.
+            stacks.save(newStack(attacker, shipClass, BattleRules.depth(SideRole.ATTACKER, entry.depth()),
+                    entry.ships(), hold));
+            stacks.save(newStack(defender, shipClass, BattleRules.depth(SideRole.DEFENDER, entry.depth()),
+                    entry.ships(), hold));
+        }
+        return battle;
+    }
+
+    private BattleSide newSide(Battle battle, SideRole role, Long userId) {
+        BattleSide side = new BattleSide();
+        side.setBattle(battle);
+        side.setSideRole(role);
+        side.setUserId(userId);
+        return sides.save(side);
+    }
+
+    private BattleStack newStack(BattleSide side, ShipClass shipClass, int zone, int ships, OrderType hold) {
+        BattleStack s = new BattleStack();
+        s.setSide(side);
+        s.setShipClass(shipClass);
+        s.setZoneIndex(zone);
+        s.setShipCount(ships);
+        s.setHullPool((double) ships * shipClass.getHull());
+        s.setShieldPool((double) ships * shipClass.getShield());
+        s.setDefaultOrder(hold);   // sin orden del jugador, el grupo mantiene posición
+        return s;
+    }
+}

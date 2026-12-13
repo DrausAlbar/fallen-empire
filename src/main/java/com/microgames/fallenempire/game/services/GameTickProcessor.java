@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.services.BattleTurnService;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GameStatus;
 import com.microgames.fallenempire.game.repository.GameRepository;
@@ -18,9 +19,11 @@ public class GameTickProcessor {
     private static final Logger log = LoggerFactory.getLogger(GameTickProcessor.class);
 
     private final GameRepository gameRepository;
+    private final BattleTurnService battleTurnService;
 
-    public GameTickProcessor(GameRepository gameRepository) {
+    public GameTickProcessor(GameRepository gameRepository, BattleTurnService battleTurnService) {
         this.gameRepository = gameRepository;
+        this.battleTurnService = battleTurnService;
     }
 
     @Transactional
@@ -35,8 +38,11 @@ public class GameTickProcessor {
 
         log.debug("Tick partida {} -> {} s de juego", gameId, gameSeconds);
 
-        // Aquí irán, en este orden:
-        //  1. eventos vencidos (executeAtGameSeconds <= gameSeconds), ordenados por instante
-        //  2. comprobación de condiciones de victoria / fin de partida
+        // 1. Turnos de batalla vencidos (cada batalla lleva su propio reloj en segundos de juego)
+        battleTurnService.resolveDueTurns(gameId, gameSeconds);
+
+        // Aquí irán, después:
+        //  - otros eventos vencidos (executeAtGameSeconds <= gameSeconds), ordenados por instante
+        //  - comprobación de condiciones de victoria / fin de partida
     }
 }

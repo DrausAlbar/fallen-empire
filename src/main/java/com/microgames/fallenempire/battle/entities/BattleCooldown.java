@@ -10,13 +10,17 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 /**
- * Cooldown de una orden por bando, en número de turno de batalla.
+ * Cooldown de una orden POR GRUPO, en número de turno de batalla.
+ * Se anota cuando la misión termina. Al dividir un grupo, el hijo hereda copias de los CD del padre;
+ * al reforzar, el grupo resultante conserva el mayor availableFromTurn de cada orden.
  */
 @Entity
 @Table(name = "fe_battle_cooldown",
-       uniqueConstraints = @UniqueConstraint(columnNames = { "side_id", "order_type_id" }))
+       uniqueConstraints = @UniqueConstraint(columnNames = { "stack_id", "order_type_id" }))
 public class BattleCooldown {
 
     @Id
@@ -24,8 +28,9 @@ public class BattleCooldown {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "side_id")
-    private BattleSide side;
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @JoinColumn(name = "stack_id")
+    private BattleStack stack;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_type_id")
@@ -35,8 +40,8 @@ public class BattleCooldown {
     private int availableFromTurn;
 
     public Long getId() { return id; }
-    public BattleSide getSide() { return side; }
-    public void setSide(BattleSide side) { this.side = side; }
+    public BattleStack getStack() { return stack; }
+    public void setStack(BattleStack stack) { this.stack = stack; }
     public OrderType getOrderType() { return orderType; }
     public void setOrderType(OrderType orderType) { this.orderType = orderType; }
     public int getAvailableFromTurn() { return availableFromTurn; }

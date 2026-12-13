@@ -1,0 +1,181 @@
+package com.microgames.fallenempire.battle.maneuvers;
+
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.MissionPhase;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.StackStatus;
+
+/**
+ * Operaciones sobre grupos: dividir, unir, iniciar/cancelar/avanzar misiones.
+ * Pura: solo modifica los objetos que recibe (no usa repositorios), así se prueba sin BD.
+ *
+ * Calendario de una misión lanzada en el turno T, con viaje de V turnos y estancia de D turnos:
+ *   T .. T+V-1       OUTBOUND  (en tránsito: no dispara)
+ *   T+V .. T+V+D-1   ON_STATION (en destino; el grupo actúa desde T+V)
+ *   T+V+D .. +V-1    RETURNING (si autoReturn), vuelve a estar libre en T+V+D+V
+ * Las llegadas y regresos se aplican al FINAL del turno, así el jugador ve el grupo ya libre al planificar.
+ * Las órdenes sin movimiento (V = 0) pasan directamente a ON_STATION durante D turnos.
+ */
+public final class StackManeuvers {
+
+    private StackManeuvers() {
+    }
+
+    // ---------- Dividir y unir ----------
+
+    /** Separa 'sent' naves del padre. El hijo nace libre, en la misma zona, con la parte proporcional de casco y escudo. */
+    public static BattleStack split(BattleStack parent, int sent) {
+        int total = parent.getShipCount();
+        if (sent <= 0 || sent >= total) {
+            throw new IllegalArgumentException("No se puede dividir " + total + " naves enviando " + sent);
+        }
+        double ratio = (double) sent / total;
+        double hull = parent.getHullPool() * ratio;
+        double shield = parent.getShieldPool() * ratio;
+
+        BattleStack child = new BattleStack();
+        child.setSide(parent.getSide());
+        child.setShipClass(parent.getShipClass());
+        child.setZoneIndex(parent.getZoneIndex());
+        child.setStatus(StackStatus.IN_POSITION);
+        child.setShipCount(sent);
+        child.setHullPool(hull);
+        child.setShieldPool(shield);
+        child.setSlot1ReadyAtTurn(parent.getSlot1ReadyAtTurn());
+        child.setSlot2ReadyAtTurn(parent.getSlot2ReadyAtTurn());
+        child.setDefaultOrder(parent.getDefaultOrder());
+
+        parent.setShipCount(total - sent);
+        parent.setHullPool(parent.getHullPool() - hull);
+        parent.setShieldPool(parent.getShieldPool() - shield);
+        return child;
+    }
+
+    /** Suma el aportante al receptor (el borrado del aportante lo hace el servicio). */
+    public static void merge(BattleStack receptor, BattleStack contributor) {
+        receptor.setShipCount(receptor.getShipCount() + contributor.getShipCount());
+        receptor.setHullPool(receptor.getHullPool() + contributor.getHullPool());
+        receptor.setShieldPool(receptor.getShieldPool() + contributor.getShieldPool());
+        receptor.setSlot1ReadyAtTurn(Math.max(receptor.getSlot1ReadyAtTurn(), contributor.getSlot1ReadyAtTurn()));
+        receptor.setSlot2ReadyAtTurn(Math.max(receptor.getSlot2ReadyAtTurn(), contributor.getSlot2ReadyAtTurn()));
+    }
+
+    // ---------- Misiones ----------
+
+    public static void startMission(BattleStack s, OrderType type, int destinationZone, int travelTurns,
+                                    int currentTurn) {
+        s.setMissionOrder(type);
+        s.setOriginZone(s.getZoneIndex());
+        s.setDestinationZone(destinationZone);
+        s.setMissionTravelTurns(travelTurns);
+        if (travelTurns == 0) {
+            s.setMissionPhase(MissionPhase.ON_STATION);
+            s.setStatus(StackStatus.ON_MISSION);
+            s.setArrivesAtTurn(currentTurn);
+            s.setReturnAtTurn(currentTurn + type.getDurationTurns());
+        } else {
+            s.setMissionPhase(MissionPhase.OUTBOUND);
+            s.setStatus(StackStatus.IN_TRANSIT);
+            s.setArrivesAtTurn(currentTurn + travelTurns);
+            s.setReturnAtTurn(null);
+        }
+    }
+
+    /** Último turno en que la misión sigue activa: ida, estancia y, si vuelve sola, regreso. Sirve para caducar sus modificadores. */
+    public static int missionLastTurn(OrderType type, int travelTurns, int launchTurn) {
+        if (travelTurns == 0) {
+            return launchTurn + type.getDurationTurns() - 1;
+        }
+        int back = type.isAutoReturn() ? travelTurns : 0;
+        return launchTurn + travelTurns + type.getDurationTurns() + back - 1;
+    }
+
+    /**
+     * Repliegue: cancela la misión y el grupo vuelve al origen. Tarda lo que ya había viajado (mínimo 1 turno)
+     * o el viaje de ida completo si estaba en destino. Una misión cancelada NO genera cooldown
+     * (missionOrder pasa a null). Si ya volvía, no hace nada.
+     */
+    public static void cancelMission(BattleStack s, int currentTurn) {
+        MissionPhase phase = s.getMissionPhase();
+        if (phase == MissionPhase.NONE || phase == MissionPhase.RETURNING) {
+            return;
+        }
+        int travel = s.getMissionTravelTurns();
+        if (travel == 0) {                       // misión sin movimiento: simplemente termina
+            clearMission(s);
+            return;
+        }
+        int back;
+        if (phase == MissionPhase.OUTBOUND) {
+            int remaining = s.getArrivesAtTurn() - currentTurn;
+            back = Math.max(1, travel - remaining);
+        } else {
+            back = travel;
+        }
+        s.setMissionOrder(null);
+        s.setMissionPhase(MissionPhase.RETURNING);
+        s.setStatus(StackStatus.IN_TRANSIT);
+        s.setArrivesAtTurn(currentTurn + back);
+        s.setReturnAtTurn(null);
+    }
+
+    /** Avanza la misión al terminar un turno. nextTurn = primer turno del siguiente ciclo. */
+    public static MissionOutcome advance(BattleStack s, int nextTurn) {
+        switch (s.getMissionPhase()) {
+            case OUTBOUND:
+                if (nextTurn >= s.getArrivesAtTurn()) {
+                    s.setZoneIndex(s.getDestinationZone());
+                    s.setStatus(StackStatus.ON_MISSION);
+                    s.setMissionPhase(MissionPhase.ON_STATION);
+                    s.setReturnAtTurn(s.getArrivesAtTurn() + s.getMissionOrder().getDurationTurns());
+                    return MissionOutcome.arrived();
+                }
+                return MissionOutcome.none();
+
+            case ON_STATION:
+                if (nextTurn >= s.getReturnAtTurn()) {
+                    OrderType order = s.getMissionOrder();
+                    boolean mustReturn = order != null && order.isAutoReturn()
+                            && s.getMissionTravelTurns() > 0
+                            && s.getOriginZone() != null
+                            && s.getOriginZone() != s.getZoneIndex();
+                    if (mustReturn) {
+                        s.setMissionPhase(MissionPhase.RETURNING);
+                        s.setStatus(StackStatus.IN_TRANSIT);
+                        s.setArrivesAtTurn(nextTurn + s.getMissionTravelTurns());
+                        s.setReturnAtTurn(null);
+                        return MissionOutcome.returnStarted();
+                    }
+                    return finish(s);
+                }
+                return MissionOutcome.none();
+
+            case RETURNING:
+                if (nextTurn >= s.getArrivesAtTurn()) {
+                    s.setZoneIndex(s.getOriginZone());
+                    return finish(s);
+                }
+                return MissionOutcome.none();
+
+            default:
+                return MissionOutcome.none();
+        }
+    }
+
+    private static MissionOutcome finish(BattleStack s) {
+        OrderType done = s.getMissionOrder();
+        clearMission(s);
+        return MissionOutcome.finished(done);
+    }
+
+    private static void clearMission(BattleStack s) {
+        s.setMissionPhase(MissionPhase.NONE);
+        s.setStatus(StackStatus.IN_POSITION);
+        s.setMissionOrder(null);
+        s.setMissionTravelTurns(0);
+        s.setOriginZone(null);
+        s.setDestinationZone(null);
+        s.setArrivesAtTurn(null);
+        s.setReturnAtTurn(null);
+    }
+}

@@ -2,6 +2,8 @@ package com.microgames.fallenempire.battle.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -14,7 +16,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Catálogo de órdenes de nivel 3 (turnos de 15 min).
+ * Catálogo de órdenes de nivel 3 (turnos de 15 min). Se dan por grupo.
  */
 @Entity
 @Table(name = "fe_order_type")
@@ -30,14 +32,23 @@ public class OrderType {
     @Column(nullable = false, length = 80)
     private String name;
 
-    /** % del grupo que ejecuta la orden (el resto se queda). */
+    /** Solo las órdenes con lógica propia (HOLD, FALL_BACK, REINFORCE) son distintas de STANDARD. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20) NOT NULL DEFAULT 'STANDARD'")
+    private OrderBehavior behavior = OrderBehavior.STANDARD;
+
+    /**
+     * Porcentaje MÁXIMO del grupo que puede ejecutar la orden (el resto se queda en HOLD).
+     * El jugador elige 25, 50, 75 o 100, siempre que no supere este máximo.
+     */
     @Column(nullable = false)
     private int commitmentPercent = 100;
 
+    /** Turnos que dura la estancia en destino (sin contar ida ni vuelta). */
     @Column(nullable = false)
     private int durationTurns = 1;
 
-    /** Turnos de espera tras terminar antes de poder repetirla. */
+    /** Turnos de espera, para ese grupo, tras terminar la misión antes de poder repetirla. */
     @Column(nullable = false)
     private int cooldownTurns = 0;
 
@@ -45,7 +56,7 @@ public class OrderType {
     @Column(nullable = false)
     private int zoneOffset = 0;
 
-    /** Inteligencia que genera por turno (reconocimiento). */
+    /** Inteligencia que genera por turno (reconocimiento). El bando la acumula con un tope. */
     @Column(nullable = false)
     private double intelligencePerTurn = 0.0;
 
@@ -56,6 +67,17 @@ public class OrderType {
     /** Puede elegirse al azar si el jugador no da orden. */
     @Column(nullable = false)
     private boolean inRandomPool = false;
+
+    /**
+     * Profundidad mínima de la zona de origen, relativa al propio bando:
+     * 0 = tu reserva ... 8 = reserva enemiga (para el defensor se cuenta con el eje invertido).
+     */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int minOriginDepth = 0;
+
+    /** Profundidad máxima de la zona de origen (misma escala). 8 = sin restricción. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 8")
+    private int maxOriginDepth = 8;
 
     /** Clases que pueden recibirla. Vacío = cualquiera. */
     @ManyToMany(fetch = FetchType.LAZY)
@@ -69,6 +91,8 @@ public class OrderType {
     public void setCode(String code) { this.code = code; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public OrderBehavior getBehavior() { return behavior; }
+    public void setBehavior(OrderBehavior behavior) { this.behavior = behavior; }
     public int getCommitmentPercent() { return commitmentPercent; }
     public void setCommitmentPercent(int commitmentPercent) { this.commitmentPercent = commitmentPercent; }
     public int getDurationTurns() { return durationTurns; }
@@ -83,6 +107,10 @@ public class OrderType {
     public void setAutoReturn(boolean autoReturn) { this.autoReturn = autoReturn; }
     public boolean isInRandomPool() { return inRandomPool; }
     public void setInRandomPool(boolean inRandomPool) { this.inRandomPool = inRandomPool; }
+    public int getMinOriginDepth() { return minOriginDepth; }
+    public void setMinOriginDepth(int minOriginDepth) { this.minOriginDepth = minOriginDepth; }
+    public int getMaxOriginDepth() { return maxOriginDepth; }
+    public void setMaxOriginDepth(int maxOriginDepth) { this.maxOriginDepth = maxOriginDepth; }
     public Set<ShipClass> getAllowedClasses() { return allowedClasses; }
     public void setAllowedClasses(Set<ShipClass> allowedClasses) { this.allowedClasses = allowedClasses; }
 }

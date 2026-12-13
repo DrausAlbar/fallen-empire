@@ -1,0 +1,264 @@
+package com.microgames.fallenempire.battle.services;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.microgames.fallenempire.battle.combat.CombatCatalog;
+import com.microgames.fallenempire.battle.combat.CombatEngine;
+import com.microgames.fallenempire.battle.combat.CombatState;
+import com.microgames.fallenempire.battle.combat.TurnReport;
+import com.microgames.fallenempire.battle.entities.Battle;
+import com.microgames.fallenempire.battle.entities.BattleAcquisition;
+import com.microgames.fallenempire.battle.entities.BattleCooldown;
+import com.microgames.fallenempire.battle.entities.BattleOrder;
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.BattleStatus;
+import com.microgames.fallenempire.battle.entities.BattleTurnLog;
+import com.microgames.fallenempire.battle.entities.BattleVisibility;
+import com.microgames.fallenempire.battle.entities.BattleZone;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.maneuvers.ManeuverEvent;
+import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
+import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService.Assignment;
+import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.orders.OrderContext;
+import com.microgames.fallenempire.battle.orders.OrderResolver;
+import com.microgames.fallenempire.battle.orders.ResolvedOrder;
+import com.microgames.fallenempire.battle.repository.BattleAcquisitionRepository;
+import com.microgames.fallenempire.battle.repository.BattleActiveModifierRepository;
+import com.microgames.fallenempire.battle.repository.BattleCooldownRepository;
+import com.microgames.fallenempire.battle.repository.BattleOrderRepository;
+import com.microgames.fallenempire.battle.repository.BattleRepository;
+import com.microgames.fallenempire.battle.repository.BattleSideRepository;
+import com.microgames.fallenempire.battle.repository.BattleStackRepository;
+import com.microgames.fallenempire.battle.repository.BattleTurnLogRepository;
+import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
+import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
+import com.microgames.fallenempire.battle.repository.DamageMultiplierRepository;
+import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
+import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
+import com.microgames.fallenempire.util.SimpleJson;
+
+/**
+ * Resuelve los turnos de batalla que ya tocan. Lo llama GameTickProcessor, que ya tiene la partida bloqueada,
+ * así que dos ticks nunca resuelven la misma batalla a la vez.
+ *
+ * Un turno, en este orden:
+ *   1. órdenes efectivas de cada grupo (pedida -> predeterminada -> azar válido -> HOLD)
+ *   2. refuerzos  3. divisiones y misiones nuevas
+ *   4. combate (visibilidad, adquisición, disparo, daño, recursos, fin)
+ *   5. guardar cambios y borrar grupos destruidos
+ *   6. avanzar misiones (llegadas, vueltas, cooldowns) y caducar modificadores
+ *   7. avanzar el reloj de la batalla y guardar el informe
+ */
+@Service
+public class BattleTurnService {
+
+    private static final int MAX_CATCH_UP_TURNS = 50;   // tope por tick si el servidor estuvo parado
+    private static final String HOLD_CODE = "HOLD";
+
+    private final BattleRepository battles;
+    private final BattleSideRepository sides;
+    private final BattleStackRepository stacks;
+    private final BattleOrderRepository orders;
+    private final BattleCooldownRepository cooldowns;
+    private final BattleVisibilityRepository visibilities;
+    private final BattleAcquisitionRepository acquisitions;
+    private final BattleActiveModifierRepository modifiers;
+    private final BattleTurnLogRepository logs;
+    private final BattleZoneRepository zones;
+    private final ShipClassWeaponRepository loadouts;
+    private final DamageMultiplierRepository multipliers;
+    private final OrderTypeRepository orderTypes;
+    private final OrderResolver resolver;
+    private final OrderExecutionService execution;
+    private final CombatEngine engine;
+
+    public BattleTurnService(BattleRepository battles, BattleSideRepository sides, BattleStackRepository stacks,
+                             BattleOrderRepository orders, BattleCooldownRepository cooldowns,
+                             BattleVisibilityRepository visibilities, BattleAcquisitionRepository acquisitions,
+                             BattleActiveModifierRepository modifiers, BattleTurnLogRepository logs,
+                             BattleZoneRepository zones, ShipClassWeaponRepository loadouts,
+                             DamageMultiplierRepository multipliers, OrderTypeRepository orderTypes,
+                             OrderResolver resolver, OrderExecutionService execution, CombatEngine engine) {
+        this.battles = battles;
+        this.sides = sides;
+        this.stacks = stacks;
+        this.orders = orders;
+        this.cooldowns = cooldowns;
+        this.visibilities = visibilities;
+        this.acquisitions = acquisitions;
+        this.modifiers = modifiers;
+        this.logs = logs;
+        this.zones = zones;
+        this.loadouts = loadouts;
+        this.multipliers = multipliers;
+        this.orderTypes = orderTypes;
+        this.resolver = resolver;
+        this.execution = execution;
+        this.engine = engine;
+    }
+
+    /** Resuelve todos los turnos vencidos de las batallas activas de una partida. */
+    @Transactional
+    public void resolveDueTurns(Long gameId, long gameSeconds) {
+        for (Battle battle : battles.findByGameIdAndStatus(gameId, BattleStatus.ACTIVE)) {
+            int resolved = 0;
+            while (battle.getStatus() == BattleStatus.ACTIVE
+                    && gameSeconds >= battle.getNextTurnAtGameSeconds()
+                    && resolved < MAX_CATCH_UP_TURNS) {
+                resolveTurn(battle);
+                resolved++;
+            }
+        }
+    }
+
+    private void resolveTurn(Battle battle) {
+        Long battleId = battle.getId();
+        int turn = battle.getTurnNumber() + 1;
+        long turnGameSeconds = battle.getNextTurnAtGameSeconds();
+        // Mismo estado + misma semilla = mismo resultado; un único generador para órdenes y combate.
+        Random rng = new Random(battle.getSeed() * 1_000_003L + turn);
+
+        List<BattleSide> battleSides = sides.findByBattleId(battleId).stream()
+                .sorted(Comparator.comparing(BattleSide::getId)).toList();
+        List<BattleZone> zoneList = zones.findAllByOrderByAxisIndex();
+
+        // 1-3. Órdenes
+        List<BattleTurnLogData.OrderLine> orderLines = new ArrayList<>();
+        List<Assignment> assignments = resolveOrders(battleId, battleSides, stacks.findBySideBattleId(battleId),
+                turn, rng, orderLines);
+        List<ManeuverEvent> maneuvers = new ArrayList<>();
+        maneuvers.addAll(execution.applyReinforcements(assignments));
+        maneuvers.addAll(execution.applyOrders(assignments, turn, new ZoneGeometry(zoneList)));
+
+        // Las divisiones y refuerzos cambiaron los grupos: se vuelven a leer.
+        List<BattleStack> liveStacks = stacks.findBySideBattleId(battleId);
+
+        // 4. Combate
+        CombatCatalog catalog = new CombatCatalog(loadouts.findAll(), multipliers.findAll(), zoneList);
+        CombatState state = new CombatState(turn, battle.getStrategyEveryTurns(), battleSides, liveStacks,
+                visibilities.findByObserverSideBattleId(battleId),
+                acquisitions.findByAttackerStackSideBattleId(battleId),
+                modifiers.findBySideBattleId(battleId));
+        TurnReport report = engine.resolve(state, catalog, rng);
+
+        // 5. Guardar y limpiar
+        Set<Long> deadIds = persistCombat(state);
+
+        // 6. Avanzar misiones (los destruidos ya no cuentan) y caducar modificadores
+        List<BattleStack> survivors = liveStacks.stream().filter(s -> !deadIds.contains(s.getId())).toList();
+        maneuvers.addAll(execution.advanceMissions(survivors, turn + 1));
+        modifiers.deleteBySideBattleIdAndExpiresAtTurnLessThan(battleId, turn + 1);
+
+        // 7. Reloj de la batalla e informe
+        battle.setTurnNumber(turn);
+        battle.setNextTurnAtGameSeconds(turnGameSeconds + battle.getTurnDurationSeconds());
+        if (report.finished()) {
+            battle.setStatus(BattleStatus.FINISHED);
+            battle.setEndReason(report.endReason());
+            battle.setWinnerRole(report.winner());
+        }
+        battles.save(battle);
+
+        BattleTurnLog row = new BattleTurnLog();
+        row.setBattle(battle);
+        row.setTurnNumber(turn);
+        row.setGameSeconds(turnGameSeconds);
+        row.setSummary(SimpleJson.toJson(
+                new BattleTurnLogData(turn, turnGameSeconds, orderLines, maneuvers, report)));
+        logs.save(row);
+    }
+
+    // ---------- Órdenes ----------
+
+    private List<Assignment> resolveOrders(Long battleId, List<BattleSide> battleSides, List<BattleStack> allStacks,
+                                           int turn, Random rng, List<BattleTurnLogData.OrderLine> lines) {
+        Map<Long, BattleOrder> requested = new HashMap<>();
+        for (BattleOrder o : orders.findByStackSideBattleIdAndTurnNumber(battleId, turn)) {
+            requested.put(o.getStack().getId(), o);
+        }
+        // Quién pidió reforzar (sin validar): un grupo así no puede ser receptor de otro refuerzo.
+        Set<Long> reinforcing = requested.values().stream()
+                .filter(o -> o.getOrderType().getBehavior() == OrderBehavior.REINFORCE)
+                .map(o -> o.getStack().getId())
+                .collect(Collectors.toSet());
+
+        Map<Long, Map<Long, Integer>> cooldownsByStack = new HashMap<>();
+        List<Long> stackIds = allStacks.stream().map(BattleStack::getId).toList();
+        if (!stackIds.isEmpty()) {
+            for (BattleCooldown c : cooldowns.findByStackIdIn(stackIds)) {
+                cooldownsByStack.computeIfAbsent(c.getStack().getId(), k -> new HashMap<>())
+                        .put(c.getOrderType().getId(), c.getAvailableFromTurn());
+            }
+        }
+
+        OrderType hold = orderTypes.findByCode(HOLD_CODE)
+                .orElseThrow(() -> new IllegalStateException("Falta la orden " + HOLD_CODE + " en el catálogo"));
+        List<OrderType> pool = orderTypes.findByInRandomPoolTrue().stream()
+                .sorted(Comparator.comparing(OrderType::getId)).toList();
+
+        List<Assignment> result = new ArrayList<>();
+        for (BattleSide side : battleSides) {
+            List<BattleStack> own = allStacks.stream()
+                    .filter(s -> s.getSide().getId().equals(side.getId()))
+                    .sorted(Comparator.comparing(BattleStack::getId)).toList();
+            OrderContext ctx = new OrderContext(turn, cooldownsByStack, reinforcing, own.size(), hold, pool);
+
+            for (BattleStack s : own) {
+                ResolvedOrder resolved = resolver.resolve(s, requested.get(s.getId()), ctx, rng);
+                result.add(new Assignment(s, resolved));
+                lines.add(new BattleTurnLogData.OrderLine(
+                        s.getId(),
+                        resolved.continuesMission() ? "CONTINUE" : resolved.orderType().getCode(),
+                        resolved.percent(),
+                        resolved.source().name(),
+                        resolved.rejected() == null ? null : resolved.rejected().name(),
+                        resolved.targetStack() == null ? null : resolved.targetStack().getId()));
+            }
+        }
+        return result;
+    }
+
+    // ---------- Persistencia del combate ----------
+
+    /** Guarda filas nuevas, borra lo que cuelga de los grupos destruidos y elimina los grupos. Devuelve sus ids. */
+    private Set<Long> persistCombat(CombatState state) {
+        Set<Long> deadIds = new HashSet<>();
+        for (BattleStack s : state.destroyedStacks()) {
+            deadIds.add(s.getId());
+        }
+
+        if (!deadIds.isEmpty()) {
+            List<BattleVisibility> deadVisibility = state.visibilities().stream()
+                    .filter(v -> deadIds.contains(v.getTargetStack().getId())).toList();
+            visibilities.deleteAll(deadVisibility.stream().filter(v -> v.getId() != null).toList());
+            state.visibilities().removeAll(deadVisibility);
+
+            List<BattleAcquisition> deadAcquisition = state.acquisitions().stream()
+                    .filter(a -> deadIds.contains(a.getAttackerStack().getId())
+                            || deadIds.contains(a.getTargetStack().getId())).toList();
+            acquisitions.deleteAll(deadAcquisition.stream().filter(a -> a.getId() != null).toList());
+            state.acquisitions().removeAll(deadAcquisition);
+
+            cooldowns.deleteAll(cooldowns.findByStackIdIn(deadIds));
+        }
+
+        visibilities.saveAll(state.visibilities());
+        acquisitions.saveAll(state.acquisitions());
+        stacks.deleteAll(state.destroyedStacks());
+        return deadIds;
+    }
+}

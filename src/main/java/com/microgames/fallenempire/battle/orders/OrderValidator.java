@@ -1,0 +1,103 @@
+package com.microgames.fallenempire.battle.orders;
+
+import java.util.Optional;
+
+import org.springframework.stereotype.Component;
+
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.rules.BattleRules;
+
+/**
+ * Comprueba si un grupo puede ejecutar una orden. No modifica nada y no consulta la BD:
+ * todo llega por parámetro (hay que llamarlo dentro de una transacción por las relaciones lazy).
+ * Se usa dos veces: al enviar el formulario (para avisar) y al resolver el turno (el estado pudo cambiar).
+ */
+@Component
+public class OrderValidator {
+
+    /** Vacío = válida. */
+    public Optional<OrderRejection> validate(BattleStack stack, OrderType type, int percent,
+                                             BattleStack targetStack, OrderContext ctx) {
+        OrderBehavior behavior = type.getBehavior();
+        SideRole role = stack.getSide().getSideRole();
+
+        // 1. Un grupo ocupado solo admite el repliegue (cancelar la misión).
+        if (stack.getStatus() != StackStatus.IN_POSITION) {
+            boolean cancelsMission = behavior == OrderBehavior.FALL_BACK
+                    && (stack.getStatus() == StackStatus.ON_MISSION || stack.getStatus() == StackStatus.IN_TRANSIT);
+            return cancelsMission ? Optional.empty() : Optional.of(OrderRejection.STACK_BUSY);
+        }
+
+        // 2. HOLD nunca falla.
+        if (behavior == OrderBehavior.HOLD) {
+            return Optional.empty();
+        }
+
+        // 3. Clase permitida.
+        if (!classAllowed(stack.getShipClass(), type)) {
+            return Optional.of(OrderRejection.CLASS_NOT_ALLOWED);
+        }
+
+        // 4. Posición de origen (profundidad relativa al bando).
+        int depth = BattleRules.depth(role, stack.getZoneIndex());
+        if (depth < type.getMinOriginDepth() || depth > type.getMaxOriginDepth()) {
+            return Optional.of(OrderRejection.ORIGIN_DEPTH);
+        }
+
+        // 5. Enfriamiento del propio grupo.
+        if (ctx.availableFromTurn(stack.getId(), type.getId()) > ctx.currentTurn()) {
+            return Optional.of(OrderRejection.ON_COOLDOWN);
+        }
+
+        // 6. Porcentaje: una de las opciones y sin superar el máximo de la orden.
+        boolean reinforce = behavior == OrderBehavior.REINFORCE;
+        if (!BattleRules.isCommitmentOption(percent)
+                || percent > type.getCommitmentPercent()
+                || (reinforce && percent != 100)) {
+            return Optional.of(OrderRejection.PERCENT_INVALID);
+        }
+
+        // 7. Dividir crea un grupo nuevo: respeta el tope del bando.
+        boolean splits = BattleRules.shipsSent(stack.getShipCount(), percent) < stack.getShipCount();
+        if (splits && ctx.sideGroupCount() >= BattleRules.MAX_GROUPS_PER_SIDE) {
+            return Optional.of(OrderRejection.GROUP_LIMIT);
+        }
+
+        // 8. Destino dentro del campo (0-8).
+        if (type.getZoneOffset() != 0) {
+            int destination = BattleRules.destinationZone(role, stack.getZoneIndex(), type.getZoneOffset());
+            if (!BattleRules.isValidZone(destination)) {
+                return Optional.of(OrderRejection.INVALID_DESTINATION);
+            }
+        }
+
+        // 9. Reforzar: el receptor debe ser un grupo propio, de la misma clase y zona, libre y que no refuerce a otro.
+        if (reinforce && !validReinforceTarget(stack, targetStack, ctx)) {
+            return Optional.of(OrderRejection.TARGET_INVALID);
+        }
+
+        return Optional.empty();
+    }
+
+    private boolean classAllowed(ShipClass shipClass, OrderType type) {
+        if (type.getAllowedClasses().isEmpty()) {
+            return true;
+        }
+        return type.getAllowedClasses().stream().anyMatch(c -> c.getId().equals(shipClass.getId()));
+    }
+
+    private boolean validReinforceTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
+        return target != null
+                && !target.getId().equals(stack.getId())
+                && target.getSide().getId().equals(stack.getSide().getId())
+                && target.getShipClass().getId().equals(stack.getShipClass().getId())
+                && target.getZoneIndex() == stack.getZoneIndex()
+                && target.getStatus() == StackStatus.IN_POSITION
+                && !ctx.reinforcingStackIds().contains(target.getId());
+    }
+}

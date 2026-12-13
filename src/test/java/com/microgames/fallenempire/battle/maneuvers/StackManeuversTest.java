@@ -1,0 +1,199 @@
+package com.microgames.fallenempire.battle.maneuvers;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.junit.jupiter.api.Test;
+
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.MissionPhase;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.rules.BattleRules;
+
+class StackManeuversTest {
+
+    private final ZoneGeometry geometry = ZoneGeometry.of(0, 100, 100, 150, 200, 200, 150, 100, 100);
+
+    private final ShipClass fighter = fighterClass();
+
+    // nombre, zoneOffset, duración, cooldown, autoReturn
+    private final OrderType assault = order("ASSAULT", 1, 1, 0, false);
+    private final OrderType recon = order("RECON", 2, 3, 1, true);
+    private final OrderType artillery = order("ARTILLERY_MISSION", 0, 2, 2, true);
+
+    // ---------- Dividir y unir ----------
+
+    @Test
+    void splitDistributesShipsAndPoolsProportionally() {
+        BattleStack parent = stack(2, 10);
+        BattleStack child = StackManeuvers.split(parent, 3);
+
+        assertEquals(3, child.getShipCount());
+        assertEquals(300.0, child.getHullPool(), 1e-9);
+        assertEquals(150.0, child.getShieldPool(), 1e-9);
+        assertEquals(7, parent.getShipCount());
+        assertEquals(700.0, parent.getHullPool(), 1e-9);
+        assertEquals(350.0, parent.getShieldPool(), 1e-9);
+        assertEquals(StackStatus.IN_POSITION, child.getStatus());
+        assertEquals(2, child.getZoneIndex());
+    }
+
+    @Test
+    void mergeAddsShipsAndKeepsTheLatestSlotReadyTurn() {
+        BattleStack receptor = stack(2, 5);
+        receptor.setSlot1ReadyAtTurn(3);
+        BattleStack contributor = stack(2, 3);
+        contributor.setSlot1ReadyAtTurn(7);
+
+        StackManeuvers.merge(receptor, contributor);
+
+        assertEquals(8, receptor.getShipCount());
+        assertEquals(800.0, receptor.getHullPool(), 1e-9);
+        assertEquals(7, receptor.getSlot1ReadyAtTurn());
+    }
+
+    // ---------- Misiones ----------
+
+    @Test
+    void assaultMovesOneZoneAndLeavesTheGroupFreeAtTheDestination() {
+        BattleStack s = stack(2, 10);
+        launch(s, assault, 5);                                   // turno 5, 1 turno de viaje
+        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
+        assertEquals(6, s.getArrivesAtTurn());
+
+        assertEquals(MissionOutcome.Kind.ARRIVED, StackManeuvers.advance(s, 6).kind());
+        assertEquals(3, s.getZoneIndex());
+        assertEquals(StackStatus.ON_MISSION, s.getStatus());
+        assertEquals(7, s.getReturnAtTurn());
+
+        MissionOutcome end = StackManeuvers.advance(s, 7);       // autoReturn = false: se queda allí
+        assertEquals(MissionOutcome.Kind.FINISHED, end.kind());
+        assertEquals(assault, end.finishedOrder());
+        assertEquals(3, s.getZoneIndex());
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+        assertEquals(MissionPhase.NONE, s.getMissionPhase());
+        assertNull(s.getMissionOrder());
+    }
+
+    @Test
+    void reconGoesStaysAndComesBack() {
+        BattleStack s = stack(2, 10);
+        launch(s, recon, 5);                                     // 3 turnos de viaje -> llega al turno 8
+        assertEquals(8, s.getArrivesAtTurn());
+
+        assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 6).kind());
+        assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 7).kind());
+        assertEquals(MissionOutcome.Kind.ARRIVED, StackManeuvers.advance(s, 8).kind());
+        assertEquals(4, s.getZoneIndex());
+        assertEquals(11, s.getReturnAtTurn());                   // 3 turnos de estancia: 8, 9, 10
+
+        assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 9).kind());
+        assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 10).kind());
+        assertEquals(MissionOutcome.Kind.RETURN_STARTED, StackManeuvers.advance(s, 11).kind());
+        assertEquals(14, s.getArrivesAtTurn());
+
+        MissionOutcome end = StackManeuvers.advance(s, 14);
+        assertEquals(MissionOutcome.Kind.FINISHED, end.kind());
+        assertEquals(recon, end.finishedOrder());                // el servicio aplicará su cooldown
+        assertEquals(2, s.getZoneIndex());
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+    }
+
+    @Test
+    void missionWithoutMovementStaysInPlaceForItsDuration() {
+        BattleStack s = stack(3, 10);
+        launch(s, artillery, 5);
+        assertEquals(StackStatus.ON_MISSION, s.getStatus());     // empieza a actuar en el mismo turno
+        assertEquals(7, s.getReturnAtTurn());
+
+        assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 6).kind());
+        assertEquals(MissionOutcome.Kind.FINISHED, StackManeuvers.advance(s, 7).kind());
+        assertEquals(3, s.getZoneIndex());
+    }
+
+    @Test
+    void cancellingFromTheDestinationReturnsInTheSameTimeAndGeneratesNoCooldown() {
+        BattleStack s = stack(2, 10);
+        launch(s, recon, 5);
+        StackManeuvers.advance(s, 8);                            // ya en destino
+        StackManeuvers.cancelMission(s, 9);
+
+        assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
+        assertEquals(12, s.getArrivesAtTurn());                  // 9 + 3 turnos de viaje
+        assertNull(s.getMissionOrder());
+
+        MissionOutcome end = StackManeuvers.advance(s, 12);
+        assertEquals(MissionOutcome.Kind.FINISHED, end.kind());
+        assertNull(end.finishedOrder());                         // sin orden -> sin cooldown
+        assertEquals(2, s.getZoneIndex());
+    }
+
+    @Test
+    void cancellingWhileTravellingReturnsInAsManyTurnsAsAlreadyTravelled() {
+        BattleStack s = stack(2, 10);
+        launch(s, recon, 5);                                     // llegaría al turno 8
+        StackManeuvers.cancelMission(s, 6);                      // lleva 1 turno de viaje
+
+        assertEquals(7, s.getArrivesAtTurn());
+        StackManeuvers.advance(s, 7);
+        assertEquals(2, s.getZoneIndex());
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+    }
+
+    @Test
+    void cancellingAGroupThatIsAlreadyReturningDoesNothing() {
+        BattleStack s = stack(2, 10);
+        launch(s, recon, 5);
+        StackManeuvers.advance(s, 8);
+        StackManeuvers.advance(s, 11);                           // empieza la vuelta
+        StackManeuvers.cancelMission(s, 12);
+        assertEquals(14, s.getArrivesAtTurn());
+        assertEquals(recon, s.getMissionOrder());
+    }
+
+    // ---------- Ayudas ----------
+
+    private void launch(BattleStack s, OrderType type, int currentTurn) {
+        SideRole role = s.getSide().getSideRole();
+        int destination = BattleRules.destinationZone(role, s.getZoneIndex(), type.getZoneOffset());
+        int travel = type.getZoneOffset() == 0
+                ? 0
+                : geometry.travelTurns(s.getZoneIndex(), destination, s.getShipClass().getSpeed());
+        StackManeuvers.startMission(s, type, destination, travel, currentTurn);
+    }
+
+    private BattleStack stack(int zone, int ships) {
+        BattleSide side = new BattleSide();
+        side.setSideRole(SideRole.ATTACKER);
+
+        BattleStack s = new BattleStack();
+        s.setSide(side);
+        s.setShipClass(fighter);
+        s.setZoneIndex(zone);
+        s.setShipCount(ships);
+        s.setHullPool(ships * 100.0);
+        s.setShieldPool(ships * 50.0);
+        return s;
+    }
+
+    private static ShipClass fighterClass() {
+        ShipClass c = new ShipClass();
+        c.setCode("LIGHT_FIGHTER");
+        c.setSpeed(150);
+        return c;
+    }
+
+    private static OrderType order(String code, int offset, int duration, int cooldown, boolean autoReturn) {
+        OrderType t = new OrderType();
+        t.setCode(code);
+        t.setZoneOffset(offset);
+        t.setDurationTurns(duration);
+        t.setCooldownTurns(cooldown);
+        t.setAutoReturn(autoReturn);
+        return t;
+    }
+}

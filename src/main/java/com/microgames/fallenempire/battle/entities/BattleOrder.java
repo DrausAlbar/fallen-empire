@@ -16,7 +16,8 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 /**
- * Orden dada a un grupo para un turno.
+ * Orden dada a un grupo para un turno (una sola por grupo y turno).
+ * Solo se aceptan órdenes para el turno que está por resolverse.
  */
 @Entity
 @Table(name = "fe_battle_order",
@@ -39,8 +40,19 @@ public class BattleOrder {
     @Column(name = "turn_number", nullable = false)
     private int turnNumber;
 
+    /** 25, 50, 75 o 100; no puede superar OrderType.commitmentPercent. */
     @Column(nullable = false)
     private int commitmentPercent;
+
+    /** Zona de destino elegida (órdenes con movimiento). Null = la que dicta la orden. */
+    @Column
+    private Integer targetZone;
+
+    /** Grupo receptor (REINFORCE). Si ese grupo desaparece, esta orden se borra con él. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @JoinColumn(name = "target_stack_id")
+    private BattleStack targetStack;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -55,6 +67,10 @@ public class BattleOrder {
     public void setTurnNumber(int turnNumber) { this.turnNumber = turnNumber; }
     public int getCommitmentPercent() { return commitmentPercent; }
     public void setCommitmentPercent(int commitmentPercent) { this.commitmentPercent = commitmentPercent; }
+    public Integer getTargetZone() { return targetZone; }
+    public void setTargetZone(Integer targetZone) { this.targetZone = targetZone; }
+    public BattleStack getTargetStack() { return targetStack; }
+    public void setTargetStack(BattleStack targetStack) { this.targetStack = targetStack; }
     public OrderSource getOrderSource() { return orderSource; }
     public void setOrderSource(OrderSource orderSource) { this.orderSource = orderSource; }
 }

@@ -12,9 +12,12 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 /**
  * Copia de un modificador activo (así cambiar el catálogo no altera batallas en curso).
+ * Las órdenes son por grupo: sus modificadores llevan 'stack'. Las estrategias afectan a todo el bando (stack = null).
  */
 @Entity
 @Table(name = "fe_battle_modifier",
@@ -29,6 +32,12 @@ public class BattleActiveModifier {
     @JoinColumn(name = "side_id")
     private BattleSide side;
 
+    /** Grupo afectado; null = todos los grupos del bando (estrategias). Se borra con el grupo. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @JoinColumn(name = "stack_id")
+    private BattleStack stack;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ModifierSource modifierSource;
@@ -36,6 +45,7 @@ public class BattleActiveModifier {
     @Column(nullable = false, length = 40)
     private String sourceCode;
 
+    /** Clase afectada; null = todas. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "ship_class_id")
     private ShipClass shipClass;
@@ -51,12 +61,15 @@ public class BattleActiveModifier {
     @Column(nullable = false)
     private double amount;
 
+    /** Último turno en que el modificador sigue activo (inclusive). */
     @Column(nullable = false)
     private int expiresAtTurn;
 
     public Long getId() { return id; }
     public BattleSide getSide() { return side; }
     public void setSide(BattleSide side) { this.side = side; }
+    public BattleStack getStack() { return stack; }
+    public void setStack(BattleStack stack) { this.stack = stack; }
     public ModifierSource getModifierSource() { return modifierSource; }
     public void setModifierSource(ModifierSource modifierSource) { this.modifierSource = modifierSource; }
     public String getSourceCode() { return sourceCode; }

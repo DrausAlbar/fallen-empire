@@ -1,0 +1,244 @@
+package com.microgames.fallenempire.battle.maneuvers;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
+import com.microgames.fallenempire.battle.entities.BattleCooldown;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.BattleVisibility;
+import com.microgames.fallenempire.battle.entities.MissionPhase;
+import com.microgames.fallenempire.battle.entities.ModifierSource;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
+import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.orders.ResolvedOrder;
+import com.microgames.fallenempire.battle.repository.BattleActiveModifierRepository;
+import com.microgames.fallenempire.battle.repository.BattleCooldownRepository;
+import com.microgames.fallenempire.battle.repository.BattleStackRepository;
+import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
+import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository;
+import com.microgames.fallenempire.battle.rules.BattleRules;
+
+/**
+ * Ejecuta las órdenes ya resueltas (OrderResolver) y hace avanzar las misiones.
+ * Lo llamará el resolvedor de turnos, dentro de su transacción, en este orden:
+ *   1. applyReinforcements   2. applyOrders   ...disparos...   N. advanceMissions
+ * La lógica sobre los grupos está en StackManeuvers; aquí solo hay persistencia.
+ */
+@Service
+public class OrderExecutionService {
+
+    /** Grupo y orden efectiva que le toca este turno. */
+    public record Assignment(BattleStack stack, ResolvedOrder order) {
+    }
+
+    private final BattleStackRepository stacks;
+    private final BattleCooldownRepository cooldowns;
+    private final BattleVisibilityRepository visibilities;
+    private final OrderTypeModifierRepository orderModifiers;
+    private final BattleActiveModifierRepository activeModifiers;
+
+    public OrderExecutionService(BattleStackRepository stacks,
+                                 BattleCooldownRepository cooldowns,
+                                 BattleVisibilityRepository visibilities,
+                                 OrderTypeModifierRepository orderModifiers,
+                                 BattleActiveModifierRepository activeModifiers) {
+        this.stacks = stacks;
+        this.cooldowns = cooldowns;
+        this.visibilities = visibilities;
+        this.orderModifiers = orderModifiers;
+        this.activeModifiers = activeModifiers;
+    }
+
+    // ---------- 1. Refuerzos ----------
+
+    @Transactional
+    public List<ManeuverEvent> applyReinforcements(List<Assignment> assignments) {
+        List<ManeuverEvent> events = new ArrayList<>();
+        for (Assignment a : assignments) {
+            OrderType type = a.order().orderType();
+            if (type == null || type.getBehavior() != OrderBehavior.REINFORCE) {
+                continue;
+            }
+            BattleStack contributor = a.stack();
+            BattleStack receptor = a.order().targetStack();
+            Long contributorId = contributor.getId();
+
+            mergeCooldowns(contributor, receptor);
+            StackManeuvers.merge(receptor, contributor);
+            stacks.delete(contributor);   // sus órdenes, adquisiciones y visibilidades caen por ON DELETE CASCADE
+
+            events.add(new ManeuverEvent(ManeuverEvent.Type.REINFORCED, contributorId, receptor.getId()));
+        }
+        return events;
+    }
+
+    // ---------- 2. Órdenes: dividir, cancelar, iniciar misiones ----------
+
+    @Transactional
+    public List<ManeuverEvent> applyOrders(List<Assignment> assignments, int currentTurn, ZoneGeometry geometry) {
+        List<ManeuverEvent> events = new ArrayList<>();
+        for (Assignment a : assignments) {
+            ResolvedOrder resolved = a.order();
+            if (resolved.continuesMission()) {
+                continue;
+            }
+            OrderType type = resolved.orderType();
+            BattleStack stack = a.stack();
+
+            if (type.getBehavior() == OrderBehavior.HOLD || type.getBehavior() == OrderBehavior.REINFORCE) {
+                continue;   // HOLD no hace nada (también el grupo que se queda al dividir); REINFORCE ya se aplicó
+            }
+            if (type.getBehavior() == OrderBehavior.FALL_BACK && stack.getMissionPhase() != MissionPhase.NONE) {
+                StackManeuvers.cancelMission(stack, currentTurn);
+                activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
+                events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_CANCELLED, stack.getId(), null));
+                continue;
+            }
+            startMission(stack, type, resolved.percent(), currentTurn, geometry, events);
+        }
+        return events;
+    }
+
+    private void startMission(BattleStack stack, OrderType type, int percent, int currentTurn,
+                              ZoneGeometry geometry, List<ManeuverEvent> events) {
+        BattleStack mover = stack;
+        int sent = BattleRules.shipsSent(stack.getShipCount(), percent);
+
+        if (sent < stack.getShipCount()) {
+            BattleStack child = StackManeuvers.split(stack, sent);
+            stacks.save(child);
+            copyCooldowns(stack, child);
+            copyVisibility(stack, child);
+            events.add(new ManeuverEvent(ManeuverEvent.Type.SPLIT, stack.getId(), child.getId()));
+            mover = child;   // el padre se queda en HOLD
+        }
+
+        SideRole role = mover.getSide().getSideRole();
+        int destination = BattleRules.destinationZone(role, mover.getZoneIndex(), type.getZoneOffset());
+        int travel = type.getZoneOffset() == 0
+                ? 0
+                : geometry.travelTurns(mover.getZoneIndex(), destination, mover.getShipClass().getSpeed());
+
+        StackManeuvers.startMission(mover, type, destination, travel, currentTurn);
+        copyOrderModifiers(mover, type, StackManeuvers.missionLastTurn(type, travel, currentTurn));
+        events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_STARTED, mover.getId(), null));
+    }
+
+    /**
+     * Copia los modificadores de la orden al grupo que la ejecuta (así cambiar el catálogo no altera misiones en curso).
+     * Caducan solos con expiresAtTurn; si la misión se cancela, se borran.
+     */
+    private void copyOrderModifiers(BattleStack mover, OrderType type, int lastTurn) {
+        for (OrderTypeModifier m : orderModifiers.findByOrderTypeId(type.getId())) {
+            BattleActiveModifier copy = new BattleActiveModifier();
+            copy.setSide(mover.getSide());
+            copy.setStack(mover);
+            copy.setModifierSource(ModifierSource.ORDER);
+            copy.setSourceCode(type.getCode());
+            copy.setShipClass(m.getShipClass());
+            copy.setStat(m.getStat());
+            copy.setOperation(m.getOperation());
+            copy.setAmount(m.getAmount());
+            copy.setExpiresAtTurn(lastTurn);
+            activeModifiers.save(copy);
+        }
+    }
+
+    // ---------- Final del turno: avanzar misiones ----------
+
+    @Transactional
+    public List<ManeuverEvent> advanceMissions(Collection<BattleStack> battleStacks, int nextTurn) {
+        List<ManeuverEvent> events = new ArrayList<>();
+        for (BattleStack s : battleStacks) {
+            if (s.getMissionPhase() == MissionPhase.NONE) {
+                continue;
+            }
+            MissionOutcome outcome = StackManeuvers.advance(s, nextTurn);
+            switch (outcome.kind()) {
+                case ARRIVED -> events.add(new ManeuverEvent(ManeuverEvent.Type.ARRIVED, s.getId(), null));
+                case RETURN_STARTED -> events.add(new ManeuverEvent(ManeuverEvent.Type.RETURN_STARTED, s.getId(), null));
+                case FINISHED -> {
+                    applyCooldown(s, outcome.finishedOrder(), nextTurn);
+                    events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_ENDED, s.getId(), null));
+                }
+                default -> { }
+            }
+        }
+        return events;
+    }
+
+    // ---------- Cooldowns y visibilidad ----------
+
+    /** El cooldown empieza al terminar la misión: el grupo vuelve a poder usarla en nextTurn + cooldownTurns. */
+    private void applyCooldown(BattleStack stack, OrderType order, int nextTurn) {
+        if (order == null || order.getCooldownTurns() <= 0) {
+            return;   // misión cancelada (order == null) o orden sin cooldown
+        }
+        BattleCooldown cd = cooldowns.findByStackId(stack.getId()).stream()
+                .filter(c -> c.getOrderType().getId().equals(order.getId()))
+                .findFirst()
+                .orElseGet(() -> {
+                    BattleCooldown created = new BattleCooldown();
+                    created.setStack(stack);
+                    created.setOrderType(order);
+                    return created;
+                });
+        cd.setAvailableFromTurn(nextTurn + order.getCooldownTurns());
+        cooldowns.save(cd);
+    }
+
+    /** El hijo hereda los cooldowns del padre: dividir no sirve para esquivarlos. */
+    private void copyCooldowns(BattleStack parent, BattleStack child) {
+        for (BattleCooldown c : cooldowns.findByStackId(parent.getId())) {
+            BattleCooldown copy = new BattleCooldown();
+            copy.setStack(child);
+            copy.setOrderType(c.getOrderType());
+            copy.setAvailableFromTurn(c.getAvailableFromTurn());
+            cooldowns.save(copy);
+        }
+    }
+
+    /** Al unir, el receptor conserva el MAYOR cooldown de cada orden. Los del aportante se eliminan. */
+    private void mergeCooldowns(BattleStack contributor, BattleStack receptor) {
+        List<BattleCooldown> from = cooldowns.findByStackId(contributor.getId());
+        Map<Long, BattleCooldown> receptorByOrder = new HashMap<>();
+        for (BattleCooldown c : cooldowns.findByStackId(receptor.getId())) {
+            receptorByOrder.put(c.getOrderType().getId(), c);
+        }
+        for (BattleCooldown c : from) {
+            BattleCooldown existing = receptorByOrder.get(c.getOrderType().getId());
+            if (existing != null) {
+                existing.setAvailableFromTurn(Math.max(existing.getAvailableFromTurn(), c.getAvailableFromTurn()));
+                cooldowns.save(existing);
+            } else {
+                BattleCooldown copy = new BattleCooldown();
+                copy.setStack(receptor);
+                copy.setOrderType(c.getOrderType());
+                copy.setAvailableFromTurn(c.getAvailableFromTurn());
+                cooldowns.save(copy);
+            }
+        }
+        cooldowns.deleteAll(from);
+    }
+
+    /** El hijo nace con la misma visibilidad que el padre; el paso de visibilidad del turno la recalcula. */
+    private void copyVisibility(BattleStack parent, BattleStack child) {
+        for (BattleVisibility v : visibilities.findByTargetStackId(parent.getId())) {
+            BattleVisibility copy = new BattleVisibility();
+            copy.setObserverSide(v.getObserverSide());
+            copy.setTargetStack(child);
+            copy.setVisibilityLevel(v.getVisibilityLevel());
+            copy.setRevealedUntilTurn(v.getRevealedUntilTurn());
+            visibilities.save(copy);
+        }
+    }
+}

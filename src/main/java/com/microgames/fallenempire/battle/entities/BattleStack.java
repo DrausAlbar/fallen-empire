@@ -15,6 +15,7 @@ import jakarta.persistence.Table;
 
 /**
  * N naves de la clase X en la zona Y, en un estado concreto.
+ * Es la unidad de las órdenes y de los cooldowns. Los grupos solo se unen con la orden REINFORCE.
  */
 @Entity
 @Table(name = "fe_battle_stack",
@@ -61,9 +62,19 @@ public class BattleStack {
     @JoinColumn(name = "default_order_id")
     private OrderType defaultOrder;
 
+    // ---------- Misión en curso (todo null / NONE cuando el grupo está libre) ----------
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "mission_order_id")
     private OrderType missionOrder;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20) NOT NULL DEFAULT 'NONE'")
+    private MissionPhase missionPhase = MissionPhase.NONE;
+
+    /** Turnos que dura el viaje de ida (0 = la orden no mueve al grupo). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int missionTravelTurns = 0;
 
     @Column
     private Integer originZone;
@@ -71,9 +82,11 @@ public class BattleStack {
     @Column
     private Integer destinationZone;
 
+    /** Fin de la fase de viaje en curso: llegada al destino (OUTBOUND) o al origen (RETURNING). */
     @Column
     private Integer arrivesAtTurn;
 
+    /** Fin de la estancia en destino (ON_STATION): turno en que termina la misión o emprende la vuelta. */
     @Column
     private Integer returnAtTurn;
 
@@ -100,6 +113,10 @@ public class BattleStack {
     public void setDefaultOrder(OrderType defaultOrder) { this.defaultOrder = defaultOrder; }
     public OrderType getMissionOrder() { return missionOrder; }
     public void setMissionOrder(OrderType missionOrder) { this.missionOrder = missionOrder; }
+    public MissionPhase getMissionPhase() { return missionPhase; }
+    public void setMissionPhase(MissionPhase missionPhase) { this.missionPhase = missionPhase; }
+    public int getMissionTravelTurns() { return missionTravelTurns; }
+    public void setMissionTravelTurns(int missionTravelTurns) { this.missionTravelTurns = missionTravelTurns; }
     public Integer getOriginZone() { return originZone; }
     public void setOriginZone(Integer originZone) { this.originZone = originZone; }
     public Integer getDestinationZone() { return destinationZone; }

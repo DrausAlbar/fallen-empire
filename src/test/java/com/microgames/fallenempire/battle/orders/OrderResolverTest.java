@@ -1,0 +1,243 @@
+package com.microgames.fallenempire.battle.orders;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.microgames.fallenempire.battle.entities.BattleOrder;
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.entities.OrderSource;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.entities.StackStatus;
+
+class OrderResolverTest {
+
+    private final OrderResolver resolver = new OrderResolver(new OrderValidator());
+
+    private final ShipClass fighter = shipClass(1L, "LIGHT_FIGHTER");
+    private final ShipClass cruiser = shipClass(4L, "CRUISER");
+
+    private final OrderType hold = orderType(1L, "HOLD", OrderBehavior.HOLD, 100, 0);
+    private final OrderType assault = orderType(2L, "ASSAULT", OrderBehavior.STANDARD, 100, 1);
+    private final OrderType fallBack = orderType(3L, "FALL_BACK", OrderBehavior.FALL_BACK, 100, -1);
+    private final OrderType reinforce = orderType(4L, "REINFORCE", OrderBehavior.REINFORCE, 100, 0);
+    private final OrderType recon = orderType(5L, "RECON", OrderBehavior.STANDARD, 25, 2);
+
+    // ---------- Orden pedida ----------
+
+    @Test
+    void validRequestedOrderIsUsed() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolve(s, request(s, assault, 50, null), ctx());
+        assertEquals("ASSAULT", r.orderType().getCode());
+        assertEquals(50, r.percent());
+        assertEquals(OrderSource.PLAYER, r.source());
+        assertNull(r.rejected());
+    }
+
+    @Test
+    void orderOnCooldownDegradesToHold() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
+        OrderContext c = ctx(Map.of(1L, Map.of(2L, 9)), Set.of(), 1, List.of(hold));
+        ResolvedOrder r = resolve(s, request(s, assault, 100, null), c);
+        assertEquals("HOLD", r.orderType().getCode());
+        assertEquals(OrderSource.FALLBACK, r.source());
+        assertEquals(OrderRejection.ON_COOLDOWN, r.rejected());
+    }
+
+    @Test
+    void invalidRequestFallsBackToDefaultOrder() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
+        s.setDefaultOrder(hold);
+        OrderContext c = ctx(Map.of(1L, Map.of(2L, 9)), Set.of(), 1, List.of());
+        ResolvedOrder r = resolve(s, request(s, assault, 100, null), c);
+        assertEquals("HOLD", r.orderType().getCode());
+        assertEquals(OrderSource.FALLBACK, r.source());
+    }
+
+    @Test
+    void noRequestAndNoDefaultPicksOnlyFromValidRandomPool() {
+        // La clase del grupo no puede recibir RECON: el pool válido se queda solo con HOLD.
+        recon.getAllowedClasses().add(fighter);
+        BattleStack s = stack(1L, SideRole.ATTACKER, cruiser, 2, 10, StackStatus.IN_POSITION);
+        OrderContext c = ctx(Map.of(), Set.of(), 1, List.of(hold, recon));
+        for (long seed = 0; seed < 20; seed++) {
+            ResolvedOrder r = resolver.resolve(s, null, c, new Random(seed));
+            assertEquals("HOLD", r.orderType().getCode());
+            assertEquals(OrderSource.RANDOM, r.source());
+        }
+    }
+
+    @Test
+    void randomChoiceIsReproducibleWithSameSeed() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
+        OrderContext c = ctx(Map.of(), Set.of(), 1, List.of(hold, recon));
+        String first = resolver.resolve(s, null, c, new Random(42)).orderType().getCode();
+        String second = resolver.resolve(s, null, c, new Random(42)).orderType().getCode();
+        assertEquals(first, second);
+    }
+
+    @Test
+    void emptyPoolEndsInHold() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolver.resolve(s, null, ctx(Map.of(), Set.of(), 1, List.of()), new Random(1));
+        assertEquals("HOLD", r.orderType().getCode());
+        assertEquals(OrderSource.DEFAULT, r.source());
+    }
+
+    // ---------- Grupos en misión ----------
+
+    @Test
+    void busyStackContinuesItsMission() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.ON_MISSION);
+        ResolvedOrder r = resolve(s, request(s, assault, 100, null), ctx());
+        assertTrue(r.continuesMission());
+        assertEquals(OrderRejection.STACK_BUSY, r.rejected());
+    }
+
+    @Test
+    void busyStackAcceptsFallBack() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_TRANSIT);
+        ResolvedOrder r = resolve(s, request(s, fallBack, 100, null), ctx());
+        assertEquals("FALL_BACK", r.orderType().getCode());
+    }
+
+    // ---------- Validaciones concretas ----------
+
+    @Test
+    void classNotAllowedIsRejected() {
+        recon.getAllowedClasses().add(fighter);
+        BattleStack s = stack(1L, SideRole.ATTACKER, cruiser, 2, 10, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolve(s, request(s, recon, 25, null), ctx());
+        assertEquals(OrderRejection.CLASS_NOT_ALLOWED, r.rejected());
+    }
+
+    @Test
+    void percentAboveOrderMaximumIsRejected() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolve(s, request(s, recon, 50, null), ctx());   // RECON admite como máximo 25
+        assertEquals(OrderRejection.PERCENT_INVALID, r.rejected());
+    }
+
+    @Test
+    void singleShipCanStillExecuteTheMinimumPercent() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 1, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolve(s, request(s, recon, 25, null), ctx());
+        assertEquals("RECON", r.orderType().getCode());
+    }
+
+    @Test
+    void destinationOutsideTheFieldIsRejectedForTheDefender() {
+        // El defensor avanza hacia índices menores: desde la zona 0 no hay "siguiente".
+        BattleStack s = stack(1L, SideRole.DEFENDER, fighter, 0, 10, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolve(s, request(s, assault, 100, null), ctx());
+        assertEquals(OrderRejection.INVALID_DESTINATION, r.rejected());
+    }
+
+    @Test
+    void splittingIsRejectedWhenTheSideIsAtTheGroupLimit() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
+        OrderContext full = ctx(Map.of(), Set.of(), 30, List.of(hold));
+        assertEquals(OrderRejection.GROUP_LIMIT, resolve(s, request(s, assault, 50, null), full).rejected());
+        assertEquals("ASSAULT", resolve(s, request(s, assault, 100, null), full).orderType().getCode());
+    }
+
+    // ---------- Reforzar ----------
+
+    @Test
+    void reinforceNeedsSameClassSameZoneAndFreeTarget() {
+        BattleStack a = stack(1L, SideRole.ATTACKER, fighter, 2, 3, StackStatus.IN_POSITION);
+        BattleStack b = stack(2L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_POSITION);
+        assertEquals("REINFORCE", resolve(a, request(a, reinforce, 100, b), ctx()).orderType().getCode());
+
+        BattleStack otherZone = stack(3L, SideRole.ATTACKER, fighter, 3, 5, StackStatus.IN_POSITION);
+        assertEquals(OrderRejection.TARGET_INVALID, resolve(a, request(a, reinforce, 100, otherZone), ctx()).rejected());
+
+        BattleStack otherClass = stack(4L, SideRole.ATTACKER, cruiser, 2, 5, StackStatus.IN_POSITION);
+        assertEquals(OrderRejection.TARGET_INVALID, resolve(a, request(a, reinforce, 100, otherClass), ctx()).rejected());
+
+        BattleStack busy = stack(5L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.ON_MISSION);
+        assertEquals(OrderRejection.TARGET_INVALID, resolve(a, request(a, reinforce, 100, busy), ctx()).rejected());
+
+        OrderContext bReinforcing = ctx(Map.of(), Set.of(2L), 2, List.of(hold));
+        assertEquals(OrderRejection.TARGET_INVALID, resolve(a, request(a, reinforce, 100, b), bReinforcing).rejected());
+    }
+
+    @Test
+    void reinforceWithoutTargetDegradesToHold() {
+        BattleStack a = stack(1L, SideRole.ATTACKER, fighter, 2, 3, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolve(a, request(a, reinforce, 100, null), ctx());
+        assertEquals("HOLD", r.orderType().getCode());
+        assertEquals(OrderSource.FALLBACK, r.source());
+    }
+
+    // ---------- Ayudas ----------
+
+    private ResolvedOrder resolve(BattleStack s, BattleOrder requested, OrderContext c) {
+        return resolver.resolve(s, requested, c, new Random(7));
+    }
+
+    private OrderContext ctx() {
+        return ctx(Map.of(), Set.of(), 2, List.of(hold));
+    }
+
+    private OrderContext ctx(Map<Long, Map<Long, Integer>> cooldowns, Set<Long> reinforcing, int groups,
+                             List<OrderType> pool) {
+        return new OrderContext(5, cooldowns, reinforcing, groups, hold, pool);
+    }
+
+    private static BattleOrder request(BattleStack s, OrderType type, int percent, BattleStack target) {
+        BattleOrder o = new BattleOrder();
+        o.setStack(s);
+        o.setOrderType(type);
+        o.setCommitmentPercent(percent);
+        o.setTargetStack(target);
+        o.setOrderSource(OrderSource.PLAYER);
+        return o;
+    }
+
+    private static BattleStack stack(long id, SideRole role, ShipClass cls, int zone, int ships, StackStatus status) {
+        BattleSide side = new BattleSide();
+        ReflectionTestUtils.setField(side, "id", role == SideRole.ATTACKER ? 100L : 200L);
+        side.setSideRole(role);
+
+        BattleStack s = new BattleStack();
+        ReflectionTestUtils.setField(s, "id", id);
+        s.setSide(side);
+        s.setShipClass(cls);
+        s.setZoneIndex(zone);
+        s.setShipCount(ships);
+        s.setStatus(status);
+        return s;
+    }
+
+    private static ShipClass shipClass(long id, String code) {
+        ShipClass c = new ShipClass();
+        ReflectionTestUtils.setField(c, "id", id);
+        c.setCode(code);
+        return c;
+    }
+
+    private static OrderType orderType(long id, String code, OrderBehavior behavior, int maxPercent, int offset) {
+        OrderType t = new OrderType();
+        ReflectionTestUtils.setField(t, "id", id);
+        t.setCode(code);
+        t.setBehavior(behavior);
+        t.setCommitmentPercent(maxPercent);
+        t.setZoneOffset(offset);
+        t.setInRandomPool(behavior == OrderBehavior.HOLD || "RECON".equals(code));
+        return t;
+    }
+}
