@@ -23,6 +23,16 @@ class CombatFormulasTest {
         assertEquals(1.0, CombatFormulas.shieldBleed(4, 0), 1e-9);     // sin escudo: todo pasa
     }
 
+    // ---------- Fuego focalizado y disperso ----------
+
+    @Test
+    void aThirdOfTheShipsRoundedUpFireFocused() {
+        assertEquals(4, CombatFormulas.focusShips(10));
+        assertEquals(1, CombatFormulas.focusShips(3));
+        assertEquals(1, CombatFormulas.focusShips(1));   // una nave sola concentra su fuego
+        assertEquals(0, CombatFormulas.focusShips(0));
+    }
+
     @Test
     void bigWeaponsAimBadlyAtSmallSignatures() {
         assertEquals(1.0, CombatFormulas.sizeFactor(100, 80), 1e-9);    // acorazado frente a cañón pesado

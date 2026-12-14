@@ -138,6 +138,22 @@ class CombatTargetingTest {
         assertEquals(21L, targetOf(strike, 11L, "GUN"));
     }
 
+    @Test
+    void aStrikeGroupThatLostItsTargetShootsAnotherGroupInTheMissionZone() {
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 100, 1.0);
+        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 100, 1.0);
+        Weapon gun = weapon(6L, "GUN", 10, 5, 2);
+        CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
+
+        // el objetivo (99) ya no existe; en la zona de la misión (5) queda un grupo blindado y en la 4, uno sin blindaje
+        BattleStack striker = stack(11L, attacker, ship, 4, 3);
+        striker.setMissionTargetId(99L);
+        striker.setDestinationZone(5);
+        TurnReport r = engine.resolve(state(1, striker, stack(22L, defender, bare, 4, 3),
+                stack(21L, defender, armored, 5, 1)), cat, new FixedRandom());
+        assertEquals(21L, targetOf(r, 11L, "GUN"));
+    }
+
     // ---------- Tabla de alcances ----------
 
     @Test
@@ -145,15 +161,19 @@ class CombatTargetingTest {
         Weapon autocannon = weapon(7L, "AUTO", 10, 10, 1);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, autocannon, 2)), CombatFixtures.ranges(autocannon, 1.0, 0.25));
 
-        // misma zona: 10 disparos x 0,95 (tope)
+        // Cada disparo impacta si su dado (fijo en el test) sale por debajo de la probabilidad de impacto.
+        // Misma zona: probabilidad 0,95 (tope); con un dado de 0,6 impactan los 10 disparos.
         TurnReport near = engine.resolve(state(1, stack(10L, attacker, ship, 4, 5), stack(20L, defender, ship, 4, 5)),
-                cat, new FixedRandom());
-        assertEquals(10 * 0.95, volleyOf(near, 10L).hits(), 1e-9);
+                cat, new FixedRandom(0.6));
+        assertEquals(10, volleyOf(near, 10L).hits(), 1e-9);
 
-        // zona vecina: precisión 2 x 0,25 = 0,5
+        // Zona vecina: precisión 2 x 0,25 = 0,5. Con el mismo dado (0,6) fallan todos; con 0,4 impactan todos.
         TurnReport next = engine.resolve(state(1, stack(11L, attacker, ship, 3, 5), stack(21L, defender, ship, 4, 5)),
-                cat, new FixedRandom());
-        assertEquals(10 * 0.5, volleyOf(next, 11L).hits(), 1e-9);
+                cat, new FixedRandom(0.6));
+        assertEquals(0, volleyOf(next, 11L).hits(), 1e-9);
+        TurnReport nextLucky = engine.resolve(state(1, stack(13L, attacker, ship, 3, 5), stack(23L, defender, ship, 4, 5)),
+                cat, new FixedRandom(0.4));
+        assertEquals(10, volleyOf(nextLucky, 13L).hits(), 1e-9);
 
         // a 2 zonas: fuera de la tabla, no dispara
         TurnReport far = engine.resolve(state(1, stack(12L, attacker, ship, 2, 5), stack(22L, defender, ship, 4, 5)),
@@ -166,31 +186,46 @@ class CombatTargetingTest {
     @Test
     void penetratingWeaponsHitTheHullOfSmallShipsThroughTheirShield() {
         ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 100, 1.0);   // escudo 10 por nave, sin blindaje
-        Weapon cannon = weapon(8L, "CANNON", 10, 25, 1);                         // penetración 25: pasa el 60 %
-        BattleStack a = stack(10L, attacker, ship, 3, 5);
+        Weapon cannon = weapon(8L, "CANNON", 8, 25, 1);                          // penetración 25: pasa el 60 %
+        BattleStack a = stack(10L, attacker, ship, 3, 1);                        // 1 nave, 1 montura: 1 impacto
         BattleStack d = stack(20L, defender, fighter, 4, 5);
 
-        engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, cannon, 2))), new FixedRandom());
+        engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, cannon, 1))), new FixedRandom());
 
-        // 95 de daño: 57 atraviesan el escudo (casco 100 -> 43, quedan 3 naves) y 38 los absorbe (escudo 50 -> 12,
-        // y con 3 naves el tope es 30)
-        assertEquals(43.0, d.getHullPool(), 1e-9);
-        assertEquals(3, d.getShipCount());
-        assertEquals(12.0, d.getShieldPool(), 1e-9);
+        // un impacto de 8 sobre un caza con 10 de escudo: el escudo absorbe 3,2 y 4,8 llegan al casco
+        assertEquals(50.0 - 3.2, d.getShieldPool(), 1e-9);
+        assertEquals(100.0 - 4.8, d.getHullPool(), 1e-9);
     }
 
     @Test
     void weakWeaponsMustDepleteTheShieldFirst() {
         ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 100, 1.0);
-        Weapon autocannon = weapon(9L, "AUTO", 10, 4, 1);                         // penetración 4: no atraviesa
-        BattleStack a = stack(10L, attacker, ship, 3, 5);
+        Weapon autocannon = weapon(9L, "AUTO", 8, 4, 1);                          // penetración 4: no atraviesa
+        BattleStack a = stack(10L, attacker, ship, 3, 1);
         BattleStack d = stack(20L, defender, fighter, 4, 5);
 
-        engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, autocannon, 2))), new FixedRandom());
+        engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, autocannon, 1))), new FixedRandom());
 
-        // 95 de daño: el escudo absorbe 50 y lo que sobra (45) llega al casco
-        assertEquals(0.0, d.getShieldPool(), 1e-9);
-        assertEquals(55.0, d.getHullPool(), 1e-9);
+        // el mismo impacto de 8 se queda entero en el escudo del caza: el casco no se toca
+        assertEquals(50.0 - 8.0, d.getShieldPool(), 1e-9);
+        assertEquals(100.0, d.getHullPool(), 1e-9);
+    }
+
+    @Test
+    void aPenetratingWeaponCanDownSmallShipsBeforeTheirShieldIsGone() {
+        ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 100, 1.0);
+        Weapon cannon = weapon(8L, "CANNON", 10, 25, 1);
+        BattleStack a = stack(10L, attacker, ship, 3, 5);                        // 5 naves x 2 monturas = 10 impactos
+        BattleStack d = stack(20L, defender, fighter, 4, 5);
+
+        engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, cannon, 2))), new FixedRandom());
+
+        // Focalizado (2 naves, paquetes de 20): el primero deja un caza con 2 de escudo y 8 de casco; el segundo pasa
+        // el 80 % y lo destruye. Disperso (6 impactos de 10, con el dado fijo siempre en la nave del medio): cada caza
+        // cae al tercer impacto con escudo aún en pie. Quedan 2 cazas intactos.
+        assertEquals(2, d.getShipCount());
+        assertEquals(40.0, d.getHullPool(), 1e-9);
+        assertEquals(20.0, d.getShieldPool(), 1e-9);
     }
 
     // ---------- Prioridad de objetivo ----------

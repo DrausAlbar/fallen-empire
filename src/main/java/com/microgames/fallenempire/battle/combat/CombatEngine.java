@@ -53,7 +53,7 @@ public class CombatEngine {
 
         Map<Long, Double> hullBefore = hullBySide(st);
         List<Volley> volleys = fire(st, cat, stats, links, compromised, rng);
-        List<TurnReport.StackLoss> losses = applyDamage(st, volleys);
+        List<TurnReport.StackLoss> losses = applyDamage(st, volleys, rng);
         Map<Long, Double> hullAfter = hullBySide(st);
 
         postTurn(st, cat, stats, hullBefore, hullAfter);
@@ -285,17 +285,42 @@ public class CombatEngine {
                 }
 
                 double chance = hitChance(cat, stats, links, shooter, w, target, distance);
-                double hits = (shots - intercepted) * chance;
-
                 double damagePerHit = baseDamage(cat, stats, shooter, w, target)
                         * CombatFormulas.variance(rng.nextDouble());
                 double armorFactor = armorFactor(stats, shooter, w, target);
-                double shieldBleed = CombatFormulas.shieldBleed(
-                        stats.apply(ModifierStat.PENETRATION, shooter, w.getPenetration()),
-                        target.getShipClass().getShield());
+                double penetration = stats.apply(ModifierStat.PENETRATION, shooter, w.getPenetration());
 
-                volleys.add(new Volley(shooter, target, w, shots, intercepted, hits, hits * damagePerHit, armorFactor,
-                        shieldBleed));
+                // Cada disparo tira su dado. Un tercio de las naves hace fuego focalizado (sus impactos forman el
+                // paquete de esa nave); el resto, disperso. Las intercepciones se reparten al azar entre los disparos.
+                int focusShips = CombatFormulas.focusShips(shooter.getShipCount());
+                int[] focusHits = new int[focusShips];
+                int spreadHits = 0;
+                long interceptLeft = intercepted;
+                long shotsLeft = shots;
+                for (int ship = 0; ship < shooter.getShipCount(); ship++) {
+                    for (int m = 0; m < slot.getMounts(); m++) {
+                        boolean blocked = interceptLeft > 0 && rng.nextDouble() * shotsLeft < interceptLeft;
+                        shotsLeft--;
+                        if (blocked) {
+                            interceptLeft--;
+                            continue;
+                        }
+                        if (rng.nextDouble() < chance) {
+                            if (ship < focusShips) {
+                                focusHits[ship]++;
+                            } else {
+                                spreadHits++;
+                            }
+                        }
+                    }
+                }
+                int hits = spreadHits;
+                for (int h : focusHits) {
+                    hits += h;
+                }
+
+                volleys.add(new Volley(shooter, target, w, shots, intercepted, hits, damagePerHit, armorFactor,
+                        penetration, focusHits, spreadHits));
                 projected.merge(target.getId(), hits * damagePerHit, Double::sum);
 
                 if (slotNo == 1) {
@@ -312,7 +337,9 @@ public class CombatEngine {
 
     /**
      * Blanco del arma entre los que puede atacar (visibilidad mínima, fijación >= su umbral, dentro de alcance):
-     * - en una incursión, su objetivo si es atacable;
+     * - en una misión con objetivo (incursión), su objetivo si es atacable; si lo ha perdido (destruido, fuera de
+     *   alcance o sin fijar), el mejor blanco de la zona objetivo de la misión y, solo si allí no hay ninguno, el
+     *   mejor de cualquier zona;
      * - si no, el de mayor daño esperado por disparo (impacto x daño x eficacia x blindaje). Así las armas ligeras
      *   eligen blancos pequeños y las pesadas, grandes. Un blanco que ya recibe este turno más daño que su casco y
      *   escudo vale mucho menos, para repartir el fuego. Empate: el más cercano y luego el de menor id.
@@ -322,6 +349,10 @@ public class CombatEngine {
         BattleStack best = null;
         double bestScore = -1;
         int bestDistance = Integer.MAX_VALUE;
+        BattleStack bestInMissionZone = null;
+        double bestInMissionZoneScore = -1;
+        int bestInMissionZoneDistance = Integer.MAX_VALUE;
+        Integer missionZone = shooter.getMissionTargetId() != null ? shooter.getDestinationZone() : null;
         double lock = Math.max(1e-6, Math.min(1.0, w.getLockThreshold()));
         for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
             if (links.level(shooter.getSide(), t) < w.getMinVisibility()) {
@@ -353,8 +384,17 @@ public class CombatEngine {
                 bestScore = score;
                 bestDistance = distance;
             }
+            if (missionZone != null && st.zoneOf(t) == missionZone) {
+                boolean betterInZone = score > bestInMissionZoneScore + 1e-12
+                        || (Math.abs(score - bestInMissionZoneScore) <= 1e-12 && distance < bestInMissionZoneDistance);
+                if (betterInZone) {
+                    bestInMissionZone = t;
+                    bestInMissionZoneScore = score;
+                    bestInMissionZoneDistance = distance;
+                }
+            }
         }
-        return best;
+        return bestInMissionZone != null ? bestInMissionZone : best;
     }
 
     private static double hitChance(CombatCatalog cat, StatResolver stats, Links links, BattleStack shooter, Weapon w,
@@ -398,52 +438,126 @@ public class CombatEngine {
     // ---------- 4. Daño y bajas ----------
 
     /**
-     * Mientras hay escudo, la parte del daño que la penetración hace atravesar (shieldBleed) va directa al casco y el
-     * resto la absorbe el escudo. Lo que el escudo ya no puede absorber también pasa. Todo lo que llega al casco se
-     * reduce con el blindaje.
+     * Daño con naves virtuales. Al recibir su primer impacto del turno, el grupo se convierte (solo en memoria) en N
+     * naves iguales con la vida de la nave media: escudo total / N y casco total / N. Así el estado del grupo se
+     * refleja en sus naves (si el grupo está al 70 % de casco, cada nave también).
+     *  - Fuego focalizado: el paquete de cada nave (sus impactos x daño) cae sobre la nave en el punto de mira hasta
+     *    destruirla; lo que sobra del paquete que la destruye se pierde (overkill) y el siguiente va a otra nave.
+     *  - Fuego disperso: cada impacto va a una nave viva al azar. Una nave cae en cuanto su casco llega a 0.
+     * Escudo y penetración se aplican por impacto con el escudo que le queda a esa nave (un escudo desgastado deja
+     * pasar más); lo que llega al casco se reduce con el blindaje.
+     * Al terminar, las naves vivas vuelven a ser el grupo: se cuentan y se suman su casco y su escudo.
      */
-    private List<TurnReport.StackLoss> applyDamage(CombatState st, List<Volley> volleys) {
-        Map<Long, double[]> accumulated = new LinkedHashMap<>();   // stackId -> {casco, escudo}
+    private List<TurnReport.StackLoss> applyDamage(CombatState st, List<Volley> volleys, RandomGenerator rng) {
+        Map<Long, VirtualGroup> groups = new LinkedHashMap<>();
         for (Volley v : volleys) {
             BattleStack t = v.target();
-            double bleed = t.getShieldPool() > 1e-9 ? v.shieldBleed() : 1.0;
-            double passing = v.rawDamage() * bleed;
-            double absorbed = Math.min(t.getShieldPool(), v.rawDamage() - passing);
-            t.setShieldPool(t.getShieldPool() - absorbed);
-            double hullDamage = Math.min(t.getHullPool(), (v.rawDamage() - absorbed) * v.armorFactor());
-            t.setHullPool(t.getHullPool() - hullDamage);
-            double[] acc = accumulated.computeIfAbsent(t.getId(), k -> new double[2]);
-            acc[0] += hullDamage;
-            acc[1] += absorbed;
+            VirtualGroup g = groups.computeIfAbsent(t.getId(), k -> new VirtualGroup(t));
+            for (int h : v.focusHits()) {
+                if (h > 0 && g.aliveCount() > 0) {
+                    g.hit(g.focused(), h * v.damagePerHit(), v.penetration(), v.armorFactor());
+                }
+            }
+            for (int i = 0; i < v.spreadHits() && g.aliveCount() > 0; i++) {
+                g.hit(g.randomAlive(rng), v.damagePerHit(), v.penetration(), v.armorFactor());
+            }
         }
 
         List<TurnReport.StackLoss> losses = new ArrayList<>();
         for (BattleStack t : st.allStacks()) {
-            double[] acc = accumulated.get(t.getId());
-            if (acc == null) {
+            VirtualGroup g = groups.get(t.getId());
+            if (g == null) {
                 continue;
             }
-            int hullPerShip = t.getShipClass().getHull();
-            int remaining;
-            if (t.getHullPool() <= 1e-9) {
-                remaining = 0;
-            } else if (hullPerShip <= 0) {
-                remaining = t.getShipCount();
-            } else {
-                remaining = Math.min(t.getShipCount(), (int) Math.ceil(t.getHullPool() / hullPerShip - 1e-9));
-            }
-            int lost = t.getShipCount() - remaining;
-            t.setShipCount(remaining);
-            if (remaining == 0) {
-                t.setHullPool(0);
-                t.setShieldPool(0);
+            int before = t.getShipCount();
+            double hullBefore = t.getHullPool();
+            double shieldBefore = t.getShieldPool();
+            g.collapse();
+            if (t.getShipCount() == 0) {
                 st.destroy(t);
-            } else {
-                t.setShieldPool(Math.min(t.getShieldPool(), (double) remaining * t.getShipClass().getShield()));
             }
-            losses.add(new TurnReport.StackLoss(t.getId(), lost, acc[0], acc[1]));
+            losses.add(new TurnReport.StackLoss(t.getId(), before - t.getShipCount(),
+                    hullBefore - t.getHullPool(), shieldBefore - t.getShieldPool()));
         }
         return losses;
+    }
+
+    /** Naves de un grupo durante la fase de daño (solo en memoria; no se guardan). */
+    private static final class VirtualGroup {
+        private final BattleStack stack;
+        private final double[] shield;
+        private final double[] hull;
+        private final int[] alive;     // índices de las naves vivas (se quitan intercambiando con la última)
+        private int aliveCount;
+        private int focused = -1;      // nave en el punto de mira del fuego focalizado
+
+        VirtualGroup(BattleStack stack) {
+            this.stack = stack;
+            int n = stack.getShipCount();
+            shield = new double[n];
+            hull = new double[n];
+            alive = new int[n];
+            double avgShield = n > 0 ? stack.getShieldPool() / n : 0;
+            double avgHull = n > 0 ? stack.getHullPool() / n : 0;
+            for (int i = 0; i < n; i++) {
+                shield[i] = avgShield;
+                hull[i] = avgHull;
+                alive[i] = i;
+            }
+            aliveCount = n;
+        }
+
+        int aliveCount() {
+            return aliveCount;
+        }
+
+        /** La nave en el punto de mira; si no hay (o cayó), la siguiente viva. */
+        int focused() {
+            if (focused < 0 || hull[focused] <= 1e-9) {
+                focused = alive[0];
+            }
+            return focused;
+        }
+
+        int randomAlive(RandomGenerator rng) {
+            int pick = Math.min(aliveCount - 1, (int) (rng.nextDouble() * aliveCount));
+            return alive[pick];
+        }
+
+        /** Aplica un impacto (o un paquete) a una nave; si su casco llega a 0, cae y el daño sobrante se pierde. */
+        void hit(int ship, double damage, double penetration, double armorFactor) {
+            if (hull[ship] <= 1e-9) {
+                return;
+            }
+            double bleed = shield[ship] > 1e-9 ? CombatFormulas.shieldBleed(penetration, shield[ship]) : 1.0;
+            double absorbed = Math.min(shield[ship], damage * (1 - bleed));
+            shield[ship] -= absorbed;
+            hull[ship] -= (damage - absorbed) * armorFactor;
+            if (hull[ship] <= 1e-9) {
+                hull[ship] = 0;
+                shield[ship] = 0;
+                for (int i = 0; i < aliveCount; i++) {
+                    if (alive[i] == ship) {
+                        alive[i] = alive[aliveCount - 1];
+                        aliveCount--;
+                        break;
+                    }
+                }
+            }
+        }
+
+        /** Las naves vivas vuelven a ser el grupo: número de naves, casco total y escudo total. */
+        void collapse() {
+            double h = 0;
+            double s = 0;
+            for (int i = 0; i < aliveCount; i++) {
+                h += hull[alive[i]];
+                s += shield[alive[i]];
+            }
+            stack.setShipCount(aliveCount);
+            stack.setHullPool(aliveCount == 0 ? 0 : h);
+            stack.setShieldPool(aliveCount == 0 ? 0 : s);
+        }
     }
 
     // ---------- 5. Recursos y regeneración (tras el cálculo de batalla) ----------
@@ -561,8 +675,18 @@ public class CombatEngine {
         return result;
     }
 
+    /**
+     * Andanada de un arma de un grupo: impactos reales (cada disparo tira su dado), con el daño por impacto ya
+     * multiplicado y con su variación. focusHits = impactos de cada nave que hace fuego focalizado (su paquete);
+     * spreadHits = impactos del fuego disperso, cada uno contra una nave al azar.
+     */
     private record Volley(BattleStack shooter, BattleStack target, Weapon weapon, long shots, long intercepted,
-                          double hits, double rawDamage, double armorFactor, double shieldBleed) {
+                          int hits, double damagePerHit, double armorFactor, double penetration,
+                          int[] focusHits, int spreadHits) {
+
+        double rawDamage() {
+            return hits * damagePerHit;
+        }
     }
 
     private record Outcome(BattleEndReason reason, SideRole winner) {

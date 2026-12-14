@@ -122,8 +122,22 @@ final class CombatFixtures {
         return rows;
     }
 
-    /** nextDouble() siempre 0,5: la variación del daño vale exactamente 1,0. */
+    /**
+     * nextDouble() siempre devuelve el mismo valor (0,5 por defecto): con 0,5 la variación del daño vale exactamente
+     * 1,0, cada disparo impacta si su probabilidad es mayor que 0,5 y el disparo disperso cae siempre en la nave viva
+     * del medio de la lista.
+     */
     static final class FixedRandom implements RandomGenerator {
+        private final double value;
+
+        FixedRandom() {
+            this(0.5);
+        }
+
+        FixedRandom(double value) {
+            this.value = value;
+        }
+
         @Override
         public long nextLong() {
             return 0L;
@@ -131,7 +145,7 @@ final class CombatFixtures {
 
         @Override
         public double nextDouble() {
-            return 0.5;
+            return value;
         }
     }
 }

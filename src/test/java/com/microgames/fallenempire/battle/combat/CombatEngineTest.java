@@ -33,8 +33,9 @@ import com.microgames.fallenempire.battle.entities.Weapon;
 /**
  * Escenarios base: dos grupos de la misma clase enfrentados en zonas contiguas (3 y 4).
  * Con el arma de CombatFixtures (precisión 2, sin límite de resolución ni seguimiento) la probabilidad de impacto es
- * 0,95 (el tope); la variación fija vale 1,0.
- * Por eso una andanada de N disparos con daño D hace exactamente N x 0,95 x D de daño bruto.
+ * 0,95 (el tope); la variación fija vale 1,0 y el dado fijo (0,5) hace que impacten todos los disparos.
+ * Por eso una andanada de N disparos con daño D hace exactamente N x D de daño bruto. El dado fijo también hace que el
+ * fuego disperso caiga siempre en la nave viva del medio de la lista.
  */
 class CombatEngineTest {
 
@@ -57,31 +58,34 @@ class CombatEngineTest {
 
         TurnReport r = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
 
-        // 10 disparos x 0,95 = 9,5 impactos x 10 = 95 de daño bruto; el escudo (250) lo absorbe todo
+        // 10 impactos x 10 = 100 de daño bruto. Focalizado (2 paquetes de 20): la nave en el punto de mira se queda con
+        // 10 de escudo. Disperso (6 impactos): la nave que los recibe agota su escudo (50) y el sexto le da en el casco.
         assertEquals(2, r.volleys().size());
-        assertEquals(95.0, r.volleys().get(0).damage(), 1e-9);
-        assertEquals(155.0, d.getShieldPool(), 1e-9);
-        assertEquals(500.0, d.getHullPool(), 1e-9);
+        assertEquals(100.0, r.volleys().get(0).damage(), 1e-9);
+        assertEquals(250.0 - 40.0 - 50.0, d.getShieldPool(), 1e-9);
+        assertEquals(500.0 - 10.0, d.getHullPool(), 1e-9);
         assertEquals(5, d.getShipCount());
         assertFalse(r.finished());
     }
 
     @Test
-    void partialHullDamageLeavesTheShipsThatStillHaveHull() {
+    void focusedFireLosesItsOverkillAndSpreadFireWearsDownTheGroup() {
         ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 100, 1.0);
-        Weapon heavy = weapon(5L, "HEAVY", 50, 10, 1);
+        Weapon heavy = weapon(5L, "HEAVY", 30, 10, 1);
         BattleStack a = stack(10L, attacker, bare, 3, 5);
         BattleStack d = stack(20L, defender, bare, 4, 5);
 
         TurnReport r = engine.resolve(state(1, a, d), catalog(List.of(slot(bare, 1, heavy, 2))), new FixedRandom());
 
-        // 475 de daño sobre 500 de casco: quedan 25 -> 1 nave (se redondea hacia arriba)
-        assertEquals(25.0, d.getHullPool(), 1e-9);
-        assertEquals(1, d.getShipCount());
+        // 10 impactos de 30. Focalizado (2 naves, paquetes de 60): el primero deja una nave a 40 y el segundo la
+        // destruye (los 20 que sobran se pierden). Disperso (6 impactos de 30, uno a uno sobre una nave viva): la
+        // primera nave que los recibe cae al cuarto (sobran 20) y la siguiente se queda a 40 con los otros dos.
+        assertEquals(100.0 + 100.0 + 40.0, d.getHullPool(), 1e-9);
+        assertEquals(3, d.getShipCount());
         TurnReport.StackLoss loss = r.losses().stream().filter(l -> l.stackId() == 20L).findFirst().orElseThrow();
-        assertEquals(4, loss.shipsLost());
-        // morale: perdió el 95 % del casco -> 50 x 0,95 = 47,5
-        assertEquals(52.5, defender.getMorale(), 1e-9);
+        assertEquals(2, loss.shipsLost());
+        // moral: perdió 260 de 500 de casco (52 %) -> 50 x 0,52 = 26
+        assertEquals(74.0, defender.getMorale(), 1e-9);
     }
 
     @Test
@@ -93,8 +97,8 @@ class CombatEngineTest {
 
         engine.resolve(state(1, a, d), catalog(List.of(slot(armored, 1, light, 2))), new FixedRandom());
 
-        // 95 de daño bruto x 0,25 = 23,75 sobre el casco
-        assertEquals(500.0 - 23.75, d.getHullPool(), 1e-9);
+        // 100 de daño bruto x 0,25 = 25 sobre el casco
+        assertEquals(500.0 - 25.0, d.getHullPool(), 1e-9);
     }
 
     @Test
@@ -105,8 +109,10 @@ class CombatEngineTest {
 
         engine.resolve(stateWith(1, List.of(a, d), List.of(doubleDamage)), catalog(List.of(gunSlot)), new FixedRandom());
 
-        assertEquals(250.0 - 190.0, d.getShieldPool(), 1e-9);    // el grupo bufado hace el doble
-        assertEquals(250.0 - 95.0, a.getShieldPool(), 1e-9);     // el enemigo no
+        // el grupo bufado hace el doble (impactos de 20): los 2 paquetes de 40 vacían el escudo de una nave (50) y los
+        // 6 impactos dispersos, el de otra. El enemigo hace el daño normal: 40 + 50 de escudo.
+        assertEquals(250.0 - 50.0 - 50.0, d.getShieldPool(), 1e-9);
+        assertEquals(250.0 - 90.0, a.getShieldPool(), 1e-9);     // el enemigo no
     }
 
     @Test
@@ -117,7 +123,46 @@ class CombatEngineTest {
 
         engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
 
-        assertEquals(155.0 + 5 * 4, d.getShieldPool(), 1e-9);
+        assertEquals(160.0 + 5 * 4, d.getShieldPool(), 1e-9);
+    }
+
+    @Test
+    void aHitStrongerThanAShipsLifeDestroysItAtOnce() {
+        ShipClass gunner = shipClass(7L, "GUNNER", 100, 0, 10, 50, 100, 1.0);
+        ShipClass target = shipClass(8L, "TARGET", 100, 0, 10, 50, 100, 1.0);   // sin armas: no devuelve el fuego
+        Weapon bomb = weapon(7L, "BOMB", 150, 10, 1);
+        BattleStack a = stack(10L, attacker, gunner, 3, 4);                     // 4 naves x 1 montura
+        BattleStack d = stack(20L, defender, target, 4, 10);
+
+        engine.resolve(state(1, a, d), catalog(List.of(slot(gunner, 1, bomb, 1))), new FixedRandom());
+
+        // cada impacto (focalizado o disperso) destruye una nave y sus 50 de sobra se pierden
+        assertEquals(6, d.getShipCount());
+        assertEquals(600.0, d.getHullPool(), 1e-9);
+    }
+
+    @Test
+    void theSameSeedGivesTheSameDamage() {
+        double[] first = spreadFireOutcome(42L);
+        double[] second = spreadFireOutcome(42L);
+        assertEquals(first[0], second[0], 1e-9);
+        assertEquals(first[1], second[1], 1e-9);
+        assertEquals(first[2], second[2], 1e-9);
+    }
+
+    /** 20 naves contra 20, con dados reales: devuelve naves, casco y escudo del defensor tras un turno. */
+    private double[] spreadFireOutcome(long seed) {
+        ShipClass gunner = shipClass(7L, "GUNNER", 100, 30, 10, 50, 100, 1.0);
+        ShipClass target = shipClass(8L, "TARGET", 40, 20, 5, 50, 100, 1.0);
+        Weapon gun = weapon(7L, "GUN2", 12, 15, 1);
+        gun.setAccuracy(0.6);
+        BattleSide att = side(1L, SideRole.ATTACKER);
+        BattleSide def = side(2L, SideRole.DEFENDER);
+        BattleStack a = stack(10L, att, gunner, 3, 20);
+        BattleStack d = stack(20L, def, target, 4, 20);
+        engine.resolve(new CombatState(1, 4, List.of(att, def), List.of(a, d), new ArrayList<>(), new ArrayList<>(), List.of()),
+                catalog(List.of(slot(gunner, 1, gun, 4))), new java.util.Random(seed));
+        return new double[] {d.getShipCount(), d.getHullPool(), d.getShieldPool()};
     }
 
     // ---------- Fin de batalla ----------
@@ -158,7 +203,7 @@ class CombatEngineTest {
     void aSideWithZeroMoraleLoses() {
         defender.setMorale(10);
         ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 100, 1.0);
-        Weapon heavy = weapon(5L, "HEAVY", 50, 10, 1);
+        Weapon heavy = weapon(5L, "HEAVY", 30, 10, 1);
         BattleStack a = stack(10L, attacker, bare, 3, 5);
         BattleStack d = stack(20L, defender, bare, 4, 5);
 
@@ -278,7 +323,7 @@ class CombatEngineTest {
                 .filter(v -> v.shooterStackId() == 10L).findFirst().orElseThrow();
         assertEquals(10, volley.shots());
         assertEquals(4, volley.intercepted());
-        assertEquals(6 * 0.95, volley.hits(), 1e-9);
+        assertEquals(6, volley.hits(), 1e-9);
     }
 
     // ---------- Recursos del bando ----------

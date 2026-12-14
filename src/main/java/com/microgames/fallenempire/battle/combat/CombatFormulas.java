@@ -32,6 +32,10 @@ public final class CombatFormulas {
     // Escudo: fracción máxima del daño que la penetración hace atravesar
     public static final double MAX_SHIELD_BLEED = 0.8;
 
+    // Fuego focalizado y disperso: esta fracción de las naves que disparan (redondeando hacia arriba) concentra sus
+    // armas en una nave cada vez; el resto dispara cada impacto contra una nave al azar del grupo blanco.
+    public static final double FOCUS_FRACTION = 1.0 / 3.0;
+
     // Recursos del bando
     public static final double MORALE_LOSS_FACTOR = 50.0;       // perder todo el casco en un turno = -50 de moral
     public static final int COMMAND_POINTS_PER_ROUND = 1;
@@ -64,6 +68,16 @@ public final class CombatFormulas {
         }
         return clamp(1 - shieldPerShip / penetration, 0, MAX_SHIELD_BLEED);
     }
+
+    /** Naves de un grupo que hacen fuego focalizado: FOCUS_FRACTION de ellas, redondeando hacia arriba. */
+    public static int focusShips(int ships) {
+        if (ships <= 0) {
+            return 0;
+        }
+        return Math.min(ships, (int) Math.ceil(ships * FOCUS_FRACTION - 1e-9));
+    }
+
+
 
     /** Firma del blanco frente a la resolución del arma: las armas grandes apuntan mal a blancos pequeños. */
     public static double sizeFactor(double signature, double resolution) {
