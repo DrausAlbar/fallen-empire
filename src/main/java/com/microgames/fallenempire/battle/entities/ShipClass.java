@@ -74,6 +74,16 @@ public class ShipClass {
     @Column(nullable = false, length = 10, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'MEDIUM'")
     private ShipSize size = ShipSize.MEDIUM;
 
+    /**
+     * Defensa propia contra misiles: probabilidad máxima (con el misil lanzado desde lejos) de que la nave lo esquive
+     * o lo derribe. Solo protege al propio grupo; los destructores protegen la zona con su antiaéreo.
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double missileDefense = 0;
+
+    public double getMissileDefense() { return missileDefense; }
+    public void setMissileDefense(double missileDefense) { this.missileDefense = missileDefense; }
+
     public Long getId() { return id; }
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }

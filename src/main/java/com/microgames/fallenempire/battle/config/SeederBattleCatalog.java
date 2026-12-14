@@ -144,7 +144,29 @@ public class SeederBattleCatalog {
             ensureWeaponRanges(weapons, weaponRanges);
             ensureLoadoutSlots(classes, weapons, loadouts);
             ensurePlayerOrders(orders);
+            ensureMissileDefense(classes);
         };
+    }
+
+    /**
+     * Defensa propia contra misiles (probabilidad máxima, con el misil lanzado desde lejos): los cazas esquivan, los
+     * cruceros, acorazados y la capital los derriban. El destructor protege la zona con su antiaéreo. Solo se aplica
+     * mientras ninguna clase tenga valor, así no pisa ajustes hechos en la BD.
+     */
+    private void ensureMissileDefense(ShipClassRepository repo) {
+        if (repo.findAll().stream().anyMatch(c -> c.getMissileDefense() > 0)) {
+            return;
+        }
+        Map<String, Double> defense = Map.of(
+                "LIGHT_FIGHTER", 0.60,
+                "HEAVY_FIGHTER", 0.40,
+                "CRUISER", 0.25,
+                "BATTLESHIP", 0.25,
+                "CAPITAL", 0.50);
+        defense.forEach((code, value) -> repo.findByCode(code).ifPresent(c -> {
+            c.setMissileDefense(value);
+            repo.save(c);
+        }));
     }
 
     /**

@@ -139,6 +139,24 @@ class CombatTargetingTest {
     }
 
     @Test
+    void groupsDoNotWasteTheirFireOnAnAlreadyCoveredSmallTarget() {
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 100, 1.0);
+        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 20, 50, 100, 1.0);   // blindaje 20: factor 0,5
+        Weapon gun = weapon(6L, "GUN", 10, 10, 2);
+        CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
+
+        // cada grupo hace ~95 de daño esperado. El caza suelto (100 de vida, sin blindaje) es el mejor blanco para el
+        // primero; con él ya cubierto (100 de 130 asignados), a los otros dos les rinde más el grupo blindado.
+        TurnReport r = engine.resolve(state(1,
+                stack(10L, attacker, ship, 4, 5), stack(11L, attacker, ship, 4, 5), stack(12L, attacker, ship, 4, 5),
+                stack(20L, defender, bare, 4, 1), stack(21L, defender, armored, 4, 5)), cat, new FixedRandom());
+
+        assertEquals(20L, targetOf(r, 10L, "GUN"));
+        assertEquals(21L, targetOf(r, 11L, "GUN"));
+        assertEquals(21L, targetOf(r, 12L, "GUN"));
+    }
+
+    @Test
     void aStrikeGroupThatLostItsTargetShootsAnotherGroupInTheMissionZone() {
         ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 100, 1.0);
         ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 100, 1.0);

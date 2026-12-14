@@ -63,6 +63,16 @@ class CombatFormulasTest {
     }
 
     @Test
+    void missileDefenseGrowsWithTheLaunchDistance() {
+        assertEquals(2.0 / 3.0, CombatFormulas.missileDefenseFactor(0), 1e-9);
+        assertEquals(5.0 / 6.0, CombatFormulas.missileDefenseFactor(1), 1e-9);
+        assertEquals(1.0, CombatFormulas.missileDefenseFactor(2), 1e-9);
+        assertEquals(1.0, CombatFormulas.missileDefenseFactor(4), 1e-9);
+        // el antiaéreo de un destructor: 60 % desde su misma zona, 90 % desde 2 zonas
+        assertEquals(0.6, CombatFormulas.INTERCEPT_MAX_CHANCE * CombatFormulas.missileDefenseFactor(0), 1e-9);
+    }
+
+    @Test
     void armorFactorHasAFloorAndACeiling() {
         assertEquals(1.0, CombatFormulas.armorFactor(80, 20), 1e-9);     // penetra de sobra
         assertEquals(0.5, CombatFormulas.armorFactor(10, 20), 1e-9);

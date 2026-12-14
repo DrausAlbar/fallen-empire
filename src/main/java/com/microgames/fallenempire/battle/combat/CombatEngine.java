@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -240,9 +241,12 @@ public class CombatEngine {
     private List<Volley> fire(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
                               Set<Long> compromised, RandomGenerator rng) {
         List<Volley> volleys = new ArrayList<>();
-        Map<String, Double> interceptPool = new HashMap<>();
-        Map<Long, Double> projected = new HashMap<>();   // daño bruto ya asignado a cada blanco este turno
+        Map<Long, Double> interceptLeft = new HashMap<>();   // misiles que aún puede atacar cada grupo este turno
+        Map<Long, Double> assigned = new HashMap<>();   // fracción de la vida de cada blanco ya asignada este turno
 
+        // Las armas listas eligen blanco de una en una: primero las que tienen menos blancos posibles (un autocañón
+        // que solo alcanza su zona), luego las más flexibles, que se adaptan a lo que dejan las otras.
+        List<FireTask> tasks = new ArrayList<>();
         for (BattleStack shooter : st.allStacks()) {
             if (isInactive(shooter)) {
                 continue;
@@ -251,86 +255,102 @@ public class CombatEngine {
             if (onCovertMission(shooter) && !compromised.contains(shooter.getId())) {
                 continue;
             }
-            BattleSide side = shooter.getSide();
             for (ShipClassWeapon slot : cat.loadout(shooter.getShipClass().getId())) {
-                int slotNo = slot.getSlot();
-                int readyAt = slotNo == 1 ? shooter.getSlot1ReadyAtTurn() : shooter.getSlot2ReadyAtTurn();
+                int readyAt = slot.getSlot() == 1 ? shooter.getSlot1ReadyAtTurn() : shooter.getSlot2ReadyAtTurn();
                 if (readyAt > st.turn()) {
                     continue;
                 }
-                Weapon w = slot.getWeapon();
-                BattleStack target = pickTarget(st, cat, stats, links, shooter, w, projected);
-                if (target == null) {
-                    continue;
-                }
-                int distance = distance(st, cat, shooter, target);
-
-                long shots = (long) slot.getMounts() * shooter.getShipCount();
-                double supplyCost = w.getSupplyPerShot() * shots;
-                if (supplyCost > 0) {
-                    if (side.getSupplies() < supplyCost) {
-                        continue;   // sin suministros para esta andanada
-                    }
-                    side.setSupplies(side.getSupplies() - supplyCost);
-                }
-
-                long intercepted = 0;
-                if (w.isInterceptable()) {
-                    BattleSide targetSide = target.getSide();
-                    int zone = st.zoneOf(target);
-                    double remaining = interceptPool.computeIfAbsent(targetSide.getId() + ":" + zone,
-                            k -> interceptCapacity(st, cat, stats, targetSide, zone));
-                    intercepted = (long) Math.min(shots, Math.floor(remaining));
-                    interceptPool.put(targetSide.getId() + ":" + zone, remaining - intercepted);
-                }
-
-                double chance = hitChance(cat, stats, links, shooter, w, target, distance);
-                double damagePerHit = baseDamage(cat, stats, shooter, w, target)
-                        * CombatFormulas.variance(rng.nextDouble());
-                double armorFactor = armorFactor(stats, shooter, w, target);
-                double penetration = stats.apply(ModifierStat.PENETRATION, shooter, w.getPenetration());
-
-                // Cada disparo tira su dado. Un tercio de las naves hace fuego focalizado (sus impactos forman el
-                // paquete de esa nave); el resto, disperso. Las intercepciones se reparten al azar entre los disparos.
-                int focusShips = CombatFormulas.focusShips(shooter.getShipCount());
-                int[] focusHits = new int[focusShips];
-                int spreadHits = 0;
-                long interceptLeft = intercepted;
-                long shotsLeft = shots;
-                for (int ship = 0; ship < shooter.getShipCount(); ship++) {
-                    for (int m = 0; m < slot.getMounts(); m++) {
-                        boolean blocked = interceptLeft > 0 && rng.nextDouble() * shotsLeft < interceptLeft;
-                        shotsLeft--;
-                        if (blocked) {
-                            interceptLeft--;
-                            continue;
-                        }
-                        if (rng.nextDouble() < chance) {
-                            if (ship < focusShips) {
-                                focusHits[ship]++;
-                            } else {
-                                spreadHits++;
-                            }
-                        }
+                int options = 0;
+                for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
+                    if (canAttack(st, cat, links, shooter, slot.getWeapon(), t)) {
+                        options++;
                     }
                 }
-                int hits = spreadHits;
-                for (int h : focusHits) {
-                    hits += h;
+                if (options > 0) {
+                    tasks.add(new FireTask(shooter, slot, options));
                 }
-
-                volleys.add(new Volley(shooter, target, w, shots, intercepted, hits, damagePerHit, armorFactor,
-                        penetration, focusHits, spreadHits));
-                projected.merge(target.getId(), hits * damagePerHit, Double::sum);
-
-                if (slotNo == 1) {
-                    shooter.setSlot1ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
-                } else {
-                    shooter.setSlot2ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
-                }
-                // Disparar delata al grupo: el bando enemigo lo ve identificado hasta el turno siguiente.
-                links.visibility(target.getSide(), shooter).setRevealedUntilTurn(st.turn() + 1);
             }
+        }
+        tasks.sort(Comparator.comparingInt(FireTask::options)
+                .thenComparing(task -> task.shooter().getId())
+                .thenComparingInt(task -> task.slot().getSlot()));
+
+        for (FireTask task : tasks) {
+            BattleStack shooter = task.shooter();
+            ShipClassWeapon slot = task.slot();
+            BattleSide side = shooter.getSide();
+            int slotNo = slot.getSlot();
+            Weapon w = slot.getWeapon();
+            BattleStack target = pickTarget(st, cat, stats, links, shooter, slot, assigned);
+            if (target == null) {
+                continue;
+            }
+            int distance = distance(st, cat, shooter, target);
+
+            long shots = (long) slot.getMounts() * shooter.getShipCount();
+            double supplyCost = w.getSupplyPerShot() * shots;
+            if (supplyCost > 0) {
+                if (side.getSupplies() < supplyCost) {
+                    continue;   // sin suministros para esta andanada
+                }
+                side.setSupplies(side.getSupplies() - supplyCost);
+            }
+
+            // Defensa contra misiles: primero los antiaéreos que cubren al blanco (los más avanzados primero), luego
+            // la defensa propia del blanco. Las dos rinden más cuanto más lejos se lanzó el misil.
+            List<BattleStack> escorts = w.isInterceptable() ? escortsOf(st, cat, target) : List.of();
+            double selfDefense = w.isInterceptable()
+                    ? Math.min(1.0, stats.apply(ModifierStat.INTERCEPTION, target,
+                            target.getShipClass().getMissileDefense())
+                            * CombatFormulas.missileDefenseFactor(distance))
+                    : 0;
+            int shooterZone = st.zoneOf(shooter);
+
+            double chance = hitChance(cat, stats, links, shooter, w, target, distance);
+            double damagePerHit = baseDamage(cat, stats, shooter, w, target)
+                    * CombatFormulas.variance(rng.nextDouble());
+            double armorFactor = armorFactor(stats, shooter, w, target);
+            double penetration = stats.apply(ModifierStat.PENETRATION, shooter, w.getPenetration());
+
+            // Cada disparo tira su dado. Un tercio de las naves hace fuego focalizado (sus impactos forman el
+            // paquete de esa nave); el resto, disperso. Un misil puede caer antes ante los antiaéreos o la defensa
+            // propia del blanco.
+            int focusShips = CombatFormulas.focusShips(shooter.getShipCount());
+            int[] focusHits = new int[focusShips];
+            int spreadHits = 0;
+            long intercepted = 0;
+            for (int ship = 0; ship < shooter.getShipCount(); ship++) {
+                for (int m = 0; m < slot.getMounts(); m++) {
+                    if (w.isInterceptable()
+                            && missileStopped(st, cat, stats, escorts, interceptLeft, shooterZone, selfDefense, rng)) {
+                        intercepted++;
+                        continue;
+                    }
+                    if (rng.nextDouble() < chance) {
+                        if (ship < focusShips) {
+                            focusHits[ship]++;
+                        } else {
+                            spreadHits++;
+                        }
+                    }
+                }
+            }
+            int hits = spreadHits;
+            for (int h : focusHits) {
+                hits += h;
+            }
+
+            volleys.add(new Volley(shooter, target, w, shots, intercepted, hits, damagePerHit, armorFactor,
+                    penetration, focusHits, spreadHits));
+            assigned.merge(target.getId(), hits * damagePerHit / rawLife(target, armorFactor), Double::sum);
+
+            if (slotNo == 1) {
+                shooter.setSlot1ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
+            } else {
+                shooter.setSlot2ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
+            }
+            // Disparar delata al grupo: el bando enemigo lo ve identificado hasta el turno siguiente.
+            links.visibility(target.getSide(), shooter).setRevealedUntilTurn(st.turn() + 1);
         }
         return volleys;
     }
@@ -340,12 +360,16 @@ public class CombatEngine {
      * - en una misión con objetivo (incursión), su objetivo si es atacable; si lo ha perdido (destruido, fuera de
      *   alcance o sin fijar), el mejor blanco de la zona objetivo de la misión y, solo si allí no hay ninguno, el
      *   mejor de cualquier zona;
-     * - si no, el de mayor daño esperado por disparo (impacto x daño x eficacia x blindaje). Así las armas ligeras
-     *   eligen blancos pequeños y las pesadas, grandes. Un blanco que ya recibe este turno más daño que su casco y
-     *   escudo vale mucho menos, para repartir el fuego. Empate: el más cercano y luego el de menor id.
+     * - si no, el de mayor daño útil: el daño esperado de la andanada (disparos x impacto x daño), pero sin pasar de
+     *   la vida que le queda al blanco por asignar este turno (su vida más OVERKILL_MARGIN, menos lo que ya le han
+     *   asignado otras armas del bando), y por el blindaje. Así las armas ligeras eligen blancos pequeños, las pesadas
+     *   grandes, y varios grupos no gastan su fuego en el mismo grupo pequeño. Si todos los blancos ya están
+     *   cubiertos, el arma dispara igualmente al de más daño esperado. Empate: el más cercano y luego el de menor id.
      */
     private BattleStack pickTarget(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
-                                   BattleStack shooter, Weapon w, Map<Long, Double> projected) {
+                                   BattleStack shooter, ShipClassWeapon slot, Map<Long, Double> assigned) {
+        Weapon w = slot.getWeapon();
+        long shots = (long) slot.getMounts() * shooter.getShipCount();
         BattleStack best = null;
         double bestScore = -1;
         int bestDistance = Integer.MAX_VALUE;
@@ -353,29 +377,23 @@ public class CombatEngine {
         double bestInMissionZoneScore = -1;
         int bestInMissionZoneDistance = Integer.MAX_VALUE;
         Integer missionZone = shooter.getMissionTargetId() != null ? shooter.getDestinationZone() : null;
-        double lock = Math.max(1e-6, Math.min(1.0, w.getLockThreshold()));
         for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-            if (links.level(shooter.getSide(), t) < w.getMinVisibility()) {
-                continue;
-            }
-            BattleAcquisition row = links.acquisitionOrNull(shooter, t);
-            if (row == null || row.getProgress() < lock - 1e-9) {
+            if (!canAttack(st, cat, links, shooter, w, t)) {
                 continue;
             }
             int distance = distance(st, cat, shooter, t);
-            if (!cat.reaches(w, distance)) {
-                continue;
-            }
             if (isStrikeTarget(shooter, t)) {
                 return t;
             }
-            double score = hitChance(cat, stats, links, shooter, w, t, distance)
-                    * baseDamage(cat, stats, shooter, w, t) * armorFactor(stats, shooter, w, t);
+            double armorFactor = armorFactor(stats, shooter, w, t);
+            double expected = shots * hitChance(cat, stats, links, shooter, w, t, distance)
+                    * baseDamage(cat, stats, shooter, w, t);
+            double left = Math.max(0, 1 + CombatFormulas.OVERKILL_MARGIN - assigned.getOrDefault(t.getId(), 0.0));
+            double useful = Math.min(expected, left * rawLife(t, armorFactor));
+            // la pequeña parte del daño total desempata entre blancos ya cubiertos
+            double score = (useful + 1e-6 * expected) * armorFactor;
             if (w.getPreferredSize() != null && w.getPreferredSize() == t.getShipClass().getSize()) {
                 score *= CombatFormulas.PREFERRED_TARGET_WEIGHT;   // prioridad de objetivo del arma
-            }
-            if (projected.getOrDefault(t.getId(), 0.0) >= t.getHullPool() + t.getShieldPool()) {
-                score *= CombatFormulas.SATURATED_TARGET_WEIGHT;
             }
             boolean better = score > bestScore + 1e-12
                     || (Math.abs(score - bestScore) <= 1e-12 && distance < bestDistance);
@@ -397,8 +415,34 @@ public class CombatEngine {
         return bestInMissionZone != null ? bestInMissionZone : best;
     }
 
+    /** El arma puede atacar al grupo: lo ve lo suficiente, lo tiene fijado por encima de su umbral y llega. */
+    private static boolean canAttack(CombatState st, CombatCatalog cat, Links links, BattleStack shooter, Weapon w,
+                                     BattleStack t) {
+        if (links.level(shooter.getSide(), t) < w.getMinVisibility()) {
+            return false;
+        }
+        double lock = Math.max(1e-6, Math.min(1.0, w.getLockThreshold()));
+        BattleAcquisition row = links.acquisitionOrNull(shooter, t);
+        if (row == null || row.getProgress() < lock - 1e-9) {
+            return false;
+        }
+        return cat.reaches(w, distance(st, cat, shooter, t));
+    }
+
+    /**
+     * Vida del grupo en daño bruto de un arma: el escudo lo absorbe tal cual y el casco, tras el blindaje
+     * (aproximado: no tiene en cuenta lo que la penetración hace pasar del escudo al casco).
+     */
+    private static double rawLife(BattleStack t, double armorFactor) {
+        return Math.max(1e-6, t.getShieldPool() + t.getHullPool() / Math.max(1e-6, armorFactor));
+    }
+
     private static double hitChance(CombatCatalog cat, StatResolver stats, Links links, BattleStack shooter, Weapon w,
                                     BattleStack target, int distance) {
+        // Un misil que no han detenido el antiaéreo ni la defensa propia del blanco impacta (casi) seguro.
+        if (w.isInterceptable()) {
+            return CombatFormulas.MISSILE_HIT_CHANCE;
+        }
         return CombatFormulas.hitChance(
                 stats.apply(ModifierStat.ACCURACY, shooter, w.getAccuracy()),
                 cat.rangeFactor(w, distance),
@@ -419,20 +463,55 @@ public class CombatEngine {
                 target.getShipClass().getArmor());
     }
 
-    /** Disparos interceptables que pueden anular los grupos de un bando situados en esa zona. */
-    private double interceptCapacity(CombatState st, CombatCatalog cat, StatResolver stats, BattleSide side, int zone) {
-        double total = 0;
-        for (BattleStack x : st.stacksOf(side)) {
-            if (isInactive(x) || st.zoneOf(x) != zone) {
-                continue;
-            }
-            double modifier = stats.apply(ModifierStat.INTERCEPTION, x, 1.0);
-            for (ShipClassWeapon slot : cat.loadout(x.getShipClass().getId())) {
-                total += slot.getWeapon().getInterceptCapacity() * (double) slot.getMounts()
-                        * x.getShipCount() * modifier;
+    /**
+     * Grupos con antiaéreo que cubren al blanco: los de su bando en su zona o por delante de ella (hacia el enemigo),
+     * también en tránsito. Ordenados del más avanzado al más retrasado, que es el orden en que atacan al misil.
+     */
+    private static List<BattleStack> escortsOf(CombatState st, CombatCatalog cat, BattleStack target) {
+        SideRole role = target.getSide().getSideRole();
+        int targetDepth = BattleRules.depth(role, st.zoneOf(target));
+        List<BattleStack> escorts = new ArrayList<>();
+        for (BattleStack x : st.stacksOf(target.getSide())) {
+            if (BattleRules.depth(role, st.zoneOf(x)) >= targetDepth && baseInterceptCapacity(cat, x) > 0) {
+                escorts.add(x);
             }
         }
+        escorts.sort(Comparator.comparingInt((BattleStack x) -> -BattleRules.depth(role, st.zoneOf(x)))
+                .thenComparing(BattleStack::getId));
+        return escorts;
+    }
+
+    /** Misiles por turno que puede atacar un grupo con su antiaéreo, sin modificadores. */
+    private static double baseInterceptCapacity(CombatCatalog cat, BattleStack x) {
+        double total = 0;
+        for (ShipClassWeapon slot : cat.loadout(x.getShipClass().getId())) {
+            total += slot.getWeapon().getInterceptCapacity() * (double) slot.getMounts() * x.getShipCount();
+        }
         return total;
+    }
+
+    /**
+     * Un misil cae antes de llegar: cada grupo de escolta con capacidad libre lo ataca por turno (gasta 1 de su
+     * capacidad y lo derriba con INTERCEPT_MAX_CHANCE según la distancia desde la que se lanzó hasta su zona); si
+     * pasa, el blanco aún puede esquivarlo o derribarlo con su defensa propia.
+     */
+    private boolean missileStopped(CombatState st, CombatCatalog cat, StatResolver stats, List<BattleStack> escorts,
+                                   Map<Long, Double> interceptLeft, int shooterZone, double selfDefense,
+                                   RandomGenerator rng) {
+        for (BattleStack escort : escorts) {
+            double left = interceptLeft.computeIfAbsent(escort.getId(),
+                    k -> baseInterceptCapacity(cat, escort) * stats.apply(ModifierStat.INTERCEPTION, escort, 1.0));
+            if (left < 1 - 1e-9) {
+                continue;
+            }
+            interceptLeft.put(escort.getId(), left - 1);
+            double chance = CombatFormulas.INTERCEPT_MAX_CHANCE
+                    * CombatFormulas.missileDefenseFactor(Math.abs(shooterZone - st.zoneOf(escort)));
+            if (rng.nextDouble() < chance) {
+                return true;
+            }
+        }
+        return selfDefense > 0 && rng.nextDouble() < selfDefense;
     }
 
     // ---------- 4. Daño y bajas ----------
@@ -687,6 +766,10 @@ public class CombatEngine {
         double rawDamage() {
             return hits * damagePerHit;
         }
+    }
+
+    /** Un arma lista de un grupo y cuántos blancos puede atacar (para el orden de elección). */
+    private record FireTask(BattleStack shooter, ShipClassWeapon slot, int options) {
     }
 
     private record Outcome(BattleEndReason reason, SideRole winner) {

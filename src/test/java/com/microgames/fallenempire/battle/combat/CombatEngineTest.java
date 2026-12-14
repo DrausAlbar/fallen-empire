@@ -305,6 +305,72 @@ class CombatEngineTest {
     // ---------- Intercepción ----------
 
     @Test
+    void aDestroyerCoversTheGroupsBehindItButNotThoseAhead() {
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 100, 1.0);
+        Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
+        missile.setInterceptable(true);
+        ShipClass escort = shipClass(3L, "ESCORT", 100, 0, 200, 50, 100, 1.0);   // blindado: no es buen blanco
+        Weapon antiAir = weapon(3L, "AA", 1, 1, 0);
+        antiAir.setInterceptCapacity(1);
+        ShipClass bare = shipClass(4L, "BARE", 100, 0, 0, 50, 100, 1.0);
+        CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(escort, 1, antiAir, 4)));
+
+        // el defensor avanza bajando el índice: con el destructor en la 4, la 5 queda detrás de él
+        BattleStack a = stack(10L, attacker, launcher, 4, 2);          // 4 misiles lanzados desde la zona del destructor
+        BattleStack guard = stack(20L, defender, escort, 4, 1);        // intercepta hasta 4: 60 % desde su zona
+        BattleStack covered = stack(21L, defender, bare, 5, 1);
+        TurnReport r = engine.resolve(state(1, a, guard, covered), cat, new FixedRandom());
+        TurnReport.VolleyReport v = r.volleys().stream().filter(x -> x.shooterStackId() == 10L).findFirst().orElseThrow();
+        assertEquals(21L, v.targetStackId());
+        assertEquals(4, v.intercepted());
+
+        // con el destructor detrás del blanco (zona 6), el blanco de la 5 no está cubierto
+        BattleStack a2 = stack(11L, attacker, launcher, 4, 2);
+        BattleStack guard2 = stack(22L, defender, escort, 6, 1);
+        BattleStack exposed = stack(23L, defender, bare, 5, 1);
+        TurnReport r2 = engine.resolve(state(1, a2, guard2, exposed), cat, new FixedRandom());
+        TurnReport.VolleyReport v2 = r2.volleys().stream().filter(x -> x.shooterStackId() == 11L).findFirst().orElseThrow();
+        assertEquals(23L, v2.targetStackId());
+        assertEquals(0, v2.intercepted());
+    }
+
+    @Test
+    void aMissileThatIsNotStoppedAlwaysHits() {
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 100, 1.0);
+        Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
+        missile.setInterceptable(true);
+        missile.setAccuracy(0.1);                       // un cañón con esta precisión fallaría siempre con el dado de 0,5
+        ShipClass target = shipClass(4L, "TARGET", 100, 0, 0, 50, 100, 1.0);
+        CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2)));
+
+        TurnReport r = engine.resolve(state(1, stack(10L, attacker, launcher, 3, 2), stack(20L, defender, target, 4, 1)),
+                cat, new FixedRandom(0.99));
+        assertEquals(4, r.volleys().get(0).hits(), 1e-9);
+    }
+
+    @Test
+    void aShipDodgesMissilesMoreEasilyTheFurtherAwayTheyAreLaunched() {
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 100, 1.0);
+        Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
+        missile.setInterceptable(true);
+        ShipClass fighter = shipClass(4L, "FIGHTER", 100, 0, 0, 50, 100, 1.0);
+        fighter.setMissileDefense(0.6);
+        CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2)));
+
+        // desde la misma zona esquiva el 40 % (el dado fijo de 0,5 no basta): impactan los 4 misiles
+        TurnReport close = engine.resolve(state(1, stack(10L, attacker, launcher, 4, 2),
+                stack(20L, defender, fighter, 4, 1)), cat, new FixedRandom());
+        assertEquals(0, close.volleys().get(0).intercepted());
+        assertEquals(4, close.volleys().get(0).hits(), 1e-9);
+
+        // desde 2 zonas esquiva el 60 %: los esquiva todos
+        TurnReport far = engine.resolve(state(1, stack(11L, attacker, launcher, 2, 2),
+                stack(21L, defender, fighter, 4, 1)), cat, new FixedRandom());
+        assertEquals(4, far.volleys().get(0).intercepted());
+        assertEquals(0, far.volleys().get(0).hits(), 1e-9);
+    }
+
+    @Test
     void antiAirCapacityInTheTargetZoneCancelsInterceptableShots() {
         ShipClass attackerClass = shipClass(2L, "ATT", 100, 0, 10, 50, 100, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 1);

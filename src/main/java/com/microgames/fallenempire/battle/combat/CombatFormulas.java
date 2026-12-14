@@ -24,8 +24,18 @@ public final class CombatFormulas {
     // Adquisición: una incursión fija a su objetivo más rápido
     public static final double STRIKE_ACQUISITION_MULTIPLIER = 2.0;
 
-    // Elección de blanco: un blanco que ya recibe daño de sobra este turno vale mucho menos
-    public static final double SATURATED_TARGET_WEIGHT = 0.1;
+    // Defensa contra misiles: cuanto más lejos se lanza el misil, más fácil es evitarlo. A esta distancia (en zonas)
+    // la defensa llega a su máximo; lanzado desde la misma zona rinde solo esta fracción.
+    public static final int MISSILE_DEFENSE_FULL_DISTANCE = 2;
+    public static final double MISSILE_DEFENSE_CLOSE_FACTOR = 2.0 / 3.0;
+    // Probabilidad máxima del antiaéreo de un destructor de derribar un misil (60 % lanzado desde su misma zona)
+    public static final double INTERCEPT_MAX_CHANCE = 0.9;
+    // Un misil (arma interceptable) que pasa las defensas impacta con esta probabilidad: su riesgo es la intercepción
+    public static final double MISSILE_HIT_CHANCE = 1.0;
+
+    // Elección de blanco: a un blanco se le asigna en el turno, como mucho, su vida más este margen (por los dados);
+    // el daño que pasaría de ahí no cuenta para elegirlo, así el fuego se reparte entre los grupos
+    public static final double OVERKILL_MARGIN = 0.3;
     // ... y el tamaño que prefiere el arma (su prioridad de objetivo) vale más
     public static final double PREFERRED_TARGET_WEIGHT = 1.5;
 
@@ -77,6 +87,15 @@ public final class CombatFormulas {
         return Math.min(ships, (int) Math.ceil(ships * FOCUS_FRACTION - 1e-9));
     }
 
+    /**
+     * Fracción de la defensa contra misiles según la distancia (en zonas) desde la que se lanzó el misil: lanzado
+     * desde la misma zona rinde MISSILE_DEFENSE_CLOSE_FACTOR y sube linealmente hasta el máximo (1) a
+     * MISSILE_DEFENSE_FULL_DISTANCE zonas.
+     */
+    public static double missileDefenseFactor(int distance) {
+        double t = clamp((double) Math.max(0, distance) / MISSILE_DEFENSE_FULL_DISTANCE, 0, 1);
+        return MISSILE_DEFENSE_CLOSE_FACTOR + (1 - MISSILE_DEFENSE_CLOSE_FACTOR) * t;
+    }
 
 
     /** Firma del blanco frente a la resolución del arma: las armas grandes apuntan mal a blancos pequeños. */
