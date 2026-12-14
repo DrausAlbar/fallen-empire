@@ -5,10 +5,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -24,11 +26,14 @@ import com.microgames.fallenempire.battle.entities.BattleStatus;
 import com.microgames.fallenempire.battle.entities.BattleTurnLog;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.BattleZone;
+import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
 import com.microgames.fallenempire.battle.orders.OrderContext;
 import com.microgames.fallenempire.battle.orders.OrderRejection;
 import com.microgames.fallenempire.battle.orders.OrderValidator;
@@ -132,9 +137,11 @@ public class BattleViewService {
 
         // ---------- Grupos propios con sus órdenes ----------
         List<OrderType> types = ordersOpen
-                ? orderTypes.findAll().stream().sorted(Comparator.comparing(OrderType::getId)).toList()
+                ? orderTypes.findAll().stream().filter(OrderType::isPlayerSelectable)
+                        .sorted(Comparator.comparing(OrderType::getId)).toList()
                 : List.of();
         OrderContext ctx = ordersOpen ? orderService.buildContext(turn, ownSide, ownStacks, given.values()) : null;
+        ZoneGeometry geometry = new ZoneGeometry(zoneList);
 
         // Objetivos de incursión: grupos enemigos con la posición fijada (nivel ≥ 1), descritos según lo que se sabe.
         List<BattleStack> strikeCandidates = ordersOpen
@@ -154,7 +161,7 @@ public class BattleViewService {
             BattleOrder g = given.get(s.getId());
             List<BattleStack> candidates = ordersOpen ? reinforceCandidates(s, ownStacks, ctx) : List.of();
             List<BattleView.OrderOption> options = ordersOpen
-                    ? optionsFor(s, g, types, ctx, candidates, strikeCandidates)
+                    ? optionsFor(s, g, types, ctx, candidates, strikeCandidates, geometry, zoneNames)
                     : List.of();
             List<BattleView.TargetOption> targets = new ArrayList<>();
             for (BattleStack c : candidates) {
@@ -162,6 +169,9 @@ public class BattleViewService {
                         "Grupo #" + c.getId() + " (" + c.getShipCount() + " naves)", "ALLY"));
             }
             targets.addAll(strikeTargets);
+            if (ordersOpen) {
+                targets.addAll(retreatTargets(s, turn, geometry, zoneNames));
+            }
             stackViews.add(new BattleView.StackView(
                     s.getId(),
                     s.getShipClass().getName(),
@@ -169,10 +179,13 @@ public class BattleViewService {
                     s.getShipCount(),
                     hullPercent(s),
                     shieldPercent(s),
-                    statusLabel(s.getStatus()),
+                    statusLabel(s),
+                    statusKind(s),
                     missionLabel(s),
                     weaponsOf(s, turn),
-                    g == null ? null : g.getOrderType().getName() + " (" + g.getCommitmentPercent() + " %)",
+                    g == null ? null : g.getOrderType().getName() + " (" + g.getCommitmentPercent() + " %)"
+                            + (g.getTargetZone() == null ? ""
+                                    : " hacia " + shortName(zoneNames.getOrDefault(g.getTargetZone(), "Zona " + g.getTargetZone()))),
                     options,
                     targets));
         }
@@ -184,8 +197,8 @@ public class BattleViewService {
             for (BattleStack s : ownStacks) {
                 if (s.getZoneIndex() == z.getAxisIndex()) {
                     ownCards.add(new BattleView.UnitCard(s.getId(), s.getShipClass().getName(), s.getShipCount(),
-                            hullPercent(s), shieldPercent(s), statusLabel(s.getStatus()), missionLabel(s),
-                            false, true, given.containsKey(s.getId()), -1));
+                            hullPercent(s), shieldPercent(s), statusLabel(s), missionLabel(s),
+                            false, true, given.containsKey(s.getId()), -1, statusKind(s)));
                 }
             }
             List<BattleView.UnitCard> enemyCards = new ArrayList<>();
@@ -268,7 +281,7 @@ public class BattleViewService {
 
     // ---------- Órdenes disponibles ----------
 
-    /** Grupos propios a los que este grupo podría sumarse con REINFORCE. */
+    /** Grupos propios a los que este grupo podría sumarse con REINFORCE: misma clase y zona, en posición y sin órdenes. */
     private List<BattleStack> reinforceCandidates(BattleStack stack, List<BattleStack> own, OrderContext ctx) {
         return own.stream()
                 .filter(c -> !c.getId().equals(stack.getId()))
@@ -276,25 +289,40 @@ public class BattleViewService {
                 .filter(c -> c.getZoneIndex() == stack.getZoneIndex())
                 .filter(c -> c.getStatus() == StackStatus.IN_POSITION)
                 .filter(c -> !ctx.reinforcingStackIds().contains(c.getId()))
+                .filter(c -> !ctx.committedStackIds().contains(c.getId()))
                 .toList();
     }
 
+    /** Motivos por los que una orden no aparece en el menú: no la puede ejecutar ese grupo o desde esa zona. */
+    private static final Set<OrderRejection> HIDDEN = EnumSet.of(OrderRejection.STACK_BUSY,
+            OrderRejection.CLASS_NOT_ALLOWED, OrderRejection.ORIGIN_DEPTH, OrderRejection.INVALID_DESTINATION,
+            OrderRejection.RETREAT_ZONE_INVALID, OrderRejection.NOT_SELECTABLE);
+
+    /**
+     * Menú de órdenes del grupo: solo las que esa clase puede ejecutar desde su zona. Las que no se pueden dar ahora
+     * (enfriamiento, tope de grupos...) aparecen desactivadas con el motivo. Un grupo ocupado solo ve el repliegue,
+     * si su misión aún se puede cancelar; replegándose o de vuelta, nada.
+     */
     private List<BattleView.OrderOption> optionsFor(BattleStack stack, BattleOrder given, List<OrderType> types,
                                                     OrderContext ctx, List<BattleStack> candidates,
-                                                    List<BattleStack> strikeCandidates) {
+                                                    List<BattleStack> strikeCandidates, ZoneGeometry geometry,
+                                                    Map<Integer, String> zoneNames) {
         // Una vez dada la orden solo se puede sustituir por el repliegue (y si ya es repliegue, no hay nada que hacer).
         if (given != null && given.getOrderType().getBehavior() == OrderBehavior.FALL_BACK) {
             return List.of();
         }
+        boolean busy = stack.getStatus() != StackStatus.IN_POSITION;
         List<BattleView.OrderOption> result = new ArrayList<>();
         for (OrderType type : types) {
-            if (given != null && type.getBehavior() != OrderBehavior.FALL_BACK) {
+            boolean fallBack = type.getBehavior() == OrderBehavior.FALL_BACK;
+            if ((given != null || busy) && !fallBack) {
                 continue;
             }
             boolean reinforce = type.getBehavior() == OrderBehavior.REINFORCE;
             boolean strike = type.getBehavior() == OrderBehavior.STRIKE;
-            String targetKind = reinforce ? "ALLY" : strike ? "ENEMY" : null;
-            List<Integer> percents = reinforce
+            String targetKind = reinforce ? "ALLY" : strike ? "ENEMY" : fallBack ? "ZONE" : null;
+            boolean hold = type.getBehavior() == OrderBehavior.HOLD;
+            List<Integer> percents = reinforce || busy || hold
                     ? List.of(100)
                     : Arrays.stream(BattleRules.COMMITMENT_OPTIONS)
                             .filter(p -> p <= type.getCommitmentPercent()).boxed().collect(Collectors.toList());
@@ -306,19 +334,98 @@ public class BattleViewService {
             BattleStack target = pool.isEmpty() ? null : pool.get(0);
 
             Optional<OrderRejection> rejection = validator.validate(stack, type, percent, target, ctx);
-            if (rejection.isEmpty()) {
-                result.add(new BattleView.OrderOption(type.getId(), type.getName(), true, null, targetKind, percents));
-            } else if (rejection.get() != OrderRejection.STACK_BUSY) {
-                String reason = rejection.get().getMessage();
-                if (reinforce && target == null) {
-                    reason = "No hay otro grupo de la misma clase en esta zona.";
-                } else if (strike && target == null) {
-                    reason = "No hay ningún grupo enemigo con la posición fijada.";
-                }
-                result.add(new BattleView.OrderOption(type.getId(), type.getName(), false, reason, targetKind, percents));
+            if (rejection.isPresent() && (HIDDEN.contains(rejection.get()) || !reachable(stack, type))) {
+                continue;
             }
+            String hint = orderHint(stack, type, ctx.currentTurn(), geometry, zoneNames);
+            if (rejection.isEmpty()) {
+                result.add(new BattleView.OrderOption(type.getId(), type.getName(), true, null, hint, targetKind,
+                        percents));
+                continue;
+            }
+            String reason = rejection.get().getMessage();
+            if (rejection.get() == OrderRejection.ON_COOLDOWN) {
+                int left = ctx.availableFromTurn(stack.getId(), type.getId()) - ctx.currentTurn();
+                reason = "En enfriamiento: disponible en " + left + (left == 1 ? " turno." : " turnos.");
+            } else if (reinforce && target == null) {
+                reason = "No hay otro grupo de la misma clase en esta zona, en posición y sin órdenes.";
+            } else if (strike && target == null) {
+                reason = "No hay ningún grupo enemigo con la posición fijada.";
+            }
+            result.add(new BattleView.OrderOption(type.getId(), type.getName(), false, reason, hint, targetKind,
+                    percents));
         }
         return result;
+    }
+
+    /**
+     * La orden tiene sentido desde la posición del grupo, al margen del enfriamiento: clase permitida, zona de origen
+     * y destino dentro del campo (o, en el repliegue, alguna zona detrás).
+     */
+    private static boolean reachable(BattleStack stack, OrderType type) {
+        if (!type.getAllowedClasses().isEmpty() && type.getAllowedClasses().stream()
+                .noneMatch(c -> c.getId().equals(stack.getShipClass().getId()))) {
+            return false;
+        }
+        if (type.getBehavior() == OrderBehavior.FALL_BACK) {
+            return !StackManeuvers.retreatZones(stack).isEmpty();
+        }
+        SideRole role = stack.getSide().getSideRole();
+        int depth = BattleRules.depth(role, stack.getZoneIndex());
+        if (depth < type.getMinOriginDepth() || depth > type.getMaxOriginDepth()) {
+            return false;
+        }
+        return type.getZoneOffset() == 0 || type.getBehavior() == OrderBehavior.STRIKE
+                || BattleRules.isValidZone(BattleRules.destinationZone(role, stack.getZoneIndex(), type.getZoneOffset()));
+    }
+
+    /** Qué hará la orden: destino y duración. */
+    private static String orderHint(BattleStack stack, OrderType type, int turn, ZoneGeometry geometry,
+                                    Map<Integer, String> zoneNames) {
+        if (type.getBehavior() == OrderBehavior.HOLD) {
+            return "Se queda en su zona y combate.";
+        }
+        if (type.getBehavior() == OrderBehavior.REINFORCE) {
+            return "Se une a otro grupo de su clase en esta zona: suman naves, casco y escudo.";
+        }
+        if (type.getBehavior() == OrderBehavior.FALL_BACK) {
+            return StackManeuvers.canCancelMission(stack)
+                    ? "Cancela la misión y se retira a la zona elegida. No se puede cancelar."
+                    : "Se retira a la zona elegida, con más evasión y sin disparar. No se puede cancelar.";
+        }
+        if (type.getZoneOffset() == 0 || type.getBehavior() == OrderBehavior.STRIKE) {
+            return null;
+        }
+        int destination = BattleRules.destinationZone(stack.getSide().getSideRole(), stack.getZoneIndex(),
+                type.getZoneOffset());
+        if (!BattleRules.isValidZone(destination)) {
+            return null;
+        }
+        int travel = geometry.travelTurns(stack.getZoneIndex(), destination, stack.getShipClass().getSpeed());
+        StringBuilder hint = new StringBuilder("Destino: ")
+                .append(shortName(zoneNames.getOrDefault(destination, "Zona " + destination)))
+                .append(" (").append(turnsLabel(travel)).append(" de viaje");
+        if (type.getDurationTurns() > 0) {
+            hint.append(", ").append(turnsLabel(type.getDurationTurns())).append(" allí");
+        }
+        hint.append(type.isAutoReturn() ? ", vuelve al origen)." : ").");
+        return hint.toString();
+    }
+
+    /** Zonas a las que puede replegarse el grupo, con lo que tarda en llegar a cada una. */
+    private static List<BattleView.TargetOption> retreatTargets(BattleStack stack, int turn, ZoneGeometry geometry,
+                                                                Map<Integer, String> zoneNames) {
+        List<BattleView.TargetOption> result = new ArrayList<>();
+        for (int zone : StackManeuvers.retreatZones(stack)) {
+            int travel = StackManeuvers.retreatTurns(stack, zone, turn, geometry);
+            String label = shortName(zoneNames.getOrDefault(zone, "Zona " + zone)) + " · " + turnsLabel(travel);
+            result.add(new BattleView.TargetOption((long) zone, label, "ZONE"));
+        }
+        return result;
+    }
+
+    private static String turnsLabel(int turns) {
+        return turns + (turns == 1 ? " turno" : " turnos");
     }
 
     // ---------- Grupos enemigos según la información ----------
@@ -352,7 +459,7 @@ public class BattleViewService {
         boolean full = info >= InfoFormulas.FULL_INFO;
         return new BattleView.UnitCard(null, title, 0,
                 full ? hullPercent(e) : -1, full ? shieldPercent(e) : -1,
-                knowledge, shipsLabel, true, level >= 2, false, (int) Math.round(info));
+                knowledge, shipsLabel, true, level >= 2, false, (int) Math.round(info), null);
     }
 
     // ---------- Etiquetas ----------
@@ -389,12 +496,31 @@ public class BattleViewService {
         return (int) Math.max(0, Math.min(100, Math.round(100.0 * value / max)));
     }
 
-    private static String statusLabel(StackStatus status) {
-        return switch (status) {
-            case IN_POSITION -> "En posición";
-            case ON_MISSION -> "En misión";
-            case IN_TRANSIT -> "En tránsito";
-            case RETREATING -> "Retirándose";
+    /**
+     * Estado del grupo para el color: en posición, en misión (ida en avance o en destino), en tránsito (ida),
+     * volviendo (regreso normal de una misión) o replegándose (repliegue o retirada).
+     */
+    private static String statusKind(BattleStack s) {
+        if (s.getStatus() == StackStatus.RETREATING) {
+            return "retreat";
+        }
+        if (s.getMissionPhase() == MissionPhase.RETURNING) {
+            return s.getMissionOrder() == null ? "retreat" : "returning";
+        }
+        return switch (s.getStatus()) {
+            case IN_POSITION -> "position";
+            case ON_MISSION -> "mission";
+            default -> "transit";
+        };
+    }
+
+    private static String statusLabel(BattleStack s) {
+        return switch (statusKind(s)) {
+            case "position" -> "En posición";
+            case "mission" -> "En misión";
+            case "returning" -> "Volviendo";
+            case "retreat" -> s.getStatus() == StackStatus.RETREATING ? "Retirándose" : "Replegándose";
+            default -> "En tránsito";
         };
     }
 

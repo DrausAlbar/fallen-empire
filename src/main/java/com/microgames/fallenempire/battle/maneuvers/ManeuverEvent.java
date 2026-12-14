@@ -7,7 +7,8 @@ public record ManeuverEvent(Type type, Long stackId, Long otherStackId) {
         SPLIT,              // stackId = padre, otherStackId = hijo
         REINFORCED,         // stackId = grupo absorbido (ya borrado), otherStackId = receptor
         MISSION_STARTED,
-        MISSION_CANCELLED,
+        MISSION_CANCELLED,  // repliegue de un grupo en misión
+        RETREAT_STARTED,    // repliegue de un grupo en posición
         MISSION_FAILED,     // misión encubierta detectada: se repliega tras el combate
         ARRIVED,
         RETURN_STARTED,

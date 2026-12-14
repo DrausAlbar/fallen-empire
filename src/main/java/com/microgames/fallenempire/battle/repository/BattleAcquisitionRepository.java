@@ -8,4 +8,8 @@ public interface BattleAcquisitionRepository extends JpaRepository<BattleAcquisi
 
     /** Todas las filas de una batalla. */
     List<BattleAcquisition> findByAttackerStackSideBattleId(Long battleId);
+
+    List<BattleAcquisition> findByAttackerStackId(Long attackerStackId);
+
+    List<BattleAcquisition> findByTargetStackId(Long targetStackId);
 }

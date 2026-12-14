@@ -41,7 +41,7 @@ public record BattleView(
      */
     public record UnitCard(Long stackId, String title, int ships, int hullPercent, int shieldPercent,
                            String statusLabel, String detail, boolean enemy, boolean identified, boolean hasOrder,
-                           int info) {
+                           int info, String statusKind) {   // statusKind: color del estado (null en enemigos)
     }
 
     public record StackView(
@@ -52,6 +52,7 @@ public record BattleView(
             int hullPercent,
             int shieldPercent,
             String statusLabel,
+            String statusKind,           // position, mission, transit, returning o retreat (color del estado)
             String missionLabel,         // null si no tiene misión
             List<WeaponView> weapons,    // arma 1 (corta distancia) y arma 2 (distancia)
             String givenOrder,          // orden ya dada para este turno (null si no hay)
@@ -63,8 +64,8 @@ public record BattleView(
     public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady) {
     }
 
-    public record OrderOption(Long orderTypeId, String name, boolean available, String reason,
-                              String targetKind, List<Integer> percents) {   // targetKind: null, "ALLY" o "ENEMY"
+    public record OrderOption(Long orderTypeId, String name, boolean available, String reason, String hint,
+                              String targetKind, List<Integer> percents) {   // targetKind: null, "ALLY", "ENEMY" o "ZONE"
     }
 
     public record TargetOption(Long id, String label, String kind) {

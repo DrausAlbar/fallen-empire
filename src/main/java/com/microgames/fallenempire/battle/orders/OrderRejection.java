@@ -9,8 +9,11 @@ public enum OrderRejection {
     PERCENT_INVALID("Porcentaje no permitido para esta orden."),
     GROUP_LIMIT("Se alcanzó el máximo de grupos del bando."),
     INVALID_DESTINATION("El destino queda fuera del campo de batalla."),
-    TARGET_INVALID("El grupo a reforzar no es válido."),
-    STRIKE_TARGET_INVALID("El objetivo debe ser un grupo enemigo con la posición fijada.");
+    TARGET_INVALID("El grupo a reforzar debe ser de la misma clase y zona, estar en posición y sin otra orden."),
+    STRIKE_TARGET_INVALID("El objetivo debe ser un grupo enemigo con la posición fijada."),
+    RETREAT_ZONE_INVALID("La zona de repliegue debe estar en la retaguardia del grupo."),
+    RECEIVING_REINFORCEMENT("Este grupo va a recibir refuerzos: solo puede mantener posición."),
+    NOT_SELECTABLE("Esa orden no está disponible.");
 
     private final String message;
 

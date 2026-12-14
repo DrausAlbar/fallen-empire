@@ -10,6 +10,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -20,22 +21,40 @@ import com.microgames.fallenempire.battle.rules.BattleRules;
 @Component
 public class OrderValidator {
 
-    /** Vacío = válida. */
+    /** Vacío = válida. El repliegue va a la zona de repliegue por defecto. */
     public Optional<OrderRejection> validate(BattleStack stack, OrderType type, int percent,
                                              BattleStack targetStack, OrderContext ctx) {
+        return validate(stack, type, percent, targetStack, null, ctx);
+    }
+
+    /** Vacío = válida. targetZone: zona elegida para el repliegue (null = la de por defecto). */
+    public Optional<OrderRejection> validate(BattleStack stack, OrderType type, int percent,
+                                             BattleStack targetStack, Integer targetZone, OrderContext ctx) {
         OrderBehavior behavior = type.getBehavior();
         SideRole role = stack.getSide().getSideRole();
+        boolean fallBack = behavior == OrderBehavior.FALL_BACK;
+        Integer retreatZone = fallBack ? (targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(stack))
+                : null;
 
-        // 1. Un grupo ocupado solo admite el repliegue (cancelar la misión).
+        // 1. Un grupo ocupado solo admite el repliegue (cancelar la misión), y solo en la ida o en destino:
+        //    de vuelta o ya replegándose no se puede cambiar nada (el repliegue no se cancela).
         if (stack.getStatus() != StackStatus.IN_POSITION) {
-            boolean cancelsMission = behavior == OrderBehavior.FALL_BACK
-                    && (stack.getStatus() == StackStatus.ON_MISSION || stack.getStatus() == StackStatus.IN_TRANSIT);
-            return cancelsMission ? Optional.empty() : Optional.of(OrderRejection.STACK_BUSY);
+            if (!fallBack || !StackManeuvers.canCancelMission(stack)) {
+                return Optional.of(OrderRejection.STACK_BUSY);
+            }
+            return StackManeuvers.isValidRetreatZone(stack, retreatZone)
+                    ? Optional.empty()
+                    : Optional.of(OrderRejection.RETREAT_ZONE_INVALID);
         }
 
         // 2. HOLD nunca falla.
         if (behavior == OrderBehavior.HOLD) {
             return Optional.empty();
+        }
+
+        // 2b. Un grupo que va a recibir refuerzos este turno solo puede mantener posición.
+        if (ctx.reinforcedStackIds().contains(stack.getId())) {
+            return Optional.of(OrderRejection.RECEIVING_REINFORCEMENT);
         }
 
         // 3. Clase permitida.
@@ -68,16 +87,20 @@ public class OrderValidator {
             return Optional.of(OrderRejection.GROUP_LIMIT);
         }
 
-        // 8. Destino dentro del campo (0-8).
-        // (la incursión no usa el desplazamiento: su destino es la zona del objetivo, que se comprueba en el paso 10)
-        if (type.getZoneOffset() != 0 && behavior != OrderBehavior.STRIKE) {
+        // 8. Destino dentro del campo (0-8). El repliegue va a una zona de su retaguardia; la incursión, a la zona
+        //    del objetivo (paso 10).
+        if (fallBack) {
+            if (!StackManeuvers.isValidRetreatZone(stack, retreatZone)) {
+                return Optional.of(OrderRejection.RETREAT_ZONE_INVALID);
+            }
+        } else if (type.getZoneOffset() != 0 && behavior != OrderBehavior.STRIKE) {
             int destination = BattleRules.destinationZone(role, stack.getZoneIndex(), type.getZoneOffset());
             if (!BattleRules.isValidZone(destination)) {
                 return Optional.of(OrderRejection.INVALID_DESTINATION);
             }
         }
 
-        // 9. Reforzar: el receptor debe ser un grupo propio, de la misma clase y zona, libre y que no refuerce a otro.
+        // 9. Reforzar: el receptor debe ser un grupo propio, de la misma clase y zona, libre y sin más orden que HOLD.
         if (reinforce && !validReinforceTarget(stack, targetStack, ctx)) {
             return Optional.of(OrderRejection.TARGET_INVALID);
         }
@@ -112,6 +135,7 @@ public class OrderValidator {
                 && target.getShipClass().getId().equals(stack.getShipClass().getId())
                 && target.getZoneIndex() == stack.getZoneIndex()
                 && target.getStatus() == StackStatus.IN_POSITION
-                && !ctx.reinforcingStackIds().contains(target.getId());
+                && !ctx.reinforcingStackIds().contains(target.getId())
+                && !ctx.committedStackIds().contains(target.getId());
     }
 }

@@ -65,7 +65,8 @@ public final class TurnSummaryBuilder {
                 case ARRIVED -> lines.add(who + " llegó a su destino.");
                 case RETURN_STARTED -> lines.add(who + " emprende el regreso.");
                 case MISSION_ENDED -> lines.add(who + " completó su misión.");
-                case MISSION_CANCELLED -> lines.add(who + " se repliega.");
+                case MISSION_CANCELLED -> lines.add(who + " cancela su misión y se repliega.");
+                case RETREAT_STARTED -> lines.add(who + " se repliega hacia la retaguardia.");
                 case MISSION_FAILED -> lines.add(who + " fue detectado: la misión fracasa y se repliega.");
                 default -> { }
             }

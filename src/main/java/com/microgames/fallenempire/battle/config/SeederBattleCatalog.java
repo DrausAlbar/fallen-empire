@@ -39,6 +39,9 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
 @Configuration
 public class SeederBattleCatalog {
 
+    /** Órdenes que aparecen en el menú del jugador (el resto, sin terminar, quedan ocultas). */
+    private static final List<String> PLAYER_ORDER_CODES = List.of("HOLD", "AVANCE", "RECON", "FALL_BACK", "REINFORCE");
+
     /** Valores iniciales de Avance (provisionales). */
     private static final double ADVANCE_ACCURACY_MULTIPLIER = 0.9;
     private static final double ADVANCE_EXPOSURE_MULTIPLIER = 1.15;
@@ -140,7 +143,24 @@ public class SeederBattleCatalog {
             ensureStrikeOrder(orders, orderModifiers, classes);
             ensureWeaponRanges(weapons, weaponRanges);
             ensureLoadoutSlots(classes, weapons, loadouts);
+            ensurePlayerOrders(orders);
         };
+    }
+
+    /**
+     * Órdenes del menú del jugador: por ahora solo las terminadas (Avance, Reconocimiento y Repliegue). Solo se
+     * aplica mientras ninguna esté marcada, así se pueden activar otras desde la BD.
+     */
+    private void ensurePlayerOrders(OrderTypeRepository repo) {
+        if (repo.findAll().stream().anyMatch(OrderType::isPlayerSelectable)) {
+            return;
+        }
+        for (String code : PLAYER_ORDER_CODES) {
+            repo.findByCode(code).ifPresent(o -> {
+                o.setPlayerSelectable(true);
+                repo.save(o);
+            });
+        }
     }
 
     /** Tabla de alcances. Solo si está vacía, así no pisa ajustes posteriores hechos en la BD. */
@@ -291,7 +311,7 @@ public class SeederBattleCatalog {
     }
 
     private void ensureStructuralOrders(OrderTypeRepository repo) {
-        repo.findByCode("HOLD").ifPresent(o -> { o.setBehavior(OrderBehavior.HOLD); repo.save(o); });
+        repo.findByCode("HOLD").ifPresent(o -> { o.setBehavior(OrderBehavior.HOLD); o.setPlayerSelectable(true); repo.save(o); });
         repo.findByCode("FALL_BACK").ifPresent(o -> { o.setBehavior(OrderBehavior.FALL_BACK); repo.save(o); });
 
         if (!repo.existsByCode("REINFORCE")) {
@@ -306,6 +326,11 @@ public class SeederBattleCatalog {
             r.setInRandomPool(false);   // necesita un grupo destino, nunca sale al azar
             repo.save(r);
         }
+        // Mantener posición y Reforzar están siempre en el menú del jugador.
+        repo.findByCode("REINFORCE").filter(o -> !o.isPlayerSelectable()).ifPresent(o -> {
+            o.setPlayerSelectable(true);
+            repo.save(o);
+        });
     }
 
     /**

@@ -1,5 +1,8 @@
 package com.microgames.fallenempire.battle.maneuvers;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.MovementMode;
@@ -107,33 +110,98 @@ public final class StackManeuvers {
      * Una misión cancelada NO genera cooldown (missionOrder pasa a null). Si ya volvía, no hace nada.
      */
     public static void cancelMission(BattleStack s, int currentTurn, ZoneGeometry geometry) {
+        cancelMission(s, defaultRetreatZone(s), currentTurn, geometry);
+    }
+
+    /**
+     * Repliegue de un grupo en misión hacia la zona elegida (la de repliegue por defecto o una más atrasada).
+     * En la ida cuenta lo ya viajado más el tramo del origen al destino; en destino, el trayecto desde allí.
+     * El viaje de vuelta parte de la zona por la que pasa ahora el grupo.
+     */
+    public static void cancelMission(BattleStack s, int destination, int currentTurn, ZoneGeometry geometry) {
         MissionPhase phase = s.getMissionPhase();
         if (phase == MissionPhase.NONE || phase == MissionPhase.RETURNING) {
             return;
         }
-        int origin = s.getOriginZone() != null ? s.getOriginZone() : s.getZoneIndex();
-        int fallback = fallbackZone(s.getSide().getSideRole(), origin);
-        int speed = s.getShipClass().getSpeed();
-
-        int back;
-        if (phase == MissionPhase.OUTBOUND) {
-            int travelled = Math.max(0, s.getMissionTravelTurns() - (s.getArrivesAtTurn() - currentTurn));
-            back = travelled + geometry.travelTurns(origin, fallback, speed);
-        } else {
-            back = geometry.travelTurns(s.getZoneIndex(), fallback, speed);
-        }
+        int here = zoneAt(s, currentTurn);
+        int back = retreatTurns(s, destination, currentTurn, geometry);
         if (back <= 0) {
             clearMission(s);
             return;
         }
-        s.setOriginZone(fallback);               // al llegar, el grupo queda en la zona de repliegue
-        s.setMissionTravelTurns(back);           // duración de este viaje: sirve para saber por dónde va
+        s.setZoneIndex(here);
+        beginRetreat(s, destination, back, currentTurn);
+    }
+
+    /**
+     * Repliegue de un grupo en posición hacia una zona de su retaguardia. Se aleja zona a zona (zoneAt) en
+     * tránsito, con la evasión alta y la firma baja del viaje, y no se puede cancelar.
+     */
+    public static void retreat(BattleStack s, int destination, int currentTurn, ZoneGeometry geometry) {
+        int back = retreatTurns(s, destination, currentTurn, geometry);
+        if (back <= 0) {
+            return;
+        }
+        beginRetreat(s, destination, back, currentTurn);
+    }
+
+    /**
+     * Turnos que tarda el repliegue a la zona dada. En posición o en destino, el trayecto desde donde está; en la
+     * ida de una misión, lo ya viajado más el tramo del origen a la zona.
+     */
+    public static int retreatTurns(BattleStack s, int destination, int currentTurn, ZoneGeometry geometry) {
+        int speed = s.getShipClass().getSpeed();
+        if (s.getMissionPhase() == MissionPhase.OUTBOUND) {
+            int origin = s.getOriginZone() != null ? s.getOriginZone() : s.getZoneIndex();
+            int travelled = Math.max(0, s.getMissionTravelTurns() - (s.getArrivesAtTurn() - currentTurn));
+            return travelled + geometry.travelTurns(origin, destination, speed);
+        }
+        return geometry.travelTurns(s.getZoneIndex(), destination, speed);
+    }
+
+    private static void beginRetreat(BattleStack s, int destination, int travelTurns, int currentTurn) {
+        s.setOriginZone(destination);            // al llegar, el grupo queda en la zona de repliegue
+        s.setDestinationZone(null);
+        s.setMissionTravelTurns(travelTurns);    // duración de este viaje: sirve para saber por dónde va
         s.setMissionTargetId(null);
-        s.setMissionOrder(null);
+        s.setMissionOrder(null);                 // sin cooldown al llegar
         s.setMissionPhase(MissionPhase.RETURNING);
         s.setStatus(StackStatus.IN_TRANSIT);
-        s.setArrivesAtTurn(currentTurn + back);
+        s.setArrivesAtTurn(currentTurn + travelTurns);
         s.setReturnAtTurn(null);
+    }
+
+    /** Un grupo en la ida o en destino puede cancelar su misión replegándose; de vuelta o replegándose, no. */
+    public static boolean canCancelMission(BattleStack s) {
+        return s.getMissionPhase() == MissionPhase.OUTBOUND || s.getMissionPhase() == MissionPhase.ON_STATION;
+    }
+
+    /**
+     * Zona de repliegue más adelantada que se puede elegir: en misión, la anterior a su origen; en posición, la
+     * anterior a la suya (si ya está en su reserva, la propia reserva, que no es un repliegue válido).
+     */
+    public static int defaultRetreatZone(BattleStack s) {
+        boolean inMission = canCancelMission(s);
+        int reference = inMission && s.getOriginZone() != null ? s.getOriginZone() : s.getZoneIndex();
+        return fallbackZone(s.getSide().getSideRole(), reference);
+    }
+
+    /** Zonas de repliegue que puede elegir el grupo, de la más adelantada a su reserva. Vacía si no puede. */
+    public static List<Integer> retreatZones(BattleStack s) {
+        SideRole role = s.getSide().getSideRole();
+        int nearest = defaultRetreatZone(s);
+        List<Integer> zones = new ArrayList<>();
+        if (!canCancelMission(s) && nearest == s.getZoneIndex()) {
+            return zones;   // en posición y ya en su reserva: no hay retaguardia
+        }
+        for (int depth = BattleRules.depth(role, nearest); depth >= 0; depth--) {
+            zones.add(role == SideRole.ATTACKER ? depth : BattleRules.LAST_ZONE - depth);
+        }
+        return zones;
+    }
+
+    public static boolean isValidRetreatZone(BattleStack s, Integer zone) {
+        return zone != null && retreatZones(s).contains(zone);
     }
 
     /**

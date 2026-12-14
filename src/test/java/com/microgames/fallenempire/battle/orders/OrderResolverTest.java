@@ -15,6 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -110,8 +111,47 @@ class OrderResolverTest {
     @Test
     void busyStackAcceptsFallBack() {
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_TRANSIT);
+        s.setMissionPhase(MissionPhase.OUTBOUND);
+        s.setOriginZone(2);
         ResolvedOrder r = resolve(s, request(s, fallBack, 100, null), ctx());
         assertEquals("FALL_BACK", r.orderType().getCode());
+    }
+
+    @Test
+    void aRetreatOrAReturnCannotBeCancelled() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_TRANSIT);
+        s.setMissionPhase(MissionPhase.RETURNING);
+        s.setOriginZone(1);
+        ResolvedOrder r = resolve(s, request(s, fallBack, 100, null), ctx());
+        assertTrue(r.continuesMission());
+        assertEquals(OrderRejection.STACK_BUSY, r.rejected());
+    }
+
+    @Test
+    void fallBackGoesToAChosenZoneBehindTheGroup() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 3, 10, StackStatus.IN_POSITION);
+        BattleOrder far = request(s, fallBack, 50, null);
+        far.setTargetZone(0);
+        ResolvedOrder r = resolve(s, far, ctx());
+        assertEquals("FALL_BACK", r.orderType().getCode());
+        assertEquals(0, r.targetZone());
+
+        BattleOrder ahead = request(s, fallBack, 100, null);
+        ahead.setTargetZone(4);
+        assertEquals(OrderRejection.RETREAT_ZONE_INVALID, resolve(s, ahead, ctx()).rejected());
+        BattleOrder same = request(s, fallBack, 100, null);
+        same.setTargetZone(3);
+        assertEquals(OrderRejection.RETREAT_ZONE_INVALID, resolve(s, same, ctx()).rejected());
+    }
+
+    @Test
+    void aGroupInItsOwnReserveCannotFallBack() {
+        BattleStack attacker = stack(1L, SideRole.ATTACKER, fighter, 0, 10, StackStatus.IN_POSITION);
+        assertEquals(OrderRejection.RETREAT_ZONE_INVALID,
+                resolve(attacker, request(attacker, fallBack, 100, null), ctx()).rejected());
+        BattleStack defender = stack(2L, SideRole.DEFENDER, fighter, 8, 10, StackStatus.IN_POSITION);
+        assertEquals(OrderRejection.RETREAT_ZONE_INVALID,
+                resolve(defender, request(defender, fallBack, 100, null), ctx()).rejected());
     }
 
     // ---------- Validaciones concretas ----------
@@ -173,6 +213,26 @@ class OrderResolverTest {
 
         OrderContext bReinforcing = ctx(Map.of(), Set.of(2L), 2, List.of(hold));
         assertEquals(OrderRejection.TARGET_INVALID, resolve(a, request(a, reinforce, 100, b), bReinforcing).rejected());
+    }
+
+    @Test
+    void reinforceNeedsATargetWithoutOrdersOtherThanHold() {
+        BattleStack a = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_POSITION);
+        BattleStack b = stack(2L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_POSITION);
+        OrderContext bAdvancing = new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(),
+                Set.of(2L), Set.of());
+        assertEquals(OrderRejection.TARGET_INVALID, resolve(a, request(a, reinforce, 100, b), bAdvancing).rejected());
+    }
+
+    @Test
+    void aGroupReceivingReinforcementsCanOnlyHold() {
+        BattleStack b = stack(2L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_POSITION);
+        OrderContext bReinforced = new OrderContext(5, Map.of(), Set.of(1L), 2, hold, List.of(hold), Map.of(),
+                Set.of(1L), Set.of(2L));
+        ResolvedOrder advance = resolve(b, request(b, assault, 100, null), bReinforced);
+        assertEquals(OrderRejection.RECEIVING_REINFORCEMENT, advance.rejected());
+        assertEquals("HOLD", advance.orderType().getCode());
+        assertEquals("HOLD", resolve(b, request(b, hold, 100, null), bReinforced).orderType().getCode());
     }
 
     @Test

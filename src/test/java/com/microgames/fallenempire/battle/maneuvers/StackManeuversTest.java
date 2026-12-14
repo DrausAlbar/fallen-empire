@@ -1,7 +1,10 @@
 package com.microgames.fallenempire.battle.maneuvers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -199,6 +202,55 @@ class StackManeuversTest {
         StackManeuvers.cancelMission(s, 12, geometry);
         assertEquals(14, s.getArrivesAtTurn());
         assertEquals(recon, s.getMissionOrder());
+    }
+
+    // ---------- Repliegue desde la posición ----------
+
+    @Test
+    void retreatZonesGoFromTheZoneBehindToTheOwnReserve() {
+        assertEquals(List.of(2, 1, 0), StackManeuvers.retreatZones(stack(3, 10)));
+        assertEquals(List.of(), StackManeuvers.retreatZones(stack(0, 10)));
+        BattleStack defender = stack(5, 10);
+        defender.getSide().setSideRole(SideRole.DEFENDER);
+        assertEquals(List.of(6, 7, 8), StackManeuvers.retreatZones(defender));
+    }
+
+    @Test
+    void aGroupOnAMissionCanRetreatFromTheZoneBeforeItsOrigin() {
+        BattleStack s = stack(2, 10);
+        launch(s, recon, 5);
+        StackManeuvers.advance(s, 8);                            // en destino (zona 4)
+        assertEquals(List.of(1, 0), StackManeuvers.retreatZones(s));
+    }
+
+    @Test
+    void aRetreatMovesAwayZoneByZoneAndEndsInTheChosenZone() {
+        BattleStack s = stack(4, 10);                            // de la 4 a la 1: 450 unidades / 150 = 3 turnos
+        StackManeuvers.retreat(s, 1, 5, geometry);
+
+        assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
+        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
+        assertEquals(8, s.getArrivesAtTurn());
+        assertEquals(4, StackManeuvers.zoneAt(s, 5));
+        assertEquals(3, StackManeuvers.zoneAt(s, 6));
+        assertEquals(2, StackManeuvers.zoneAt(s, 7));
+        assertFalse(StackManeuvers.canCancelMission(s));
+
+        StackManeuvers.advance(s, 8);
+        assertEquals(1, s.getZoneIndex());
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+    }
+
+    @Test
+    void cancellingToAFartherZoneTakesLonger() {
+        BattleStack s = stack(2, 10);
+        launch(s, recon, 5);
+        StackManeuvers.advance(s, 8);                            // en destino (zona 4)
+        StackManeuvers.cancelMission(s, 0, 9, geometry);         // de la 4 a la 0: 550 / 150 = 4 turnos
+
+        assertEquals(13, s.getArrivesAtTurn());
+        StackManeuvers.advance(s, 13);
+        assertEquals(0, s.getZoneIndex());
     }
 
     // ---------- Ayudas ----------

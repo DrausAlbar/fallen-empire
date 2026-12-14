@@ -87,6 +87,10 @@ public class OrderType {
     @Column(nullable = false)
     private boolean inRandomPool = false;
 
+    /** Aparece en el menú de órdenes del jugador. Las órdenes aún sin terminar quedan ocultas. */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean playerSelectable = false;
+
     /**
      * Profundidad mínima de la zona de origen, relativa al propio bando:
      * 0 = tu reserva ... 8 = reserva enemiga (para el defensor se cuenta con el eje invertido).
@@ -134,6 +138,8 @@ public class OrderType {
     public void setCooldownTurns(int cooldownTurns) { this.cooldownTurns = cooldownTurns; }
     public int getZoneOffset() { return zoneOffset; }
     public void setZoneOffset(int zoneOffset) { this.zoneOffset = zoneOffset; }
+    public boolean isPlayerSelectable() { return playerSelectable; }
+    public void setPlayerSelectable(boolean playerSelectable) { this.playerSelectable = playerSelectable; }
     public boolean isCovert() { return covert; }
     public void setCovert(boolean covert) { this.covert = covert; }
     public double getDetectionFactor() { return detectionFactor; }

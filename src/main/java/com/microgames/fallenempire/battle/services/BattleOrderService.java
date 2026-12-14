@@ -24,6 +24,7 @@ import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.orders.OrderContext;
 import com.microgames.fallenempire.battle.orders.OrderRejection;
 import com.microgames.fallenempire.battle.orders.OrderValidator;
@@ -118,13 +119,13 @@ public class BattleOrderService {
         OrderType hold = orderTypes.findByCode(HOLD_CODE)
                 .orElseThrow(() -> new IllegalStateException("Falta la orden " + HOLD_CODE + " en el catálogo"));
         return new OrderContext(turn, cooldownsByStack, reinforcing, ownStacks.size(), hold, List.of(),
-                enemyLevels(side.getId()));
+                enemyLevels(side.getId()), OrderContext.committed(requested), OrderContext.reinforced(requested));
     }
 
     /** Devuelve los errores para el usuario; lista vacía = orden registrada. */
     @Transactional
     public List<String> submit(Long gameId, Long userId, Long stackId, Long orderTypeId,
-                               Integer percent, Long targetStackId) {
+                               Integer percent, Long targetStackId, Integer targetZone) {
         // Se bloquea la partida igual que hace el tic: así una orden no se cuela mientras se resuelve el turno.
         Game game = games.findByIdForUpdate(gameId).orElse(null);
         if (game == null) {
@@ -153,6 +154,9 @@ public class BattleOrderService {
         if (type == null) {
             return List.of("La orden no existe.");
         }
+        if (!type.isPlayerSelectable()) {
+            return List.of(OrderRejection.NOT_SELECTABLE.getMessage());
+        }
         BattleStack target = null;
         if (targetStackId != null) {
             target = stacks.findById(targetStackId).orElse(null);
@@ -177,7 +181,7 @@ public class BattleOrderService {
 
         int effectivePercent = percent == null ? 100 : percent;
         OrderContext ctx = buildContext(turn, side, own, requested);
-        Optional<OrderRejection> rejection = validator.validate(stack, type, effectivePercent, target, ctx);
+        Optional<OrderRejection> rejection = validator.validate(stack, type, effectivePercent, target, targetZone, ctx);
         if (rejection.isPresent()) {
             return List.of(rejection.get().getMessage());
         }
@@ -187,7 +191,8 @@ public class BattleOrderService {
         order.setOrderType(type);
         order.setTurnNumber(turn);
         order.setCommitmentPercent(effectivePercent);
-        order.setTargetZone(null);
+        boolean fallBack = type.getBehavior() == OrderBehavior.FALL_BACK;
+        order.setTargetZone(fallBack ? (targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(stack)) : null);
         boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE;
         order.setTargetStack(needsTarget ? target : null);
         order.setOrderSource(OrderSource.PLAYER);

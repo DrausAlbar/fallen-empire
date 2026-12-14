@@ -222,6 +222,9 @@ public class BattleTurnService {
                 .filter(o -> o.getOrderType().getBehavior() == OrderBehavior.REINFORCE)
                 .map(o -> o.getStack().getId())
                 .collect(Collectors.toSet());
+        // Refuerzo: el receptor no puede tener otra orden que HOLD, y quien va a recibir refuerzos solo puede mantenerse.
+        Set<Long> committed = OrderContext.committed(requested.values());
+        Set<Long> reinforced = OrderContext.reinforced(requested.values());
 
         Map<Long, Map<Long, Integer>> cooldownsByStack = new HashMap<>();
         List<Long> stackIds = allStacks.stream().map(BattleStack::getId).toList();
@@ -250,7 +253,7 @@ public class BattleTurnService {
                     .filter(s -> s.getSide().getId().equals(side.getId()))
                     .sorted(Comparator.comparing(BattleStack::getId)).toList();
             OrderContext ctx = new OrderContext(turn, cooldownsByStack, reinforcing, own.size(), hold, pool,
-                    levelsBySide.getOrDefault(side.getId(), Map.of()));
+                    levelsBySide.getOrDefault(side.getId(), Map.of()), committed, reinforced);
 
             for (BattleStack s : own) {
                 ResolvedOrder resolved = resolver.resolve(s, requested.get(s.getId()), ctx, rng);

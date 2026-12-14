@@ -71,11 +71,12 @@ public class BattleController {
                         @RequestParam Long orderTypeId,
                         @RequestParam(required = false) Integer percent,
                         @RequestParam(required = false) Long targetStackId,
+                        @RequestParam(required = false) Integer targetZone,
                         @AuthenticationPrincipal GamePrincipal principal,
                         RedirectAttributes redirectAttributes) {
 
         List<String> errors = battleOrderService.submit(id, principal.getUserId(), stackId, orderTypeId,
-                percent, targetStackId);
+                percent, targetStackId, targetZone);
         if (errors.isEmpty()) {
             redirectAttributes.addFlashAttribute("message", "Orden registrada.");
         } else {

@@ -1,9 +1,13 @@
 package com.microgames.fallenempire.battle.orders;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.microgames.fallenempire.battle.entities.BattleOrder;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
 
 /**
@@ -17,6 +21,8 @@ import com.microgames.fallenempire.battle.entities.OrderType;
  * @param hold                 orden HOLD, último recurso garantizado
  * @param randomPool           órdenes con inRandomPool, ordenadas por id para que el azar sea reproducible
  * @param enemyLevels          stackId enemigo -> nivel de visibilidad que tiene este bando (0, 1, 2)
+ * @param committedStackIds    grupos con una orden pedida este turno distinta de HOLD (no pueden recibir refuerzos)
+ * @param reinforcedStackIds   grupos a los que otro pidió reforzar este turno (solo pueden mantener posición)
  */
 public record OrderContext(
         int currentTurn,
@@ -25,7 +31,37 @@ public record OrderContext(
         int sideGroupCount,
         OrderType hold,
         List<OrderType> randomPool,
-        Map<Long, Integer> enemyLevels) {
+        Map<Long, Integer> enemyLevels,
+        Set<Long> committedStackIds,
+        Set<Long> reinforcedStackIds) {
+
+    public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
+                        int sideGroupCount, OrderType hold, List<OrderType> randomPool,
+                        Map<Long, Integer> enemyLevels) {
+        this(currentTurn, cooldownsByStack, reinforcingStackIds, sideGroupCount, hold, randomPool, enemyLevels,
+                Set.of(), Set.of());
+    }
+
+    /** Grupos con una orden pedida distinta de HOLD y grupos que van a recibir un refuerzo, según las órdenes pedidas. */
+    public static Set<Long> committed(Collection<BattleOrder> requested) {
+        Set<Long> ids = new HashSet<>();
+        for (BattleOrder o : requested) {
+            if (o.getOrderType().getBehavior() != OrderBehavior.HOLD) {
+                ids.add(o.getStack().getId());
+            }
+        }
+        return ids;
+    }
+
+    public static Set<Long> reinforced(Collection<BattleOrder> requested) {
+        Set<Long> ids = new HashSet<>();
+        for (BattleOrder o : requested) {
+            if (o.getOrderType().getBehavior() == OrderBehavior.REINFORCE && o.getTargetStack() != null) {
+                ids.add(o.getTargetStack().getId());
+            }
+        }
+        return ids;
+    }
 
     public int availableFromTurn(Long stackId, Long orderTypeId) {
         return cooldownsByStack.getOrDefault(stackId, Map.of()).getOrDefault(orderTypeId, 0);

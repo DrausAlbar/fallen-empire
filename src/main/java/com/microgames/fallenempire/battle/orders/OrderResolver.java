@@ -38,10 +38,10 @@ public class OrderResolver {
 
         if (requested != null) {
             Optional<OrderRejection> rejection = validator.validate(stack, requested.getOrderType(),
-                    requested.getCommitmentPercent(), requested.getTargetStack(), ctx);
+                    requested.getCommitmentPercent(), requested.getTargetStack(), requested.getTargetZone(), ctx);
             if (rejection.isEmpty()) {
                 return new ResolvedOrder(requested.getOrderType(), requested.getCommitmentPercent(),
-                        requested.getTargetStack(), requested.getOrderSource(), null);
+                        requested.getTargetStack(), requested.getOrderSource(), null, requested.getTargetZone());
             }
             requestedRejection = rejection.get();
         }

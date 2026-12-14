@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
+import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleCooldown;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
@@ -22,6 +23,7 @@ import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.orders.ResolvedOrder;
 import com.microgames.fallenempire.battle.repository.BattleActiveModifierRepository;
+import com.microgames.fallenempire.battle.repository.BattleAcquisitionRepository;
 import com.microgames.fallenempire.battle.repository.BattleCooldownRepository;
 import com.microgames.fallenempire.battle.repository.BattleStackRepository;
 import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
@@ -46,12 +48,15 @@ public class OrderExecutionService {
     private final BattleVisibilityRepository visibilities;
     private final OrderTypeModifierRepository orderModifiers;
     private final BattleActiveModifierRepository activeModifiers;
+    private final BattleAcquisitionRepository acquisitions;
 
     public OrderExecutionService(BattleStackRepository stacks,
                                  BattleCooldownRepository cooldowns,
                                  BattleVisibilityRepository visibilities,
                                  OrderTypeModifierRepository orderModifiers,
-                                 BattleActiveModifierRepository activeModifiers) {
+                                 BattleActiveModifierRepository activeModifiers,
+                                 BattleAcquisitionRepository acquisitions) {
+        this.acquisitions = acquisitions;
         this.stacks = stacks;
         this.cooldowns = cooldowns;
         this.visibilities = visibilities;
@@ -74,6 +79,8 @@ public class OrderExecutionService {
             Long contributorId = contributor.getId();
 
             mergeCooldowns(contributor, receptor);
+            mergeVisibility(contributor, receptor);
+            mergeAcquisitions(contributor, receptor);
             StackManeuvers.merge(receptor, contributor);
             stacks.delete(contributor);   // sus órdenes, adquisiciones y visibilidades caen por ON DELETE CASCADE
 
@@ -98,10 +105,17 @@ public class OrderExecutionService {
             if (type.getBehavior() == OrderBehavior.HOLD || type.getBehavior() == OrderBehavior.REINFORCE) {
                 continue;   // HOLD no hace nada (también el grupo que se queda al dividir); REINFORCE ya se aplicó
             }
-            if (type.getBehavior() == OrderBehavior.FALL_BACK && stack.getMissionPhase() != MissionPhase.NONE) {
-                StackManeuvers.cancelMission(stack, currentTurn, geometry);
-                activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
-                events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_CANCELLED, stack.getId(), null));
+            if (type.getBehavior() == OrderBehavior.FALL_BACK) {
+                int zone = resolved.targetZone() != null
+                        ? resolved.targetZone()
+                        : StackManeuvers.defaultRetreatZone(stack);
+                if (StackManeuvers.canCancelMission(stack)) {
+                    StackManeuvers.cancelMission(stack, zone, currentTurn, geometry);
+                    activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
+                    events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_CANCELLED, stack.getId(), null));
+                } else {
+                    retreat(stack, resolved.percent(), zone, currentTurn, geometry, events);
+                }
                 continue;
             }
             startMission(stack, type, resolved.percent(), resolved.targetStack(), currentTurn, geometry, events);
@@ -109,19 +123,31 @@ public class OrderExecutionService {
         return events;
     }
 
+    /** Repliegue desde la posición: la parte comprometida se separa y se retira a la zona elegida. */
+    private void retreat(BattleStack stack, int percent, int zone, int currentTurn, ZoneGeometry geometry,
+                         List<ManeuverEvent> events) {
+        BattleStack mover = splitOff(stack, percent, events);
+        StackManeuvers.retreat(mover, zone, currentTurn, geometry);
+        events.add(new ManeuverEvent(ManeuverEvent.Type.RETREAT_STARTED, mover.getId(), null));
+    }
+
+    /** Separa las naves comprometidas en un grupo nuevo (el resto se queda en HOLD). Sin división, el mismo grupo. */
+    private BattleStack splitOff(BattleStack stack, int percent, List<ManeuverEvent> events) {
+        int sent = BattleRules.shipsSent(stack.getShipCount(), percent);
+        if (sent >= stack.getShipCount()) {
+            return stack;
+        }
+        BattleStack child = StackManeuvers.split(stack, sent);
+        stacks.save(child);
+        copyCooldowns(stack, child);
+        copyVisibility(stack, child);
+        events.add(new ManeuverEvent(ManeuverEvent.Type.SPLIT, stack.getId(), child.getId()));
+        return child;
+    }
+
     private void startMission(BattleStack stack, OrderType type, int percent, BattleStack target, int currentTurn,
                               ZoneGeometry geometry, List<ManeuverEvent> events) {
-        BattleStack mover = stack;
-        int sent = BattleRules.shipsSent(stack.getShipCount(), percent);
-
-        if (sent < stack.getShipCount()) {
-            BattleStack child = StackManeuvers.split(stack, sent);
-            stacks.save(child);
-            copyCooldowns(stack, child);
-            copyVisibility(stack, child);
-            events.add(new ManeuverEvent(ManeuverEvent.Type.SPLIT, stack.getId(), child.getId()));
-            mover = child;   // el padre se queda en HOLD
-        }
+        BattleStack mover = splitOff(stack, percent, events);   // el padre se queda en HOLD
 
         SideRole role = mover.getSide().getSideRole();
         BattleStack strikeTarget = type.getBehavior() == OrderBehavior.STRIKE ? target : null;
@@ -280,6 +306,68 @@ public class OrderExecutionService {
             copy.setLastZone(v.getLastZone());
             copy.setRevealedUntilTurn(v.getRevealedUntilTurn());
             visibilities.save(copy);
+        }
+    }
+
+    /**
+     * Al unir, el enemigo conserva lo que mejor conocía de los dos grupos: la mayor información y el revelado más
+     * largo (el grupo unido es más grande, no más difícil de ver).
+     */
+    private void mergeVisibility(BattleStack contributor, BattleStack receptor) {
+        Map<Long, BattleVisibility> receptorBySide = new HashMap<>();
+        for (BattleVisibility v : visibilities.findByTargetStackId(receptor.getId())) {
+            receptorBySide.put(v.getObserverSide().getId(), v);
+        }
+        for (BattleVisibility c : visibilities.findByTargetStackId(contributor.getId())) {
+            BattleVisibility r = receptorBySide.get(c.getObserverSide().getId());
+            if (r == null) {
+                r = new BattleVisibility();
+                r.setObserverSide(c.getObserverSide());
+                r.setTargetStack(receptor);
+                r.setLastZone(receptor.getZoneIndex());
+            }
+            if (c.getInfo() > r.getInfo()) {
+                r.setInfo(c.getInfo());
+                r.setVisibilityLevel(c.getVisibilityLevel());
+            }
+            r.setRevealedUntilTurn(Math.max(r.getRevealedUntilTurn(), c.getRevealedUntilTurn()));
+            visibilities.save(r);
+        }
+    }
+
+    /**
+     * Fijaciones de blanco: el grupo unido conserva la mejor de las dos sobre cada enemigo, y cada enemigo la mejor
+     * que tenía sobre cualquiera de los dos (fusionar no sirve para que el enemigo pierda la fijación).
+     */
+    private void mergeAcquisitions(BattleStack contributor, BattleStack receptor) {
+        Map<Long, BattleAcquisition> ownByTarget = new HashMap<>();
+        for (BattleAcquisition a : acquisitions.findByAttackerStackId(receptor.getId())) {
+            ownByTarget.put(a.getTargetStack().getId(), a);
+        }
+        for (BattleAcquisition c : acquisitions.findByAttackerStackId(contributor.getId())) {
+            BattleAcquisition r = ownByTarget.get(c.getTargetStack().getId());
+            if (r == null) {
+                r = new BattleAcquisition();
+                r.setAttackerStack(receptor);
+                r.setTargetStack(c.getTargetStack());
+            }
+            r.setProgress(Math.max(r.getProgress(), c.getProgress()));
+            acquisitions.save(r);
+        }
+
+        Map<Long, BattleAcquisition> enemyByAttacker = new HashMap<>();
+        for (BattleAcquisition a : acquisitions.findByTargetStackId(receptor.getId())) {
+            enemyByAttacker.put(a.getAttackerStack().getId(), a);
+        }
+        for (BattleAcquisition c : acquisitions.findByTargetStackId(contributor.getId())) {
+            BattleAcquisition r = enemyByAttacker.get(c.getAttackerStack().getId());
+            if (r == null) {
+                r = new BattleAcquisition();
+                r.setAttackerStack(c.getAttackerStack());
+                r.setTargetStack(receptor);
+            }
+            r.setProgress(Math.max(r.getProgress(), c.getProgress()));
+            acquisitions.save(r);
         }
     }
 }

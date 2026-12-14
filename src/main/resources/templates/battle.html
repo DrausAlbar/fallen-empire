@@ -38,6 +38,21 @@
     .bar-hull > span { background:#4ADE80; }
     .bar-shield > span { background:#38BDF8; }
     .order-flag { color:#FACC15; }
+    .st { font-weight:bold; }
+    .st-position { color:#94A3B8; }
+    .st-mission { color:#38BDF8; }
+    .st-transit { color:#FACC15; }
+    .st-returning { color:#2DD4BF; }
+    .st-retreat { color:#F87171; }
+    .order-list { display:flex; flex-direction:column; gap:4px; }
+    .order-option { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:6px 8px; border-radius:6px;
+                    border:1px solid #475569; cursor:pointer; }
+    .order-option:hover { background:rgba(56,189,248,.08); }
+    .order-option.chosen { border-color:#38BDF8; background:rgba(56,189,248,.15); }
+    .order-option.unavailable { opacity:.5; cursor:not-allowed; }
+    .order-name { font-weight:bold; }
+    .order-hint { flex-basis:100%; font-size:.75rem; color:#94A3B8; padding-left:1.3rem; }
+    .order-reason { flex-basis:100%; font-size:.75rem; color:#FBBF24; padding-left:1.3rem; }
 
     .legend { font-size:.75rem; color:#94A3B8; }
     .legend span.sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
@@ -139,7 +154,8 @@
                                 </div>
                                 <div class="bar bar-hull"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
                                 <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
-                                <div class="unit-sub" th:text="${u.statusLabel()}"></div>
+                                <div class="unit-sub"><span class="st" th:classappend="'st-' + ${u.statusKind()}"
+                                                            th:text="${u.statusLabel()}"></span></div>
                             </div>
                         </div>
                     </div>
@@ -181,7 +197,7 @@
                         <div class="small mb-2">
                             Casco <span th:text="${s.hullPercent()}"></span> % ·
                             Escudo <span th:text="${s.shieldPercent()}"></span> % ·
-                            <span th:text="${s.statusLabel()}"></span>
+                            <span class="st" th:classappend="'st-' + ${s.statusKind()}" th:text="${s.statusLabel()}"></span>
                             <span th:if="${s.missionLabel()}" th:text="'· ' + ${s.missionLabel()}"></span>
                         </div>
                         <div class="small mb-2">
@@ -205,31 +221,39 @@
 
                         <form th:if="${!#lists.isEmpty(s.options())}"
                               th:action="@{/games/{id}/battle/orders(id=${battle.gameId()})}" method="post"
-                              class="row g-2 order-form">
+                              class="order-form">
                             <input type="hidden" name="stackId" th:value="${s.id()}">
-                            <div class="col-12 col-md-5">
-                                <select name="orderTypeId" class="form-select form-select-sm order-type">
-                                    <option th:each="o : ${s.options()}"
-                                            th:value="${o.orderTypeId()}"
-                                            th:data-percents="${#strings.listJoin(o.percents(), ',')}"
-                                            th:data-target="${o.targetKind() != null ? o.targetKind() : ''}"
-                                            th:disabled="${!o.available()}"
-                                            th:text="${o.available() ? o.name() : o.name() + ' — ' + o.reason()}"></option>
-                                </select>
+                            <div class="order-list mb-2">
+                                <label th:each="o : ${s.options()}" class="order-option"
+                                       th:classappend="${!o.available()} ? 'unavailable'">
+                                    <input type="radio" name="orderTypeId" class="order-type"
+                                           th:value="${o.orderTypeId()}"
+                                           th:data-percents="${#strings.listJoin(o.percents(), ',')}"
+                                           th:data-target="${o.targetKind() != null ? o.targetKind() : ''}"
+                                           th:disabled="${!o.available()}">
+                                    <span class="order-name" th:text="${o.name()}"></span>
+                                    <span th:if="${o.hint()}" class="order-hint" th:text="${o.hint()}"></span>
+                                    <span th:unless="${o.available()}" class="order-reason" th:text="${o.reason()}"></span>
+                                </label>
                             </div>
-                            <div class="col-6 col-md-2">
-                                <select name="percent" class="form-select form-select-sm order-percent"></select>
-                            </div>
-                            <div class="col-6 col-md-3 order-target-wrap d-none">
-                                <select name="targetStackId" class="form-select form-select-sm" disabled>
-                                    <option th:each="t : ${s.targets()}" th:value="${t.id()}" th:data-kind="${t.kind()}" th:text="${t.label()}"></option>
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-2">
-                                <button type="submit" class="btn btn-sm w-100 order-submit"
-                                        style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
-                                    <span th:text="${s.givenOrder() != null ? 'Replegar' : 'Dar orden'}"></span>
-                                </button>
+                            <div class="row g-2">
+                                <div class="col-6 col-md-3">
+                                    <label class="small d-block">Naves</label>
+                                    <select name="percent" class="form-select form-select-sm order-percent" disabled></select>
+                                </div>
+                                <div class="col-6 col-md-6 order-target-wrap d-none">
+                                    <label class="small d-block order-target-label">Objetivo</label>
+                                    <select class="form-select form-select-sm order-target" disabled>
+                                        <option th:each="t : ${s.targets()}" th:value="${t.id()}"
+                                                th:data-kind="${t.kind()}" th:text="${t.label()}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-md-3 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-sm w-100 order-submit" disabled
+                                            style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+                                        <span th:text="${s.givenOrder() != null ? 'Replegar' : 'Dar orden'}"></span>
+                                    </button>
+                                </div>
                             </div>
                         </form>
                     </div>
@@ -295,19 +319,29 @@
         if (saved) { select(saved); }
     } catch (e) { /* sin almacenamiento */ }
 
-    // ---------- Formularios: porcentajes y grupo receptor según la orden elegida ----------
+    // ---------- Formularios: porcentajes y objetivo según la orden elegida ----------
+    // Objetivos: grupo aliado (refuerzo), grupo enemigo (incursión) o zona de la retaguardia (repliegue).
+    const TARGETS = {
+        ALLY: { name: 'targetStackId', label: 'Grupo a reforzar' },
+        ENEMY: { name: 'targetStackId', label: 'Grupo enemigo' },
+        ZONE: { name: 'targetZone', label: 'Zona de repliegue' }
+    };
     document.querySelectorAll('.order-form').forEach(function (form) {
-        const typeSel = form.querySelector('.order-type');
+        const radios = Array.from(form.querySelectorAll('.order-type'));
         const pctSel = form.querySelector('.order-percent');
         const wrap = form.querySelector('.order-target-wrap');
         const targetSel = wrap.querySelector('select');
+        const targetLabel = wrap.querySelector('.order-target-label');
         const button = form.querySelector('.order-submit');
 
         function sync() {
-            const opt = typeSel.options[typeSel.selectedIndex];
+            const opt = radios.find(function (r) { return r.checked; });
+            radios.forEach(function (r) { r.closest('.order-option').classList.toggle('chosen', r === opt); });
+            const previous = pctSel.value;
             pctSel.innerHTML = '';
             if (!opt || opt.disabled) {
                 button.disabled = true;
+                pctSel.disabled = true;
                 wrap.classList.add('d-none');
                 targetSel.disabled = true;
                 return;
@@ -319,8 +353,9 @@
                 o.textContent = p + ' %';
                 pctSel.appendChild(o);
             });
-            if (pcts.length) { pctSel.value = pcts[pcts.length - 1]; }
-            // Solo se ofrecen los objetivos del tipo que pide la orden: aliados (refuerzo) o enemigos (incursión).
+            // Se conserva el porcentaje elegido si la nueva orden lo admite; si no, el máximo.
+            if (pcts.length) { pctSel.value = pcts.indexOf(previous) >= 0 ? previous : pcts[pcts.length - 1]; }
+            pctSel.disabled = false;
             const kind = opt.dataset.target || '';
             let first = null;
             Array.from(targetSel.options).forEach(function (t) {
@@ -333,12 +368,18 @@
             if (needsTarget && (targetSel.selectedIndex < 0 || targetSel.options[targetSel.selectedIndex].disabled)) {
                 targetSel.value = first ? first.value : '';
             }
+            if (needsTarget) {
+                targetSel.name = TARGETS[kind].name;
+                targetLabel.textContent = TARGETS[kind].label;
+            } else {
+                targetSel.removeAttribute('name');
+            }
             wrap.classList.toggle('d-none', !needsTarget);
             targetSel.disabled = !needsTarget;
             button.disabled = needsTarget && first === null;
         }
 
-        typeSel.addEventListener('change', function () { dirty = true; sync(); });
+        radios.forEach(function (r) { r.addEventListener('change', function () { dirty = true; sync(); }); });
         pctSel.addEventListener('change', function () { dirty = true; });
         targetSel.addEventListener('change', function () { dirty = true; });
         sync();
