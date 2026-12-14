@@ -90,6 +90,10 @@ public class BattleStack {
     @Column
     private Integer returnAtTurn;
 
+    /** Grupo enemigo de una incursión (STRIKE). Solo el id: si el objetivo muere, la misión sigue sin él. */
+    @Column
+    private Long missionTargetId;
+
     public Long getId() { return id; }
     public BattleSide getSide() { return side; }
     public void setSide(BattleSide side) { this.side = side; }
@@ -125,4 +129,6 @@ public class BattleStack {
     public void setArrivesAtTurn(Integer arrivesAtTurn) { this.arrivesAtTurn = arrivesAtTurn; }
     public Integer getReturnAtTurn() { return returnAtTurn; }
     public void setReturnAtTurn(Integer returnAtTurn) { this.returnAtTurn = returnAtTurn; }
+    public Long getMissionTargetId() { return missionTargetId; }
+    public void setMissionTargetId(Long missionTargetId) { this.missionTargetId = missionTargetId; }
 }

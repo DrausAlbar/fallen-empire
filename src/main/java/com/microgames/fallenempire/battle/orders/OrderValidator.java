@@ -69,7 +69,8 @@ public class OrderValidator {
         }
 
         // 8. Destino dentro del campo (0-8).
-        if (type.getZoneOffset() != 0) {
+        // (la incursión no usa el desplazamiento: su destino es la zona del objetivo, que se comprueba en el paso 10)
+        if (type.getZoneOffset() != 0 && behavior != OrderBehavior.STRIKE) {
             int destination = BattleRules.destinationZone(role, stack.getZoneIndex(), type.getZoneOffset());
             if (!BattleRules.isValidZone(destination)) {
                 return Optional.of(OrderRejection.INVALID_DESTINATION);
@@ -81,6 +82,11 @@ public class OrderValidator {
             return Optional.of(OrderRejection.TARGET_INVALID);
         }
 
+        // 10. Incursión: el objetivo debe ser un grupo enemigo con la posición fijada (nivel 1 o más).
+        if (behavior == OrderBehavior.STRIKE && !validStrikeTarget(stack, targetStack, ctx)) {
+            return Optional.of(OrderRejection.STRIKE_TARGET_INVALID);
+        }
+
         return Optional.empty();
     }
 
@@ -89,6 +95,14 @@ public class OrderValidator {
             return true;
         }
         return type.getAllowedClasses().stream().anyMatch(c -> c.getId().equals(shipClass.getId()));
+    }
+
+    private boolean validStrikeTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
+        return target != null
+                && target.getShipCount() > 0
+                && !target.getSide().getId().equals(stack.getSide().getId())
+                && BattleRules.isValidZone(target.getZoneIndex())
+                && ctx.enemyLevel(target.getId()) >= 1;
     }
 
     private boolean validReinforceTarget(BattleStack stack, BattleStack target, OrderContext ctx) {

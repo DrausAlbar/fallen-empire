@@ -25,7 +25,8 @@ public class BattleSchemaCleanup {
     private static final List<String[]> REMOVED_COLUMNS = List.of(
             new String[] { "fe_battle_side", "intelligence" },          // 0.0.1f: la inteligencia se rehará con las estrategias
             new String[] { "fe_battle_side", "intelligence_max" },
-            new String[] { "fe_order_type", "intelligence_per_turn" });
+            new String[] { "fe_order_type", "intelligence_per_turn" },
+            new String[] { "fe_weapon", "tracking" });                  // 0.0.1g: sustituido por trackingSpeed
 
     private final JdbcTemplate jdbc;
 

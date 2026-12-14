@@ -104,12 +104,12 @@ public class OrderExecutionService {
                 events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_CANCELLED, stack.getId(), null));
                 continue;
             }
-            startMission(stack, type, resolved.percent(), currentTurn, geometry, events);
+            startMission(stack, type, resolved.percent(), resolved.targetStack(), currentTurn, geometry, events);
         }
         return events;
     }
 
-    private void startMission(BattleStack stack, OrderType type, int percent, int currentTurn,
+    private void startMission(BattleStack stack, OrderType type, int percent, BattleStack target, int currentTurn,
                               ZoneGeometry geometry, List<ManeuverEvent> events) {
         BattleStack mover = stack;
         int sent = BattleRules.shipsSent(stack.getShipCount(), percent);
@@ -124,12 +124,19 @@ public class OrderExecutionService {
         }
 
         SideRole role = mover.getSide().getSideRole();
-        int destination = BattleRules.destinationZone(role, mover.getZoneIndex(), type.getZoneOffset());
-        int travel = type.getZoneOffset() == 0
+        BattleStack strikeTarget = type.getBehavior() == OrderBehavior.STRIKE ? target : null;
+        // Incursión: va a la zona donde está ahora su objetivo. El resto: el desplazamiento de la orden.
+        int destination = strikeTarget != null
+                ? strikeTarget.getZoneIndex()
+                : BattleRules.destinationZone(role, mover.getZoneIndex(), type.getZoneOffset());
+        int travel = destination == mover.getZoneIndex()
                 ? 0
                 : geometry.travelTurns(mover.getZoneIndex(), destination, mover.getShipClass().getSpeed());
 
         StackManeuvers.startMission(mover, type, destination, travel, currentTurn);
+        if (strikeTarget != null) {
+            mover.setMissionTargetId(strikeTarget.getId());
+        }
         copyOrderModifiers(mover, type, StackManeuvers.missionLastTurn(type, travel, currentTurn));
         if (type.isCovert()) {
             loseTrack(mover);

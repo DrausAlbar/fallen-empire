@@ -16,6 +16,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
  * @param sideGroupCount       número actual de grupos del bando
  * @param hold                 orden HOLD, último recurso garantizado
  * @param randomPool           órdenes con inRandomPool, ordenadas por id para que el azar sea reproducible
+ * @param enemyLevels          stackId enemigo -> nivel de visibilidad que tiene este bando (0, 1, 2)
  */
 public record OrderContext(
         int currentTurn,
@@ -23,9 +24,14 @@ public record OrderContext(
         Set<Long> reinforcingStackIds,
         int sideGroupCount,
         OrderType hold,
-        List<OrderType> randomPool) {
+        List<OrderType> randomPool,
+        Map<Long, Integer> enemyLevels) {
 
     public int availableFromTurn(Long stackId, Long orderTypeId) {
         return cooldownsByStack.getOrDefault(stackId, Map.of()).getOrDefault(orderTypeId, 0);
+    }
+
+    public int enemyLevel(Long stackId) {
+        return enemyLevels.getOrDefault(stackId, 0);
     }
 }

@@ -53,16 +53,21 @@ public record BattleView(
             int shieldPercent,
             String statusLabel,
             String missionLabel,         // null si no tiene misión
-            String givenOrder,           // orden ya dada para este turno (null si no hay)
+            List<WeaponView> weapons,    // arma 1 (corta distancia) y arma 2 (distancia)
+            String givenOrder,          // orden ya dada para este turno (null si no hay)
             List<OrderOption> options,   // vacío si no se pueden dar órdenes
             List<TargetOption> targets) {
     }
 
-    public record OrderOption(Long orderTypeId, String name, boolean available, String reason,
-                              boolean needsTarget, List<Integer> percents) {
+    /** Arma de una ranura del grupo propio: tipo, armas por nave, recarga y turnos que faltan para disparar. */
+    public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady) {
     }
 
-    public record TargetOption(Long id, String label) {
+    public record OrderOption(Long orderTypeId, String name, boolean available, String reason,
+                              String targetKind, List<Integer> percents) {   // targetKind: null, "ALLY" o "ENEMY"
+    }
+
+    public record TargetOption(Long id, String label, String kind) {
     }
 
     /** Resumen de un turno ya resuelto (el más reciente primero). json solo para el personal; null para el resto. */

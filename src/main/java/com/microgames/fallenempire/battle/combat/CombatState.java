@@ -10,6 +10,7 @@ import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
 /**
  * Estado de una batalla durante la resolución de UN turno. El motor modifica estas entidades directamente;
@@ -75,6 +76,11 @@ public final class CombatState {
                 .filter(s -> s.getSide().getId().equals(side.getId()))
                 .sorted(Comparator.comparing(BattleStack::getId))
                 .toList();
+    }
+
+    /** Zona en la que cuenta el grupo este turno: la guardada o, si viaja, la que está cruzando. */
+    public int zoneOf(BattleStack stack) {
+        return StackManeuvers.zoneAt(stack, turn);
     }
 
     public List<BattleStack> allStacks() {

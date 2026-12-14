@@ -19,7 +19,8 @@ import com.microgames.fallenempire.battle.rules.BattleRules;
  * Las llegadas y regresos se aplican al FINAL del turno, así el jugador ve el grupo ya libre al planificar.
  * Las órdenes sin movimiento (V = 0) pasan directamente a ON_STATION durante D turnos.
  * Una orden con movimiento, D = 0 y sin regreso automático (p. ej. Avance) deja el grupo libre en cuanto llega.
- * Mientras viaja, el grupo cuenta en su zona de ORIGEN; el cambio de zona se aplica al llegar.
+ * Mientras viaja, el grupo conserva su zona de ORIGEN guardada y el cambio se aplica al llegar; para el combate
+ * cuenta la zona por la que pasa (zoneAt).
  */
 public final class StackManeuvers {
 
@@ -126,11 +127,36 @@ public final class StackManeuvers {
             return;
         }
         s.setOriginZone(fallback);               // al llegar, el grupo queda en la zona de repliegue
+        s.setMissionTravelTurns(back);           // duración de este viaje: sirve para saber por dónde va
+        s.setMissionTargetId(null);
         s.setMissionOrder(null);
         s.setMissionPhase(MissionPhase.RETURNING);
         s.setStatus(StackStatus.IN_TRANSIT);
         s.setArrivesAtTurn(currentTurn + back);
         s.setReturnAtTurn(null);
+    }
+
+    /**
+     * Zona por la que pasa el grupo en el turno dado. Fuera de un viaje es su zoneIndex. En la ida y en la vuelta
+     * avanza de forma proporcional al tiempo de viaje (truncando: no "llega" antes de tiempo), así que un grupo que
+     * cruza zonas con enemigos puede recibir fuego de paso. La zona guardada no cambia hasta la llegada.
+     */
+    public static int zoneAt(BattleStack s, int turn) {
+        if (s.getMissionPhase() == null) {
+            return s.getZoneIndex();
+        }
+        Integer to = switch (s.getMissionPhase()) {
+            case OUTBOUND -> s.getDestinationZone();
+            case RETURNING -> s.getOriginZone();
+            default -> null;
+        };
+        int travel = s.getMissionTravelTurns();
+        if (to == null || travel <= 0 || s.getArrivesAtTurn() == null) {
+            return s.getZoneIndex();
+        }
+        int elapsed = Math.max(0, Math.min(travel, travel - (s.getArrivesAtTurn() - turn)));
+        int from = s.getZoneIndex();
+        return from + (to - from) * elapsed / travel;   // la división entera trunca hacia el origen en ambos sentidos
     }
 
     /** Zona de repliegue: una hacia el propio lado desde el origen, sin salir del campo. */
@@ -202,5 +228,6 @@ public final class StackManeuvers {
         s.setDestinationZone(null);
         s.setArrivesAtTurn(null);
         s.setReturnAtTurn(null);
+        s.setMissionTargetId(null);
     }
 }

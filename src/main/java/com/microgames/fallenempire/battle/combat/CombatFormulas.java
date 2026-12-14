@@ -14,9 +14,23 @@ public final class CombatFormulas {
     public static final double MIN_PENETRATION_FACTOR = 0.1;    // el suelo: el blindaje nunca anula el daño del todo
     public static final double DAMAGE_VARIANCE = 0.10;          // ±10 % por andanada
 
-    // Grupos en tránsito: no disparan, esquivan más y se ven menos
+    // Grupos en tránsito: esquivan más y se ven menos (no disparan salvo en modo Avance)
     public static final double TRANSIT_EVASION_MULTIPLIER = 2.0;
     public static final double TRANSIT_SIGNATURE_MULTIPLIER = 0.5;
+
+    // Información sobre el blanco: con el suelo se apunta al 60 %, con 100 al 100 %
+    public static final double MIN_INFO_ACCURACY = 0.6;
+
+    // Adquisición: una incursión fija a su objetivo más rápido
+    public static final double STRIKE_ACQUISITION_MULTIPLIER = 2.0;
+
+    // Elección de blanco: un blanco que ya recibe daño de sobra este turno vale mucho menos
+    public static final double SATURATED_TARGET_WEIGHT = 0.1;
+    // ... y el tamaño que prefiere el arma (su prioridad de objetivo) vale más
+    public static final double PREFERRED_TARGET_WEIGHT = 1.5;
+
+    // Escudo: fracción máxima del daño que la penetración hace atravesar
+    public static final double MAX_SHIELD_BLEED = 0.8;
 
     // Recursos del bando
     public static final double MORALE_LOSS_FACTOR = 50.0;       // perder todo el casco en un turno = -50 de moral
@@ -25,11 +39,59 @@ public final class CombatFormulas {
     private CombatFormulas() {
     }
 
-    /** Probabilidad de impacto por disparo. El seguimiento (tracking) reduce cuánto cuenta la evasión del objetivo. */
-    public static double hitChance(double accuracy, double signature, double evasion, double tracking) {
-        double dodge = Math.max(0, evasion) * (1 - clamp(tracking, 0, 1));
-        double base = (signature + dodge) <= 0 ? accuracy : accuracy * signature / (signature + dodge);
-        return clamp(base, MIN_HIT_CHANCE, MAX_HIT_CHANCE);
+    /**
+     * Probabilidad de impacto por disparo:
+     * precisión x F_alcance (tabla de alcances) x F_tamaño x F_seguimiento x F_info, entre MIN y MAX.
+     */
+    public static double hitChance(double accuracy, double rangeFactor, double sizeFactor, double trackingFactor,
+                                   double infoFactor) {
+        return clamp(accuracy * rangeFactor * sizeFactor * trackingFactor * infoFactor,
+                MIN_HIT_CHANCE, MAX_HIT_CHANCE);
+    }
+
+    /**
+     * Fracción del daño que la penetración hace atravesar el escudo (va al casco aunque quede escudo):
+     * 1 - escudo por nave / penetración, entre 0 y MAX_SHIELD_BLEED. Si la penetración no supera el escudo de una
+     * nave, no pasa nada: un autocañón (4) no atraviesa el escudo de un caza (10), pero un cañón medio (25) hace
+     * pasar el 60 %; contra un destructor (80) el mismo cañón no pasa y hay que agotar el escudo antes.
+     */
+    public static double shieldBleed(double penetration, double shieldPerShip) {
+        if (shieldPerShip <= 0) {
+            return 1.0;
+        }
+        if (penetration <= 0) {
+            return 0.0;
+        }
+        return clamp(1 - shieldPerShip / penetration, 0, MAX_SHIELD_BLEED);
+    }
+
+    /** Firma del blanco frente a la resolución del arma: las armas grandes apuntan mal a blancos pequeños. */
+    public static double sizeFactor(double signature, double resolution) {
+        if (resolution <= 0) {
+            return 1.0;
+        }
+        return clamp(Math.max(0, signature) / resolution, 0, 1);
+    }
+
+    /**
+     * Movimiento aparente del blanco: su evasión, mayor cuanto más cerca (x2 en la misma zona, x1 a 1 zona, x0,5 a 3).
+     * El arma lo sigue según su velocidad de seguimiento: T / (T + movimiento).
+     */
+    public static double trackingFactor(double trackingSpeed, double evasion, int distance) {
+        double angular = Math.max(0, evasion) * 2.0 / (1 + Math.max(0, distance));
+        if (angular <= 0) {
+            return 1.0;
+        }
+        if (trackingSpeed <= 0) {
+            return 0.0;
+        }
+        return trackingSpeed / (trackingSpeed + angular);
+    }
+
+    /** Cuanto más se sabe del blanco, mejor se apunta: lineal entre el suelo de información y 100. */
+    public static double infoFactor(double info) {
+        double t = (info - InfoFormulas.INFO_FLOOR) / (InfoFormulas.INFO_MAX - InfoFormulas.INFO_FLOOR);
+        return MIN_INFO_ACCURACY + (1 - MIN_INFO_ACCURACY) * clamp(t, 0, 1);
     }
 
     /** Fracción del daño que pasa el blindaje: penetración / blindaje, entre el suelo y 1. */

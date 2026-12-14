@@ -13,6 +13,7 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.entities.WeaponRange;
 
 /** Constructores de entidades para los tests del motor (sin BD: los ids se fijan por reflexión). */
 final class CombatFixtures {
@@ -37,7 +38,10 @@ final class CombatFixtures {
         return c;
     }
 
-    /** Seguimiento 1,0 y precisión 1,0 (la probabilidad de impacto queda en el tope de 0,95), cada turno, visibilidad 2. */
+    /**
+     * Arma "perfecta": precisión 2 (con cualquier información el impacto queda en el tope de 0,95), eficacia 1 hasta su
+     * alcance (sin tabla), sin límite de resolución, seguimiento enorme, fijación completa, cada turno, visibilidad 2.
+     */
     static Weapon weapon(long id, String code, double damage, double penetration, int range) {
         Weapon w = new Weapon();
         ReflectionTestUtils.setField(w, "id", id);
@@ -45,8 +49,10 @@ final class CombatFixtures {
         w.setName(code);
         w.setDamage(damage);
         w.setPenetration(penetration);
-        w.setTracking(1.0);
-        w.setAccuracy(1.0);
+        w.setResolution(0);
+        w.setTrackingSpeed(10_000);
+        w.setLockThreshold(1.0);
+        w.setAccuracy(2.0);
         w.setRangeZones(range);
         w.setCooldownTurns(0);
         w.setInterceptable(false);
@@ -84,8 +90,13 @@ final class CombatFixtures {
         return s;
     }
 
-    /** Las 9 zonas; las Reservas (0 y 8) suman 1 de penalización de alcance, como en el seeder. */
+    /** Las 9 zonas; las Reservas (0 y 8) suman 1 de penalización de alcance, como en el seeder. Sin tabla de alcances. */
     static CombatCatalog catalog(List<ShipClassWeapon> loadouts) {
+        return catalog(loadouts, List.of());
+    }
+
+    /** Igual, con tabla de alcances (eficacia por distancia). */
+    static CombatCatalog catalog(List<ShipClassWeapon> loadouts, List<WeaponRange> ranges) {
         List<BattleZone> zones = new ArrayList<>();
         for (int i = 0; i <= 8; i++) {
             BattleZone z = new BattleZone();
@@ -95,7 +106,20 @@ final class CombatFixtures {
             z.setReachPenalty(i == 0 || i == 8 ? 1 : 0);
             zones.add(z);
         }
-        return new CombatCatalog(loadouts, List.of(), zones);
+        return new CombatCatalog(loadouts, List.of(), zones, ranges);
+    }
+
+    /** Filas de la tabla de alcances de un arma: eficacia a distancia 0, 1, 2... */
+    static List<WeaponRange> ranges(Weapon w, double... efficiencyByDistance) {
+        List<WeaponRange> rows = new ArrayList<>();
+        for (int d = 0; d < efficiencyByDistance.length; d++) {
+            WeaponRange r = new WeaponRange();
+            r.setWeapon(w);
+            r.setDistance(d);
+            r.setEfficiency(efficiencyByDistance[d]);
+            rows.add(r);
+        }
+        return rows;
     }
 
     /** nextDouble() siempre 0,5: la variación del daño vale exactamente 1,0. */

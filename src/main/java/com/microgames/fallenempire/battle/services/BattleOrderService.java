@@ -20,6 +20,7 @@ import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleStatus;
+import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -30,6 +31,7 @@ import com.microgames.fallenempire.battle.repository.BattleCooldownRepository;
 import com.microgames.fallenempire.battle.repository.BattleOrderRepository;
 import com.microgames.fallenempire.battle.repository.BattleSideRepository;
 import com.microgames.fallenempire.battle.repository.BattleStackRepository;
+import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GameStatus;
@@ -55,11 +57,13 @@ public class BattleOrderService {
     private final BattleCooldownRepository cooldowns;
     private final OrderTypeRepository orderTypes;
     private final OrderValidator validator;
+    private final BattleVisibilityRepository visibilities;
     private final long lockSeconds;
 
     public BattleOrderService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
                               BattleOrderRepository orders, BattleCooldownRepository cooldowns,
                               OrderTypeRepository orderTypes, OrderValidator validator,
+                              BattleVisibilityRepository visibilities,
                               @Value("${fe.battle.order-lock-seconds:0}") long lockSeconds) {
         this.games = games;
         this.sides = sides;
@@ -68,6 +72,7 @@ public class BattleOrderService {
         this.cooldowns = cooldowns;
         this.orderTypes = orderTypes;
         this.validator = validator;
+        this.visibilities = visibilities;
         this.lockSeconds = Math.max(0, lockSeconds);
     }
 
@@ -84,8 +89,18 @@ public class BattleOrderService {
         return Math.max(0, remainingReal - lockSeconds);
     }
 
+    /** Nivel de visibilidad que tiene un bando de cada grupo enemigo (stackId -> 0, 1, 2). */
+    public Map<Long, Integer> enemyLevels(Long observerSideId) {
+        Map<Long, Integer> levels = new HashMap<>();
+        for (BattleVisibility v : visibilities.findByObserverSideId(observerSideId)) {
+            levels.put(v.getTargetStack().getId(), v.getVisibilityLevel());
+        }
+        return levels;
+    }
+
     /** Contexto de validación de un bando. Hay que llamarlo dentro de una transacción (relaciones lazy). */
-    public OrderContext buildContext(int turn, List<BattleStack> ownStacks, Collection<BattleOrder> requested) {
+    public OrderContext buildContext(int turn, BattleSide side, List<BattleStack> ownStacks,
+                                     Collection<BattleOrder> requested) {
         Map<Long, Map<Long, Integer>> cooldownsByStack = new HashMap<>();
         List<Long> ids = ownStacks.stream().map(BattleStack::getId).toList();
         if (!ids.isEmpty()) {
@@ -102,7 +117,8 @@ public class BattleOrderService {
         }
         OrderType hold = orderTypes.findByCode(HOLD_CODE)
                 .orElseThrow(() -> new IllegalStateException("Falta la orden " + HOLD_CODE + " en el catálogo"));
-        return new OrderContext(turn, cooldownsByStack, reinforcing, ownStacks.size(), hold, List.of());
+        return new OrderContext(turn, cooldownsByStack, reinforcing, ownStacks.size(), hold, List.of(),
+                enemyLevels(side.getId()));
     }
 
     /** Devuelve los errores para el usuario; lista vacía = orden registrada. */
@@ -160,7 +176,7 @@ public class BattleOrderService {
         }
 
         int effectivePercent = percent == null ? 100 : percent;
-        OrderContext ctx = buildContext(turn, own, requested);
+        OrderContext ctx = buildContext(turn, side, own, requested);
         Optional<OrderRejection> rejection = validator.validate(stack, type, effectivePercent, target, ctx);
         if (rejection.isPresent()) {
             return List.of(rejection.get().getMessage());
@@ -172,7 +188,8 @@ public class BattleOrderService {
         order.setTurnNumber(turn);
         order.setCommitmentPercent(effectivePercent);
         order.setTargetZone(null);
-        order.setTargetStack(type.getBehavior() == OrderBehavior.REINFORCE ? target : null);
+        boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE;
+        order.setTargetStack(needsTarget ? target : null);
         order.setOrderSource(OrderSource.PLAYER);
         orders.save(order);
         return List.of();

@@ -9,7 +9,8 @@ public enum OrderRejection {
     PERCENT_INVALID("Porcentaje no permitido para esta orden."),
     GROUP_LIMIT("Se alcanzó el máximo de grupos del bando."),
     INVALID_DESTINATION("El destino queda fuera del campo de batalla."),
-    TARGET_INVALID("El grupo a reforzar no es válido.");
+    TARGET_INVALID("El grupo a reforzar no es válido."),
+    STRIKE_TARGET_INVALID("El objetivo debe ser un grupo enemigo con la posición fijada.");
 
     private final String message;
 

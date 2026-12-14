@@ -48,6 +48,7 @@ import com.microgames.fallenempire.battle.repository.BattleTurnLogRepository;
 import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.DamageMultiplierRepository;
+import com.microgames.fallenempire.battle.repository.WeaponRangeRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.util.SimpleJson;
@@ -82,6 +83,7 @@ public class BattleTurnService {
     private final BattleZoneRepository zones;
     private final ShipClassWeaponRepository loadouts;
     private final DamageMultiplierRepository multipliers;
+    private final WeaponRangeRepository weaponRanges;
     private final OrderTypeRepository orderTypes;
     private final OrderResolver resolver;
     private final OrderExecutionService execution;
@@ -92,7 +94,8 @@ public class BattleTurnService {
                              BattleVisibilityRepository visibilities, BattleAcquisitionRepository acquisitions,
                              BattleActiveModifierRepository modifiers, BattleTurnLogRepository logs,
                              BattleZoneRepository zones, ShipClassWeaponRepository loadouts,
-                             DamageMultiplierRepository multipliers, OrderTypeRepository orderTypes,
+                             DamageMultiplierRepository multipliers, WeaponRangeRepository weaponRanges,
+                             OrderTypeRepository orderTypes,
                              OrderResolver resolver, OrderExecutionService execution, CombatEngine engine) {
         this.battles = battles;
         this.sides = sides;
@@ -106,6 +109,7 @@ public class BattleTurnService {
         this.zones = zones;
         this.loadouts = loadouts;
         this.multipliers = multipliers;
+        this.weaponRanges = weaponRanges;
         this.orderTypes = orderTypes;
         this.resolver = resolver;
         this.execution = execution;
@@ -157,7 +161,8 @@ public class BattleTurnService {
         }
 
         // 4. Combate
-        CombatCatalog catalog = new CombatCatalog(loadouts.findAll(), multipliers.findAll(), zoneList);
+        CombatCatalog catalog = new CombatCatalog(loadouts.findAll(), multipliers.findAll(), zoneList,
+                weaponRanges.findAll());
         CombatState state = new CombatState(turn, battle.getStrategyEveryTurns(), battleSides, liveStacks,
                 visibilities.findByObserverSideBattleId(battleId),
                 acquisitions.findByAttackerStackSideBattleId(battleId),
@@ -232,12 +237,20 @@ public class BattleTurnService {
         List<OrderType> pool = orderTypes.findByInRandomPoolTrue().stream()
                 .sorted(Comparator.comparing(OrderType::getId)).toList();
 
+        // Lo que cada bando sabe de los grupos enemigos (para las órdenes con objetivo enemigo).
+        Map<Long, Map<Long, Integer>> levelsBySide = new HashMap<>();
+        for (BattleVisibility v : visibilities.findByObserverSideBattleId(battleId)) {
+            levelsBySide.computeIfAbsent(v.getObserverSide().getId(), k -> new HashMap<>())
+                    .put(v.getTargetStack().getId(), v.getVisibilityLevel());
+        }
+
         List<Assignment> result = new ArrayList<>();
         for (BattleSide side : battleSides) {
             List<BattleStack> own = allStacks.stream()
                     .filter(s -> s.getSide().getId().equals(side.getId()))
                     .sorted(Comparator.comparing(BattleStack::getId)).toList();
-            OrderContext ctx = new OrderContext(turn, cooldownsByStack, reinforcing, own.size(), hold, pool);
+            OrderContext ctx = new OrderContext(turn, cooldownsByStack, reinforcing, own.size(), hold, pool,
+                    levelsBySide.getOrDefault(side.getId(), Map.of()));
 
             for (BattleStack s : own) {
                 ResolvedOrder resolved = resolver.resolve(s, requested.get(s.getId()), ctx, rng);

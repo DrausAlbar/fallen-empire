@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.config;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.boot.CommandLineRunner;
@@ -16,12 +17,14 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.entities.WeaponRange;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
+import com.microgames.fallenempire.battle.repository.WeaponRangeRepository;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 
 /**
@@ -47,13 +50,73 @@ public class SeederBattleCatalog {
     /** Sigilo: el enemigo gana un 80 % de la información normal sobre el grupo (además de su firma x0,5). */
     private static final double RECON_DETECTION_FACTOR = 0.8;
 
+    /**
+     * Perfil de disparo de cada arma (provisional): resolución, velocidad de seguimiento y umbral de fijación.
+     * Las ligeras: resolución baja (aciertan a blancos pequeños), seguimiento alto y fijan pronto. Las pesadas:
+     * resolución alta, seguimiento bajo y fijación lenta.
+     */
+    private static final Map<String, double[]> WEAPON_PROFILES = Map.ofEntries(
+            Map.entry("AUTOCANNON",        new double[] { 10, 60, 0.3 }),
+            Map.entry("LIGHT_MISSILE",     new double[] { 15, 40, 0.6 }),
+            Map.entry("ASSAULT_CANNON",    new double[] { 15, 45, 0.4 }),
+            Map.entry("HEAVY_MISSILE",     new double[] { 40, 25, 0.8 }),
+            Map.entry("ANTI_AIR",          new double[] { 8, 80, 0.3 }),
+            Map.entry("DESTROYER_CANNON",  new double[] { 30, 15, 0.8 }),
+            Map.entry("ARTILLERY",         new double[] { 60, 6, 1.0 }),
+            Map.entry("MEDIUM_CANNON",     new double[] { 30, 20, 0.7 }),
+            Map.entry("BATTLESHIP_CANNON", new double[] { 80, 5, 1.0 }),
+            Map.entry("SECONDARY_BATTERY", new double[] { 20, 30, 0.5 }),
+            Map.entry("CAPITAL_CANNON",    new double[] { 60, 8, 1.0 }));
+
+    /**
+     * Tabla de alcances (provisional): eficacia a distancia efectiva 0, 1, 2, 3 y 4. Más allá del último valor, fuera
+     * de alcance. El arma 1 de cada clase es la de corta distancia y el arma 2 la de distancia.
+     */
+    private static final Map<String, double[]> WEAPON_RANGES = Map.ofEntries(
+            Map.entry("AUTOCANNON",        new double[] { 1.0, 0.25 }),
+            Map.entry("LIGHT_MISSILE",     new double[] { 0.4, 1.0, 0.7 }),
+            Map.entry("ASSAULT_CANNON",    new double[] { 1.0, 0.35 }),
+            Map.entry("HEAVY_MISSILE",     new double[] { 0.35, 1.0, 0.8 }),
+            Map.entry("ANTI_AIR",          new double[] { 1.0, 0.5 }),
+            Map.entry("DESTROYER_CANNON",  new double[] { 0.6, 1.0, 0.8, 0.3 }),
+            Map.entry("MEDIUM_CANNON",     new double[] { 1.0, 0.8, 0.4 }),
+            Map.entry("SECONDARY_BATTERY", new double[] { 1.0, 0.7, 0.3 }),
+            Map.entry("ARTILLERY",         new double[] { 0.2, 0.5, 0.9, 1.0, 0.7 }),
+            Map.entry("BATTLESHIP_CANNON", new double[] { 0.2, 0.4, 0.8, 1.0, 0.8 }),
+            Map.entry("CAPITAL_CANNON",    new double[] { 0.3, 0.6, 1.0, 1.0, 0.7 }));
+
+    /** Prioridad de objetivo de cada arma: el tamaño de blanco que prefiere. */
+    private static final Map<String, ShipSize> WEAPON_PREFERRED_SIZES = Map.ofEntries(
+            Map.entry("AUTOCANNON", ShipSize.SMALL),
+            Map.entry("LIGHT_MISSILE", ShipSize.MEDIUM),
+            Map.entry("ASSAULT_CANNON", ShipSize.SMALL),
+            Map.entry("HEAVY_MISSILE", ShipSize.LARGE),
+            Map.entry("ANTI_AIR", ShipSize.SMALL),
+            Map.entry("DESTROYER_CANNON", ShipSize.MEDIUM),
+            Map.entry("MEDIUM_CANNON", ShipSize.MEDIUM),
+            Map.entry("SECONDARY_BATTERY", ShipSize.SMALL),
+            Map.entry("ARTILLERY", ShipSize.LARGE),
+            Map.entry("BATTLESHIP_CANNON", ShipSize.LARGE),
+            Map.entry("CAPITAL_CANNON", ShipSize.LARGE));
+
+    /** Clases cuyo arma 1 era la de distancia: se intercambian para que la 1 sea siempre la de corta distancia. */
+    private static final Map<String, String> LONG_RANGE_PRIMARY = Map.of(
+            "CRUISER", "ARTILLERY",
+            "BATTLESHIP", "BATTLESHIP_CANNON",
+            "CAPITAL", "CAPITAL_CANNON");
+
+    /** Incursión (provisional): muy expuesta en destino y durante el viaje. */
+    private static final double STRIKE_EXPOSURE_MULTIPLIER = 1.5;
+    private static final double STRIKE_SIGNATURE_MULTIPLIER = 1.3;
+
     @Bean
     CommandLineRunner initBattleCatalog(BattleZoneRepository zones,
                                         WeaponRepository weapons,
                                         ShipClassRepository classes,
                                         ShipClassWeaponRepository loadouts,
                                         OrderTypeRepository orders,
-                                        OrderTypeModifierRepository orderModifiers) {
+                                        OrderTypeModifierRepository orderModifiers,
+                                        WeaponRangeRepository weaponRanges) {
         return args -> {
             seedZones(zones);
             if (weapons.count() == 0) {
@@ -73,7 +136,110 @@ public class SeederBattleCatalog {
             ensureShipSizes(classes);
             ensureReconInfo(orders);
             ensureReconCovert(orders);
+            ensureWeaponProfiles(weapons);
+            ensureStrikeOrder(orders, orderModifiers, classes);
+            ensureWeaponRanges(weapons, weaponRanges);
+            ensureLoadoutSlots(classes, weapons, loadouts);
         };
+    }
+
+    /** Tabla de alcances. Solo si está vacía, así no pisa ajustes posteriores hechos en la BD. */
+    private void ensureWeaponRanges(WeaponRepository weapons, WeaponRangeRepository repo) {
+        if (repo.count() > 0) {
+            return;
+        }
+        for (Weapon w : weapons.findAll()) {
+            double[] row = WEAPON_RANGES.get(w.getCode());
+            if (row == null) {
+                continue;
+            }
+            for (int d = 0; d < row.length; d++) {
+                WeaponRange r = new WeaponRange();
+                r.setWeapon(w);
+                r.setDistance(d);
+                r.setEfficiency(row[d]);
+                repo.save(r);
+            }
+        }
+    }
+
+    /**
+     * El arma 1 de cada clase es la de corta distancia y la 2 la de distancia. En las clases que lo tenían al revés
+     * se intercambian arma y cantidad entre las ranuras (solo mientras la ranura 1 tenga aún el arma de distancia).
+     */
+    private void ensureLoadoutSlots(ShipClassRepository classes, WeaponRepository weapons,
+                                    ShipClassWeaponRepository repo) {
+        LONG_RANGE_PRIMARY.forEach((classCode, longWeapon) -> classes.findByCode(classCode).ifPresent(sc -> {
+            List<ShipClassWeapon> slots = repo.findByShipClassId(sc.getId());
+            ShipClassWeapon first = slots.stream().filter(s -> s.getSlot() == 1).findFirst().orElse(null);
+            ShipClassWeapon second = slots.stream().filter(s -> s.getSlot() == 2).findFirst().orElse(null);
+            // por id: fuera de una transacción el arma de la ranura es un proxy lazy y no se puede leer su código
+            Long longWeaponId = weapons.findByCode(longWeapon).map(Weapon::getId).orElse(null);
+            if (first == null || second == null || !first.getWeapon().getId().equals(longWeaponId)) {
+                return;
+            }
+            Weapon w = first.getWeapon();
+            int mounts = first.getMounts();
+            first.setWeapon(second.getWeapon());
+            first.setMounts(second.getMounts());
+            second.setWeapon(w);
+            second.setMounts(mounts);
+            repo.save(first);
+            repo.save(second);
+        }));
+    }
+
+    /** Perfil de disparo de las armas existentes. Solo una vez (mientras la resolución siga a 0, el valor de la BD). */
+    private void ensureWeaponProfiles(WeaponRepository repo) {
+        for (Weapon w : repo.findAll()) {
+            if (w.getResolution() <= 0 && WEAPON_PROFILES.containsKey(w.getCode())) {
+                applyProfile(w);
+                repo.save(w);
+            }
+        }
+    }
+
+    private static void applyProfile(Weapon w) {
+        double[] p = WEAPON_PROFILES.get(w.getCode());
+        if (p == null) {
+            return;
+        }
+        w.setResolution(p[0]);
+        w.setTrackingSpeed(p[1]);
+        w.setLockThreshold(p[2]);
+        w.setPreferredSize(WEAPON_PREFERRED_SIZES.get(w.getCode()));
+        double[] range = WEAPON_RANGES.get(w.getCode());
+        if (range != null) {
+            w.setRangeZones(range.length - 1);   // alcance máximo = última distancia de la tabla
+        }
+    }
+
+    /**
+     * Incursión: los cazas van directos a la zona de un grupo enemigo localizado, cruzando las líneas enemigas
+     * (reciben fuego de paso), y lo atacan con prioridad y fijación más rápida. Alto riesgo, alta recompensa.
+     */
+    private void ensureStrikeOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
+                                   ShipClassRepository classes) {
+        if (repo.existsByCode("INCURSION")) {
+            return;
+        }
+        OrderType o = new OrderType();
+        o.setCode("INCURSION");
+        o.setName("Incursión");
+        o.setBehavior(OrderBehavior.STRIKE);
+        o.setMovementMode(MovementMode.TRANSIT);
+        o.setCommitmentPercent(100);
+        o.setDurationTurns(1);
+        o.setCooldownTurns(3);
+        o.setZoneOffset(1);          // no se usa: el destino es la zona del objetivo
+        o.setAutoReturn(true);
+        o.setInRandomPool(false);    // necesita un objetivo, nunca sale al azar
+        for (String c : new String[] { "LIGHT_FIGHTER", "HEAVY_FIGHTER" }) {
+            classes.findByCode(c).ifPresent(sc -> o.getAllowedClasses().add(sc));
+        }
+        OrderType saved = repo.save(o);
+        modifier(modRepo, saved, null, ModifierStat.EXPOSURE, ModifierOperation.MULTIPLY, STRIKE_EXPOSURE_MULTIPLIER);
+        modifier(modRepo, saved, null, ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, STRIKE_SIGNATURE_MULTIPLIER);
     }
 
     /** Tamaño de cada clase (lo que se ve con poca información y cuánto se pierde de ella al retroceder). */
@@ -199,35 +365,38 @@ public class SeederBattleCatalog {
     // ---------- Armas ----------
 
     private void seedWeapons(WeaponRepository repo) {
-        // código, nombre, daño, penetración, seguimiento, precisión, alcance, cooldown, interceptable, visMin, intercepción
-        weapon(repo, "AUTOCANNON", "Autocañón", 2, 4, 0.7, 0.9, 0, 0, false, 2, 0);
-        weapon(repo, "LIGHT_MISSILE", "Misil ligero", 15, 20, 0.5, 0.8, 1, 2, true, 2, 0);
-        weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 6, 10, 0.6, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "HEAVY_MISSILE", "Misil pesado", 40, 45, 0.4, 0.8, 2, 2, true, 2, 0);
-        weapon(repo, "ANTI_AIR", "Antiaéreo", 4, 5, 0.8, 0.9, 0, 0, false, 2, 1);
-        weapon(repo, "DESTROYER_CANNON", "Cañón de destructor", 30, 40, 0.3, 0.8, 2, 1, false, 2, 0);
-        weapon(repo, "ARTILLERY", "Artillería", 40, 70, 0.2, 0.75, 4, 1, false, 1, 0);
-        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 10, 25, 0.4, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "BATTLESHIP_CANNON", "Cañón de acorazado", 80, 120, 0.1, 0.7, 4, 1, false, 1, 0);
-        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 8, 20, 0.35, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "CAPITAL_CANNON", "Cañón de capital", 35, 70, 0.2, 0.75, 4, 1, false, 1, 0);
+        // código, nombre, daño, penetración, precisión, alcance, cooldown, interceptable, visMin, intercepción
+        // (resolución, seguimiento, umbral de fijación, tamaño preferido y alcances: WEAPON_PROFILES y siguientes)
+        // Cooldown por arma y en turnos: el arma de corta distancia (ranura 1) dispara cada turno (0) y la de
+        // distancia (ranura 2) recarga 1-2 turnos. Cada ranura del grupo lleva su propio turno de recarga.
+        weapon(repo, "AUTOCANNON", "Autocañón", 2, 4, 0.9, 0, 0, false, 2, 0);
+        weapon(repo, "LIGHT_MISSILE", "Misil ligero", 15, 20, 0.8, 1, 2, true, 2, 0);
+        weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 6, 10, 0.85, 1, 0, false, 2, 0);
+        weapon(repo, "HEAVY_MISSILE", "Misil pesado", 40, 45, 0.8, 2, 2, true, 2, 0);
+        weapon(repo, "ANTI_AIR", "Antiaéreo", 4, 5, 0.9, 0, 0, false, 2, 1);
+        weapon(repo, "DESTROYER_CANNON", "Cañón de destructor", 30, 40, 0.8, 2, 1, false, 2, 0);
+        weapon(repo, "ARTILLERY", "Artillería", 40, 70, 0.75, 4, 1, false, 1, 0);
+        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 10, 25, 0.85, 1, 0, false, 2, 0);
+        weapon(repo, "BATTLESHIP_CANNON", "Cañón de acorazado", 80, 120, 0.7, 4, 1, false, 1, 0);
+        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 8, 20, 0.85, 1, 0, false, 2, 0);
+        weapon(repo, "CAPITAL_CANNON", "Cañón de capital", 35, 70, 0.75, 4, 1, false, 1, 0);
     }
 
     private void weapon(WeaponRepository repo, String code, String name, double damage, double penetration,
-                        double tracking, double accuracy, int range, int cooldown, boolean interceptable,
+                        double accuracy, int range, int cooldown, boolean interceptable,
                         int minVisibility, int interceptCapacity) {
         Weapon w = new Weapon();
         w.setCode(code);
         w.setName(name);
         w.setDamage(damage);
         w.setPenetration(penetration);
-        w.setTracking(tracking);
         w.setAccuracy(accuracy);
         w.setRangeZones(range);
         w.setCooldownTurns(cooldown);
         w.setInterceptable(interceptable);
         w.setMinVisibility(minVisibility);
         w.setInterceptCapacity(interceptCapacity);
+        applyProfile(w);
         repo.save(w);
     }
 
@@ -269,9 +438,9 @@ public class SeederBattleCatalog {
         loadout(repo, classes, weapons, "LIGHT_FIGHTER", "AUTOCANNON", 4, "LIGHT_MISSILE", 2);
         loadout(repo, classes, weapons, "HEAVY_FIGHTER", "ASSAULT_CANNON", 4, "HEAVY_MISSILE", 1);
         loadout(repo, classes, weapons, "DESTROYER", "ANTI_AIR", 6, "DESTROYER_CANNON", 2);
-        loadout(repo, classes, weapons, "CRUISER", "ARTILLERY", 4, "MEDIUM_CANNON", 6);
-        loadout(repo, classes, weapons, "BATTLESHIP", "BATTLESHIP_CANNON", 4, "SECONDARY_BATTERY", 10);
-        loadout(repo, classes, weapons, "CAPITAL", "CAPITAL_CANNON", 3, "MEDIUM_CANNON", 6);
+        loadout(repo, classes, weapons, "CRUISER", "MEDIUM_CANNON", 6, "ARTILLERY", 4);
+        loadout(repo, classes, weapons, "BATTLESHIP", "SECONDARY_BATTERY", 10, "BATTLESHIP_CANNON", 4);
+        loadout(repo, classes, weapons, "CAPITAL", "MEDIUM_CANNON", 6, "CAPITAL_CANNON", 3);
     }
 
     private void loadout(ShipClassWeaponRepository repo, ShipClassRepository classes, WeaponRepository weapons,

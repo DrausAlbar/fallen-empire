@@ -26,6 +26,7 @@ import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.orders.OrderContext;
@@ -38,6 +39,7 @@ import com.microgames.fallenempire.battle.repository.BattleTurnLogRepository;
 import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
+import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.repository.GameRepository;
@@ -61,12 +63,14 @@ public class BattleViewService {
     private final BattleTurnLogRepository logs;
     private final BattleOrderService orderService;
     private final OrderValidator validator;
+    private final ShipClassWeaponRepository loadouts;
 
     public BattleViewService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
                              BattleOrderRepository orders, BattleVisibilityRepository visibilities,
                              BattleZoneRepository zones, OrderTypeRepository orderTypes,
                              BattleTurnLogRepository logs, BattleOrderService orderService,
-                             OrderValidator validator) {
+                             OrderValidator validator, ShipClassWeaponRepository loadouts) {
+        this.loadouts = loadouts;
         this.games = games;
         this.sides = sides;
         this.stacks = stacks;
@@ -130,16 +134,34 @@ public class BattleViewService {
         List<OrderType> types = ordersOpen
                 ? orderTypes.findAll().stream().sorted(Comparator.comparing(OrderType::getId)).toList()
                 : List.of();
-        OrderContext ctx = ordersOpen ? orderService.buildContext(turn, ownStacks, given.values()) : null;
+        OrderContext ctx = ordersOpen ? orderService.buildContext(turn, ownSide, ownStacks, given.values()) : null;
+
+        // Objetivos de incursión: grupos enemigos con la posición fijada (nivel ≥ 1), descritos según lo que se sabe.
+        List<BattleStack> strikeCandidates = ordersOpen
+                ? enemyStacks.stream().filter(e -> ctx.enemyLevel(e.getId()) >= 1).toList()
+                : List.of();
+        List<BattleView.TargetOption> strikeTargets = new ArrayList<>();
+        for (BattleStack e : strikeCandidates) {
+            BattleView.UnitCard card = enemyCard(e, infoByStack.getOrDefault(e.getId(), 0.0),
+                    InfoFormulas.stableOffset(battle.getSeed(), ownSide.getId(), e.getId()));
+            String zone = shortName(zoneNames.getOrDefault(e.getZoneIndex(), "Zona " + e.getZoneIndex()));
+            String label = card.title() + " en " + zone + (card.detail() != null ? " (" + card.detail() + ")" : "");
+            strikeTargets.add(new BattleView.TargetOption(e.getId(), label, "ENEMY"));
+        }
 
         List<BattleView.StackView> stackViews = new ArrayList<>();
         for (BattleStack s : ownStacks) {
             BattleOrder g = given.get(s.getId());
             List<BattleStack> candidates = ordersOpen ? reinforceCandidates(s, ownStacks, ctx) : List.of();
-            List<BattleView.OrderOption> options = ordersOpen ? optionsFor(s, g, types, ctx, candidates) : List.of();
-            List<BattleView.TargetOption> targets = candidates.stream()
-                    .map(c -> new BattleView.TargetOption(c.getId(), "Grupo #" + c.getId() + " (" + c.getShipCount() + " naves)"))
-                    .toList();
+            List<BattleView.OrderOption> options = ordersOpen
+                    ? optionsFor(s, g, types, ctx, candidates, strikeCandidates)
+                    : List.of();
+            List<BattleView.TargetOption> targets = new ArrayList<>();
+            for (BattleStack c : candidates) {
+                targets.add(new BattleView.TargetOption(c.getId(),
+                        "Grupo #" + c.getId() + " (" + c.getShipCount() + " naves)", "ALLY"));
+            }
+            targets.addAll(strikeTargets);
             stackViews.add(new BattleView.StackView(
                     s.getId(),
                     s.getShipClass().getName(),
@@ -149,6 +171,7 @@ public class BattleViewService {
                     shieldPercent(s),
                     statusLabel(s.getStatus()),
                     missionLabel(s),
+                    weaponsOf(s, turn),
                     g == null ? null : g.getOrderType().getName() + " (" + g.getCommitmentPercent() + " %)",
                     options,
                     targets));
@@ -257,7 +280,8 @@ public class BattleViewService {
     }
 
     private List<BattleView.OrderOption> optionsFor(BattleStack stack, BattleOrder given, List<OrderType> types,
-                                                    OrderContext ctx, List<BattleStack> candidates) {
+                                                    OrderContext ctx, List<BattleStack> candidates,
+                                                    List<BattleStack> strikeCandidates) {
         // Una vez dada la orden solo se puede sustituir por el repliegue (y si ya es repliegue, no hay nada que hacer).
         if (given != null && given.getOrderType().getBehavior() == OrderBehavior.FALL_BACK) {
             return List.of();
@@ -268,6 +292,8 @@ public class BattleViewService {
                 continue;
             }
             boolean reinforce = type.getBehavior() == OrderBehavior.REINFORCE;
+            boolean strike = type.getBehavior() == OrderBehavior.STRIKE;
+            String targetKind = reinforce ? "ALLY" : strike ? "ENEMY" : null;
             List<Integer> percents = reinforce
                     ? List.of(100)
                     : Arrays.stream(BattleRules.COMMITMENT_OPTIONS)
@@ -276,16 +302,20 @@ public class BattleViewService {
                 continue;
             }
             int percent = percents.get(percents.size() - 1);
-            BattleStack target = reinforce && !candidates.isEmpty() ? candidates.get(0) : null;
+            List<BattleStack> pool = reinforce ? candidates : strike ? strikeCandidates : List.of();
+            BattleStack target = pool.isEmpty() ? null : pool.get(0);
 
             Optional<OrderRejection> rejection = validator.validate(stack, type, percent, target, ctx);
             if (rejection.isEmpty()) {
-                result.add(new BattleView.OrderOption(type.getId(), type.getName(), true, null, reinforce, percents));
+                result.add(new BattleView.OrderOption(type.getId(), type.getName(), true, null, targetKind, percents));
             } else if (rejection.get() != OrderRejection.STACK_BUSY) {
-                String reason = reinforce && target == null
-                        ? "No hay otro grupo de la misma clase en esta zona."
-                        : rejection.get().getMessage();
-                result.add(new BattleView.OrderOption(type.getId(), type.getName(), false, reason, reinforce, percents));
+                String reason = rejection.get().getMessage();
+                if (reinforce && target == null) {
+                    reason = "No hay otro grupo de la misma clase en esta zona.";
+                } else if (strike && target == null) {
+                    reason = "No hay ningún grupo enemigo con la posición fijada.";
+                }
+                result.add(new BattleView.OrderOption(type.getId(), type.getName(), false, reason, targetKind, percents));
             }
         }
         return result;
@@ -330,6 +360,18 @@ public class BattleViewService {
     /** "Reserva (atacante)" -> "Reserva": en el gráfico las zonas se nombran por su posición, no por bando. */
     private static String shortName(String zoneName) {
         return zoneName.replaceAll("\\s*\\(.*\\)", "").trim();
+    }
+
+    /** Las dos armas del grupo y cuántos turnos le faltan a cada una para volver a disparar (0 = lista). */
+    private List<BattleView.WeaponView> weaponsOf(BattleStack s, int turn) {
+        List<BattleView.WeaponView> result = new ArrayList<>();
+        for (ShipClassWeapon slot : loadouts.findByShipClassId(s.getShipClass().getId())) {
+            int readyAt = slot.getSlot() == 1 ? s.getSlot1ReadyAtTurn() : s.getSlot2ReadyAtTurn();
+            result.add(new BattleView.WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
+                    slot.getWeapon().getCooldownTurns(), Math.max(0, readyAt - turn)));
+        }
+        result.sort(Comparator.comparingInt(BattleView.WeaponView::slot));
+        return result;
     }
 
     private static int hullPercent(BattleStack s) {

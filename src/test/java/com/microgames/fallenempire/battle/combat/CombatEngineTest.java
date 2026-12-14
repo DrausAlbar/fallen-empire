@@ -32,7 +32,8 @@ import com.microgames.fallenempire.battle.entities.Weapon;
 
 /**
  * Escenarios base: dos grupos de la misma clase enfrentados en zonas contiguas (3 y 4).
- * Con precisión 1,0 y seguimiento 1,0 la probabilidad de impacto es 0,95 (el tope); la variación fija vale 1,0.
+ * Con el arma de CombatFixtures (precisión 2, sin límite de resolución ni seguimiento) la probabilidad de impacto es
+ * 0,95 (el tope); la variación fija vale 1,0.
  * Por eso una andanada de N disparos con daño D hace exactamente N x 0,95 x D de daño bruto.
  */
 class CombatEngineTest {
@@ -225,6 +226,7 @@ class CombatEngineTest {
         assertTrue(engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom()).volleys().isEmpty());
 
         gun.setMinVisibility(1);                                  // un arma que solo necesita la posición sí dispara
+        gun.setLockThreshold(0.5);   // con info ≈ 42 la fijación avanza 0,74 por turno: un umbral bajo dispara ya
         BattleStack a2 = stack(11L, attacker, ship, 3, 5);
         BattleStack d2 = stack(21L, defender, ship, 4, 5);
         assertEquals(2, engine.resolve(state(1, a2, d2), catalog(List.of(gunSlot)), new FixedRandom()).volleys().size());

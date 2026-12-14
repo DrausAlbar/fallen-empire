@@ -126,17 +126,18 @@ public class CombatEngine {
                 }
             }
             for (BattleStack target : st.stacksOf(st.enemyOf(observer))) {
+                int targetZone = st.zoneOf(target);
                 double signature = effectiveSignature(stats, target);
                 double passive = 0;
                 double recon = 0;
                 for (BattleStack o : observers) {
-                    int distance = Math.abs(o.getZoneIndex() - target.getZoneIndex());
+                    int distance = Math.abs(st.zoneOf(o) - targetZone);
                     double sensors = stats.apply(ModifierStat.SENSORS, o, o.getShipClass().getSensors());
                     passive = Math.max(passive, InfoFormulas.passiveGain(sensors, signature, distance));
-                    recon += reconGain(o, target, signature);
+                    recon += reconGain(st, o, targetZone, signature);
                 }
                 double stealth = detectionFactor(target);
-                passive *= cat.detectionModifier(target.getZoneIndex()) * stealth;
+                passive *= cat.detectionModifier(targetZone) * stealth;
                 recon *= stealth;
 
                 BattleVisibility row = links.visibility(observer, target);
@@ -148,7 +149,7 @@ public class CombatEngine {
                     if (row.getLastZone() != null) {
                         SideRole role = target.getSide().getSideRole();
                         int retreated = BattleRules.depth(role, row.getLastZone())
-                                - BattleRules.depth(role, target.getZoneIndex());
+                                - BattleRules.depth(role, targetZone);
                         info = InfoFormulas.afterRetreat(info, target.getShipClass().getSize(), retreated);
                     }
                     info = InfoFormulas.nextInfo(info, passive + recon);
@@ -157,23 +158,24 @@ public class CombatEngine {
                     info = Math.max(info, InfoFormulas.REVEAL_INFO);   // disparó hace poco: queda identificado
                 }
                 row.setInfo(info);
-                row.setLastZone(target.getZoneIndex());
+                row.setLastZone(targetZone);
                 row.setVisibilityLevel(InfoFormulas.level(info));
             }
         }
     }
 
     /** Reconocimiento: en destino, todo lo de su zona y, según la firma, lo de la zona siguiente hacia el enemigo. */
-    private static double reconGain(BattleStack observer, BattleStack target, double targetSignature) {
+    private static double reconGain(CombatState st, BattleStack observer, int targetZone, double targetSignature) {
         OrderType order = observer.getMissionOrder();
         if (observer.getMissionPhase() != MissionPhase.ON_STATION || order == null) {
             return 0;
         }
-        if (target.getZoneIndex() == observer.getZoneIndex()) {
+        int zone = st.zoneOf(observer);
+        if (targetZone == zone) {
             return Math.max(0, order.getReconZoneInfo());
         }
-        int next = BattleRules.destinationZone(observer.getSide().getSideRole(), observer.getZoneIndex(), 1);
-        if (target.getZoneIndex() == next) {
+        int next = BattleRules.destinationZone(observer.getSide().getSideRole(), zone, 1);
+        if (targetZone == next) {
             return InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), targetSignature);
         }
         return 0;
@@ -190,32 +192,43 @@ public class CombatEngine {
             for (BattleStack target : st.stacksOf(st.enemyOf(shooter.getSide()))) {
                 int level = links.level(shooter.getSide(), target);
                 BattleAcquisition row = links.acquisitionOrNull(shooter, target);
-                if (level == 0) {
+                // Solo el contacto, o ningún arma llega: pierde la fijación.
+                if (level == 0 || !anyWeaponReaches(st, shooter, target, loadout, cat, level)) {
                     if (row != null) {
-                        row.setProgress(0);    // solo queda el contacto: pierde la fijación
+                        row.setProgress(0);
                     }
-                    continue;
-                }
-                if (!anyWeaponReaches(shooter, target, loadout, cat, level)) {
                     continue;
                 }
                 if (row == null) {
                     row = links.newAcquisition(shooter, target);
                 }
                 double rate = stats.apply(ModifierStat.ACQUISITION, shooter, shooter.getShipClass().getAcquisition())
-                        * stats.apply(ModifierStat.EXPOSURE, target, 1.0);
+                        * stats.apply(ModifierStat.EXPOSURE, target, 1.0)
+                        * CombatFormulas.infoFactor(links.info(shooter.getSide(), target));
+                if (isStrikeTarget(shooter, target)) {
+                    rate *= CombatFormulas.STRIKE_ACQUISITION_MULTIPLIER;
+                }
                 row.setProgress(Math.min(1.0, row.getProgress() + Math.max(0, rate)));
             }
         }
     }
 
-    private boolean anyWeaponReaches(BattleStack shooter, BattleStack target, List<ShipClassWeapon> loadout,
-                                     CombatCatalog cat, int visibilityLevel) {
-        int distance = CombatFormulas.effectiveDistance(shooter.getZoneIndex(), target.getZoneIndex(),
-                cat.reachPenalty(target.getZoneIndex()));
+    /** El grupo está en una incursión y este es su objetivo. */
+    private static boolean isStrikeTarget(BattleStack shooter, BattleStack target) {
+        return shooter.getMissionTargetId() != null && shooter.getMissionTargetId().equals(target.getId());
+    }
+
+    private static int distance(CombatState st, CombatCatalog cat, BattleStack shooter, BattleStack target) {
+        int targetZone = st.zoneOf(target);
+        return CombatFormulas.effectiveDistance(st.zoneOf(shooter), targetZone, cat.reachPenalty(targetZone));
+    }
+
+    private boolean anyWeaponReaches(CombatState st, BattleStack shooter, BattleStack target,
+                                     List<ShipClassWeapon> loadout, CombatCatalog cat, int visibilityLevel) {
+        int distance = distance(st, cat, shooter, target);
         for (ShipClassWeapon slot : loadout) {
             Weapon w = slot.getWeapon();
-            if (w.getMinVisibility() <= visibilityLevel && distance <= w.getRangeZones()) {
+            if (w.getMinVisibility() <= visibilityLevel && cat.reaches(w, distance)) {
                 return true;
             }
         }
@@ -228,6 +241,7 @@ public class CombatEngine {
                               Set<Long> compromised, RandomGenerator rng) {
         List<Volley> volleys = new ArrayList<>();
         Map<String, Double> interceptPool = new HashMap<>();
+        Map<Long, Double> projected = new HashMap<>();   // daño bruto ya asignado a cada blanco este turno
 
         for (BattleStack shooter : st.allStacks()) {
             if (isInactive(shooter)) {
@@ -245,10 +259,11 @@ public class CombatEngine {
                     continue;
                 }
                 Weapon w = slot.getWeapon();
-                BattleStack target = pickTarget(st, cat, links, shooter, w);
+                BattleStack target = pickTarget(st, cat, stats, links, shooter, w, projected);
                 if (target == null) {
                     continue;
                 }
+                int distance = distance(st, cat, shooter, target);
 
                 long shots = (long) slot.getMounts() * shooter.getShipCount();
                 double supplyCost = w.getSupplyPerShot() * shots;
@@ -262,27 +277,26 @@ public class CombatEngine {
                 long intercepted = 0;
                 if (w.isInterceptable()) {
                     BattleSide targetSide = target.getSide();
-                    int zone = target.getZoneIndex();
+                    int zone = st.zoneOf(target);
                     double remaining = interceptPool.computeIfAbsent(targetSide.getId() + ":" + zone,
                             k -> interceptCapacity(st, cat, stats, targetSide, zone));
                     intercepted = (long) Math.min(shots, Math.floor(remaining));
                     interceptPool.put(targetSide.getId() + ":" + zone, remaining - intercepted);
                 }
 
-                double chance = CombatFormulas.hitChance(
-                        stats.apply(ModifierStat.ACCURACY, shooter, w.getAccuracy()),
-                        effectiveSignature(stats, target), effectiveEvasion(stats, target),
-                        w.getTracking());
+                double chance = hitChance(cat, stats, links, shooter, w, target, distance);
                 double hits = (shots - intercepted) * chance;
 
-                double damagePerHit = stats.apply(ModifierStat.DAMAGE, shooter, w.getDamage())
-                        * cat.multiplier(shooter.getShipClass().getId(), target.getShipClass().getId())
+                double damagePerHit = baseDamage(cat, stats, shooter, w, target)
                         * CombatFormulas.variance(rng.nextDouble());
-                double armorFactor = CombatFormulas.armorFactor(
+                double armorFactor = armorFactor(stats, shooter, w, target);
+                double shieldBleed = CombatFormulas.shieldBleed(
                         stats.apply(ModifierStat.PENETRATION, shooter, w.getPenetration()),
-                        target.getShipClass().getArmor());
+                        target.getShipClass().getShield());
 
-                volleys.add(new Volley(shooter, target, w, shots, intercepted, hits, hits * damagePerHit, armorFactor));
+                volleys.add(new Volley(shooter, target, w, shots, intercepted, hits, hits * damagePerHit, armorFactor,
+                        shieldBleed));
+                projected.merge(target.getId(), hits * damagePerHit, Double::sum);
 
                 if (slotNo == 1) {
                     shooter.setSlot1ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
@@ -296,36 +310,80 @@ public class CombatEngine {
         return volleys;
     }
 
-    /** Objetivo más cercano visible, adquirido (progreso 1) y al alcance del arma; a igual distancia, el de menor id. */
-    private BattleStack pickTarget(CombatState st, CombatCatalog cat, Links links, BattleStack shooter, Weapon w) {
+    /**
+     * Blanco del arma entre los que puede atacar (visibilidad mínima, fijación >= su umbral, dentro de alcance):
+     * - en una incursión, su objetivo si es atacable;
+     * - si no, el de mayor daño esperado por disparo (impacto x daño x eficacia x blindaje). Así las armas ligeras
+     *   eligen blancos pequeños y las pesadas, grandes. Un blanco que ya recibe este turno más daño que su casco y
+     *   escudo vale mucho menos, para repartir el fuego. Empate: el más cercano y luego el de menor id.
+     */
+    private BattleStack pickTarget(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
+                                   BattleStack shooter, Weapon w, Map<Long, Double> projected) {
         BattleStack best = null;
+        double bestScore = -1;
         int bestDistance = Integer.MAX_VALUE;
+        double lock = Math.max(1e-6, Math.min(1.0, w.getLockThreshold()));
         for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
             if (links.level(shooter.getSide(), t) < w.getMinVisibility()) {
                 continue;
             }
             BattleAcquisition row = links.acquisitionOrNull(shooter, t);
-            if (row == null || row.getProgress() < 1.0 - 1e-9) {
+            if (row == null || row.getProgress() < lock - 1e-9) {
                 continue;
             }
-            int distance = CombatFormulas.effectiveDistance(shooter.getZoneIndex(), t.getZoneIndex(),
-                    cat.reachPenalty(t.getZoneIndex()));
-            if (distance > w.getRangeZones()) {
+            int distance = distance(st, cat, shooter, t);
+            if (!cat.reaches(w, distance)) {
                 continue;
             }
-            if (distance < bestDistance) {
+            if (isStrikeTarget(shooter, t)) {
+                return t;
+            }
+            double score = hitChance(cat, stats, links, shooter, w, t, distance)
+                    * baseDamage(cat, stats, shooter, w, t) * armorFactor(stats, shooter, w, t);
+            if (w.getPreferredSize() != null && w.getPreferredSize() == t.getShipClass().getSize()) {
+                score *= CombatFormulas.PREFERRED_TARGET_WEIGHT;   // prioridad de objetivo del arma
+            }
+            if (projected.getOrDefault(t.getId(), 0.0) >= t.getHullPool() + t.getShieldPool()) {
+                score *= CombatFormulas.SATURATED_TARGET_WEIGHT;
+            }
+            boolean better = score > bestScore + 1e-12
+                    || (Math.abs(score - bestScore) <= 1e-12 && distance < bestDistance);
+            if (better) {
                 best = t;
+                bestScore = score;
                 bestDistance = distance;
             }
         }
         return best;
     }
 
+    private static double hitChance(CombatCatalog cat, StatResolver stats, Links links, BattleStack shooter, Weapon w,
+                                    BattleStack target, int distance) {
+        return CombatFormulas.hitChance(
+                stats.apply(ModifierStat.ACCURACY, shooter, w.getAccuracy()),
+                cat.rangeFactor(w, distance),
+                CombatFormulas.sizeFactor(effectiveSignature(stats, target), w.getResolution()),
+                CombatFormulas.trackingFactor(w.getTrackingSpeed(), effectiveEvasion(stats, target), distance),
+                CombatFormulas.infoFactor(links.info(shooter.getSide(), target)));
+    }
+
+    /** Daño por impacto antes de la variación: daño del arma (con modificadores) x eficacia de clase contra clase. */
+    private static double baseDamage(CombatCatalog cat, StatResolver stats, BattleStack shooter, Weapon w,
+                                     BattleStack target) {
+        return stats.apply(ModifierStat.DAMAGE, shooter, w.getDamage())
+                * cat.multiplier(shooter.getShipClass().getId(), target.getShipClass().getId());
+    }
+
+    private static double armorFactor(StatResolver stats, BattleStack shooter, Weapon w, BattleStack target) {
+        return CombatFormulas.armorFactor(stats.apply(ModifierStat.PENETRATION, shooter, w.getPenetration()),
+                target.getShipClass().getArmor());
+    }
+
     /** Disparos interceptables que pueden anular los grupos de un bando situados en esa zona. */
     private double interceptCapacity(CombatState st, CombatCatalog cat, StatResolver stats, BattleSide side, int zone) {
         double total = 0;
         for (BattleStack x : st.stacksOf(side)) {
-            if (isInactive(x) || x.getZoneIndex() != zone) {
+            if (isInactive(x) || st.zoneOf(x) != zone) {
                 continue;
             }
             double modifier = stats.apply(ModifierStat.INTERCEPTION, x, 1.0);
@@ -339,12 +397,18 @@ public class CombatEngine {
 
     // ---------- 4. Daño y bajas ----------
 
-    /** El escudo absorbe primero; lo que pasa se reduce con el blindaje y sale del casco. */
+    /**
+     * Mientras hay escudo, la parte del daño que la penetración hace atravesar (shieldBleed) va directa al casco y el
+     * resto la absorbe el escudo. Lo que el escudo ya no puede absorber también pasa. Todo lo que llega al casco se
+     * reduce con el blindaje.
+     */
     private List<TurnReport.StackLoss> applyDamage(CombatState st, List<Volley> volleys) {
         Map<Long, double[]> accumulated = new LinkedHashMap<>();   // stackId -> {casco, escudo}
         for (Volley v : volleys) {
             BattleStack t = v.target();
-            double absorbed = Math.min(t.getShieldPool(), v.rawDamage());
+            double bleed = t.getShieldPool() > 1e-9 ? v.shieldBleed() : 1.0;
+            double passing = v.rawDamage() * bleed;
+            double absorbed = Math.min(t.getShieldPool(), v.rawDamage() - passing);
             t.setShieldPool(t.getShieldPool() - absorbed);
             double hullDamage = Math.min(t.getHullPool(), (v.rawDamage() - absorbed) * v.armorFactor());
             t.setHullPool(t.getHullPool() - hullDamage);
@@ -498,7 +562,7 @@ public class CombatEngine {
     }
 
     private record Volley(BattleStack shooter, BattleStack target, Weapon weapon, long shots, long intercepted,
-                          double hits, double rawDamage, double armorFactor) {
+                          double hits, double rawDamage, double armorFactor, double shieldBleed) {
     }
 
     private record Outcome(BattleEndReason reason, SideRole winner) {
@@ -538,6 +602,11 @@ public class CombatEngine {
         int level(BattleSide observer, BattleStack target) {
             BattleVisibility v = visibility.get(key(observer.getId(), target.getId()));
             return v == null ? 0 : v.getVisibilityLevel();
+        }
+
+        double info(BattleSide observer, BattleStack target) {
+            BattleVisibility v = visibility.get(key(observer.getId(), target.getId()));
+            return v == null ? 0 : v.getInfo();
         }
 
         BattleAcquisition acquisitionOrNull(BattleStack shooter, BattleStack target) {

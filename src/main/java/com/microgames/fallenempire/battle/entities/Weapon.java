@@ -1,6 +1,8 @@
 package com.microgames.fallenempire.battle.entities;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,17 +34,33 @@ public class Weapon {
     @Column(nullable = false)
     private double penetration;
 
-    /** Seguimiento 0-1: cuánto se ignora la evasión del objetivo. */
-    @Column(nullable = false)
-    private double tracking;
-
     /** Precisión base 0-1. */
     @Column(nullable = false)
     private double accuracy;
 
-    /** Alcance en zonas: 0 misma, 1 vecina, 2 ..., 4 línea a línea. */
+    /**
+     * Alcance máximo en zonas (distancia efectiva): 0 misma, 1 vecina, 2 ..., 4 línea a línea. La eficacia a cada
+     * distancia está en WeaponRange (fe_weapon_range); sin filas, el arma rinde igual hasta este alcance.
+     */
     @Column(nullable = false)
     private int rangeZones;
+
+    /** Resolución: firma a partir de la cual el arma apunta bien. Contra firmas menores, firma / resolución. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double resolution = 0.0;
+
+    /** Velocidad de seguimiento, en unidades de evasión: cuánto movimiento aparente del blanco puede seguir. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double trackingSpeed = 0.0;
+
+    /** Progreso de adquisición (0-1) que necesita para disparar: las armas ligeras disparan antes. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
+    private double lockThreshold = 1.0;
+
+    /** Tamaño de blanco preferido (prioridad de objetivo); null = sin preferencia. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10, columnDefinition = "VARCHAR(10) NULL")
+    private ShipSize preferredSize;
 
     /** 0 = cada turno, 1 = cada 2 turnos, 2 = cada 3... */
     @Column(nullable = false)
@@ -72,8 +90,14 @@ public class Weapon {
     public void setDamage(double damage) { this.damage = damage; }
     public double getPenetration() { return penetration; }
     public void setPenetration(double penetration) { this.penetration = penetration; }
-    public double getTracking() { return tracking; }
-    public void setTracking(double tracking) { this.tracking = tracking; }
+    public ShipSize getPreferredSize() { return preferredSize; }
+    public void setPreferredSize(ShipSize preferredSize) { this.preferredSize = preferredSize; }
+    public double getResolution() { return resolution; }
+    public void setResolution(double resolution) { this.resolution = resolution; }
+    public double getTrackingSpeed() { return trackingSpeed; }
+    public void setTrackingSpeed(double trackingSpeed) { this.trackingSpeed = trackingSpeed; }
+    public double getLockThreshold() { return lockThreshold; }
+    public void setLockThreshold(double lockThreshold) { this.lockThreshold = lockThreshold; }
     public double getAccuracy() { return accuracy; }
     public void setAccuracy(double accuracy) { this.accuracy = accuracy; }
     public int getRangeZones() { return rangeZones; }

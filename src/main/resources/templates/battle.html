@@ -184,6 +184,16 @@
                             <span th:text="${s.statusLabel()}"></span>
                             <span th:if="${s.missionLabel()}" th:text="'· ' + ${s.missionLabel()}"></span>
                         </div>
+                        <div class="small mb-2">
+                            <div th:each="w : ${s.weapons()}">
+                                <span th:text="${'Arma ' + w.slot() + ' (' + (w.slot() == 1 ? 'corta' : 'distancia') + '): '
+                                        + w.name() + ' ×' + w.mounts()}"></span>
+                                <span th:text="${'· recarga ' + w.cooldownTurns() + ' t'}"></span>
+                                <span th:if="${w.turnsToReady() == 0}" style="color:#4ADE80;">· lista</span>
+                                <span th:unless="${w.turnsToReady() == 0}" style="color:#FBBF24;"
+                                      th:text="${'· lista en ' + w.turnsToReady() + ' t'}"></span>
+                            </div>
+                        </div>
                         <div th:if="${s.givenOrder()}" class="small mb-2" style="color:#38BDF8;">
                             Orden para este turno: <span th:text="${s.givenOrder()}"></span>
                         </div>
@@ -202,7 +212,7 @@
                                     <option th:each="o : ${s.options()}"
                                             th:value="${o.orderTypeId()}"
                                             th:data-percents="${#strings.listJoin(o.percents(), ',')}"
-                                            th:data-target="${o.needsTarget()}"
+                                            th:data-target="${o.targetKind() != null ? o.targetKind() : ''}"
                                             th:disabled="${!o.available()}"
                                             th:text="${o.available() ? o.name() : o.name() + ' — ' + o.reason()}"></option>
                                 </select>
@@ -212,7 +222,7 @@
                             </div>
                             <div class="col-6 col-md-3 order-target-wrap d-none">
                                 <select name="targetStackId" class="form-select form-select-sm" disabled>
-                                    <option th:each="t : ${s.targets()}" th:value="${t.id()}" th:text="${t.label()}"></option>
+                                    <option th:each="t : ${s.targets()}" th:value="${t.id()}" th:data-kind="${t.kind()}" th:text="${t.label()}"></option>
                                 </select>
                             </div>
                             <div class="col-12 col-md-2">
@@ -310,10 +320,22 @@
                 pctSel.appendChild(o);
             });
             if (pcts.length) { pctSel.value = pcts[pcts.length - 1]; }
-            const needsTarget = opt.dataset.target === 'true';
+            // Solo se ofrecen los objetivos del tipo que pide la orden: aliados (refuerzo) o enemigos (incursión).
+            const kind = opt.dataset.target || '';
+            let first = null;
+            Array.from(targetSel.options).forEach(function (t) {
+                const match = kind !== '' && t.dataset.kind === kind;
+                t.hidden = !match;
+                t.disabled = !match;
+                if (match && first === null) { first = t; }
+            });
+            const needsTarget = kind !== '';
+            if (needsTarget && (targetSel.selectedIndex < 0 || targetSel.options[targetSel.selectedIndex].disabled)) {
+                targetSel.value = first ? first.value : '';
+            }
             wrap.classList.toggle('d-none', !needsTarget);
             targetSel.disabled = !needsTarget;
-            button.disabled = false;
+            button.disabled = needsTarget && first === null;
         }
 
         typeSel.addEventListener('change', function () { dirty = true; sync(); });

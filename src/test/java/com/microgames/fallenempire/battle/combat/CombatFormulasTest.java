@@ -1,25 +1,55 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 class CombatFormulasTest {
 
     @Test
-    void trackingReducesTheEffectOfEvasion() {
-        // firma 10, evasión 40: con seguimiento 0,3 la esquiva efectiva es 40 x (1 - 0,3) = 28 -> 10/38
-        assertEquals(10.0 / 38.0, CombatFormulas.hitChance(1.0, 10, 40, 0.3), 1e-9);
-        // más seguimiento, menos peso de la evasión: con 0,7 la esquiva efectiva es 12 -> 10/22
-        assertEquals(10.0 / 22.0, CombatFormulas.hitChance(1.0, 10, 40, 0.7), 1e-9);
-        // con seguimiento perfecto la evasión no cuenta
-        assertEquals(0.95, CombatFormulas.hitChance(1.0, 10, 40, 1.0), 1e-9);
+    void hitChanceMultipliesTheFactorsAndIsClamped() {
+        assertEquals(0.9 * 0.5 * 0.8 * 0.5 * 1.0, CombatFormulas.hitChance(0.9, 0.5, 0.8, 0.5, 1.0), 1e-9);
+        assertEquals(0.05, CombatFormulas.hitChance(0.01, 1, 1, 1, 1), 1e-9);
+        assertEquals(0.95, CombatFormulas.hitChance(5.0, 1, 1, 1, 1), 1e-9);
     }
 
     @Test
-    void hitChanceIsClamped() {
-        assertEquals(0.05, CombatFormulas.hitChance(0.01, 10, 40, 0.0), 1e-9);
-        assertEquals(0.95, CombatFormulas.hitChance(5.0, 100, 0, 1.0), 1e-9);
+    void penetrationLetsPartOfTheDamageThroughTheShield() {
+        assertEquals(0.0, CombatFormulas.shieldBleed(4, 10), 1e-9);    // autocañón contra caza: nada
+        assertEquals(0.6, CombatFormulas.shieldBleed(25, 10), 1e-9);   // cañón medio contra caza: 60 %
+        assertEquals(0.0, CombatFormulas.shieldBleed(25, 80), 1e-9);   // ...contra destructor: nada
+        assertEquals(CombatFormulas.MAX_SHIELD_BLEED, CombatFormulas.shieldBleed(1000, 10), 1e-9);   // el tope
+        assertEquals(1.0, CombatFormulas.shieldBleed(4, 0), 1e-9);     // sin escudo: todo pasa
+    }
+
+    @Test
+    void bigWeaponsAimBadlyAtSmallSignatures() {
+        assertEquals(1.0, CombatFormulas.sizeFactor(100, 80), 1e-9);    // acorazado frente a cañón pesado
+        assertEquals(0.125, CombatFormulas.sizeFactor(10, 80), 1e-9);   // caza frente a cañón pesado
+        assertEquals(1.0, CombatFormulas.sizeFactor(10, 10), 1e-9);     // caza frente a autocañón
+        assertEquals(1.0, CombatFormulas.sizeFactor(5, 0), 1e-9);       // sin resolución definida
+    }
+
+    @Test
+    void evasionWeighsMoreUpClose() {
+        // caza (evasión 40) en la misma zona: movimiento aparente 80
+        assertEquals(60.0 / 140.0, CombatFormulas.trackingFactor(60, 40, 0), 1e-9);
+        // a 3 zonas: 40 x 2 / 4 = 20
+        assertEquals(60.0 / 80.0, CombatFormulas.trackingFactor(60, 40, 3), 1e-9);
+        // un arma lenta apenas sigue a un caza cercano y sí a un acorazado lejano
+        assertTrue(CombatFormulas.trackingFactor(5, 40, 0) < 0.1);
+        assertTrue(CombatFormulas.trackingFactor(5, 5, 3) > 0.6);
+        assertEquals(1.0, CombatFormulas.trackingFactor(0, 0, 0), 1e-9);
+        assertEquals(0.0, CombatFormulas.trackingFactor(0, 10, 0), 1e-9);
+    }
+
+    @Test
+    void infoFactorGoesFromTheMinimumAtTheFloorToOne() {
+        assertEquals(CombatFormulas.MIN_INFO_ACCURACY, CombatFormulas.infoFactor(InfoFormulas.INFO_FLOOR), 1e-9);
+        assertEquals(CombatFormulas.MIN_INFO_ACCURACY, CombatFormulas.infoFactor(0), 1e-9);
+        assertEquals(1.0, CombatFormulas.infoFactor(100), 1e-9);
+        assertEquals(0.8, CombatFormulas.infoFactor(55), 1e-9);
     }
 
     @Test
