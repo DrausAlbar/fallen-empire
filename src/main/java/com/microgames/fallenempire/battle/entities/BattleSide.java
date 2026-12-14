@@ -37,14 +37,6 @@ public class BattleSide {
     @Column
     private Long userId;
 
-    /** Sube la precisión; decae cada turno si no se renueva. Nunca supera intelligenceMax. */
-    @Column(nullable = false)
-    private double intelligence = 0.0;
-
-    /** Tope compartido por todos los grupos del bando: los reconocimientos extra no lo superan. */
-    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 100")
-    private double intelligenceMax = 100.0;
-
     @Column(nullable = false)
     private double morale = 100.0;
 
@@ -69,10 +61,6 @@ public class BattleSide {
     public void setSideRole(SideRole sideRole) { this.sideRole = sideRole; }
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
-    public double getIntelligence() { return intelligence; }
-    public void setIntelligence(double intelligence) { this.intelligence = intelligence; }
-    public double getIntelligenceMax() { return intelligenceMax; }
-    public void setIntelligenceMax(double intelligenceMax) { this.intelligenceMax = intelligenceMax; }
     public double getMorale() { return morale; }
     public void setMorale(double morale) { this.morale = morale; }
     public double getSupplies() { return supplies; }

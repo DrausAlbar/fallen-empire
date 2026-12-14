@@ -8,6 +8,7 @@ public record ManeuverEvent(Type type, Long stackId, Long otherStackId) {
         REINFORCED,         // stackId = grupo absorbido (ya borrado), otherStackId = receptor
         MISSION_STARTED,
         MISSION_CANCELLED,
+        MISSION_FAILED,     // misión encubierta detectada: se repliega tras el combate
         ARRIVED,
         RETURN_STARTED,
         MISSION_ENDED

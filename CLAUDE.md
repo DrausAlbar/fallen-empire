@@ -29,7 +29,8 @@ Usar el wrapper de Maven (en Windows `mvnw.cmd` o `./mvnw` desde Git Bash):
 
 - Solo se mapean tablas `fe_*`. Nunca añadir entidades de tablas de la web.
 - `login_token` pertenece a la web: aquí solo se lee y se marca como usada, con SQL directo en `SsoService`.
-- `ddl-auto=update`: el esquema lo genera Hibernate. Los cambios en datos existentes (renombrar o cambiar el comportamiento de filas de catálogo) se hacen con pasos idempotentes `ensure*` en los seeders, no con migraciones.
+- `ddl-auto=update`: el esquema lo genera Hibernate. Nunca borra columnas: al quitar un campo de una entidad, añadir la columna a `BattleSchemaCleanup` (si es NOT NULL sin valor por defecto, los INSERT fallarían). Los `@Enumerated(STRING)` se crean como `ENUM` nativo de MariaDB y `update` no les añade valores nuevos: en campos nuevos usar `columnDefinition = "VARCHAR(n) ..."`.
+- Los cambios en datos existentes (renombrar o cambiar el comportamiento de filas de catálogo) se hacen con pasos idempotentes `ensure*` en los seeders, no con migraciones.
 
 ## Arquitectura
 
@@ -43,8 +44,12 @@ Cada batalla tiene su propio reloj de turnos (`nextTurnAtGameSeconds`, `turnDura
 1. **Órdenes** (`orders/`): `OrderResolver` valida la orden del jugador con `OrderValidator`. Si no es válida, usa la orden por defecto del grupo y, si tampoco vale, una al azar de `randomPool`, siempre filtrando antes de sortear. Los grupos que no están `IN_POSITION` siguen con su misión.
 2. **Maniobras** (`maneuvers/`): `OrderExecutionService` aplica primero los refuerzos (fusión de grupos) y luego divide, cancela e inicia misiones. `StackManeuvers` y `ZoneGeometry` contienen la lógica pura.
 3. **Combate** (`combat/`): `CombatEngine.resolve(CombatState, CombatCatalog, rng)` es **puro, sin repositorios**. Hace visibilidad → adquisición de blancos → disparo → daño → post-turno (moral, suministros…) → comprobación del fin de la batalla. Las fórmulas están en `CombatFormulas`. `StatResolver` aplica los `BattleActiveModifier` (primero sumas, luego multiplicaciones; se filtran por bando, clase o grupo). `CombatCatalog` precarga el armamento de cada clase, la matriz de multiplicadores de daño y los datos por zona.
-4. Persistencia, avance de misiones y caducidad de modificadores.
+4. Persistencia, repliegue de las misiones fracasadas (`OrderExecutionService.failMissions`), avance de misiones y caducidad de modificadores.
 5. Registro del turno (`BattleTurnLog`): un resumen JSON (`util/SimpleJson`, serializador propio) y textos por bando generados con `TurnSummaryBuilder`.
+
+Información (visibilidad): cada bando tiene un valor 0-100 por grupo enemigo (`BattleVisibility.info`), con suelo, decaimiento proporcional, ganancia pasiva por sensores, firma y distancia, ganancia de las órdenes de reconocimiento en destino y pérdida cuando el objetivo retrocede (según su `ShipSize`). Las fórmulas y umbrales están en `InfoFormulas`; `visibilityLevel` (0/1/2) se deriva de ella y es lo que usan las armas (`minVisibility`).
+
+Misiones: al terminar con normalidad vuelven al origen; el repliegue (`FALL_BACK` o misión fracasada) lleva a la zona anterior al origen y cuenta la distancia (`StackManeuvers.cancelMission`). Las órdenes `covert` (reconocimiento) no inician ataques; al lanzarlas el enemigo pierde la pista del grupo, `detectionFactor` frena la información que gana sobre él y, si le fija la posición (nivel 1), el grupo devuelve el fuego ese turno y la misión fracasa tras el combate (`TurnReport.failedMissionStackIds`).
 
 Invariantes importantes:
 - **Determinismo**: un único `Random(seed * 1_000_003 + turn)` por turno, compartido por órdenes y combate. Mismo estado y misma semilla dan el mismo resultado. No introducir otras fuentes de aleatoriedad ni iterar colecciones sin orden (los bandos se ordenan por id).

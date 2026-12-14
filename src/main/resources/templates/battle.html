@@ -96,7 +96,6 @@
             <div>Velocidad x<span th:text="${battle.speedFactor()}"></span></div>
             <div>Moral <strong th:text="${battle.own().morale()}"></strong></div>
             <div>Suministros <strong th:text="${battle.own().supplies()}"></strong></div>
-            <div>Inteligencia <strong th:text="${battle.own().intelligence()}"></strong></div>
             <div>Puntos de mando <strong th:text="${battle.own().commandPoints()}"></strong></div>
             <div>Naves <strong th:text="${battle.own().ships()}"></strong></div>
         </div>
@@ -115,10 +114,19 @@
                         <div class="zone-head" th:text="${z.name()}"></div>
                         <div class="zone-body">
 
-                            <!-- contactos enemigos detectados en esta zona -->
-                            <div th:each="u : ${z.enemy()}" class="unit unit-enemy">
-                                <div class="unit-title"><span th:text="${u.title()}"></span></div>
-                                <div class="unit-sub" th:text="${u.identified() ? 'Identificado' : 'Solo posición'}"></div>
+                            <!-- grupos enemigos de esta zona, con lo que permite la información sobre cada uno -->
+                            <div th:each="u : ${z.enemy()}" class="unit unit-enemy"
+                                 th:title="'Información: ' + ${u.info()} + ' / 100'">
+                                <div class="unit-title">
+                                    <span th:text="${u.title()}"></span>
+                                    <span class="unit-sub" th:text="${u.info()} + '%'"></span>
+                                </div>
+                                <div th:if="${u.detail() != null}" th:text="${u.detail()}"></div>
+                                <th:block th:if="${u.hullPercent() >= 0}">
+                                    <div class="bar bar-hull"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
+                                    <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
+                                </th:block>
+                                <div class="unit-sub" th:text="${u.statusLabel()}"></div>
                             </div>
 
                             <!-- tus grupos -->
@@ -136,7 +144,7 @@
                         </div>
                     </div>
 
-                    <!-- grupos enemigos sin detectar en absoluto -->
+                    <!-- grupos enemigos sin información calculada (antes del primer turno) -->
                     <div th:if="${battle.undetectedEnemies() > 0}" class="zone zone-unknown">
                         <div class="zone-head">Sin localizar</div>
                         <div class="zone-body">
@@ -150,8 +158,8 @@
             </div>
             <div class="legend mt-2">
                 <span class="sw" style="background:#38BDF8"></span>Tus grupos (clic para dar órdenes)
-                <span class="sw ms-3" style="background:#F87171"></span>Contacto enemigo detectado
-                <span class="sw ms-3" style="background:#94A3B8"></span>Contacto incierto (sin detectar)
+                <span class="sw ms-3" style="background:#F87171"></span>Grupo enemigo (lo que se sabe depende de la información)
+                <span class="sw ms-3" style="background:#94A3B8"></span>Sin información todavía
                 · Barras: <span style="color:#4ADE80">casco</span> / <span style="color:#38BDF8">escudo</span>
             </div>
         </div>

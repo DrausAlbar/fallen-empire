@@ -21,11 +21,9 @@ import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
 import com.microgames.fallenempire.battle.entities.BattleEndReason;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
-import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.ModifierOperation;
 import com.microgames.fallenempire.battle.entities.ModifierSource;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
-import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
@@ -220,7 +218,8 @@ class CombatEngineTest {
 
     @Test
     void aWeaponThatNeedsIdentificationCannotShootAtATargetOnlySeenAsAPosition() {
-        ship.setSensors(30);                                      // 30 >= 25 (posición) pero < 50 (identificado)
+        // ganancia pasiva 5 x 50/100 x 5 x 0,5 = 6,25 -> reposo 6,25 / 0,15 ≈ 42: posición fijada, sin identificar
+        ship.setSensors(5);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         assertTrue(engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom()).volleys().isEmpty());
@@ -281,29 +280,6 @@ class CombatEngineTest {
     }
 
     // ---------- Recursos del bando ----------
-
-    @Test
-    void reconGroupsRaiseIntelligenceUpToTheSharedCap() {
-        OrderType recon = new OrderType();
-        recon.setCode("RECON");
-        recon.setIntelligencePerTurn(5.0);
-
-        BattleStack r1 = stack(10L, attacker, ship, 3, 5);
-        BattleStack r2 = stack(11L, attacker, ship, 3, 5);
-        for (BattleStack s : List.of(r1, r2)) {
-            s.setMissionPhase(MissionPhase.ON_STATION);
-            s.setStatus(StackStatus.ON_MISSION);
-            s.setMissionOrder(recon);
-        }
-        BattleStack d = stack(20L, defender, ship, 4, 5);
-        attacker.setIntelligence(98);
-        defender.setIntelligence(50);
-
-        engine.resolve(state(1, r1, r2, d), catalog(List.of(gunSlot)), new FixedRandom());
-
-        assertEquals(100.0, attacker.getIntelligence(), 1e-9);   // 98 - 2 + 10 = 106 -> tope 100
-        assertEquals(48.0, defender.getIntelligence(), 1e-9);    // sin reconocimiento solo decae
-    }
 
     @Test
     void commandPointsAreGrantedEveryStrategyRound() {

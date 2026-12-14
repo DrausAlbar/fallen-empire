@@ -14,6 +14,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
+import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository;
@@ -39,6 +40,13 @@ public class SeederBattleCatalog {
     private static final double ADVANCE_ACCURACY_MULTIPLIER = 0.9;
     private static final double ADVANCE_EXPOSURE_MULTIPLIER = 1.15;
 
+    /** Reconocimiento (provisional): con 2 turnos en destino un caza enemigo de su zona pasa del suelo a ~100. */
+    private static final double RECON_ZONE_INFO = 55.0;
+    private static final double RECON_NEXT_ZONE_INFO = 25.0;
+    private static final int RECON_DURATION_TURNS = 2;
+    /** Sigilo: el enemigo gana un 80 % de la información normal sobre el grupo (además de su firma x0,5). */
+    private static final double RECON_DETECTION_FACTOR = 0.8;
+
     @Bean
     CommandLineRunner initBattleCatalog(BattleZoneRepository zones,
                                         WeaponRepository weapons,
@@ -62,7 +70,58 @@ public class SeederBattleCatalog {
             }
             ensureStructuralOrders(orders);
             ensureAdvanceOrder(orders, orderModifiers);
+            ensureShipSizes(classes);
+            ensureReconInfo(orders);
+            ensureReconCovert(orders);
         };
+    }
+
+    /** Tamaño de cada clase (lo que se ve con poca información y cuánto se pierde de ella al retroceder). */
+    private void ensureShipSizes(ShipClassRepository repo) {
+        Map<String, ShipSize> sizes = Map.of(
+                "LIGHT_FIGHTER", ShipSize.SMALL,
+                "HEAVY_FIGHTER", ShipSize.SMALL,
+                "DESTROYER", ShipSize.MEDIUM,
+                "CRUISER", ShipSize.MEDIUM,
+                "BATTLESHIP", ShipSize.LARGE,
+                "CAPITAL", ShipSize.LARGE);
+        sizes.forEach((code, size) -> repo.findByCode(code).ifPresent(c -> {
+            if (c.getSize() != size) {
+                c.setSize(size);
+                repo.save(c);
+            }
+        }));
+    }
+
+    /**
+     * Reconocimiento: suma información por turno mientras está en destino (2 turnos). Solo se aplica una vez
+     * (mientras reconZoneInfo siga a 0), así no pisa ajustes posteriores hechos en la BD.
+     */
+    private void ensureReconInfo(OrderTypeRepository repo) {
+        repo.findByCode("RECON").ifPresent(o -> {
+            if (o.getReconZoneInfo() <= 0) {
+                o.setReconZoneInfo(RECON_ZONE_INFO);
+                o.setReconNextZoneInfo(RECON_NEXT_ZONE_INFO);
+                o.setDurationTurns(RECON_DURATION_TURNS);
+                repo.save(o);
+            }
+        });
+    }
+
+    /**
+     * Reconocimiento encubierto: no inicia ataques, fracasa si lo detectan y cuesta detectarlo. Se aplica una vez
+     * (mientras no sea encubierta). El compromiso pasa de 20 a 25 %: 20 no es una de las opciones (25/50/75/100),
+     * así que la orden nunca se podía elegir.
+     */
+    private void ensureReconCovert(OrderTypeRepository repo) {
+        repo.findByCode("RECON").ifPresent(o -> {
+            if (!o.isCovert()) {
+                o.setCovert(true);
+                o.setDetectionFactor(RECON_DETECTION_FACTOR);
+                o.setCommitmentPercent(Math.max(o.getCommitmentPercent(), 25));
+                repo.save(o);
+            }
+        });
     }
 
     private void ensureStructuralOrders(OrderTypeRepository repo) {
@@ -101,7 +160,6 @@ public class SeederBattleCatalog {
         o.setDurationTurns(0);
         o.setCooldownTurns(0);
         o.setZoneOffset(1);
-        o.setIntelligencePerTurn(0.0);
         o.setAutoReturn(false);
         o.setInRandomPool(false);   // el bot no lo usa hasta que se diseñe su IA
         o = repo.save(o);
@@ -239,15 +297,15 @@ public class SeederBattleCatalog {
         classes.findAll().forEach(c -> byCode.put(c.getCode(), c));
 
         // Mantener posición: orden predeterminada neutra, cualquier clase
-        order(repo, "HOLD", "Mantener posición", 100, 1, 0, 0, 0.0, true, true);
+        order(repo, "HOLD", "Mantener posición", 100, 1, 0, 0, true, true);
 
-        OrderType recon = order(repo, "RECON", "Reconocimiento", 20, 3, 2, 1, 5.0, true, false);
+        OrderType recon = order(repo, "RECON", "Reconocimiento", 25, 2, 2, 1, true, false);
         recon.getAllowedClasses().add(byCode.get("LIGHT_FIGHTER"));
         repo.save(recon);
         modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 0.5);
         modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.DAMAGE, ModifierOperation.MULTIPLY, 0.5);
 
-        OrderType artillery = order(repo, "ARTILLERY_MISSION", "Misión de artillería", 100, 2, 2, 0, 0.0, true, false);
+        OrderType artillery = order(repo, "ARTILLERY_MISSION", "Misión de artillería", 100, 2, 2, 0, true, false);
         for (String c : new String[] { "CRUISER", "BATTLESHIP", "CAPITAL" }) {
             artillery.getAllowedClasses().add(byCode.get(c));
             modifier(modRepo, artillery, byCode.get(c), ModifierStat.DAMAGE, ModifierOperation.MULTIPLY, 1.3);
@@ -255,25 +313,24 @@ public class SeederBattleCatalog {
         }
         repo.save(artillery);
 
-        OrderType assault = order(repo, "ASSAULT", "Asalto a la zona siguiente", 100, 1, 0, 1, 0.0, false, false);
+        OrderType assault = order(repo, "ASSAULT", "Asalto a la zona siguiente", 100, 1, 0, 1, false, false);
         for (String c : new String[] { "LIGHT_FIGHTER", "HEAVY_FIGHTER" }) {
             assault.getAllowedClasses().add(byCode.get(c));
             modifier(modRepo, assault, byCode.get(c), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 1.2);
         }
         repo.save(assault);
 
-        OrderType cover = order(repo, "COVER", "Cobertura antiaérea", 100, 2, 1, 0, 0.0, true, false);
+        OrderType cover = order(repo, "COVER", "Cobertura antiaérea", 100, 2, 1, 0, true, false);
         cover.getAllowedClasses().add(byCode.get("DESTROYER"));
         repo.save(cover);
         modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.INTERCEPTION, ModifierOperation.MULTIPLY, 1.5);
         modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.SPEED, ModifierOperation.MULTIPLY, 0.5);
 
-        order(repo, "FALL_BACK", "Repliegue", 100, 1, 0, -1, 0.0, false, false);
+        order(repo, "FALL_BACK", "Repliegue", 100, 1, 0, -1, false, false);
     }
 
     private OrderType order(OrderTypeRepository repo, String code, String name, int commitment, int duration,
-                            int cooldown, int zoneOffset, double intelligence, boolean autoReturn,
-                            boolean inRandomPool) {
+                            int cooldown, int zoneOffset, boolean autoReturn, boolean inRandomPool) {
         OrderType o = new OrderType();
         o.setCode(code);
         o.setName(name);
@@ -281,7 +338,6 @@ public class SeederBattleCatalog {
         o.setDurationTurns(duration);
         o.setCooldownTurns(cooldown);
         o.setZoneOffset(zoneOffset);
-        o.setIntelligencePerTurn(intelligence);
         o.setAutoReturn(autoReturn);
         o.setInRandomPool(inRandomPool);
         return repo.save(o);

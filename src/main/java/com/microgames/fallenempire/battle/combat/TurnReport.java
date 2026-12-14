@@ -16,6 +16,7 @@ public record TurnReport(
         List<VolleyReport> volleys,
         List<StackLoss> losses,
         List<Long> destroyedStackIds,
+        List<Long> failedMissionStackIds,   // misiones encubiertas detectadas: se repliegan tras el combate
         List<SideStatus> sides,
         BattleEndReason endReason,
         SideRole winner) {
@@ -27,8 +28,7 @@ public record TurnReport(
     public record StackLoss(Long stackId, int shipsLost, double hullLost, double shieldLost) {
     }
 
-    public record SideStatus(SideRole role, double morale, double supplies, double intelligence,
-                             int commandPoints, int ships) {
+    public record SideStatus(SideRole role, double morale, double supplies, int commandPoints, int ships) {
     }
 
     public boolean finished() {

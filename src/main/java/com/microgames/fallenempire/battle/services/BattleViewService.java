@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
@@ -42,8 +43,8 @@ import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.repository.GameRepository;
 
 /**
- * Construye lo que ve un jugador de su batalla. Del enemigo solo se muestra lo detectado:
- * contactos por zona, un indicador general (sin cifras) y cuántos grupos siguen sin detectar.
+ * Construye lo que ve un jugador de su batalla. Del enemigo solo se muestra lo que permite la información
+ * acumulada sobre cada grupo (tamaño, número aproximado, clase, estado) y un indicador general sin cifras.
  */
 @Service
 public class BattleViewService {
@@ -114,9 +115,9 @@ public class BattleViewService {
             }
         }
 
-        Map<Long, Integer> visibilityLevel = new HashMap<>();
+        Map<Long, Double> infoByStack = new HashMap<>();
         for (BattleVisibility v : visibilities.findByObserverSideId(ownSide.getId())) {
-            visibilityLevel.put(v.getTargetStack().getId(), v.getVisibilityLevel());
+            infoByStack.put(v.getTargetStack().getId(), v.getInfo());
         }
 
         List<BattleZone> zoneList = zones.findAllByOrderByAxisIndex();
@@ -161,17 +162,15 @@ public class BattleViewService {
                 if (s.getZoneIndex() == z.getAxisIndex()) {
                     ownCards.add(new BattleView.UnitCard(s.getId(), s.getShipClass().getName(), s.getShipCount(),
                             hullPercent(s), shieldPercent(s), statusLabel(s.getStatus()), missionLabel(s),
-                            false, true, given.containsKey(s.getId())));
+                            false, true, given.containsKey(s.getId()), -1));
                 }
             }
             List<BattleView.UnitCard> enemyCards = new ArrayList<>();
             for (BattleStack e : enemyStacks) {
-                int level = visibilityLevel.getOrDefault(e.getId(), 0);
-                if (e.getZoneIndex() == z.getAxisIndex() && level >= 1) {
-                    boolean identified = level >= 2;
-                    enemyCards.add(new BattleView.UnitCard(null,
-                            identified ? e.getShipClass().getName() : "Contacto sin identificar",
-                            0, -1, -1, null, null, true, identified, false));
+                Double info = infoByStack.get(e.getId());
+                if (e.getZoneIndex() == z.getAxisIndex() && info != null && info > 0) {
+                    enemyCards.add(enemyCard(e, info,
+                            InfoFormulas.stableOffset(battle.getSeed(), ownSide.getId(), e.getId())));
                 }
             }
             zoneViews.add(new BattleView.ZoneView(shortName(z.getName()), ownCards, enemyCards));
@@ -187,11 +186,11 @@ public class BattleViewService {
         int detectedShips = 0;
         int undetected = 0;
         for (BattleStack e : enemyStacks) {
-            if (visibilityLevel.getOrDefault(e.getId(), 0) >= 1) {
+            if (InfoFormulas.level(infoByStack.getOrDefault(e.getId(), 0.0)) >= 1) {
                 detectedGroups++;
                 detectedShips += e.getShipCount();
-            } else {
-                undetected++;
+            } else if (!infoByStack.containsKey(e.getId())) {
+                undetected++;   // todavía sin calcular (antes del primer turno)
             }
         }
 
@@ -235,7 +234,7 @@ public class BattleViewService {
                 deadline,
                 game.getSpeedFactor(),
                 new BattleView.SideStats((int) Math.round(ownSide.getMorale()), (int) Math.round(ownSide.getSupplies()),
-                        (int) Math.round(ownSide.getIntelligence()), ownSide.getCommandPoints(), ownShips),
+                        ownSide.getCommandPoints(), ownShips),
                 enemyIndicator(detectedGroups, detectedShips, ownShips),
                 detectedGroups,
                 undetected,
@@ -290,6 +289,40 @@ public class BattleViewService {
             }
         }
         return result;
+    }
+
+    // ---------- Grupos enemigos según la información ----------
+
+    /**
+     * Suelo: solo tamaño. Posición: número aproximado. Identificado: clase y rango más estrecho.
+     * Número exacto desde EXACT_COUNT_INFO y estado de casco y escudo desde FULL_INFO.
+     */
+    private static BattleView.UnitCard enemyCard(BattleStack e, double info, double offset) {
+        int level = InfoFormulas.level(info);
+        String size = e.getShipClass().getSize() == null ? "?" : e.getShipClass().getSize().getLabel();
+        String title = level >= 2 ? e.getShipClass().getName() : "Grupo " + size;
+
+        String shipsLabel = null;
+        int[] range = InfoFormulas.countRange(e.getShipCount(), info, offset);
+        if (range != null) {
+            shipsLabel = range[0] == range[1]
+                    ? range[0] + " naves"
+                    : "≈ " + range[0] + "–" + range[1] + " naves";
+        }
+        String knowledge;
+        if (info >= InfoFormulas.FULL_INFO) {
+            knowledge = "Información completa";
+        } else if (level >= 2) {
+            knowledge = "Identificado";
+        } else if (level == 1) {
+            knowledge = "Posición fijada";
+        } else {
+            knowledge = "Solo contacto";
+        }
+        boolean full = info >= InfoFormulas.FULL_INFO;
+        return new BattleView.UnitCard(null, title, 0,
+                full ? hullPercent(e) : -1, full ? shieldPercent(e) : -1,
+                knowledge, shipsLabel, true, level >= 2, false, (int) Math.round(info));
     }
 
     // ---------- Etiquetas ----------

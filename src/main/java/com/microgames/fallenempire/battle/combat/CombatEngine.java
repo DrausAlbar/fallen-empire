@@ -2,9 +2,11 @@ package com.microgames.fallenempire.battle.combat;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.random.RandomGenerator;
 
 import org.springframework.stereotype.Component;
@@ -16,11 +18,13 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
+import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
  * Resuelve el combate de un turno: visibilidad, adquisición, disparo simultáneo, daño y recursos del bando.
@@ -33,6 +37,8 @@ import com.microgames.fallenempire.battle.entities.Weapon;
  *
  * Qué NO hace todavía: regenerar casco en Retaguardia, bufos de mando de la clase Capital, estrategias,
  * ni retiradas por moral (StackStatus.RETREATING). Los grupos en tránsito o retirándose no disparan ni detectan.
+ * Los grupos en misión encubierta (reconocimiento) no inician ataques: si el enemigo les fija la posición devuelven
+ * el fuego y el informe los marca como misión fracasada (el servicio los repliega tras el combate).
  */
 @Component
 public class CombatEngine {
@@ -42,10 +48,11 @@ public class CombatEngine {
         Links links = new Links(st);
 
         updateVisibility(st, cat, stats, links);
+        Set<Long> compromised = compromisedCovertStacks(st, links);
         updateAcquisition(st, cat, stats, links);
 
         Map<Long, Double> hullBefore = hullBySide(st);
-        List<Volley> volleys = fire(st, cat, stats, links, rng);
+        List<Volley> volleys = fire(st, cat, stats, links, compromised, rng);
         List<TurnReport.StackLoss> losses = applyDamage(st, volleys);
         Map<Long, Double> hullAfter = hullBySide(st);
 
@@ -64,33 +71,112 @@ public class CombatEngine {
         List<TurnReport.SideStatus> statuses = new ArrayList<>();
         for (BattleSide side : List.of(st.attacker(), st.defender())) {
             statuses.add(new TurnReport.SideStatus(side.getSideRole(), side.getMorale(), side.getSupplies(),
-                    side.getIntelligence(), side.getCommandPoints(), shipsOf(st, side)));
+                    side.getCommandPoints(), shipsOf(st, side)));
         }
-        return new TurnReport(st.turn(), volleyReports, losses, destroyedIds, statuses,
+        // Las misiones encubiertas detectadas fracasan; los grupos destruidos ya no cuentan.
+        List<Long> failed = new ArrayList<>();
+        for (BattleStack s : st.allStacks()) {
+            if (compromised.contains(s.getId())) {
+                failed.add(s.getId());
+            }
+        }
+        return new TurnReport(st.turn(), volleyReports, losses, destroyedIds, failed, statuses,
                 outcome.reason(), outcome.winner());
+    }
+
+    // ---------- Misiones encubiertas ----------
+
+    /** Grupo en ida o en destino con una orden encubierta (reconocimiento). */
+    static boolean onCovertMission(BattleStack s) {
+        OrderType order = s.getMissionOrder();
+        return order != null && order.isCovert()
+                && (s.getMissionPhase() == MissionPhase.OUTBOUND || s.getMissionPhase() == MissionPhase.ON_STATION);
+    }
+
+    /** Encubiertos a los que el enemigo ya les ha fijado la posición (nivel 1 o más): devuelven el fuego y fracasan. */
+    private Set<Long> compromisedCovertStacks(CombatState st, Links links) {
+        Set<Long> result = new HashSet<>();
+        for (BattleStack s : st.allStacks()) {
+            if (onCovertMission(s) && links.level(st.enemyOf(s.getSide()), s) >= 1) {
+                result.add(s.getId());
+            }
+        }
+        return result;
+    }
+
+    /** Factor de sigilo de la misión en curso: multiplica la información que gana el enemigo sobre el grupo. */
+    private static double detectionFactor(BattleStack s) {
+        OrderType order = s.getMissionOrder();
+        return order == null ? 1.0 : Math.max(0, order.getDetectionFactor());
     }
 
     // ---------- 1. Visibilidad ----------
 
+    /**
+     * Información de cada bando sobre cada grupo enemigo (ver InfoFormulas):
+     * pasiva = el mejor de sus grupos activos (sensores, firma del objetivo y distancia);
+     * reconocimiento = suma de los grupos en destino con una orden que lo genera (su zona y la siguiente).
+     */
     private void updateVisibility(CombatState st, CombatCatalog cat, StatResolver stats, Links links) {
         for (BattleSide observer : st.sides()) {
-            double sensorRating = 0;
+            List<BattleStack> observers = new ArrayList<>();
             for (BattleStack s : st.stacksOf(observer)) {
                 if (!isInactive(s)) {
-                    sensorRating = Math.max(sensorRating,
-                            stats.apply(ModifierStat.SENSORS, s, s.getShipClass().getSensors()));
+                    observers.add(s);
                 }
             }
             for (BattleStack target : st.stacksOf(st.enemyOf(observer))) {
-                double rating = sensorRating * cat.detectionModifier(target.getZoneIndex());
-                int level = CombatFormulas.visibilityLevel(rating, effectiveSignature(stats, target));
-                BattleVisibility row = links.visibility(observer, target);
-                if (row.getRevealedUntilTurn() > 0 && row.getRevealedUntilTurn() >= st.turn()) {
-                    level = Math.max(level, 2);   // disparó hace poco: queda identificado
+                double signature = effectiveSignature(stats, target);
+                double passive = 0;
+                double recon = 0;
+                for (BattleStack o : observers) {
+                    int distance = Math.abs(o.getZoneIndex() - target.getZoneIndex());
+                    double sensors = stats.apply(ModifierStat.SENSORS, o, o.getShipClass().getSensors());
+                    passive = Math.max(passive, InfoFormulas.passiveGain(sensors, signature, distance));
+                    recon += reconGain(o, target, signature);
                 }
-                row.setVisibilityLevel(level);
+                double stealth = detectionFactor(target);
+                passive *= cat.detectionModifier(target.getZoneIndex()) * stealth;
+                recon *= stealth;
+
+                BattleVisibility row = links.visibility(observer, target);
+                double info;
+                if (row.getInfo() <= 0) {
+                    info = InfoFormulas.initialInfo(passive, recon);   // primer cálculo: lo visto durante la aproximación
+                } else {
+                    info = row.getInfo();
+                    if (row.getLastZone() != null) {
+                        SideRole role = target.getSide().getSideRole();
+                        int retreated = BattleRules.depth(role, row.getLastZone())
+                                - BattleRules.depth(role, target.getZoneIndex());
+                        info = InfoFormulas.afterRetreat(info, target.getShipClass().getSize(), retreated);
+                    }
+                    info = InfoFormulas.nextInfo(info, passive + recon);
+                }
+                if (row.getRevealedUntilTurn() > 0 && row.getRevealedUntilTurn() >= st.turn()) {
+                    info = Math.max(info, InfoFormulas.REVEAL_INFO);   // disparó hace poco: queda identificado
+                }
+                row.setInfo(info);
+                row.setLastZone(target.getZoneIndex());
+                row.setVisibilityLevel(InfoFormulas.level(info));
             }
         }
+    }
+
+    /** Reconocimiento: en destino, todo lo de su zona y, según la firma, lo de la zona siguiente hacia el enemigo. */
+    private static double reconGain(BattleStack observer, BattleStack target, double targetSignature) {
+        OrderType order = observer.getMissionOrder();
+        if (observer.getMissionPhase() != MissionPhase.ON_STATION || order == null) {
+            return 0;
+        }
+        if (target.getZoneIndex() == observer.getZoneIndex()) {
+            return Math.max(0, order.getReconZoneInfo());
+        }
+        int next = BattleRules.destinationZone(observer.getSide().getSideRole(), observer.getZoneIndex(), 1);
+        if (target.getZoneIndex() == next) {
+            return InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), targetSignature);
+        }
+        return 0;
     }
 
     // ---------- 2. Adquisición de objetivo ----------
@@ -106,7 +192,7 @@ public class CombatEngine {
                 BattleAcquisition row = links.acquisitionOrNull(shooter, target);
                 if (level == 0) {
                     if (row != null) {
-                        row.setProgress(0);    // lo perdió de vista
+                        row.setProgress(0);    // solo queda el contacto: pierde la fijación
                     }
                     continue;
                 }
@@ -139,12 +225,16 @@ public class CombatEngine {
     // ---------- 3. Disparo (se calcula todo con el estado de inicio de turno) ----------
 
     private List<Volley> fire(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
-                              RandomGenerator rng) {
+                              Set<Long> compromised, RandomGenerator rng) {
         List<Volley> volleys = new ArrayList<>();
         Map<String, Double> interceptPool = new HashMap<>();
 
         for (BattleStack shooter : st.allStacks()) {
             if (isInactive(shooter)) {
+                continue;
+            }
+            // En misión encubierta no se inicia el ataque: solo devuelve el fuego si ha sido detectado.
+            if (onCovertMission(shooter) && !compromised.contains(shooter.getId())) {
                 continue;
             }
             BattleSide side = shooter.getSide();
@@ -179,12 +269,10 @@ public class CombatEngine {
                     interceptPool.put(targetSide.getId() + ":" + zone, remaining - intercepted);
                 }
 
-                double intelligenceRatio = side.getIntelligenceMax() > 0
-                        ? side.getIntelligence() / side.getIntelligenceMax() : 0;
                 double chance = CombatFormulas.hitChance(
                         stats.apply(ModifierStat.ACCURACY, shooter, w.getAccuracy()),
                         effectiveSignature(stats, target), effectiveEvasion(stats, target),
-                        w.getTracking(), intelligenceRatio);
+                        w.getTracking());
                 double hits = (shots - intercepted) * chance;
 
                 double damagePerHit = stats.apply(ModifierStat.DAMAGE, shooter, w.getDamage())
@@ -299,7 +387,6 @@ public class CombatEngine {
     private void postTurn(CombatState st, CombatCatalog cat, StatResolver stats,
                           Map<Long, Double> hullBefore, Map<Long, Double> hullAfter) {
         for (BattleSide side : st.sides()) {
-            double intelligenceGain = 0;
             double suppliesGain = 0;
 
             for (BattleStack s : st.stacksOf(side)) {
@@ -309,20 +396,12 @@ public class CombatEngine {
                     s.setShieldPool(Math.min((double) s.getShipCount() * c.getShield(),
                             s.getShieldPool() + Math.max(0, regen)));
                 }
-                // El reconocimiento aporta inteligencia mientras el grupo está en su destino.
-                if (s.getMissionPhase() == MissionPhase.ON_STATION && s.getMissionOrder() != null) {
-                    intelligenceGain += s.getMissionOrder().getIntelligencePerTurn();
-                }
                 // Las naves de carga en Reserva aportan suministros.
                 if (!isInactive(s) && cat.reachPenalty(s.getZoneIndex()) > 0) {
                     suppliesGain += (double) c.getSupplyPerTurn() * s.getShipCount();
                 }
             }
 
-            // Un solo tope para todo el bando: los reconocimientos extra no lo superan.
-            side.setIntelligence(CombatFormulas.clamp(
-                    side.getIntelligence() - CombatFormulas.INTELLIGENCE_DECAY_PER_TURN + intelligenceGain,
-                    0, Math.max(0, side.getIntelligenceMax())));
             side.setSupplies(side.getSupplies() + suppliesGain);
 
             double before = hullBefore.getOrDefault(side.getId(), 0.0);

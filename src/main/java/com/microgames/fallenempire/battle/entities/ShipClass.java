@@ -2,6 +2,8 @@ package com.microgames.fallenempire.battle.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -67,6 +69,11 @@ public class ShipClass {
     @Column(nullable = false)
     private int supplyPerTurn = 0;
 
+    /** Lo que se ve del grupo con poca información; también decide cuánta información pierde el enemigo si retrocede. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'MEDIUM'")
+    private ShipSize size = ShipSize.MEDIUM;
+
     public Long getId() { return id; }
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }
@@ -94,4 +101,6 @@ public class ShipClass {
     public void setCommandRadius(int commandRadius) { this.commandRadius = commandRadius; }
     public int getSupplyPerTurn() { return supplyPerTurn; }
     public void setSupplyPerTurn(int supplyPerTurn) { this.supplyPerTurn = supplyPerTurn; }
+    public ShipSize getSize() { return size; }
+    public void setSize(ShipSize size) { this.size = size; }
 }

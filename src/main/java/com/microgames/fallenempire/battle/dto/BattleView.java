@@ -19,13 +19,13 @@ public record BattleView(
         double speedFactor,
         SideStats own,
         String enemyIndicator,
-        int enemyContacts,           // grupos enemigos detectados (nivel 1 o 2)
-        int undetectedEnemies,       // grupos enemigos sin detectar en absoluto
+        int enemyContacts,           // grupos enemigos con la posición fijada (nivel 1 o 2)
+        int undetectedEnemies,       // grupos enemigos sin información calculada todavía (antes del primer turno)
         List<ZoneView> zones,
         List<StackView> stacks,
         List<ReportLine> reports) {
 
-    public record SideStats(int morale, int supplies, int intelligence, int commandPoints, int ships) {
+    public record SideStats(int morale, int supplies, int commandPoints, int ships) {
     }
 
     /** Zonas ordenadas desde tu reserva hasta la reserva enemiga. */
@@ -34,11 +34,14 @@ public record BattleView(
 
     /**
      * Rectángulo de un grupo en el gráfico.
-     * Propio: stackId, naves, casco y escudo (%), estado y misión. Enemigo: solo título (clase o "Contacto sin
-     * identificar"); naves = 0 y porcentajes = -1 porque no se conocen.
+     * Propio: stackId, naves, casco y escudo (%), estado y misión; info = -1.
+     * Enemigo: título (clase si está identificado, si no "Grupo pequeño/mediano/grande"), statusLabel = lo que se
+     * sabe, detail = número de naves (aproximado o exacto; null si aún no se conoce), naves = 0, porcentajes = -1
+     * salvo con información completa, e info = información acumulada (0-100).
      */
     public record UnitCard(Long stackId, String title, int ships, int hullPercent, int shieldPercent,
-                           String statusLabel, String detail, boolean enemy, boolean identified, boolean hasOrder) {
+                           String statusLabel, String detail, boolean enemy, boolean identified, boolean hasOrder,
+                           int info) {
     }
 
     public record StackView(

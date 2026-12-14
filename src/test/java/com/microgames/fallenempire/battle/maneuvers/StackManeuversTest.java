@@ -116,32 +116,78 @@ class StackManeuversTest {
     }
 
     @Test
-    void cancellingFromTheDestinationReturnsInTheSameTimeAndGeneratesNoCooldown() {
+    void finishingNormallyReturnsToTheOrigin() {
         BattleStack s = stack(2, 10);
         launch(s, recon, 5);
-        StackManeuvers.advance(s, 8);                            // ya en destino
-        StackManeuvers.cancelMission(s, 9);
+        StackManeuvers.advance(s, 8);
+        StackManeuvers.advance(s, 11);
+        StackManeuvers.advance(s, 14);
+        assertEquals(2, s.getZoneIndex());                       // el origen, no la zona anterior
+    }
+
+    @Test
+    void cancellingFromTheDestinationFallsBackToTheZoneBeforeTheOriginAndGeneratesNoCooldown() {
+        BattleStack s = stack(2, 10);
+        launch(s, recon, 5);
+        StackManeuvers.advance(s, 8);                            // ya en destino (zona 4)
+        StackManeuvers.cancelMission(s, 9, geometry);
 
         assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
-        assertEquals(12, s.getArrivesAtTurn());                  // 9 + 3 turnos de viaje
+        assertEquals(12, s.getArrivesAtTurn());                  // de la 4 a la 1: 450 unidades / 150 = 3 turnos
         assertNull(s.getMissionOrder());
 
         MissionOutcome end = StackManeuvers.advance(s, 12);
         assertEquals(MissionOutcome.Kind.FINISHED, end.kind());
         assertNull(end.finishedOrder());                         // sin orden -> sin cooldown
-        assertEquals(2, s.getZoneIndex());
+        assertEquals(1, s.getZoneIndex());                       // una zona por detrás del origen (2)
     }
 
     @Test
-    void cancellingWhileTravellingReturnsInAsManyTurnsAsAlreadyTravelled() {
+    void cancellingWhileTravellingCountsWhatWasTravelledPlusTheExtraZone() {
         BattleStack s = stack(2, 10);
         launch(s, recon, 5);                                     // llegaría al turno 8
-        StackManeuvers.cancelMission(s, 6);                      // lleva 1 turno de viaje
+        StackManeuvers.cancelMission(s, 6, geometry);            // lleva 1 turno + de la 2 a la 1 (1 turno)
+
+        assertEquals(8, s.getArrivesAtTurn());
+        StackManeuvers.advance(s, 7);
+        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
+        StackManeuvers.advance(s, 8);
+        assertEquals(1, s.getZoneIndex());
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+    }
+
+    @Test
+    void cancellingAMissionWithoutMovementAlsoFallsBackOneZone() {
+        BattleStack s = stack(3, 10);
+        launch(s, artillery, 5);
+        StackManeuvers.cancelMission(s, 6, geometry);            // de la 3 a la 2: 150 / 150 = 1 turno
 
         assertEquals(7, s.getArrivesAtTurn());
         StackManeuvers.advance(s, 7);
         assertEquals(2, s.getZoneIndex());
+    }
+
+    @Test
+    void cancellingInTheOwnReserveEndsTheMissionInPlace() {
+        BattleStack s = stack(0, 10);
+        launch(s, artillery, 5);
+        StackManeuvers.cancelMission(s, 6, geometry);
+
+        assertEquals(MissionPhase.NONE, s.getMissionPhase());
         assertEquals(StackStatus.IN_POSITION, s.getStatus());
+        assertEquals(0, s.getZoneIndex());
+    }
+
+    @Test
+    void theDefenderFallsBackTowardsHigherZones() {
+        BattleStack s = stack(6, 10);
+        s.getSide().setSideRole(SideRole.DEFENDER);
+        launch(s, recon, 5);                                     // de la 6 a la 4
+        StackManeuvers.advance(s, s.getArrivesAtTurn());
+        StackManeuvers.cancelMission(s, 9, geometry);
+
+        StackManeuvers.advance(s, s.getArrivesAtTurn());
+        assertEquals(7, s.getZoneIndex());
     }
 
     @Test
@@ -150,7 +196,7 @@ class StackManeuversTest {
         launch(s, recon, 5);
         StackManeuvers.advance(s, 8);
         StackManeuvers.advance(s, 11);                           // empieza la vuelta
-        StackManeuvers.cancelMission(s, 12);
+        StackManeuvers.cancelMission(s, 12, geometry);
         assertEquals(14, s.getArrivesAtTurn());
         assertEquals(recon, s.getMissionOrder());
     }

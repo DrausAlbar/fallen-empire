@@ -4,7 +4,9 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.MovementMode;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
  * Operaciones sobre grupos: dividir, unir, iniciar/cancelar/avanzar misiones.
@@ -97,32 +99,44 @@ public final class StackManeuvers {
     }
 
     /**
-     * Repliegue: cancela la misión y el grupo vuelve al origen. Tarda lo que ya había viajado (mínimo 1 turno)
-     * o el viaje de ida completo si estaba en destino. Una misión cancelada NO genera cooldown
-     * (missionOrder pasa a null). Si ya volvía, no hace nada.
+     * Repliegue (orden FALL_BACK o misión fallida): cancela la misión y el grupo se retira a la zona ANTERIOR a su
+     * origen (una hacia su propio lado; si el origen es su reserva, al propio origen). El tiempo cuenta la distancia:
+     * en la ida, lo ya viajado más el tramo del origen a la zona de repliegue; en destino, el trayecto completo
+     * desde allí. Si ya está en la zona de repliegue, la misión termina en el sitio.
+     * Una misión cancelada NO genera cooldown (missionOrder pasa a null). Si ya volvía, no hace nada.
      */
-    public static void cancelMission(BattleStack s, int currentTurn) {
+    public static void cancelMission(BattleStack s, int currentTurn, ZoneGeometry geometry) {
         MissionPhase phase = s.getMissionPhase();
         if (phase == MissionPhase.NONE || phase == MissionPhase.RETURNING) {
             return;
         }
-        int travel = s.getMissionTravelTurns();
-        if (travel == 0) {                       // misión sin movimiento: simplemente termina
+        int origin = s.getOriginZone() != null ? s.getOriginZone() : s.getZoneIndex();
+        int fallback = fallbackZone(s.getSide().getSideRole(), origin);
+        int speed = s.getShipClass().getSpeed();
+
+        int back;
+        if (phase == MissionPhase.OUTBOUND) {
+            int travelled = Math.max(0, s.getMissionTravelTurns() - (s.getArrivesAtTurn() - currentTurn));
+            back = travelled + geometry.travelTurns(origin, fallback, speed);
+        } else {
+            back = geometry.travelTurns(s.getZoneIndex(), fallback, speed);
+        }
+        if (back <= 0) {
             clearMission(s);
             return;
         }
-        int back;
-        if (phase == MissionPhase.OUTBOUND) {
-            int remaining = s.getArrivesAtTurn() - currentTurn;
-            back = Math.max(1, travel - remaining);
-        } else {
-            back = travel;
-        }
+        s.setOriginZone(fallback);               // al llegar, el grupo queda en la zona de repliegue
         s.setMissionOrder(null);
         s.setMissionPhase(MissionPhase.RETURNING);
         s.setStatus(StackStatus.IN_TRANSIT);
         s.setArrivesAtTurn(currentTurn + back);
         s.setReturnAtTurn(null);
+    }
+
+    /** Zona de repliegue: una hacia el propio lado desde el origen, sin salir del campo. */
+    public static int fallbackZone(SideRole role, int origin) {
+        int zone = BattleRules.destinationZone(role, origin, -1);
+        return BattleRules.isValidZone(zone) ? zone : origin;
     }
 
     /** Avanza la misión al terminar un turno. nextTurn = primer turno del siguiente ciclo. */

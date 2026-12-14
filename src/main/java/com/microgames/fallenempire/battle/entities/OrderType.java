@@ -67,9 +67,17 @@ public class OrderType {
     @Column(nullable = false)
     private int zoneOffset = 0;
 
-    /** Inteligencia que genera por turno (reconocimiento). El bando la acumula con un tope. */
-    @Column(nullable = false)
-    private double intelligencePerTurn = 0.0;
+    /**
+     * Misión encubierta (reconocimiento): el grupo no inicia ataques. Si el enemigo lo detecta (le fija la posición),
+     * devuelve el fuego ese turno y, tras el combate, la misión fracasa y se repliega como con FALL_BACK.
+     * Al lanzarla, el enemigo pierde la pista del grupo que sale (su información vuelve al suelo).
+     */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean covert = false;
+
+    /** Multiplica la información que gana el enemigo sobre el grupo mientras dura la misión (menor = más sigiloso). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
+    private double detectionFactor = 1.0;
 
     /** Vuelve sola a la zona de origen al terminar. */
     @Column(nullable = false)
@@ -90,6 +98,14 @@ public class OrderType {
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 8")
     private int maxOriginDepth = 8;
 
+    /** Información por turno, en destino, sobre cada grupo enemigo de su misma zona (reconocimiento). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double reconZoneInfo = 0.0;
+
+    /** Información por turno, en destino, sobre los grupos de la zona siguiente hacia el enemigo (escalada por su firma). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double reconNextZoneInfo = 0.0;
+
     /** Clases que pueden recibirla. Vacío = cualquiera. */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "fe_order_type_ship_class",
@@ -108,14 +124,20 @@ public class OrderType {
     public void setMovementMode(MovementMode movementMode) { this.movementMode = movementMode; }
     public int getCommitmentPercent() { return commitmentPercent; }
     public void setCommitmentPercent(int commitmentPercent) { this.commitmentPercent = commitmentPercent; }
+    public double getReconZoneInfo() { return reconZoneInfo; }
+    public void setReconZoneInfo(double reconZoneInfo) { this.reconZoneInfo = reconZoneInfo; }
+    public double getReconNextZoneInfo() { return reconNextZoneInfo; }
+    public void setReconNextZoneInfo(double reconNextZoneInfo) { this.reconNextZoneInfo = reconNextZoneInfo; }
     public int getDurationTurns() { return durationTurns; }
     public void setDurationTurns(int durationTurns) { this.durationTurns = durationTurns; }
     public int getCooldownTurns() { return cooldownTurns; }
     public void setCooldownTurns(int cooldownTurns) { this.cooldownTurns = cooldownTurns; }
     public int getZoneOffset() { return zoneOffset; }
     public void setZoneOffset(int zoneOffset) { this.zoneOffset = zoneOffset; }
-    public double getIntelligencePerTurn() { return intelligencePerTurn; }
-    public void setIntelligencePerTurn(double intelligencePerTurn) { this.intelligencePerTurn = intelligencePerTurn; }
+    public boolean isCovert() { return covert; }
+    public void setCovert(boolean covert) { this.covert = covert; }
+    public double getDetectionFactor() { return detectionFactor; }
+    public void setDetectionFactor(double detectionFactor) { this.detectionFactor = detectionFactor; }
     public boolean isAutoReturn() { return autoReturn; }
     public void setAutoReturn(boolean autoReturn) { this.autoReturn = autoReturn; }
     public boolean isInRandomPool() { return inRandomPool; }

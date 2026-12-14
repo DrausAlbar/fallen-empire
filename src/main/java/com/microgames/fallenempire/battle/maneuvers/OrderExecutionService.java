@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
 import com.microgames.fallenempire.battle.entities.BattleCooldown;
 import com.microgames.fallenempire.battle.entities.BattleStack;
@@ -98,7 +99,7 @@ public class OrderExecutionService {
                 continue;   // HOLD no hace nada (también el grupo que se queda al dividir); REINFORCE ya se aplicó
             }
             if (type.getBehavior() == OrderBehavior.FALL_BACK && stack.getMissionPhase() != MissionPhase.NONE) {
-                StackManeuvers.cancelMission(stack, currentTurn);
+                StackManeuvers.cancelMission(stack, currentTurn, geometry);
                 activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
                 events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_CANCELLED, stack.getId(), null));
                 continue;
@@ -130,7 +131,38 @@ public class OrderExecutionService {
 
         StackManeuvers.startMission(mover, type, destination, travel, currentTurn);
         copyOrderModifiers(mover, type, StackManeuvers.missionLastTurn(type, travel, currentTurn));
+        if (type.isCovert()) {
+            loseTrack(mover);
+        }
         events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_STARTED, mover.getId(), null));
+    }
+
+    /** Misión encubierta: el grupo que sale se escabulle y el enemigo pierde su pista (información al suelo). */
+    private void loseTrack(BattleStack mover) {
+        for (BattleVisibility v : visibilities.findByTargetStackId(mover.getId())) {
+            v.setInfo(InfoFormulas.INFO_FLOOR);
+            v.setVisibilityLevel(InfoFormulas.level(InfoFormulas.INFO_FLOOR));
+            v.setLastZone(mover.getZoneIndex());
+            v.setRevealedUntilTurn(0);
+            visibilities.save(v);
+        }
+    }
+
+    // ---------- Tras el combate: misiones fracasadas ----------
+
+    /** Las misiones encubiertas detectadas se repliegan como con la orden FALL_BACK. */
+    @Transactional
+    public List<ManeuverEvent> failMissions(Collection<BattleStack> failed, int currentTurn, ZoneGeometry geometry) {
+        List<ManeuverEvent> events = new ArrayList<>();
+        for (BattleStack s : failed) {
+            if (s.getMissionPhase() == MissionPhase.NONE || s.getMissionPhase() == MissionPhase.RETURNING) {
+                continue;
+            }
+            StackManeuvers.cancelMission(s, currentTurn, geometry);
+            activeModifiers.deleteByStackIdAndModifierSource(s.getId(), ModifierSource.ORDER);
+            events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_FAILED, s.getId(), null));
+        }
+        return events;
     }
 
     /**
@@ -237,6 +269,8 @@ public class OrderExecutionService {
             copy.setObserverSide(v.getObserverSide());
             copy.setTargetStack(child);
             copy.setVisibilityLevel(v.getVisibilityLevel());
+            copy.setInfo(v.getInfo());
+            copy.setLastZone(v.getLastZone());
             copy.setRevealedUntilTurn(v.getRevealedUntilTurn());
             visibilities.save(copy);
         }

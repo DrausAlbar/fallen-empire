@@ -141,9 +141,10 @@ public class BattleTurnService {
         List<BattleTurnLogData.OrderLine> orderLines = new ArrayList<>();
         List<Assignment> assignments = resolveOrders(battleId, battleSides, stacks.findBySideBattleId(battleId),
                 turn, rng, orderLines);
+        ZoneGeometry geometry = new ZoneGeometry(zoneList);
         List<ManeuverEvent> maneuvers = new ArrayList<>();
         maneuvers.addAll(execution.applyReinforcements(assignments));
-        maneuvers.addAll(execution.applyOrders(assignments, turn, new ZoneGeometry(zoneList)));
+        maneuvers.addAll(execution.applyOrders(assignments, turn, geometry));
 
         // Las divisiones y refuerzos cambiaron los grupos: se vuelven a leer.
         List<BattleStack> liveStacks = stacks.findBySideBattleId(battleId);
@@ -166,8 +167,12 @@ public class BattleTurnService {
         // 5. Guardar y limpiar
         Set<Long> deadIds = persistCombat(state);
 
-        // 6. Avanzar misiones (los destruidos ya no cuentan) y caducar modificadores
+        // 6. Misiones encubiertas detectadas: se repliegan. Después, avanzar misiones (los destruidos ya no cuentan)
+        //    y caducar modificadores.
         List<BattleStack> survivors = liveStacks.stream().filter(s -> !deadIds.contains(s.getId())).toList();
+        Set<Long> failedIds = new HashSet<>(report.failedMissionStackIds());
+        maneuvers.addAll(execution.failMissions(
+                survivors.stream().filter(s -> failedIds.contains(s.getId())).toList(), turn, geometry));
         maneuvers.addAll(execution.advanceMissions(survivors, turn + 1));
         modifiers.deleteBySideBattleIdAndExpiresAtTurnLessThan(battleId, turn + 1);
 
