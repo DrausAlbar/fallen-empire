@@ -1,0 +1,359 @@
+package com.microgames.fallenempire.battle.services;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.entities.Battle;
+import com.microgames.fallenempire.battle.entities.BattleOrder;
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.BattleStatus;
+import com.microgames.fallenempire.battle.entities.BattleTurnLog;
+import com.microgames.fallenempire.battle.entities.BattleVisibility;
+import com.microgames.fallenempire.battle.entities.BattleZone;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.orders.OrderContext;
+import com.microgames.fallenempire.battle.orders.OrderRejection;
+import com.microgames.fallenempire.battle.orders.OrderValidator;
+import com.microgames.fallenempire.battle.repository.BattleOrderRepository;
+import com.microgames.fallenempire.battle.repository.BattleSideRepository;
+import com.microgames.fallenempire.battle.repository.BattleStackRepository;
+import com.microgames.fallenempire.battle.repository.BattleTurnLogRepository;
+import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
+import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
+import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
+import com.microgames.fallenempire.battle.rules.BattleRules;
+import com.microgames.fallenempire.game.entities.Game;
+import com.microgames.fallenempire.game.repository.GameRepository;
+
+/**
+ * Construye lo que ve un jugador de su batalla. Del enemigo solo se muestra lo detectado:
+ * contactos por zona, un indicador general (sin cifras) y cuántos grupos siguen sin detectar.
+ */
+@Service
+public class BattleViewService {
+
+    private static final int MAX_REPORTS = 8;
+
+    private final GameRepository games;
+    private final BattleSideRepository sides;
+    private final BattleStackRepository stacks;
+    private final BattleOrderRepository orders;
+    private final BattleVisibilityRepository visibilities;
+    private final BattleZoneRepository zones;
+    private final OrderTypeRepository orderTypes;
+    private final BattleTurnLogRepository logs;
+    private final BattleOrderService orderService;
+    private final OrderValidator validator;
+
+    public BattleViewService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
+                             BattleOrderRepository orders, BattleVisibilityRepository visibilities,
+                             BattleZoneRepository zones, OrderTypeRepository orderTypes,
+                             BattleTurnLogRepository logs, BattleOrderService orderService,
+                             OrderValidator validator) {
+        this.games = games;
+        this.sides = sides;
+        this.stacks = stacks;
+        this.orders = orders;
+        this.visibilities = visibilities;
+        this.zones = zones;
+        this.orderTypes = orderTypes;
+        this.logs = logs;
+        this.orderService = orderService;
+        this.validator = validator;
+    }
+
+    /** Vacío si el usuario no tiene ninguna batalla en la partida. */
+    @Transactional(readOnly = true)
+    public Optional<BattleView> getView(Long gameId, Long userId, boolean staff) {
+        Optional<BattleSide> found = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        BattleSide ownSide = found.get();
+        Battle battle = ownSide.getBattle();
+        Game game = games.findById(gameId)
+                .orElseThrow(() -> new IllegalStateException("La partida no existe."));
+
+        BattleSide enemySide = sides.findByBattleId(battle.getId()).stream()
+                .filter(s -> !s.getId().equals(ownSide.getId())).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Falta el bando enemigo."));
+
+        List<BattleStack> all = stacks.findBySideBattleId(battle.getId());
+        List<BattleStack> ownStacks = all.stream()
+                .filter(s -> s.getSide().getId().equals(ownSide.getId()))
+                .sorted(Comparator.comparing(BattleStack::getId)).toList();
+        List<BattleStack> enemyStacks = all.stream()
+                .filter(s -> s.getSide().getId().equals(enemySide.getId()))
+                .sorted(Comparator.comparing(BattleStack::getId)).toList();
+
+        int turn = battle.getTurnNumber() + 1;
+        boolean active = battle.getStatus() == BattleStatus.ACTIVE;
+        long deadline = orderService.secondsToDeadline(game, battle, Instant.now());
+        boolean ordersOpen = active && deadline > 0;
+
+        Map<Long, BattleOrder> given = new HashMap<>();
+        for (BattleOrder o : orders.findByStackSideBattleIdAndTurnNumber(battle.getId(), turn)) {
+            if (o.getStack().getSide().getId().equals(ownSide.getId())) {
+                given.put(o.getStack().getId(), o);
+            }
+        }
+
+        Map<Long, Integer> visibilityLevel = new HashMap<>();
+        for (BattleVisibility v : visibilities.findByObserverSideId(ownSide.getId())) {
+            visibilityLevel.put(v.getTargetStack().getId(), v.getVisibilityLevel());
+        }
+
+        List<BattleZone> zoneList = zones.findAllByOrderByAxisIndex();
+        Map<Integer, String> zoneNames = new HashMap<>();
+        for (BattleZone z : zoneList) {
+            zoneNames.put(z.getAxisIndex(), z.getName());
+        }
+
+        // ---------- Grupos propios con sus órdenes ----------
+        List<OrderType> types = ordersOpen
+                ? orderTypes.findAll().stream().sorted(Comparator.comparing(OrderType::getId)).toList()
+                : List.of();
+        OrderContext ctx = ordersOpen ? orderService.buildContext(turn, ownStacks, given.values()) : null;
+
+        List<BattleView.StackView> stackViews = new ArrayList<>();
+        for (BattleStack s : ownStacks) {
+            BattleOrder g = given.get(s.getId());
+            List<BattleStack> candidates = ordersOpen ? reinforceCandidates(s, ownStacks, ctx) : List.of();
+            List<BattleView.OrderOption> options = ordersOpen ? optionsFor(s, g, types, ctx, candidates) : List.of();
+            List<BattleView.TargetOption> targets = candidates.stream()
+                    .map(c -> new BattleView.TargetOption(c.getId(), "Grupo #" + c.getId() + " (" + c.getShipCount() + " naves)"))
+                    .toList();
+            stackViews.add(new BattleView.StackView(
+                    s.getId(),
+                    s.getShipClass().getName(),
+                    zoneNames.getOrDefault(s.getZoneIndex(), "Zona " + s.getZoneIndex()),
+                    s.getShipCount(),
+                    hullPercent(s),
+                    shieldPercent(s),
+                    statusLabel(s.getStatus()),
+                    missionLabel(s),
+                    g == null ? null : g.getOrderType().getName() + " (" + g.getCommitmentPercent() + " %)",
+                    options,
+                    targets));
+        }
+
+        // ---------- Gráfico de zonas: rectángulos propios y contactos enemigos ----------
+        List<BattleView.ZoneView> zoneViews = new ArrayList<>();
+        for (BattleZone z : zoneList) {
+            List<BattleView.UnitCard> ownCards = new ArrayList<>();
+            for (BattleStack s : ownStacks) {
+                if (s.getZoneIndex() == z.getAxisIndex()) {
+                    ownCards.add(new BattleView.UnitCard(s.getId(), s.getShipClass().getName(), s.getShipCount(),
+                            hullPercent(s), shieldPercent(s), statusLabel(s.getStatus()), missionLabel(s),
+                            false, true, given.containsKey(s.getId())));
+                }
+            }
+            List<BattleView.UnitCard> enemyCards = new ArrayList<>();
+            for (BattleStack e : enemyStacks) {
+                int level = visibilityLevel.getOrDefault(e.getId(), 0);
+                if (e.getZoneIndex() == z.getAxisIndex() && level >= 1) {
+                    boolean identified = level >= 2;
+                    enemyCards.add(new BattleView.UnitCard(null,
+                            identified ? e.getShipClass().getName() : "Contacto sin identificar",
+                            0, -1, -1, null, null, true, identified, false));
+                }
+            }
+            zoneViews.add(new BattleView.ZoneView(shortName(z.getName()), ownCards, enemyCards));
+        }
+        // El eje es absoluto: el defensor lo ve de su reserva a la enemiga, es decir, al revés.
+        if (ownSide.getSideRole() == SideRole.DEFENDER) {
+            Collections.reverse(zoneViews);
+        }
+
+        // ---------- Indicadores ----------
+        int ownShips = ownStacks.stream().mapToInt(BattleStack::getShipCount).sum();
+        int detectedGroups = 0;
+        int detectedShips = 0;
+        int undetected = 0;
+        for (BattleStack e : enemyStacks) {
+            if (visibilityLevel.getOrDefault(e.getId(), 0) >= 1) {
+                detectedGroups++;
+                detectedShips += e.getShipCount();
+            } else {
+                undetected++;
+            }
+        }
+
+        String resultLabel = null;
+        String endReasonLabel = null;
+        if (!active) {
+            if (battle.getWinnerRole() == null) {
+                resultLabel = "Empate";
+            } else {
+                resultLabel = battle.getWinnerRole() == ownSide.getSideRole() ? "Victoria" : "Derrota";
+            }
+            endReasonLabel = battle.getEndReason() == null ? null : switch (battle.getEndReason()) {
+                case GOAL_ACHIEVED -> "Objetivo cumplido";
+                case MORALE -> "Moral agotada";
+                case ANNIHILATION -> "Aniquilación";
+                case SUPPLIES -> "Sin suministros";
+            };
+        }
+
+        // ---------- Resumen de lo ocurrido (el más reciente primero) ----------
+        List<BattleTurnLog> allLogs = logs.findByBattleIdOrderByTurnNumber(battle.getId());
+        int from = Math.max(0, allLogs.size() - MAX_REPORTS);
+        List<BattleView.ReportLine> reports = new ArrayList<>();
+        for (int i = allLogs.size() - 1; i >= from; i--) {
+            BattleTurnLog l = allLogs.get(i);
+            String text = l.summaryFor(ownSide.getSideRole());
+            List<String> lines = text == null || text.isBlank()
+                    ? List.of("Sin resumen disponible para este turno.")
+                    : Arrays.asList(text.split("\n"));
+            reports.add(new BattleView.ReportLine(l.getTurnNumber(), lines, staff ? l.getSummary() : null));
+        }
+
+        return Optional.of(new BattleView(
+                battle.getId(),
+                gameId,
+                turn,
+                !active,
+                resultLabel,
+                endReasonLabel,
+                ordersOpen,
+                deadline,
+                game.getSpeedFactor(),
+                new BattleView.SideStats((int) Math.round(ownSide.getMorale()), (int) Math.round(ownSide.getSupplies()),
+                        (int) Math.round(ownSide.getIntelligence()), ownSide.getCommandPoints(), ownShips),
+                enemyIndicator(detectedGroups, detectedShips, ownShips),
+                detectedGroups,
+                undetected,
+                zoneViews,
+                stackViews,
+                reports));
+    }
+
+    // ---------- Órdenes disponibles ----------
+
+    /** Grupos propios a los que este grupo podría sumarse con REINFORCE. */
+    private List<BattleStack> reinforceCandidates(BattleStack stack, List<BattleStack> own, OrderContext ctx) {
+        return own.stream()
+                .filter(c -> !c.getId().equals(stack.getId()))
+                .filter(c -> c.getShipClass().getId().equals(stack.getShipClass().getId()))
+                .filter(c -> c.getZoneIndex() == stack.getZoneIndex())
+                .filter(c -> c.getStatus() == StackStatus.IN_POSITION)
+                .filter(c -> !ctx.reinforcingStackIds().contains(c.getId()))
+                .toList();
+    }
+
+    private List<BattleView.OrderOption> optionsFor(BattleStack stack, BattleOrder given, List<OrderType> types,
+                                                    OrderContext ctx, List<BattleStack> candidates) {
+        // Una vez dada la orden solo se puede sustituir por el repliegue (y si ya es repliegue, no hay nada que hacer).
+        if (given != null && given.getOrderType().getBehavior() == OrderBehavior.FALL_BACK) {
+            return List.of();
+        }
+        List<BattleView.OrderOption> result = new ArrayList<>();
+        for (OrderType type : types) {
+            if (given != null && type.getBehavior() != OrderBehavior.FALL_BACK) {
+                continue;
+            }
+            boolean reinforce = type.getBehavior() == OrderBehavior.REINFORCE;
+            List<Integer> percents = reinforce
+                    ? List.of(100)
+                    : Arrays.stream(BattleRules.COMMITMENT_OPTIONS)
+                            .filter(p -> p <= type.getCommitmentPercent()).boxed().collect(Collectors.toList());
+            if (percents.isEmpty()) {
+                continue;
+            }
+            int percent = percents.get(percents.size() - 1);
+            BattleStack target = reinforce && !candidates.isEmpty() ? candidates.get(0) : null;
+
+            Optional<OrderRejection> rejection = validator.validate(stack, type, percent, target, ctx);
+            if (rejection.isEmpty()) {
+                result.add(new BattleView.OrderOption(type.getId(), type.getName(), true, null, reinforce, percents));
+            } else if (rejection.get() != OrderRejection.STACK_BUSY) {
+                String reason = reinforce && target == null
+                        ? "No hay otro grupo de la misma clase en esta zona."
+                        : rejection.get().getMessage();
+                result.add(new BattleView.OrderOption(type.getId(), type.getName(), false, reason, reinforce, percents));
+            }
+        }
+        return result;
+    }
+
+    // ---------- Etiquetas ----------
+
+    /** "Reserva (atacante)" -> "Reserva": en el gráfico las zonas se nombran por su posición, no por bando. */
+    private static String shortName(String zoneName) {
+        return zoneName.replaceAll("\\s*\\(.*\\)", "").trim();
+    }
+
+    private static int hullPercent(BattleStack s) {
+        return percent(s.getHullPool(), (double) s.getShipCount() * s.getShipClass().getHull());
+    }
+
+    private static int shieldPercent(BattleStack s) {
+        return percent(s.getShieldPool(), (double) s.getShipCount() * s.getShipClass().getShield());
+    }
+
+    private static int percent(double value, double max) {
+        if (max <= 0) {
+            return 100;
+        }
+        return (int) Math.max(0, Math.min(100, Math.round(100.0 * value / max)));
+    }
+
+    private static String statusLabel(StackStatus status) {
+        return switch (status) {
+            case IN_POSITION -> "En posición";
+            case ON_MISSION -> "En misión";
+            case IN_TRANSIT -> "En tránsito";
+            case RETREATING -> "Retirándose";
+        };
+    }
+
+    private static String missionLabel(BattleStack s) {
+        return switch (s.getMissionPhase()) {
+            case NONE -> null;
+            case OUTBOUND -> s.getMissionOrder() == null ? null
+                    : s.getMissionOrder().getName() + " (en camino, llega en el turno " + s.getArrivesAtTurn() + ")";
+            case ON_STATION -> s.getMissionOrder() == null ? null
+                    : s.getMissionOrder().getName() + " (en destino)";
+            case RETURNING -> s.getMissionOrder() == null
+                    ? "Replegándose (llega en el turno " + s.getArrivesAtTurn() + ")"
+                    : s.getMissionOrder().getName() + " (de vuelta, llega en el turno " + s.getArrivesAtTurn() + ")";
+        };
+    }
+
+    /** Valoración genérica de lo detectado frente a la flota propia, sin cifras. */
+    private static String enemyIndicator(int detectedGroups, int detectedShips, int ownShips) {
+        if (detectedGroups == 0) {
+            return "Sin contactos enemigos detectados.";
+        }
+        double ratio = ownShips <= 0 ? 99 : (double) detectedShips / ownShips;
+        String text;
+        if (ratio < 0.5) {
+            text = "Lo detectado es claramente menor que tu flota";
+        } else if (ratio < 0.9) {
+            text = "Lo detectado es menor que tu flota";
+        } else if (ratio <= 1.1) {
+            text = "Fuerzas igualadas según lo detectado";
+        } else if (ratio <= 2.0) {
+            text = "Lo detectado supera a tu flota";
+        } else {
+            text = "Lo detectado supera claramente a tu flota";
+        }
+        return text + " (puede haber enemigos sin detectar).";
+    }
+}

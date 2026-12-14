@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
+
+<style>
+    .panel-fe { background-color:#1E293B; border-radius:10px; border:1px solid #475569; }
+
+    /* ---------- Gráfico de zonas ---------- */
+    .battlefield-wrap { overflow-x:auto; padding-bottom:6px; }
+    .battlefield { display:flex; gap:6px; min-width:1180px; }
+    .zone { flex:1 1 0; min-width:124px; background:#0F172A; border:1px solid #475569; border-radius:8px;
+            display:flex; flex-direction:column; }
+    .zone-head { text-align:center; font-size:.8rem; font-weight:bold; padding:6px 4px;
+                 border-bottom:1px solid #475569; border-radius:8px 8px 0 0; }
+    .zone-own .zone-head { background:rgba(56,189,248,.15); }
+    .zone-mid .zone-head { background:rgba(148,163,184,.15); }
+    .zone-enemy .zone-head { background:rgba(248,113,113,.15); }
+    .zone-unknown { border-style:dashed; min-width:140px; }
+    .zone-unknown .zone-head { background:rgba(148,163,184,.10); }
+    .zone-body { padding:6px; display:flex; flex-direction:column; gap:6px; min-height:170px; }
+
+    .unit { border-radius:6px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:1px solid; }
+    .unit-own { background:rgba(56,189,248,.10); border-color:#38BDF8; cursor:pointer; }
+    .unit-own:hover, .unit-own:focus { background:rgba(56,189,248,.22); outline:none; }
+    .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC; }
+    .unit-enemy { background:rgba(248,113,113,.10); border-color:#F87171; }
+    .unit-unknown { background:rgba(148,163,184,.08); border:1px dashed #94A3B8; color:#CBD5E1; }
+    .unit-title { font-weight:bold; display:flex; justify-content:space-between; gap:4px; }
+    .unit-sub { color:#94A3B8; font-size:.68rem; }
+    .bar { height:4px; background:#334155; border-radius:2px; margin-top:3px; overflow:hidden; }
+    .bar > span { display:block; height:100%; }
+    .bar-hull > span { background:#4ADE80; }
+    .bar-shield > span { background:#38BDF8; }
+    .order-flag { color:#FACC15; }
+
+    .legend { font-size:.75rem; color:#94A3B8; }
+    .legend span.sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
+    .report-lines { padding-left:1.1rem; margin-bottom:.5rem; font-size:.85rem; }
+</style>
+
+<main>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Batalla · <span th:text="${game.name()}"></span></h3>
+        <a th:href="@{/games/{id}(id=${game.id()})}">Volver a la partida</a>
+    </div>
+
+    <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+    <div th:if="${errors}" class="alert alert-danger">
+        <ul class="mb-0">
+            <li th:each="error : ${errors}" th:text="${error}"></li>
+        </ul>
+    </div>
+
+    <!-- Sin batalla -->
+    <div th:if="${battle == null}" class="p-4 text-center panel-fe">
+        <p>No tienes ninguna batalla en esta partida.</p>
+        <form th:if="${game.status().name() == 'RUNNING'}"
+              th:action="@{/games/{id}/battle(id=${game.id()})}" method="post">
+            <button type="submit" class="btn" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+                Iniciar escaramuza (contra el bot)
+            </button>
+        </form>
+        <p th:unless="${game.status().name() == 'RUNNING'}" class="mb-0">La partida aún no está en curso.</p>
+    </div>
+
+    <!-- Batalla -->
+    <th:block th:if="${battle != null}">
+
+        <div id="battle-state" class="d-none"
+             th:data-battle="${battle.battleId()}"
+             th:data-finished="${battle.finished()}"
+             th:data-open="${battle.ordersOpen()}"
+             th:data-seconds="${battle.secondsToOrders()}"></div>
+
+        <div th:if="${battle.finished()}" class="alert alert-info">
+            <strong th:text="${battle.resultLabel()}"></strong>
+            <span th:if="${battle.endReasonLabel()}" th:text="'· ' + ${battle.endReasonLabel()}"></span>
+            <form th:if="${game.status().name() == 'RUNNING'}"
+                  th:action="@{/games/{id}/battle(id=${game.id()})}" method="post" class="mt-2">
+                <button type="submit" class="btn btn-sm" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+                    Nueva escaramuza
+                </button>
+            </form>
+        </div>
+
+        <!-- Estado general -->
+        <div class="p-3 mb-3 d-flex flex-wrap gap-4 panel-fe">
+            <div>Turno <strong th:text="${battle.turn()}"></strong></div>
+            <div th:unless="${battle.finished()}">Órdenes: <strong id="orders-timer">--</strong></div>
+            <div>Velocidad x<span th:text="${battle.speedFactor()}"></span></div>
+            <div>Moral <strong th:text="${battle.own().morale()}"></strong></div>
+            <div>Suministros <strong th:text="${battle.own().supplies()}"></strong></div>
+            <div>Inteligencia <strong th:text="${battle.own().intelligence()}"></strong></div>
+            <div>Puntos de mando <strong th:text="${battle.own().commandPoints()}"></strong></div>
+            <div>Naves <strong th:text="${battle.own().ships()}"></strong></div>
+        </div>
+
+        <div class="alert alert-secondary py-2">
+            <strong>Enemigo:</strong> <span th:text="${battle.enemyIndicator()}"></span>
+        </div>
+
+        <!-- ================= Gráfico central ================= -->
+        <div class="p-3 mb-2 panel-fe">
+            <div class="battlefield-wrap">
+                <div class="battlefield">
+
+                    <div th:each="z, st : ${battle.zones()}" class="zone"
+                         th:classappend="${st.index < 4 ? 'zone-own' : (st.index == 4 ? 'zone-mid' : 'zone-enemy')}">
+                        <div class="zone-head" th:text="${z.name()}"></div>
+                        <div class="zone-body">
+
+                            <!-- contactos enemigos detectados en esta zona -->
+                            <div th:each="u : ${z.enemy()}" class="unit unit-enemy">
+                                <div class="unit-title"><span th:text="${u.title()}"></span></div>
+                                <div class="unit-sub" th:text="${u.identified() ? 'Identificado' : 'Solo posición'}"></div>
+                            </div>
+
+                            <!-- tus grupos -->
+                            <div th:each="u : ${z.own()}" class="unit unit-own" role="button" tabindex="0"
+                                 th:data-stack="${u.stackId()}">
+                                <div class="unit-title">
+                                    <span th:text="${u.title()}"></span>
+                                    <span><span th:text="'×' + ${u.ships()}"></span>
+                                          <span th:if="${u.hasOrder()}" class="order-flag" title="Orden dada">●</span></span>
+                                </div>
+                                <div class="bar bar-hull"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
+                                <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
+                                <div class="unit-sub" th:text="${u.statusLabel()}"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- grupos enemigos sin detectar en absoluto -->
+                    <div th:if="${battle.undetectedEnemies() > 0}" class="zone zone-unknown">
+                        <div class="zone-head">Sin localizar</div>
+                        <div class="zone-body">
+                            <div th:each="i : ${#numbers.sequence(1, battle.undetectedEnemies())}" class="unit unit-unknown">
+                                <div class="unit-title"><span>Contacto incierto</span></div>
+                                <div class="unit-sub">?</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="legend mt-2">
+                <span class="sw" style="background:#38BDF8"></span>Tus grupos (clic para dar órdenes)
+                <span class="sw ms-3" style="background:#F87171"></span>Contacto enemigo detectado
+                <span class="sw ms-3" style="background:#94A3B8"></span>Contacto incierto (sin detectar)
+                · Barras: <span style="color:#4ADE80">casco</span> / <span style="color:#38BDF8">escudo</span>
+            </div>
+        </div>
+
+        <!-- ================= Parte baja: órdenes y resumen ================= -->
+        <div class="row g-3">
+            <div class="col-12 col-lg-7">
+                <div class="p-3 panel-fe h-100">
+                    <h5>Órdenes</h5>
+                    <p id="orders-hint" class="small mb-0">
+                        Haz clic en uno de tus grupos del gráfico para ver sus datos y darle una orden.
+                    </p>
+
+                    <div th:each="s : ${battle.stacks()}" class="order-panel d-none" th:data-stack="${s.id()}">
+                        <div class="d-flex justify-content-between">
+                            <strong th:text="${s.className() + ' #' + s.id() + ' ×' + s.ships()}"></strong>
+                            <span class="small" th:text="${s.zoneName()}"></span>
+                        </div>
+                        <div class="small mb-2">
+                            Casco <span th:text="${s.hullPercent()}"></span> % ·
+                            Escudo <span th:text="${s.shieldPercent()}"></span> % ·
+                            <span th:text="${s.statusLabel()}"></span>
+                            <span th:if="${s.missionLabel()}" th:text="'· ' + ${s.missionLabel()}"></span>
+                        </div>
+                        <div th:if="${s.givenOrder()}" class="small mb-2" style="color:#38BDF8;">
+                            Orden para este turno: <span th:text="${s.givenOrder()}"></span>
+                        </div>
+                        <div th:if="${#lists.isEmpty(s.options()) and s.givenOrder() == null and !battle.finished()}"
+                             class="small">
+                            <span th:if="${battle.ordersOpen()}">Este grupo no puede recibir órdenes ahora; continúa con lo que hace.</span>
+                            <span th:unless="${battle.ordersOpen()}">Las órdenes de este turno están cerradas.</span>
+                        </div>
+
+                        <form th:if="${!#lists.isEmpty(s.options())}"
+                              th:action="@{/games/{id}/battle/orders(id=${battle.gameId()})}" method="post"
+                              class="row g-2 order-form">
+                            <input type="hidden" name="stackId" th:value="${s.id()}">
+                            <div class="col-12 col-md-5">
+                                <select name="orderTypeId" class="form-select form-select-sm order-type">
+                                    <option th:each="o : ${s.options()}"
+                                            th:value="${o.orderTypeId()}"
+                                            th:data-percents="${#strings.listJoin(o.percents(), ',')}"
+                                            th:data-target="${o.needsTarget()}"
+                                            th:disabled="${!o.available()}"
+                                            th:text="${o.available() ? o.name() : o.name() + ' — ' + o.reason()}"></option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <select name="percent" class="form-select form-select-sm order-percent"></select>
+                            </div>
+                            <div class="col-6 col-md-3 order-target-wrap d-none">
+                                <select name="targetStackId" class="form-select form-select-sm" disabled>
+                                    <option th:each="t : ${s.targets()}" th:value="${t.id()}" th:text="${t.label()}"></option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-2">
+                                <button type="submit" class="btn btn-sm w-100 order-submit"
+                                        style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+                                    <span th:text="${s.givenOrder() != null ? 'Replegar' : 'Dar orden'}"></span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="p-3 panel-fe h-100">
+                    <h5>Resumen de lo ocurrido</h5>
+                    <p th:if="${#lists.isEmpty(battle.reports())}" class="small mb-0">
+                        Todavía no se ha resuelto ningún turno.
+                    </p>
+                    <details th:each="r, st : ${battle.reports()}" th:open="${st.first}" class="mb-1">
+                        <summary th:text="'Turno ' + ${r.turn()}"></summary>
+                        <ul class="report-lines">
+                            <li th:each="l : ${r.lines()}" th:text="${l}"></li>
+                        </ul>
+                        <details th:if="${r.json()}" class="ms-3">
+                            <summary class="small">Informe completo (personal)</summary>
+                            <pre class="small" style="white-space:pre-wrap;" th:text="${r.json()}"></pre>
+                        </details>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </th:block>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
+
+<script>
+(function () {
+    let dirty = false;
+    const state = document.getElementById('battle-state');
+    const battleKey = 'fe-stack-' + (state ? state.dataset.battle : '');
+
+    // ---------- Selección de grupo: clic en el rectángulo -> panel de órdenes ----------
+    const units = document.querySelectorAll('.unit-own');
+    const panels = document.querySelectorAll('.order-panel');
+    const hint = document.getElementById('orders-hint');
+
+    function select(id) {
+        let found = false;
+        units.forEach(function (u) { u.classList.toggle('selected', u.dataset.stack === String(id)); });
+        panels.forEach(function (p) {
+            const match = p.dataset.stack === String(id);
+            p.classList.toggle('d-none', !match);
+            if (match) { found = true; }
+        });
+        if (hint) { hint.classList.toggle('d-none', found); }
+        if (found) {
+            try { sessionStorage.setItem(battleKey, String(id)); } catch (e) { /* sin almacenamiento */ }
+        }
+    }
+    units.forEach(function (u) {
+        u.addEventListener('click', function () { select(u.dataset.stack); });
+        u.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(u.dataset.stack); }
+        });
+    });
+    try {
+        const saved = sessionStorage.getItem(battleKey);
+        if (saved) { select(saved); }
+    } catch (e) { /* sin almacenamiento */ }
+
+    // ---------- Formularios: porcentajes y grupo receptor según la orden elegida ----------
+    document.querySelectorAll('.order-form').forEach(function (form) {
+        const typeSel = form.querySelector('.order-type');
+        const pctSel = form.querySelector('.order-percent');
+        const wrap = form.querySelector('.order-target-wrap');
+        const targetSel = wrap.querySelector('select');
+        const button = form.querySelector('.order-submit');
+
+        function sync() {
+            const opt = typeSel.options[typeSel.selectedIndex];
+            pctSel.innerHTML = '';
+            if (!opt || opt.disabled) {
+                button.disabled = true;
+                wrap.classList.add('d-none');
+                targetSel.disabled = true;
+                return;
+            }
+            const pcts = (opt.dataset.percents || '').split(',').filter(Boolean);
+            pcts.forEach(function (p) {
+                const o = document.createElement('option');
+                o.value = p;
+                o.textContent = p + ' %';
+                pctSel.appendChild(o);
+            });
+            if (pcts.length) { pctSel.value = pcts[pcts.length - 1]; }
+            const needsTarget = opt.dataset.target === 'true';
+            wrap.classList.toggle('d-none', !needsTarget);
+            targetSel.disabled = !needsTarget;
+            button.disabled = false;
+        }
+
+        typeSel.addEventListener('change', function () { dirty = true; sync(); });
+        pctSel.addEventListener('change', function () { dirty = true; });
+        targetSel.addEventListener('change', function () { dirty = true; });
+        sync();
+    });
+
+    // ---------- Cuenta atrás (segundos reales calculados con la velocidad actual) ----------
+    if (!state || state.dataset.finished === 'true') {
+        return;
+    }
+    const timer = document.getElementById('orders-timer');
+    const open = state.dataset.open === 'true';
+    const remaining = parseInt(state.dataset.seconds, 10) || 0;
+    const t0 = Date.now();
+    let reloading = false;
+
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    function fmt(total) {
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        return (h > 0 ? h + ':' : '') + pad(m) + ':' + pad(s);
+    }
+    function tick() {
+        const left = Math.max(0, remaining - Math.floor((Date.now() - t0) / 1000));
+        if (timer) {
+            timer.textContent = open ? 'quedan ' + fmt(left) : 'cerradas (se resuelve el turno)';
+        }
+        if (open && left === 0 && !reloading) {
+            reloading = true;
+            setTimeout(function () { location.reload(); }, 3000);
+        }
+    }
+    tick();
+    setInterval(tick, 500);
+
+    // Recarga periódica (recoge cambios de velocidad y el siguiente turno) si no estás rellenando una orden.
+    setInterval(function () {
+        if (!dirty) { location.reload(); }
+    }, open ? 30000 : 10000);
+})();
+</script>
+</body>
+</html>

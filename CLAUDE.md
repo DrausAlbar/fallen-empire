@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Proyecto
+
+Fallen Empire: juego de navegador por partidas (Spring Boot 4.1, Java 21, Thymeleaf, JPA + MariaDB, empaquetado WAR).
+Es una app independiente de la web MicroGames: comparte su base de datos y recibe a los usuarios por SSO
+con un token de un solo uso. El código, los comentarios, la UI y los mensajes de commit están en **español**.
+
+## Comandos
+
+Usar el wrapper de Maven (en Windows `mvnw.cmd` o `./mvnw` desde Git Bash):
+
+```
+./mvnw test                                   # todos los tests
+./mvnw test -Dtest=CombatEngineTest           # una clase
+./mvnw test -Dtest=CombatEngineTest#nombreTest  # un método
+./mvnw spring-boot:run                        # local en http://localhost:8081/game
+./mvnw package                                # genera target/game.war (Tomcat externo)
+```
+
+- Para arrancar en local hace falta `.env` en la raíz (DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD, WEB_URL), que se carga con `spring.config.import`. Está en .gitignore: no leerlo ni commitearlo.
+- La web de MicroGames debe estar corriendo (puerto 8080) para el login: crea la tabla `login_token`.
+- `FE_DEV_TEST_GAME=true` activa `DevTestGameSeeder`, que crea una partida de tipo `TEST`. El SQL para borrarlas está en `ELIMINAR PARTIDAS DE TEST A FUTURO.txt`.
+- Los tests son unitarios puros, sin Spring ni BD: las entidades se crean a mano y los ids se fijan por reflexión (ver `CombatFixtures`). Hay que mantenerlos así.
+
+## Reglas de la base de datos compartida
+
+- Solo se mapean tablas `fe_*`. Nunca añadir entidades de tablas de la web.
+- `login_token` pertenece a la web: aquí solo se lee y se marca como usada, con SQL directo en `SsoService`.
+- `ddl-auto=update`: el esquema lo genera Hibernate. Los cambios en datos existentes (renombrar o cambiar el comportamiento de filas de catálogo) se hacen con pasos idempotentes `ensure*` en los seeders, no con migraciones.
+
+## Arquitectura
+
+### Reloj de juego y tick
+- `Game` lleva un reloj propio en **segundos de juego**: `clockGameSeconds + (ahora - clockRealAt) * speedFactor`. Al cambiar la velocidad se vuelve a anclar. Cualquier evento futuro se guarda en segundos de juego, nunca en fecha real.
+- `GameTickScheduler` (con `fixedDelay` `fe.tick.interval-ms`, así que los ticks no se solapan) → `GameTickService` arranca las partidas que toca y procesa cada partida en marcha → `GameTickProcessor.process` abre **una transacción por partida**, con bloqueo de fila (`findByIdForUpdate`), calcula `gameSeconds` una sola vez y resuelve lo que haya vencido. Ahí se engancharán los futuros eventos y las condiciones de victoria.
+
+### Batallas (`battle/`)
+Cada batalla tiene su propio reloj de turnos (`nextTurnAtGameSeconds`, `turnDurationSeconds`). `BattleTurnService.resolveDueTurns` resuelve los turnos vencidos (hasta 50 por tick para ponerse al día). `resolveTurn` es el pipeline central:
+
+1. **Órdenes** (`orders/`): `OrderResolver` valida la orden del jugador con `OrderValidator`. Si no es válida, usa la orden por defecto del grupo y, si tampoco vale, una al azar de `randomPool`, siempre filtrando antes de sortear. Los grupos que no están `IN_POSITION` siguen con su misión.
+2. **Maniobras** (`maneuvers/`): `OrderExecutionService` aplica primero los refuerzos (fusión de grupos) y luego divide, cancela e inicia misiones. `StackManeuvers` y `ZoneGeometry` contienen la lógica pura.
+3. **Combate** (`combat/`): `CombatEngine.resolve(CombatState, CombatCatalog, rng)` es **puro, sin repositorios**. Hace visibilidad → adquisición de blancos → disparo → daño → post-turno (moral, suministros…) → comprobación del fin de la batalla. Las fórmulas están en `CombatFormulas`. `StatResolver` aplica los `BattleActiveModifier` (primero sumas, luego multiplicaciones; se filtran por bando, clase o grupo). `CombatCatalog` precarga el armamento de cada clase, la matriz de multiplicadores de daño y los datos por zona.
+4. Persistencia, avance de misiones y caducidad de modificadores.
+5. Registro del turno (`BattleTurnLog`): un resumen JSON (`util/SimpleJson`, serializador propio) y textos por bando generados con `TurnSummaryBuilder`.
+
+Invariantes importantes:
+- **Determinismo**: un único `Random(seed * 1_000_003 + turn)` por turno, compartido por órdenes y combate. Mismo estado y misma semilla dan el mismo resultado. No introducir otras fuentes de aleatoriedad ni iterar colecciones sin orden (los bandos se ordenan por id).
+- **Zonas**: eje 0..8 (`BattleRules`). El atacante avanza subiendo el índice y el defensor bajándolo. Usar `BattleRules.depth` y `destinationZone` en vez de hacer cuentas a mano.
+- El compromiso de naves de una orden es 25, 50, 75 o 100 %, y como máximo hay 30 grupos por bando.
+- Los catálogos (armas, clases de nave, órdenes, zonas) se siembran en `battle/config/SeederBattleCatalog`. Las órdenes estructurales (`HOLD`, `FALL_BACK`, `REINFORCE`) tienen un `OrderBehavior` que el código usa por su código.
+- La UI de batalla está en `BattleController` (`/games/{id}/battle` y `/games/{id}/battle/orders`), `BattleViewService` → `BattleView` DTO y la plantilla `battle.html`. `BattleOrderService` gestiona el plazo para dar órdenes (`fe.battle.order-lock-seconds`).
+
+### Seguridad
+`/sso` canjea el token con un `UPDATE ... used=0 → 1` atómico, registra al jugador en `fe_player` (`PlayerAccountService`) y crea una sesión propia (cookie `FESESSION`, context path `/game`).
+
+## Convenciones
+- Mensajes de commit: `<versión> - <descripción>`, por ejemplo `0.0.1d - Sistema de emulacion de batallas`.
+- Inyección por constructor, sin Lombok.

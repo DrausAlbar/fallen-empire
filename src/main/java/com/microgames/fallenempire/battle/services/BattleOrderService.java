@@ -1,0 +1,180 @@
+package com.microgames.fallenempire.battle.services;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.microgames.fallenempire.battle.entities.Battle;
+import com.microgames.fallenempire.battle.entities.BattleCooldown;
+import com.microgames.fallenempire.battle.entities.BattleOrder;
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.BattleStatus;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.entities.OrderSource;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.orders.OrderContext;
+import com.microgames.fallenempire.battle.orders.OrderRejection;
+import com.microgames.fallenempire.battle.orders.OrderValidator;
+import com.microgames.fallenempire.battle.repository.BattleCooldownRepository;
+import com.microgames.fallenempire.battle.repository.BattleOrderRepository;
+import com.microgames.fallenempire.battle.repository.BattleSideRepository;
+import com.microgames.fallenempire.battle.repository.BattleStackRepository;
+import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
+import com.microgames.fallenempire.game.entities.Game;
+import com.microgames.fallenempire.game.entities.GameStatus;
+import com.microgames.fallenempire.game.repository.GameRepository;
+
+/**
+ * Registra las órdenes que da el jugador. Solo se aceptan para el turno que está por resolverse
+ * y no se pueden cambiar una vez dadas, salvo ordenando el repliegue.
+ *
+ * El plazo se calcula en segundos REALES a partir del reloj de juego y de la velocidad ACTUAL de la partida,
+ * así que sigue siendo correcto si cambias la velocidad entre pruebas.
+ * fe.battle.order-lock-seconds = margen (segundos reales) antes del tic en el que ya no se aceptan órdenes.
+ */
+@Service
+public class BattleOrderService {
+
+    private static final String HOLD_CODE = "HOLD";
+
+    private final GameRepository games;
+    private final BattleSideRepository sides;
+    private final BattleStackRepository stacks;
+    private final BattleOrderRepository orders;
+    private final BattleCooldownRepository cooldowns;
+    private final OrderTypeRepository orderTypes;
+    private final OrderValidator validator;
+    private final long lockSeconds;
+
+    public BattleOrderService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
+                              BattleOrderRepository orders, BattleCooldownRepository cooldowns,
+                              OrderTypeRepository orderTypes, OrderValidator validator,
+                              @Value("${fe.battle.order-lock-seconds:0}") long lockSeconds) {
+        this.games = games;
+        this.sides = sides;
+        this.stacks = stacks;
+        this.orders = orders;
+        this.cooldowns = cooldowns;
+        this.orderTypes = orderTypes;
+        this.validator = validator;
+        this.lockSeconds = Math.max(0, lockSeconds);
+    }
+
+    /** Segundos reales que quedan para dar órdenes del turno actual; 0 = cerrado. */
+    public long secondsToDeadline(Game game, Battle battle, Instant now) {
+        if (battle.getStatus() != BattleStatus.ACTIVE || game.getStatus() != GameStatus.RUNNING) {
+            return 0;
+        }
+        long remainingGame = battle.getNextTurnAtGameSeconds() - game.currentGameSeconds(now);
+        if (remainingGame <= 0) {
+            return 0;
+        }
+        long remainingReal = (long) Math.ceil(remainingGame / game.getSpeedFactor());
+        return Math.max(0, remainingReal - lockSeconds);
+    }
+
+    /** Contexto de validación de un bando. Hay que llamarlo dentro de una transacción (relaciones lazy). */
+    public OrderContext buildContext(int turn, List<BattleStack> ownStacks, Collection<BattleOrder> requested) {
+        Map<Long, Map<Long, Integer>> cooldownsByStack = new HashMap<>();
+        List<Long> ids = ownStacks.stream().map(BattleStack::getId).toList();
+        if (!ids.isEmpty()) {
+            for (BattleCooldown c : cooldowns.findByStackIdIn(ids)) {
+                cooldownsByStack.computeIfAbsent(c.getStack().getId(), k -> new HashMap<>())
+                        .put(c.getOrderType().getId(), c.getAvailableFromTurn());
+            }
+        }
+        Set<Long> reinforcing = new HashSet<>();
+        for (BattleOrder o : requested) {
+            if (o.getOrderType().getBehavior() == OrderBehavior.REINFORCE) {
+                reinforcing.add(o.getStack().getId());
+            }
+        }
+        OrderType hold = orderTypes.findByCode(HOLD_CODE)
+                .orElseThrow(() -> new IllegalStateException("Falta la orden " + HOLD_CODE + " en el catálogo"));
+        return new OrderContext(turn, cooldownsByStack, reinforcing, ownStacks.size(), hold, List.of());
+    }
+
+    /** Devuelve los errores para el usuario; lista vacía = orden registrada. */
+    @Transactional
+    public List<String> submit(Long gameId, Long userId, Long stackId, Long orderTypeId,
+                               Integer percent, Long targetStackId) {
+        // Se bloquea la partida igual que hace el tic: así una orden no se cuela mientras se resuelve el turno.
+        Game game = games.findByIdForUpdate(gameId).orElse(null);
+        if (game == null) {
+            return List.of("La partida no existe.");
+        }
+        BattleSide side = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId).orElse(null);
+        if (side == null) {
+            return List.of("No tienes ninguna batalla en esta partida.");
+        }
+        Battle battle = side.getBattle();
+        if (battle.getStatus() != BattleStatus.ACTIVE) {
+            return List.of("La batalla ya ha terminado.");
+        }
+        if (secondsToDeadline(game, battle, Instant.now()) <= 0) {
+            return List.of("El plazo para dar órdenes de este turno ha terminado.");
+        }
+        if (stackId == null || orderTypeId == null) {
+            return List.of("Faltan datos de la orden.");
+        }
+
+        BattleStack stack = stacks.findById(stackId).orElse(null);
+        if (stack == null || !stack.getSide().getId().equals(side.getId())) {
+            return List.of("Ese grupo no es tuyo.");
+        }
+        OrderType type = orderTypes.findById(orderTypeId).orElse(null);
+        if (type == null) {
+            return List.of("La orden no existe.");
+        }
+        BattleStack target = null;
+        if (targetStackId != null) {
+            target = stacks.findById(targetStackId).orElse(null);
+        }
+
+        int turn = battle.getTurnNumber() + 1;
+        List<BattleStack> own = stacks.findBySideBattleId(battle.getId()).stream()
+                .filter(s -> s.getSide().getId().equals(side.getId())).toList();
+        List<BattleOrder> requested = new ArrayList<>(orders.findByStackSideBattleIdAndTurnNumber(battle.getId(), turn)
+                .stream().filter(o -> o.getStack().getSide().getId().equals(side.getId())).toList());
+
+        BattleOrder existing = requested.stream()
+                .filter(o -> o.getStack().getId().equals(stack.getId())).findFirst().orElse(null);
+        if (existing != null) {
+            boolean isFallBackReplacement = type.getBehavior() == OrderBehavior.FALL_BACK
+                    && existing.getOrderType().getBehavior() != OrderBehavior.FALL_BACK;
+            if (!isFallBackReplacement) {
+                return List.of("Este grupo ya tiene orden para este turno; solo se puede cambiar ordenando el repliegue.");
+            }
+            requested.remove(existing);   // el contexto no debe contar la orden que se sustituye
+        }
+
+        int effectivePercent = percent == null ? 100 : percent;
+        OrderContext ctx = buildContext(turn, own, requested);
+        Optional<OrderRejection> rejection = validator.validate(stack, type, effectivePercent, target, ctx);
+        if (rejection.isPresent()) {
+            return List.of(rejection.get().getMessage());
+        }
+
+        BattleOrder order = existing != null ? existing : new BattleOrder();
+        order.setStack(stack);
+        order.setOrderType(type);
+        order.setTurnNumber(turn);
+        order.setCommitmentPercent(effectivePercent);
+        order.setTargetZone(null);
+        order.setTargetStack(type.getBehavior() == OrderBehavior.REINFORCE ? target : null);
+        order.setOrderSource(OrderSource.PLAYER);
+        orders.save(order);
+        return List.of();
+    }
+}

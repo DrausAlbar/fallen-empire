@@ -24,6 +24,11 @@
          th:data-running="${game.status().name() == 'RUNNING'}">00:00:00</div>
     <p class="small">Velocidad x<span th:text="${game.speedFactor()}"></span></p>
 
+    <p th:if="${game.status().name() == 'RUNNING'}">
+        <a th:href="@{/games/{id}/battle(id=${game.id()})}" class="btn"
+           style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">Batalla</a>
+    </p>
+
     <a th:href="@{/games}">Volver a las partidas</a>
 </main>
 

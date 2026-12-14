@@ -38,13 +38,24 @@ public class OrderType {
     private OrderBehavior behavior = OrderBehavior.STANDARD;
 
     /**
+     * Cómo se mueve el grupo en la ida (solo importa si la orden mueve al grupo).
+     * TRANSIT = lo de siempre (no dispara); ADVANCE = sigue combatiendo mientras avanza.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20) NOT NULL DEFAULT 'TRANSIT'")
+    private MovementMode movementMode = MovementMode.TRANSIT;
+
+    /**
      * Porcentaje MÁXIMO del grupo que puede ejecutar la orden (el resto se queda en HOLD).
      * El jugador elige 25, 50, 75 o 100, siempre que no supere este máximo.
      */
     @Column(nullable = false)
     private int commitmentPercent = 100;
 
-    /** Turnos que dura la estancia en destino (sin contar ida ni vuelta). */
+    /**
+     * Turnos que dura la estancia en destino (sin contar ida ni vuelta).
+     * 0 (sin regreso automático) = el grupo queda libre en cuanto llega.
+     */
     @Column(nullable = false)
     private int durationTurns = 1;
 
@@ -93,6 +104,8 @@ public class OrderType {
     public void setName(String name) { this.name = name; }
     public OrderBehavior getBehavior() { return behavior; }
     public void setBehavior(OrderBehavior behavior) { this.behavior = behavior; }
+    public MovementMode getMovementMode() { return movementMode; }
+    public void setMovementMode(MovementMode movementMode) { this.movementMode = movementMode; }
     public int getCommitmentPercent() { return commitmentPercent; }
     public void setCommitmentPercent(int commitmentPercent) { this.commitmentPercent = commitmentPercent; }
     public int getDurationTurns() { return durationTurns; }

@@ -29,6 +29,7 @@ import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.maneuvers.ManeuverEvent;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService.Assignment;
@@ -61,7 +62,7 @@ import com.microgames.fallenempire.util.SimpleJson;
  *   4. combate (visibilidad, adquisición, disparo, daño, recursos, fin)
  *   5. guardar cambios y borrar grupos destruidos
  *   6. avanzar misiones (llegadas, vueltas, cooldowns) y caducar modificadores
- *   7. avanzar el reloj de la batalla y guardar el informe
+ *   7. avanzar el reloj de la batalla y guardar el informe (JSON completo + resumen de texto por bando)
  */
 @Service
 public class BattleTurnService {
@@ -147,6 +148,13 @@ public class BattleTurnService {
         // Las divisiones y refuerzos cambiaron los grupos: se vuelven a leer.
         List<BattleStack> liveStacks = stacks.findBySideBattleId(battleId);
 
+        // Datos mínimos de los grupos para redactar el resumen (se toman antes de borrar los destruidos).
+        Map<Long, TurnSummaryBuilder.StackInfo> stackInfo = new HashMap<>();
+        for (BattleStack s : liveStacks) {
+            stackInfo.put(s.getId(),
+                    new TurnSummaryBuilder.StackInfo(s.getSide().getSideRole(), s.getShipClass().getName()));
+        }
+
         // 4. Combate
         CombatCatalog catalog = new CombatCatalog(loadouts.findAll(), multipliers.findAll(), zoneList);
         CombatState state = new CombatState(turn, battle.getStrategyEveryTurns(), battleSides, liveStacks,
@@ -173,12 +181,21 @@ public class BattleTurnService {
         }
         battles.save(battle);
 
+        BattleTurnLogData data = new BattleTurnLogData(turn, turnGameSeconds, orderLines, maneuvers, report);
+        Map<String, String> orderNames = new HashMap<>();
+        for (OrderType t : orderTypes.findAll()) {
+            orderNames.put(t.getCode(), t.getName());
+        }
+
         BattleTurnLog row = new BattleTurnLog();
         row.setBattle(battle);
         row.setTurnNumber(turn);
         row.setGameSeconds(turnGameSeconds);
-        row.setSummary(SimpleJson.toJson(
-                new BattleTurnLogData(turn, turnGameSeconds, orderLines, maneuvers, report)));
+        row.setSummary(SimpleJson.toJson(data));
+        row.setSummaryAttacker(String.join("\n",
+                TurnSummaryBuilder.build(SideRole.ATTACKER, stackInfo, orderNames, data)));
+        row.setSummaryDefender(String.join("\n",
+                TurnSummaryBuilder.build(SideRole.DEFENDER, stackInfo, orderNames, data)));
         logs.save(row);
     }
 

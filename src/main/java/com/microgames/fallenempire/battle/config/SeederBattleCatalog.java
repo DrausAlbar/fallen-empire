@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.ModifierOperation;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
+import com.microgames.fallenempire.battle.entities.MovementMode;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
 import com.microgames.fallenempire.battle.entities.ShipClass;
@@ -27,9 +28,16 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
  * se ajustarán con el simulador de equilibrio. Cada bloque solo se carga si su
  * tabla está vacía, así que cambiar un valor aquí no pisa lo que ya esté en la BD.
  * La matriz de eficacia (fe_damage_multiplier) y las estrategias quedan vacías a propósito.
+ *
+ * Las órdenes que se añaden después de la primera carga (REINFORCE, AVANCE) se crean con un bloque "asegurar":
+ * solo se insertan si no existen, así aparecen también en una BD ya poblada.
  */
 @Configuration
 public class SeederBattleCatalog {
+
+    /** Valores iniciales de Avance (provisionales). */
+    private static final double ADVANCE_ACCURACY_MULTIPLIER = 0.9;
+    private static final double ADVANCE_EXPOSURE_MULTIPLIER = 1.15;
 
     @Bean
     CommandLineRunner initBattleCatalog(BattleZoneRepository zones,
@@ -52,30 +60,56 @@ public class SeederBattleCatalog {
             if (orders.count() == 0) {
                 seedOrders(orders, orderModifiers, classes);
             }
-            // al final del return args -> { ... }:
-ensureStructuralOrders(orders);
-            
+            ensureStructuralOrders(orders);
+            ensureAdvanceOrder(orders, orderModifiers);
         };
-        
     }
 
     private void ensureStructuralOrders(OrderTypeRepository repo) {
-    repo.findByCode("HOLD").ifPresent(o -> { o.setBehavior(OrderBehavior.HOLD); repo.save(o); });
-    repo.findByCode("FALL_BACK").ifPresent(o -> { o.setBehavior(OrderBehavior.FALL_BACK); repo.save(o); });
+        repo.findByCode("HOLD").ifPresent(o -> { o.setBehavior(OrderBehavior.HOLD); repo.save(o); });
+        repo.findByCode("FALL_BACK").ifPresent(o -> { o.setBehavior(OrderBehavior.FALL_BACK); repo.save(o); });
 
-    if (!repo.existsByCode("REINFORCE")) {
-        OrderType r = new OrderType();
-        r.setCode("REINFORCE");
-        r.setName("Reforzar");
-        r.setBehavior(OrderBehavior.REINFORCE);
-        r.setCommitmentPercent(100);
-        r.setDurationTurns(1);
-        r.setCooldownTurns(0);
-        r.setAutoReturn(false);
-        r.setInRandomPool(false);   // necesita un grupo destino, nunca sale al azar
-        repo.save(r);
+        if (!repo.existsByCode("REINFORCE")) {
+            OrderType r = new OrderType();
+            r.setCode("REINFORCE");
+            r.setName("Reforzar");
+            r.setBehavior(OrderBehavior.REINFORCE);
+            r.setCommitmentPercent(100);
+            r.setDurationTurns(1);
+            r.setCooldownTurns(0);
+            r.setAutoReturn(false);
+            r.setInRandomPool(false);   // necesita un grupo destino, nunca sale al azar
+            repo.save(r);
+        }
     }
-}
+
+    /**
+     * Avance: cambia la posición del grupo una zona hacia el enemigo (hasta la reserva enemiga). Cualquier clase,
+     * sin cooldown, sin estancia (queda libre al llegar). Velocidad normal; durante el avance el grupo sigue
+     * combatiendo con precisión reducida y es adquirido por el enemigo algo más rápido (EXPOSURE).
+     */
+    private void ensureAdvanceOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        if (repo.existsByCode("AVANCE")) {
+            return;
+        }
+        OrderType o = new OrderType();
+        o.setCode("AVANCE");
+        o.setName("Avance");
+        o.setBehavior(OrderBehavior.STANDARD);
+        o.setMovementMode(MovementMode.ADVANCE);
+        o.setCommitmentPercent(100);
+        o.setDurationTurns(0);
+        o.setCooldownTurns(0);
+        o.setZoneOffset(1);
+        o.setIntelligencePerTurn(0.0);
+        o.setAutoReturn(false);
+        o.setInRandomPool(false);   // el bot no lo usa hasta que se diseñe su IA
+        o = repo.save(o);
+        // shipClass null = afecta a todas las clases del grupo
+        modifier(modRepo, o, null, ModifierStat.ACCURACY, ModifierOperation.MULTIPLY, ADVANCE_ACCURACY_MULTIPLIER);
+        modifier(modRepo, o, null, ModifierStat.EXPOSURE, ModifierOperation.MULTIPLY, ADVANCE_EXPOSURE_MULTIPLIER);
+    }
+
     // ---------- Zonas ----------
 
     private void seedZones(BattleZoneRepository repo) {

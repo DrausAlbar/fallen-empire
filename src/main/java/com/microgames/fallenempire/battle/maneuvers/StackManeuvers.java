@@ -2,6 +2,7 @@ package com.microgames.fallenempire.battle.maneuvers;
 
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
+import com.microgames.fallenempire.battle.entities.MovementMode;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 
@@ -10,11 +11,13 @@ import com.microgames.fallenempire.battle.entities.StackStatus;
  * Pura: solo modifica los objetos que recibe (no usa repositorios), así se prueba sin BD.
  *
  * Calendario de una misión lanzada en el turno T, con viaje de V turnos y estancia de D turnos:
- *   T .. T+V-1       OUTBOUND  (en tránsito: no dispara)
+ *   T .. T+V-1       OUTBOUND  (en tránsito: no dispara; o en misión y combatiendo si la orden es ADVANCE)
  *   T+V .. T+V+D-1   ON_STATION (en destino; el grupo actúa desde T+V)
  *   T+V+D .. +V-1    RETURNING (si autoReturn), vuelve a estar libre en T+V+D+V
  * Las llegadas y regresos se aplican al FINAL del turno, así el jugador ve el grupo ya libre al planificar.
  * Las órdenes sin movimiento (V = 0) pasan directamente a ON_STATION durante D turnos.
+ * Una orden con movimiento, D = 0 y sin regreso automático (p. ej. Avance) deja el grupo libre en cuanto llega.
+ * Mientras viaja, el grupo cuenta en su zona de ORIGEN; el cambio de zona se aplica al llegar.
  */
 public final class StackManeuvers {
 
@@ -75,7 +78,10 @@ public final class StackManeuvers {
             s.setReturnAtTurn(currentTurn + type.getDurationTurns());
         } else {
             s.setMissionPhase(MissionPhase.OUTBOUND);
-            s.setStatus(StackStatus.IN_TRANSIT);
+            // En avance el grupo sigue combatiendo (ON_MISSION); en modo viaje no dispara (IN_TRANSIT).
+            s.setStatus(type.getMovementMode() == MovementMode.ADVANCE
+                    ? StackStatus.ON_MISSION
+                    : StackStatus.IN_TRANSIT);
             s.setArrivesAtTurn(currentTurn + travelTurns);
             s.setReturnAtTurn(null);
         }
@@ -125,6 +131,11 @@ public final class StackManeuvers {
             case OUTBOUND:
                 if (nextTurn >= s.getArrivesAtTurn()) {
                     s.setZoneIndex(s.getDestinationZone());
+                    OrderType arrived = s.getMissionOrder();
+                    // Sin estancia ni regreso (Avance): el grupo queda libre en el destino nada más llegar.
+                    if (arrived != null && arrived.getDurationTurns() <= 0 && !arrived.isAutoReturn()) {
+                        return finish(s);
+                    }
                     s.setStatus(StackStatus.ON_MISSION);
                     s.setMissionPhase(MissionPhase.ON_STATION);
                     s.setReturnAtTurn(s.getArrivesAtTurn() + s.getMissionOrder().getDurationTurns());

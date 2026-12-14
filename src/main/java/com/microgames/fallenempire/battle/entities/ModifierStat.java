@@ -8,7 +8,8 @@ public enum ModifierStat {
     SIGNATURE,   // furtividad = bajar la firma
     SPEED,
     SENSORS,
-    ACQUISITION,
+    ACQUISITION, // rapidez con la que ESTE grupo fija objetivos
     SHIELD_REGEN,
-    INTERCEPTION
+    INTERCEPTION,
+    EXPOSURE     // rapidez con la que el ENEMIGO fija a ESTE grupo como objetivo (multiplica su adquisición contra él)
 }

@@ -1,0 +1,86 @@
+package com.microgames.fallenempire.controllers;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import com.microgames.fallenempire.battle.services.BattleOrderService;
+import com.microgames.fallenempire.battle.services.BattleService;
+import com.microgames.fallenempire.battle.services.BattleViewService;
+import com.microgames.fallenempire.game.dto.GameView;
+import com.microgames.fallenempire.game.services.GameService;
+import com.microgames.fallenempire.security.GamePrincipal;
+
+@Controller
+public class BattleController {
+
+    private final GameService gameService;
+    private final BattleService battleService;
+    private final BattleViewService battleViewService;
+    private final BattleOrderService battleOrderService;
+
+    public BattleController(GameService gameService, BattleService battleService,
+                            BattleViewService battleViewService, BattleOrderService battleOrderService) {
+        this.gameService = gameService;
+        this.battleService = battleService;
+        this.battleViewService = battleViewService;
+        this.battleOrderService = battleOrderService;
+    }
+
+    @GetMapping("/games/{id}/battle")
+    public String view(@PathVariable Long id,
+                       @AuthenticationPrincipal GamePrincipal principal,
+                       RedirectAttributes redirectAttributes,
+                       Model model) {
+
+        Optional<GameView> game = gameService.getGameView(id, principal.getUserId());
+        if (game.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", List.of("No participas en esa partida."));
+            return "redirect:/games";
+        }
+        model.addAttribute("game", game.get());
+        model.addAttribute("battle", battleViewService.getView(id, principal.getUserId(), principal.isStaff()).orElse(null));
+        return "battle";
+    }
+
+    /** Inicia una escaramuza contra el bot. */
+    @PostMapping("/games/{id}/battle")
+    public String create(@PathVariable Long id,
+                         @AuthenticationPrincipal GamePrincipal principal,
+                         RedirectAttributes redirectAttributes) {
+        try {
+            battleService.createSkirmish(id, principal.getUserId());
+            redirectAttributes.addFlashAttribute("message", "Batalla iniciada.");
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("errors", List.of(e.getMessage()));
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    @PostMapping("/games/{id}/battle/orders")
+    public String order(@PathVariable Long id,
+                        @RequestParam Long stackId,
+                        @RequestParam Long orderTypeId,
+                        @RequestParam(required = false) Integer percent,
+                        @RequestParam(required = false) Long targetStackId,
+                        @AuthenticationPrincipal GamePrincipal principal,
+                        RedirectAttributes redirectAttributes) {
+
+        List<String> errors = battleOrderService.submit(id, principal.getUserId(), stackId, orderTypeId,
+                percent, targetStackId);
+        if (errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("message", "Orden registrada.");
+        } else {
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+}

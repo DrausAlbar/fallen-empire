@@ -116,7 +116,8 @@ public class CombatEngine {
                 if (row == null) {
                     row = links.newAcquisition(shooter, target);
                 }
-                double rate = stats.apply(ModifierStat.ACQUISITION, shooter, shooter.getShipClass().getAcquisition());
+                double rate = stats.apply(ModifierStat.ACQUISITION, shooter, shooter.getShipClass().getAcquisition())
+                        * stats.apply(ModifierStat.EXPOSURE, target, 1.0);
                 row.setProgress(Math.min(1.0, row.getProgress() + Math.max(0, rate)));
             }
         }
