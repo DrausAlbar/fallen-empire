@@ -156,11 +156,19 @@ public class BattleViewService {
             strikeTargets.add(new BattleView.TargetOption(e.getId(), label, "ENEMY"));
         }
 
+        // Refuerzos pedidos este turno: grupo que recibe -> grupo que se une. Los dos quedan ocupados.
+        Map<Long, Long> reinforcedBy = new HashMap<>();
+        for (BattleOrder o : given.values()) {
+            if (o.getOrderType().getBehavior() == OrderBehavior.REINFORCE && o.getTargetStack() != null) {
+                reinforcedBy.put(o.getTargetStack().getId(), o.getStack().getId());
+            }
+        }
         List<BattleView.StackView> stackViews = new ArrayList<>();
         for (BattleStack s : ownStacks) {
             BattleOrder g = given.get(s.getId());
             List<BattleStack> candidates = ordersOpen ? reinforceCandidates(s, ownStacks, ctx) : List.of();
             List<BattleView.OrderOption> options = ordersOpen
+                    && !reinforcedBy.containsKey(s.getId())
                     ? optionsFor(s, g, types, ctx, candidates, strikeCandidates, geometry, zoneNames)
                     : List.of();
             List<BattleView.TargetOption> targets = new ArrayList<>();
@@ -183,9 +191,7 @@ public class BattleViewService {
                     statusKind(s),
                     missionLabel(s),
                     weaponsOf(s, turn),
-                    g == null ? null : g.getOrderType().getName() + " (" + g.getCommitmentPercent() + " %)"
-                            + (g.getTargetZone() == null ? ""
-                                    : " hacia " + shortName(zoneNames.getOrDefault(g.getTargetZone(), "Zona " + g.getTargetZone()))),
+                    givenOrderLabel(s, g, reinforcedBy, zoneNames),
                     options,
                     targets));
         }
@@ -277,6 +283,29 @@ public class BattleViewService {
                 zoneViews,
                 stackViews,
                 reports));
+    }
+
+    /**
+     * Texto de la orden de este turno. Un refuerzo ocupa a los dos grupos: el que se une muestra a quién refuerza y el
+     * que lo recibe, de quién (no admite otras órdenes).
+     */
+    private static String givenOrderLabel(BattleStack s, BattleOrder g, Map<Long, Long> reinforcedBy,
+                                          Map<Integer, String> zoneNames) {
+        Long reinforcer = reinforcedBy.get(s.getId());
+        if (reinforcer != null) {
+            return "Recibe refuerzos del grupo #" + reinforcer;
+        }
+        if (g == null) {
+            return null;
+        }
+        String label = g.getOrderType().getName() + " (" + g.getCommitmentPercent() + " %)";
+        if (g.getOrderType().getBehavior() == OrderBehavior.REINFORCE && g.getTargetStack() != null) {
+            return label + " al grupo #" + g.getTargetStack().getId();
+        }
+        if (g.getTargetZone() != null) {
+            return label + " hacia " + shortName(zoneNames.getOrDefault(g.getTargetZone(), "Zona " + g.getTargetZone()));
+        }
+        return label;
     }
 
     // ---------- Órdenes disponibles ----------

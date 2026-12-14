@@ -233,6 +233,13 @@ class OrderResolverTest {
         assertEquals(OrderRejection.RECEIVING_REINFORCEMENT, advance.rejected());
         assertEquals("HOLD", advance.orderType().getCode());
         assertEquals("HOLD", resolve(b, request(b, hold, 100, null), bReinforced).orderType().getCode());
+
+        // tampoco puede replegarse ni reforzar a otro grupo: queda ocupado hasta la fusión
+        assertEquals(OrderRejection.RECEIVING_REINFORCEMENT,
+                resolve(b, request(b, fallBack, 100, null), bReinforced).rejected());
+        BattleStack c = stack(3L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_POSITION);
+        assertEquals(OrderRejection.RECEIVING_REINFORCEMENT,
+                resolve(b, request(b, reinforce, 100, c), bReinforced).rejected());
     }
 
     @Test
