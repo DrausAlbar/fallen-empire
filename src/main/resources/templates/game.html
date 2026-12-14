@@ -10,8 +10,12 @@
 
 <main class="text-center">
     <h3 th:text="${game.name()}"></h3>
+    <div id="lobby-wait" class="d-none" th:if="${game.status().name() == 'LOBBY' and game.battleTest()}"></div>
 
-    <p th:if="${game.status().name() == 'LOBBY'}">
+    <p th:if="${game.status().name() == 'LOBBY' and game.battleTest()}">
+        Esperando a que se una otro jugador. La partida empieza en cuanto entre.
+    </p>
+    <p th:if="${game.status().name() == 'LOBBY' and !game.battleTest()}">
         La partida aún no ha empezado. Empieza el
         <span th:text="${#temporals.format(game.startsAt(), 'dd/MM/yyyy HH:mm')}"></span>
         (si hay jugadores suficientes).
@@ -23,6 +27,15 @@
          th:data-speed="${game.speedFactor()}"
          th:data-running="${game.status().name() == 'RUNNING'}">00:00:00</div>
     <p class="small">Velocidad x<span th:text="${game.speedFactor()}"></span></p>
+    <div th:if="${game.battleTest()}" class="mb-3">
+        <p class="mb-1">Marcador · gana quien llegue a <span th:text="${game.winsToWin()}"></span> victorias</p>
+        <div th:each="p : ${game.scores()}">
+            <span th:text="${p.name()}" th:style="${p.you()} ? 'color:#38BDF8' : ''"></span>:
+            <strong th:text="${p.wins()}"></strong>
+        </div>
+        <p th:if="${game.winnerName()}" class="mt-2" style="color:#FACC15; font-weight:bold;"
+           th:text="'Ganador: ' + ${game.winnerName()}"></p>
+    </div>
 
     <p th:if="${game.status().name() == 'RUNNING'}">
         <a th:href="@{/games/{id}/battle(id=${game.id()})}" class="btn"
@@ -58,6 +71,9 @@
     tick();
     if (running) setInterval(tick, 250);
 })();
+</script>
+<script>
+if (document.getElementById('lobby-wait')) { setTimeout(function () { location.reload(); }, 10000); }
 </script>
 </body>
 </html>

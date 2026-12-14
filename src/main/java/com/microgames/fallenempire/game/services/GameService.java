@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -25,19 +26,29 @@ import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
+import com.microgames.fallenempire.player.PlayerAccount;
+import com.microgames.fallenempire.player.PlayerAccountRepository;
 
 @Service
 public class GameService {
 
     public static final String TEST_TYPE_CODE = "TEST";
 
+    /** Pruebas de batalla: el único tipo de partida que ven los jugadores; el resto, solo el personal. */
+    public static final String BATTLE_TEST_TYPE_CODE = "BATTLE_TEST";
+    public static final double BATTLE_TEST_SPEED = 15.0;
+    public static final int BATTLE_TEST_WINS_TO_WIN = 5;
+
     private final GameRepository gameRepository;
     private final GameTypeRepository gameTypeRepository;
     private final GamePlayerRepository gamePlayerRepository;
+    private final PlayerAccountRepository playerAccounts;
 
     public GameService(GameRepository gameRepository,
             GameTypeRepository gameTypeRepository,
-            GamePlayerRepository gamePlayerRepository) {
+            GamePlayerRepository gamePlayerRepository,
+            PlayerAccountRepository playerAccounts) {
+        this.playerAccounts = playerAccounts;
         this.gameRepository = gameRepository;
         this.gameTypeRepository = gameTypeRepository;
         this.gamePlayerRepository = gamePlayerRepository;
@@ -45,20 +56,33 @@ public class GameService {
 
     // ---------- Permisos ----------
 
-    /**
-     * Un tipo de pago solo se permite al personal, y solo el tipo TEST por ahora.
-     */
+    /** El personal ve y usa todos los tipos; los jugadores, solo las pruebas de batalla. */
     private boolean isAllowed(GameType type, boolean staff) {
-        return !type.isPremium() || (staff && TEST_TYPE_CODE.equals(type.getCode()));
+        return staff || BATTLE_TEST_TYPE_CODE.equals(type.getCode());
+    }
+
+    public static boolean isBattleTest(Game game) {
+        return BATTLE_TEST_TYPE_CODE.equals(game.getGameType().getCode());
     }
 
     // ---------- Crear ----------
 
     @Transactional(readOnly = true)
     public List<GameType> availableTypes(boolean staff) {
-        return staff
-                ? gameTypeRepository.findByPremiumFalseOrCode(TEST_TYPE_CODE)
-                : gameTypeRepository.findByPremiumFalse();
+        return gameTypeRepository.findAll().stream()
+                .filter(t -> isAllowed(t, staff))
+                .sorted(Comparator.comparing((GameType t) -> !BATTLE_TEST_TYPE_CODE.equals(t.getCode()))
+                        .thenComparing(GameType::getId))
+                .toList();
+    }
+
+    /** Las pruebas de batalla tienen jugadores, velocidad e inicio fijos: se ignora lo que llegue del formulario. */
+    private static void applyTypeRules(CreateGameDTO dto, GameType type) {
+        if (BATTLE_TEST_TYPE_CODE.equals(type.getCode())) {
+            dto.setMaxPlayers(2);
+            dto.setSpeedFactor(BATTLE_TEST_SPEED);
+            dto.setStartDelayHours(0);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -75,6 +99,7 @@ public class GameService {
             errors.add("No tienes acceso a este tipo de partida.");
             return errors;
         }
+        applyTypeRules(dto, type);
         if (dto.getMaxPlayers() < type.getMinPlayers() || dto.getMaxPlayers() > type.getMaxPlayersLimit()) {
             errors.add("El número de jugadores debe estar entre " + type.getMinPlayers()
                     + " y " + type.getMaxPlayersLimit() + ".");
@@ -89,10 +114,13 @@ public class GameService {
     @Transactional
     public Game createGame(CreateGameDTO dto, Long creatorUserId) {
         Instant now = Instant.now();
+        GameType type = gameTypeRepository.findById(dto.getGameTypeId())
+                .orElseThrow(() -> new IllegalStateException("El tipo de partida no existe."));
+        applyTypeRules(dto, type);
 
         Game game = new Game();
         game.setName(dto.getName().trim());
-        game.setGameType(gameTypeRepository.getReferenceById(dto.getGameTypeId()));
+        game.setGameType(type);
         game.setCreatedById(creatorUserId);
         game.setMaxPlayers(dto.getMaxPlayers());
         game.setSpeedFactor(dto.getSpeedFactor());
@@ -142,15 +170,23 @@ public class GameService {
         player.setGame(game);
         player.setUserId(userId);
         gamePlayerRepository.save(player);
+
+        // Pruebas de batalla: empieza en cuanto se une el segundo jugador (la primera batalla la crea el tic).
+        if (isBattleTest(game) && game.getStatus() == GameStatus.LOBBY
+                && gamePlayerRepository.countByGameId(gameId) >= game.getGameType().getMinPlayers()) {
+            game.start(Instant.now());
+        }
         return List.of();
     }
 
     // ---------- Listado ----------
 
     @Transactional(readOnly = true)
-    public List<GameSummary> listGames(Long userId) {
+    public List<GameSummary> listGames(Long userId, boolean staff) {
         List<Game> games = gameRepository.findByStatusInOrderByCreatedAtDesc(
-                List.of(GameStatus.LOBBY, GameStatus.RUNNING));
+                List.of(GameStatus.LOBBY, GameStatus.RUNNING)).stream()
+                .filter(g -> isAllowed(g.getGameType(), staff))
+                .toList();
         if (games.isEmpty()) {
             return List.of();
         }
@@ -186,13 +222,32 @@ public class GameService {
         if (!gamePlayerRepository.existsByGameIdAndUserId(gameId, userId)) {
             return Optional.empty();
         }
-        return gameRepository.findById(gameId).map(g -> new GameView(
-                g.getId(),
-                g.getName(),
-                g.getStatus(),
-                g.getSpeedFactor(),
-                g.currentGameSeconds(Instant.now()),
-                LocalDateTime.ofInstant(g.getStartsAt(), ZoneId.systemDefault())));
+        return gameRepository.findById(gameId).map(g -> {
+            List<GameView.PlayerScore> scores = new ArrayList<>();
+            String winner = null;
+            for (GamePlayer p : gamePlayerRepository.findByGameIdOrderById(g.getId())) {
+                String name = playerName(p.getUserId());
+                scores.add(new GameView.PlayerScore(name, p.getBattleWins(), p.getUserId().equals(userId)));
+                if (p.getUserId().equals(g.getWinnerUserId())) {
+                    winner = name;
+                }
+            }
+            return new GameView(
+                    g.getId(),
+                    g.getName(),
+                    g.getStatus(),
+                    g.getSpeedFactor(),
+                    g.currentGameSeconds(Instant.now()),
+                    LocalDateTime.ofInstant(g.getStartsAt(), ZoneId.systemDefault()),
+                    isBattleTest(g),
+                    BATTLE_TEST_WINS_TO_WIN,
+                    scores,
+                    winner);
+        });
+    }
+
+    private String playerName(Long userId) {
+        return playerAccounts.findById(userId).map(PlayerAccount::getUsername).orElse("Jugador " + userId);
     }
     // ---------- Ciclo de vida (lo llama el scheduler) ----------
 

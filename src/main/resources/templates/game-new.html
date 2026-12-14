@@ -32,26 +32,30 @@
                 <div class="mb-3">
                     <label for="gameTypeId" class="form-label">Tipo de partida</label>
                     <select id="gameTypeId" class="form-select" th:field="*{gameTypeId}">
-                        <option th:each="t : ${gameTypes}" th:value="${t.id}"
+                        <option th:each="t : ${gameTypes}" th:value="${t.id}" th:data-code="${t.code}"
                                 th:text="${t.name} + ' (hasta ' + ${t.maxPlayersLimit} + ' jugadores, velocidad máx. x' + ${t.maxSpeedFactor} + ')'">
                         </option>
                     </select>
                     <div class="text-danger small" th:if="${#fields.hasErrors('gameTypeId')}" th:errors="*{gameTypeId}"></div>
                 </div>
 
-                <div class="mb-3">
+                <p id="battle-test-note" class="small d-none" style="color:#94A3B8;">
+                    Dos jugadores, velocidad x15. La partida empieza cuando se une el segundo jugador; las batallas
+                    se suceden con flotas iguales y gana quien llegue antes a 5 victorias.
+                </p>
+                <div class="mb-3 free-option">
                     <label for="maxPlayers" class="form-label">Número de jugadores</label>
                     <input type="number" id="maxPlayers" class="form-control" th:field="*{maxPlayers}" min="2">
                     <div class="text-danger small" th:if="${#fields.hasErrors('maxPlayers')}" th:errors="*{maxPlayers}"></div>
                 </div>
 
-                <div class="mb-3">
+                <div class="mb-3 free-option">
                     <label for="speedFactor" class="form-label">Velocidad del juego (x1 = tiempo real)</label>
                     <input type="number" id="speedFactor" class="form-control" th:field="*{speedFactor}" min="1" step="0.5">
                     <div class="text-danger small" th:if="${#fields.hasErrors('speedFactor')}" th:errors="*{speedFactor}"></div>
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-4 free-option">
                     <label for="startDelayHours" class="form-label">Empieza dentro de</label>
                     <select id="startDelayHours" class="form-select" th:field="*{startDelayHours}">
                         <option value="0">Cuanto antes</option>
@@ -75,5 +79,18 @@
 
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
 
+<script>
+(function () {
+    const sel = document.getElementById('gameTypeId');
+    function sync() {
+        const opt = sel.options[sel.selectedIndex];
+        const battleTest = !!opt && opt.dataset.code === 'BATTLE_TEST';
+        document.querySelectorAll('.free-option').forEach(function (el) { el.classList.toggle('d-none', battleTest); });
+        document.getElementById('battle-test-note').classList.toggle('d-none', !battleTest);
+    }
+    sel.addEventListener('change', sync);
+    sync();
+})();
+</script>
 </body>
 </html>

@@ -72,8 +72,29 @@
         </ul>
     </div>
 
+    <!-- Pruebas de batalla: marcador -->
+    <div th:if="${game.battleTest()}" class="p-3 mb-3 panel-fe d-flex flex-wrap gap-4 align-items-center">
+        <strong>Marcador</strong>
+        <span th:each="p : ${game.scores()}">
+            <span th:text="${p.name()}" th:style="${p.you()} ? 'color:#38BDF8' : ''"></span>
+            <strong th:text="${p.wins()}"></strong>
+        </span>
+        <span class="small" style="color:#94A3B8;" th:text="'Gana quien llegue a ' + ${game.winsToWin()} + ' victorias'"></span>
+        <strong th:if="${game.winnerName()}" style="color:#FACC15;"
+                th:text="'Ganador de la partida: ' + ${game.winnerName()}"></strong>
+    </div>
+
+    <!-- Pruebas de batalla: a la espera de la siguiente batalla o del rival, la página se recarga sola -->
+    <div id="series-wait" class="d-none"
+         th:if="${game.battleTest() and game.status().name() != 'FINISHED' and (battle == null or battle.finished())}"></div>
+
     <!-- Sin batalla -->
-    <div th:if="${battle == null}" class="p-4 text-center panel-fe">
+    <div th:if="${battle == null and game.battleTest()}" class="p-4 text-center panel-fe">
+        <p th:if="${game.status().name() == 'LOBBY'}" class="mb-0">Esperando a que se una otro jugador.</p>
+        <p th:if="${game.status().name() == 'RUNNING'}" class="mb-0">La primera batalla empieza en unos segundos.</p>
+        <p th:if="${game.status().name() == 'FINISHED'}" class="mb-0">La partida ha terminado.</p>
+    </div>
+    <div th:if="${battle == null and !game.battleTest()}" class="p-4 text-center panel-fe">
         <p>No tienes ninguna batalla en esta partida.</p>
         <form th:if="${game.status().name() == 'RUNNING'}"
               th:action="@{/games/{id}/battle(id=${game.id()})}" method="post">
@@ -96,7 +117,10 @@
         <div th:if="${battle.finished()}" class="alert alert-info">
             <strong th:text="${battle.resultLabel()}"></strong>
             <span th:if="${battle.endReasonLabel()}" th:text="'· ' + ${battle.endReasonLabel()}"></span>
-            <form th:if="${game.status().name() == 'RUNNING'}"
+            <div th:if="${game.battleTest() and game.status().name() == 'RUNNING'}" class="mt-1">
+                La siguiente batalla empieza en unos segundos.
+            </div>
+            <form th:if="${game.status().name() == 'RUNNING' and !game.battleTest()}"
                   th:action="@{/games/{id}/battle(id=${game.id()})}" method="post" class="mt-2">
                 <button type="submit" class="btn btn-sm" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
                     Nueva escaramuza
@@ -420,6 +444,9 @@
         if (!dirty) { location.reload(); }
     }, open ? 30000 : 10000);
 })();
+</script>
+<script>
+if (document.getElementById('series-wait')) { setTimeout(function () { location.reload(); }, 5000); }
 </script>
 </body>
 </html>

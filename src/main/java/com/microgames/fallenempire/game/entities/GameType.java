@@ -37,7 +37,7 @@ public class GameType {
     private double maxSpeedFactor;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 30, columnDefinition = "VARCHAR(30) NOT NULL")
     private VictoryType victoryType;
 
     public GameType() {

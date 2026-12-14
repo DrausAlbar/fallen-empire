@@ -11,6 +11,8 @@ import com.microgames.fallenempire.game.entities.GamePlayer;
 
 public interface GamePlayerRepository extends JpaRepository<GamePlayer, Long> {
 
+    List<GamePlayer> findByGameIdOrderById(Long gameId);
+
     boolean existsByGameIdAndUserId(Long gameId, Long userId);
 
     long countByGameId(Long gameId);

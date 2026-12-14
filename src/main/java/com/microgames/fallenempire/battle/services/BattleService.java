@@ -22,10 +22,11 @@ import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GameStatus;
+import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
 
-/** Crea batallas. De momento solo la escaramuza: un jugador (atacante) contra un bot (defensor). */
+/** Crea batallas: escaramuza contra el bot (defensor) o entre dos jugadores (pruebas de batalla). */
 @Service
 public class BattleService {
 
@@ -73,27 +74,36 @@ public class BattleService {
         if (game.getStatus() != GameStatus.RUNNING) {
             throw new IllegalStateException("La partida todavía no está en curso.");
         }
+        if (GameService.isBattleTest(game)) {
+            throw new IllegalStateException("En las pruebas de batalla las batallas empiezan solas.");
+        }
         if (!players.existsByGameIdAndUserId(gameId, userId)) {
             throw new IllegalStateException("No participas en esta partida.");
         }
         if (sides.existsByBattleGameIdAndBattleStatusAndUserId(gameId, BattleStatus.ACTIVE, userId)) {
             throw new IllegalStateException("Ya tienes una batalla en curso en esta partida.");
         }
+        return createBattle(game, userId, null, game.currentGameSeconds(Instant.now()));   // defensor: bot
+    }
 
-        long now = game.currentGameSeconds(Instant.now());
-
+    /**
+     * Batalla entre dos jugadores con la flota de prueba (la misma para los dos). La partida ya debe estar
+     * bloqueada por quien llama (el tic). userId null = bot.
+     */
+    @Transactional
+    public Battle createBattle(Game game, Long attackerUserId, Long defenderUserId, long nowGameSeconds) {
         Battle battle = new Battle();
         battle.setGame(game);
         battle.setSeed(ThreadLocalRandom.current().nextLong());
-        battle.setStartedAtGameSeconds(now);
-        battle.setNextTurnAtGameSeconds(now + battle.getTurnDurationSeconds());
+        battle.setStartedAtGameSeconds(nowGameSeconds);
+        battle.setNextTurnAtGameSeconds(nowGameSeconds + battle.getTurnDurationSeconds());
         battle = battles.save(battle);
 
         OrderType hold = orderTypes.findByCode("HOLD")
                 .orElseThrow(() -> new IllegalStateException("Falta la orden HOLD en el catálogo."));
 
-        BattleSide attacker = newSide(battle, SideRole.ATTACKER, userId);
-        BattleSide defender = newSide(battle, SideRole.DEFENDER, null);   // bot
+        BattleSide attacker = newSide(battle, SideRole.ATTACKER, attackerUserId);
+        BattleSide defender = newSide(battle, SideRole.DEFENDER, defenderUserId);
 
         for (FleetEntry entry : SKIRMISH_FLEET) {
             ShipClass shipClass = classes.findByCode(entry.classCode())

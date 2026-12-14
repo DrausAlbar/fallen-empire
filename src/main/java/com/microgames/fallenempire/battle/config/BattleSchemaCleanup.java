@@ -11,8 +11,11 @@ import org.springframework.stereotype.Component;
 import jakarta.annotation.PostConstruct;
 
 /**
- * Borra columnas de tablas fe_* que ya no existen en las entidades. ddl-auto=update nunca las quita, y si son
- * NOT NULL sin valor por defecto harían fallar los INSERT. Idempotente: comprueba antes en information_schema.
+ * Ajusta el esquema de las tablas fe_* donde ddl-auto=update no llega:
+ *  - borra columnas que ya no existen en las entidades (update nunca las quita, y si son NOT NULL sin valor por
+ *    defecto harían fallar los INSERT);
+ *  - pasa a VARCHAR las columnas ENUM nativas que necesitan valores nuevos.
+ * Idempotente: comprueba antes en information_schema.
  * Se ejecuta al crear el contexto (después de que Hibernate actualice el esquema y antes de que empiece el tick).
  */
 @Component
@@ -28,6 +31,13 @@ public class BattleSchemaCleanup {
             new String[] { "fe_order_type", "intelligence_per_turn" },
             new String[] { "fe_weapon", "tracking" });                  // 0.0.1g: sustituido por trackingSpeed
 
+    /**
+     * {tabla, columna, definición}: columnas creadas como ENUM nativo que necesitan valores nuevos. Hibernate no
+     * cambia el tipo de una columna existente, así que se pasan a VARCHAR (solo si siguen siendo ENUM).
+     */
+    private static final List<String[]> ENUM_TO_VARCHAR = List.<String[]>of(
+            new String[] { "fe_game_type", "victory_type", "VARCHAR(30) NOT NULL" });   // 0.0.1i: BATTLE_WINS
+
     private final JdbcTemplate jdbc;
 
     public BattleSchemaCleanup(JdbcTemplate jdbc) {
@@ -35,7 +45,30 @@ public class BattleSchemaCleanup {
     }
 
     @PostConstruct
-    void dropRemovedColumns() {
+    void cleanSchema() {
+        dropRemovedColumns();
+        convertEnumColumns();
+    }
+
+    private void convertEnumColumns() {
+        for (String[] tc : ENUM_TO_VARCHAR) {
+            String table = tc[0];
+            String column = tc[1];
+            if (!table.startsWith("fe_")) {
+                continue;
+            }
+            Integer found = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() "
+                            + "AND table_name = ? AND column_name = ? AND data_type = 'enum'",
+                    Integer.class, table, column);
+            if (found != null && found > 0) {
+                jdbc.execute("ALTER TABLE " + table + " MODIFY COLUMN " + column + " " + tc[2]);
+                log.info("Columna ENUM pasada a VARCHAR: {}.{}", table, column);
+            }
+        }
+    }
+
+    private void dropRemovedColumns() {
         for (String[] tc : REMOVED_COLUMNS) {
             String table = tc[0];
             String column = tc[1];

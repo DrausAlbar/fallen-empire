@@ -34,6 +34,10 @@ public class GamePlayer {
     @Column(nullable = false)
     private Instant joinedAt = Instant.now();
 
+    /** Batallas ganadas en una partida de pruebas de batalla. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int battleWins = 0;
+
     public Long getId() { return id; }
 
     public Game getGame() { return game; }
@@ -43,4 +47,7 @@ public class GamePlayer {
     public void setUserId(Long userId) { this.userId = userId; }
 
     public Instant getJoinedAt() { return joinedAt; }
+
+    public int getBattleWins() { return battleWins; }
+    public void setBattleWins(int battleWins) { this.battleWins = battleWins; }
 }

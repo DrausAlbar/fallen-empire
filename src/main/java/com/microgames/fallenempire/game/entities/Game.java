@@ -60,6 +60,10 @@ public class Game {
     @Column
     private Instant finishedAt;
 
+    /** Ganador de la partida (userId); null mientras no termine o si no tiene ganador. */
+    @Column
+    private Long winnerUserId;
+
     @Column(nullable = false)
     private long clockGameSeconds = 0;
 
@@ -132,6 +136,8 @@ public class Game {
     public void setStartsAt(Instant startsAt) { this.startsAt = startsAt; }
 
     public Instant getFinishedAt() { return finishedAt; }
+    public Long getWinnerUserId() { return winnerUserId; }
+    public void setWinnerUserId(Long winnerUserId) { this.winnerUserId = winnerUserId; }
 
     public long getClockGameSeconds() { return clockGameSeconds; }
     public Instant getClockRealAt() { return clockRealAt; }

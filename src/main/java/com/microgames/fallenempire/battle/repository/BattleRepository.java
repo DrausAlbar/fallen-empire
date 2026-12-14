@@ -10,4 +10,6 @@ public interface BattleRepository extends JpaRepository<Battle, Long> {
     List<Battle> findByStatus(BattleStatus status);
 
     List<Battle> findByGameIdAndStatus(Long gameId, BattleStatus status);
+
+    long countByGameId(Long gameId);
 }

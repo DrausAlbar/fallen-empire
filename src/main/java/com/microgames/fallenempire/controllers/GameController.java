@@ -31,7 +31,7 @@ public class GameController {
 
     @GetMapping("/games")
     public String list(@AuthenticationPrincipal GamePrincipal principal, Model model) {
-        model.addAttribute("games", gameService.listGames(principal.getUserId()));
+        model.addAttribute("games", gameService.listGames(principal.getUserId(), principal.isStaff()));
         return "games";
     }
 

@@ -29,7 +29,7 @@ Usar el wrapper de Maven (en Windows `mvnw.cmd` o `./mvnw` desde Git Bash):
 
 - Solo se mapean tablas `fe_*`. Nunca añadir entidades de tablas de la web.
 - `login_token` pertenece a la web: aquí solo se lee y se marca como usada, con SQL directo en `SsoService`.
-- `ddl-auto=update`: el esquema lo genera Hibernate. Nunca borra columnas: al quitar un campo de una entidad, añadir la columna a `BattleSchemaCleanup` (si es NOT NULL sin valor por defecto, los INSERT fallarían). Los `@Enumerated(STRING)` se crean como `ENUM` nativo de MariaDB y `update` no les añade valores nuevos: en campos nuevos usar `columnDefinition = "VARCHAR(n) ..."`.
+- `ddl-auto=update`: el esquema lo genera Hibernate. Nunca borra columnas: al quitar un campo de una entidad, añadir la columna a `BattleSchemaCleanup` (si es NOT NULL sin valor por defecto, los INSERT fallarían). Los `@Enumerated(STRING)` se crean como `ENUM` nativo de MariaDB y `update` no les añade valores nuevos: en campos nuevos usar `columnDefinition = "VARCHAR(n) ..."`; si un ENUM existente necesita valores nuevos, añadirlo a `BattleSchemaCleanup.ENUM_TO_VARCHAR`.
 - Los cambios en datos existentes (renombrar o cambiar el comportamiento de filas de catálogo) se hacen con pasos idempotentes `ensure*` en los seeders, no con migraciones.
 
 ## Arquitectura
@@ -59,6 +59,9 @@ Invariantes importantes:
 - El compromiso de naves de una orden es 25, 50, 75 o 100 %, y como máximo hay 30 grupos por bando.
 - Los catálogos (armas, clases de nave, órdenes, zonas) se siembran en `battle/config/SeederBattleCatalog`. Las órdenes estructurales (`HOLD`, `FALL_BACK`, `REINFORCE`) tienen un `OrderBehavior` que el código usa por su código.
 - La UI de batalla está en `BattleController` (`/games/{id}/battle` y `/games/{id}/battle/orders`), `BattleViewService` → `BattleView` DTO y la plantilla `battle.html`. `BattleOrderService` gestiona el plazo para dar órdenes (`fe.battle.order-lock-seconds`). El menú solo ofrece las órdenes con `OrderType.playerSelectable` (por ahora Mantener posición, Avance, Reconocimiento, Repliegue y Reforzar) que la clase puede ejecutar desde su zona; las que no se pueden dar ahora (enfriamiento...) salen desactivadas con el motivo.
+
+### Pruebas de batalla (`BATTLE_TEST`)
+Es el único tipo de partida que ven los jugadores; los demás tipos (y sus partidas) solo los ve el personal (`GameService.isAllowed`). Dos jugadores, velocidad x15 e inicio fijos (`applyTypeRules`): la partida empieza cuando se une el segundo. `BattleSeriesService.process`, llamado por el tic tras resolver los turnos, suma un punto al ganador de cada batalla terminada (`Battle.scored`, `GamePlayer.battleWins`; el empate no suma), termina la partida cuando alguien llega a `BATTLE_TEST_WINS_TO_WIN` (5; `Game.winnerUserId`) y, si no hay batalla en curso, crea la siguiente con la flota de prueba igual para los dos (`BattleService.createBattle`), alternando el atacante. En estas partidas no hay escaramuza contra el bot.
 
 ### Seguridad
 `/sso` canjea el token con un `UPDATE ... used=0 → 1` atómico, registra al jugador en `fe_player` (`PlayerAccountService`) y crea una sesión propia (cookie `FESESSION`, context path `/game`).

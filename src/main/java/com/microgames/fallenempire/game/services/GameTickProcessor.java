@@ -20,8 +20,11 @@ public class GameTickProcessor {
 
     private final GameRepository gameRepository;
     private final BattleTurnService battleTurnService;
+    private final BattleSeriesService battleSeries;
 
-    public GameTickProcessor(GameRepository gameRepository, BattleTurnService battleTurnService) {
+    public GameTickProcessor(GameRepository gameRepository, BattleTurnService battleTurnService,
+                             BattleSeriesService battleSeries) {
+        this.battleSeries = battleSeries;
         this.gameRepository = gameRepository;
         this.battleTurnService = battleTurnService;
     }
@@ -40,6 +43,9 @@ public class GameTickProcessor {
 
         // 1. Turnos de batalla vencidos (cada batalla lleva su propio reloj en segundos de juego)
         battleTurnService.resolveDueTurns(gameId, gameSeconds);
+
+        // 2. Pruebas de batalla: marcador, fin de la partida y siguiente batalla
+        battleSeries.process(game, gameSeconds, now);
 
         // Aquí irán, después:
         //  - otros eventos vencidos (executeAtGameSeconds <= gameSeconds), ordenados por instante

@@ -65,6 +65,10 @@ public class Battle {
     @Column(length = 20)
     private SideRole winnerRole;
 
+    /** La victoria ya se sumó al marcador de la partida (pruebas de batalla). */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean scored = false;
+
     public Long getId() { return id; }
     public Game getGame() { return game; }
     public void setGame(Game game) { this.game = game; }
@@ -88,4 +92,6 @@ public class Battle {
     public void setEndReason(BattleEndReason endReason) { this.endReason = endReason; }
     public SideRole getWinnerRole() { return winnerRole; }
     public void setWinnerRole(SideRole winnerRole) { this.winnerRole = winnerRole; }
+    public boolean isScored() { return scored; }
+    public void setScored(boolean scored) { this.scored = scored; }
 }

@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.game.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.microgames.fallenempire.game.entities.GameStatus;
 
@@ -11,5 +12,12 @@ public record GameView(
         GameStatus status,
         double speedFactor,
         long gameSeconds,
-        LocalDateTime startsAt) {
+        LocalDateTime startsAt,
+        boolean battleTest,          // pruebas de batalla: batallas seguidas entre dos jugadores
+        int winsToWin,               // victorias necesarias para ganar (pruebas de batalla)
+        List<PlayerScore> scores,    // jugadores y victorias, por orden de llegada
+        String winnerName) {         // null mientras no haya ganador
+
+    public record PlayerScore(String name, int wins, boolean you) {
+    }
 }
