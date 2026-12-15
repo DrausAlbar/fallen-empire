@@ -64,6 +64,7 @@ final class CombatFixtures {
         c.setName(code);
         c.setHull(hull);
         c.setShield(shield);
+        c.setShieldHardness(shield);   // dureza = escudo por nave: el escudo frena como el valor que tenía antes
         c.setArmor(armor);
         c.setEvasion(0);
         c.setSignature(signature);

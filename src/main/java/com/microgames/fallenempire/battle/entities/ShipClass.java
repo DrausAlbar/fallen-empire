@@ -81,6 +81,16 @@ public class ShipClass {
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double missileDefense = 0;
 
+    /**
+     * Dureza del escudo (0-100): frente a la penetración del arma decide qué parte del daño atraviesa el escudo. Es
+     * independiente de la cantidad de escudo ('shield'), que solo dice cuánto daño absorbe.
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double shieldHardness = 0;
+
+    public double getShieldHardness() { return shieldHardness; }
+    public void setShieldHardness(double shieldHardness) { this.shieldHardness = shieldHardness; }
+
     /** Tipo de sensores: con 'sensors' (la potencia) decide la información que el grupo obtiene según la distancia. */
     @Enumerated(EnumType.STRING)
     @Column(length = 20, columnDefinition = "VARCHAR(20)")

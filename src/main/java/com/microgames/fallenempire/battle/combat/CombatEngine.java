@@ -590,9 +590,13 @@ public class CombatEngine {
         private final int[] alive;     // índices de las naves vivas (se quitan intercambiando con la última)
         private int aliveCount;
         private int focused = -1;      // nave en el punto de mira del fuego focalizado
+        private final double hardness;  // dureza del escudo de la clase
+        private final double maxShield; // escudo máximo por nave: el escudo desgastado es menos duro
 
         VirtualGroup(BattleStack stack) {
             this.stack = stack;
+            this.hardness = stack.getShipClass().getShieldHardness();
+            this.maxShield = stack.getShipClass().getShield();
             int n = stack.getShipCount();
             shield = new double[n];
             hull = new double[n];
@@ -629,7 +633,9 @@ public class CombatEngine {
             if (hull[ship] <= 1e-9) {
                 return;
             }
-            double bleed = shield[ship] > 1e-9 ? CombatFormulas.shieldBleed(penetration, shield[ship]) : 1.0;
+            double bleed = shield[ship] > 1e-9
+                    ? CombatFormulas.shieldBleed(penetration, hardness, maxShield > 0 ? shield[ship] / maxShield : 1.0)
+                    : 1.0;
             double absorbed = Math.min(shield[ship], damage * (1 - bleed));
             shield[ship] -= absorbed;
             hull[ship] -= (damage - absorbed) * armorFactor;

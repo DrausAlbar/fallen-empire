@@ -101,7 +101,7 @@ public class SeederBattleCatalog {
             Map.entry("AUTOCANNON",        new double[] { 1.0, 0.25 }),
             Map.entry("LIGHT_MISSILE",     new double[] { 0.4, 1.0, 0.7 }),
             Map.entry("ASSAULT_CANNON",    new double[] { 1.0, 0.35 }),
-            Map.entry("TORPEDO",     new double[] { 0.35, 1.0, 0.8 }),
+            Map.entry("TORPEDO",     new double[] { 0.35, 1.0 }),
             Map.entry("ANTI_AIR",          new double[] { 1.0, 0.5 }),
             Map.entry("HEAVY_CANNON",  new double[] { 0.6, 1.0, 0.45 }),
             Map.entry("MEDIUM_CANNON",     new double[] { 1.0, 0.8, 0.4 }),
@@ -171,6 +171,7 @@ public class SeederBattleCatalog {
             ensureInformationModel(classes, weapons, weaponRanges, orders);
             ensureReconChoice(orders);
             ensureWeaponNamesAndCooldowns(weapons);
+            ensureRevaluation(classes, weapons, weaponRanges);
         };
     }
 
@@ -218,6 +219,80 @@ public class SeederBattleCatalog {
             o.setReconZoneInfo(RECON_ZONE_INFO);
             o.setReconNextZoneInfo(RECON_NEXT_ZONE_INFO);
             orders.save(o);
+        });
+    }
+
+    /**
+     * Revalorización de las naves: casco = 120 × Fibonacci según su papel (1, 2, 8, 13, 34 y 21), escudo según su
+     * papel, su regeneración por turno, blindaje y dureza del escudo (0-100). Orden: casco, escudo, regeneración,
+     * blindaje, dureza.
+     */
+    private static final Map<String, int[]> CLASS_DEFENSE = Map.of(
+            "LIGHT_FIGHTER", new int[] { 120, 60, 15, 5, 10 },
+            "HEAVY_FIGHTER", new int[] { 240, 120, 24, 10, 15 },
+            "DESTROYER",     new int[] { 960, 600, 120, 30, 40 },
+            "CRUISER",       new int[] { 1560, 1000, 150, 50, 55 },
+            "BATTLESHIP",    new int[] { 4080, 1800, 180, 90, 70 },
+            "CAPITAL",       new int[] { 2520, 3600, 720, 60, 90 });
+
+    /** Revalorización de las armas: daño por impacto (números de Fibonacci) y penetración. */
+    private static final Map<String, int[]> WEAPON_DAMAGE = Map.ofEntries(
+            Map.entry("AUTOCANNON",        new int[] { 21, 4 }),
+            Map.entry("ANTI_AIR",          new int[] { 21, 5 }),
+            Map.entry("ASSAULT_CANNON",    new int[] { 34, 10 }),
+            Map.entry("LIGHT_MISSILE",     new int[] { 89, 30 }),
+            Map.entry("MEDIUM_CANNON",     new int[] { 55, 25 }),
+            Map.entry("SECONDARY_BATTERY", new int[] { 55, 25 }),
+            Map.entry("HEAVY_CANNON",      new int[] { 144, 40 }),
+            Map.entry("ARTILLERY",         new int[] { 233, 70 }),
+            Map.entry("HEAVY_BATTERY",     new int[] { 233, 70 }),
+            Map.entry("TORPEDO",           new int[] { 377, 90 }),
+            Map.entry("MAIN_BATTERY",      new int[] { 610, 120 }));
+
+    /**
+     * Aplica CLASS_DEFENSE y WEAPON_DAMAGE. Se aplica una vez: mientras alguna clase no tenga dureza de escudo (la
+     * columna nueva nace a 0), así no pisa ajustes posteriores hechos en la BD.
+     */
+    private void ensureRevaluation(ShipClassRepository classes, WeaponRepository weapons,
+                                   WeaponRangeRepository ranges) {
+        List<ShipClass> all = classes.findAll();
+        if (all.stream().noneMatch(c -> c.getShieldHardness() <= 0)) {
+            return;
+        }
+        for (ShipClass c : all) {
+            int[] v = CLASS_DEFENSE.get(c.getCode());
+            if (v == null) {
+                continue;
+            }
+            c.setHull(v[0]);
+            c.setShield(v[1]);
+            c.setShieldRegen(v[2]);
+            c.setArmor(v[3]);
+            c.setShieldHardness(v[4]);
+            classes.save(c);
+        }
+        for (Weapon w : weapons.findAll()) {
+            int[] v = WEAPON_DAMAGE.get(w.getCode());
+            if (v == null) {
+                continue;
+            }
+            w.setDamage(v[0]);
+            w.setPenetration(v[1]);
+            weapons.save(w);
+        }
+        // Alcances recortados en WEAPON_RANGES (el torpedo, a 0-1 zonas): se borran las filas que sobran. El arma de
+        // la fila es perezosa y aquí no hay transacción: se compara por id (el id del proxy no lo inicializa).
+        Map<Long, String> codeById = new java.util.HashMap<>();
+        weapons.findAll().forEach(w -> codeById.put(w.getId(), w.getCode()));
+        for (WeaponRange r : ranges.findAll()) {
+            double[] row = WEAPON_RANGES.get(codeById.get(r.getWeapon().getId()));
+            if (row != null && r.getDistance() >= row.length) {
+                ranges.delete(r);
+            }
+        }
+        weapons.findByCode("TORPEDO").ifPresent(w -> {
+            w.setRangeZones(WEAPON_RANGES.get("TORPEDO").length - 1);
+            weapons.save(w);
         });
     }
 
@@ -590,17 +665,17 @@ public class SeederBattleCatalog {
         // (resolución, seguimiento, umbral de fijación, tamaño preferido y alcances: WEAPON_PROFILES y siguientes)
         // Cooldown por arma y en turnos: el arma de corta distancia (ranura 1) dispara cada turno (0) y la de
         // distancia (ranura 2) recarga 1-2 turnos. Cada ranura del grupo lleva su propio turno de recarga.
-        weapon(repo, "AUTOCANNON", "Autocañón", 2, 4, 0.9, 0, 0, false, 2, 0);
-        weapon(repo, "LIGHT_MISSILE", "Misil ligero", 15, 20, 0.8, 1, 2, true, 2, 0);
-        weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 6, 10, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "TORPEDO", "Torpedo", 40, 45, 0.8, 2, 3, true, 2, 0);
-        weapon(repo, "ANTI_AIR", "Antiaéreo", 4, 5, 0.9, 0, 0, false, 2, 1);
-        weapon(repo, "HEAVY_CANNON", "Cañón pesado", 30, 40, 0.8, 2, 1, false, 2, 0);
-        weapon(repo, "ARTILLERY", "Artillería", 40, 70, 0.75, 4, 3, false, 1, 0);
-        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 10, 25, 0.85, 1, 1, false, 2, 0);
-        weapon(repo, "MAIN_BATTERY", "Batería principal", 80, 120, 0.7, 4, 3, false, 1, 0);
-        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 8, 20, 0.85, 1, 1, false, 2, 0);
-        weapon(repo, "HEAVY_BATTERY", "Batería pesada", 35, 70, 0.75, 4, 1, false, 1, 0);
+        weapon(repo, "AUTOCANNON", "Autocañón", 21, 4, 0.9, 0, 0, false, 2, 0);
+        weapon(repo, "LIGHT_MISSILE", "Misil ligero", 89, 30, 0.8, 1, 2, true, 2, 0);
+        weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 34, 10, 0.85, 1, 0, false, 2, 0);
+        weapon(repo, "TORPEDO", "Torpedo", 377, 90, 0.8, 1, 3, true, 2, 0);
+        weapon(repo, "ANTI_AIR", "Antiaéreo", 21, 5, 0.9, 0, 0, false, 2, 1);
+        weapon(repo, "HEAVY_CANNON", "Cañón pesado", 144, 40, 0.8, 2, 1, false, 2, 0);
+        weapon(repo, "ARTILLERY", "Artillería", 233, 70, 0.75, 4, 3, false, 1, 0);
+        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 55, 25, 0.85, 1, 1, false, 2, 0);
+        weapon(repo, "MAIN_BATTERY", "Batería principal", 610, 120, 0.7, 4, 3, false, 1, 0);
+        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 55, 25, 0.85, 1, 1, false, 2, 0);
+        weapon(repo, "HEAVY_BATTERY", "Batería pesada", 233, 70, 0.75, 4, 1, false, 1, 0);
     }
 
     private void weapon(WeaponRepository repo, String code, String name, double damage, double penetration,
@@ -625,12 +700,12 @@ public class SeederBattleCatalog {
 
     private void seedClasses(ShipClassRepository repo) {
         // código, nombre, casco, escudo, regen, blindaje, evasión, firma, velocidad, sensores, adquisición
-        ship(repo, "LIGHT_FIGHTER", "Caza ligero", 20, 10, 2, 5, 40, 10, 150, 20, 0.6);
-        ship(repo, "HEAVY_FIGHTER", "Caza pesado", 40, 15, 3, 10, 30, 15, 120, 20, 0.5);
-        ship(repo, "DESTROYER", "Destructor", 150, 80, 15, 30, 20, 30, 80, 40, 0.5);
-        ship(repo, "CRUISER", "Crucero", 300, 150, 25, 50, 10, 50, 60, 50, 0.4);
-        ship(repo, "BATTLESHIP", "Acorazado", 800, 400, 60, 80, 5, 100, 40, 40, 0.25);
-        ship(repo, "CAPITAL", "Capital", 500, 300, 40, 60, 8, 80, 50, 80, 0.4);
+        ship(repo, "LIGHT_FIGHTER", "Caza ligero", 120, 60, 15, 5, 40, 10, 150, 20, 0.6);
+        ship(repo, "HEAVY_FIGHTER", "Caza pesado", 240, 120, 24, 10, 30, 15, 120, 20, 0.5);
+        ship(repo, "DESTROYER", "Destructor", 960, 600, 120, 30, 20, 30, 80, 40, 0.5);
+        ship(repo, "CRUISER", "Crucero", 1560, 1000, 150, 50, 10, 50, 60, 50, 0.4);
+        ship(repo, "BATTLESHIP", "Acorazado", 4080, 1800, 180, 90, 5, 100, 40, 40, 0.25);
+        ship(repo, "CAPITAL", "Capital", 2520, 3600, 720, 60, 8, 80, 50, 80, 0.4);
     }
 
     private void ship(ShipClassRepository repo, String code, String name, int hull, int shield, int shieldRegen,

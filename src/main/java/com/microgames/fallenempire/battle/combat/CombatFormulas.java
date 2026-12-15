@@ -69,18 +69,20 @@ public final class CombatFormulas {
 
     /**
      * Fracción del daño que la penetración hace atravesar el escudo (va al casco aunque quede escudo):
-     * 1 - escudo por nave / penetración, con un mínimo que depende solo del arma (minShieldBleed) y un tope de
-     * MAX_SHIELD_BLEED. Un cañón medio (25) hace pasar el 60 % contra un caza (escudo 10); contra un destructor (80)
-     * solo pasa su mínimo, 7,7 %, así que el escudo protege casi todo hasta que se agota.
+     * 1 - dureza efectiva / penetración, con un mínimo que depende solo del arma (minShieldBleed) y un tope de
+     * MAX_SHIELD_BLEED. La dureza efectiva es la dureza de la clase por la fracción de escudo que le queda a la nave,
+     * así que un escudo desgastado deja pasar más. Con el escudo lleno, un cañón medio (25) hace pasar el 60 % contra
+     * un caza ligero (dureza 10); contra un destructor (40) solo pasa su mínimo, 7,7 %.
      */
-    public static double shieldBleed(double penetration, double shieldPerShip) {
-        if (shieldPerShip <= 0) {
+    public static double shieldBleed(double penetration, double hardness, double shieldFraction) {
+        if (shieldFraction <= 0) {
             return 1.0;
         }
         if (penetration <= 0) {
             return 0.0;
         }
-        return clamp(Math.max(minShieldBleed(penetration), 1 - shieldPerShip / penetration), 0, MAX_SHIELD_BLEED);
+        double effective = hardness * Math.min(1.0, shieldFraction);
+        return clamp(Math.max(minShieldBleed(penetration), 1 - effective / penetration), 0, MAX_SHIELD_BLEED);
     }
 
     /** Parte del daño que siempre atraviesa el escudo: MIN_BLEED_MAX * pen / (pen + MIN_BLEED_HALF_PENETRATION). */

@@ -16,12 +16,21 @@ class CombatFormulasTest {
 
     @Test
     void penetrationLetsPartOfTheDamageThroughTheShield() {
-        assertEquals(0.2 * 4 / 44, CombatFormulas.shieldBleed(4, 10), 1e-9);    // autocañón contra caza: 1,8 %
-        assertEquals(0.6, CombatFormulas.shieldBleed(25, 10), 1e-9);            // cañón medio contra caza: 60 %
-        assertEquals(0.2 * 25 / 65, CombatFormulas.shieldBleed(25, 80), 1e-9);  // ...contra destructor: 7,7 %
-        assertEquals(0.15, CombatFormulas.shieldBleed(120, 1000), 1e-9);        // acorazado contra escudo enorme: 15 %
-        assertEquals(CombatFormulas.MAX_SHIELD_BLEED, CombatFormulas.shieldBleed(1000, 10), 1e-9);   // el tope
-        assertEquals(1.0, CombatFormulas.shieldBleed(4, 0), 1e-9);     // sin escudo: todo pasa
+        assertEquals(0.2 * 4 / 44, CombatFormulas.shieldBleed(4, 10, 1), 1e-9);    // autocañón contra caza: 1,8 %
+        assertEquals(0.6, CombatFormulas.shieldBleed(25, 10, 1), 1e-9);            // cañón medio contra caza: 60 %
+        assertEquals(0.2 * 25 / 65, CombatFormulas.shieldBleed(25, 40, 1), 1e-9);  // ...contra destructor: 7,7 %
+        assertEquals(1 - 70.0 / 90, CombatFormulas.shieldBleed(90, 70, 1), 1e-9);  // torpedo contra acorazado: 22 %
+        assertEquals(0.2 * 120 / 160, CombatFormulas.shieldBleed(120, 1000, 1), 1e-9);  // escudo durísimo: 15 %
+        assertEquals(CombatFormulas.MAX_SHIELD_BLEED, CombatFormulas.shieldBleed(1000, 10, 1), 1e-9);   // el tope
+        assertEquals(1.0, CombatFormulas.shieldBleed(4, 10, 0), 1e-9);     // sin escudo: todo pasa
+    }
+
+    @Test
+    void aWornShieldIsLessHard() {
+        // Destructor (dureza 40) contra cañón medio (25): lleno solo pasa el mínimo; a la mitad es como dureza 20
+        assertEquals(0.2 * 25 / 65, CombatFormulas.shieldBleed(25, 40, 1.0), 1e-9);
+        assertEquals(1 - 20.0 / 25, CombatFormulas.shieldBleed(25, 40, 0.5), 1e-9);
+        assertEquals(CombatFormulas.MAX_SHIELD_BLEED, CombatFormulas.shieldBleed(25, 40, 0.1), 1e-9);   // casi agotado: el tope
     }
 
     // ---------- Fuego focalizado y disperso ----------
