@@ -25,9 +25,6 @@ public final class InfoFormulas {
     public static final double STATUS_INFO = 75.0;       // estado: número exacto, casco y escudo
     public static final double FULL_INFO = 90.0;         // información completa: enfriamiento de sus armas
 
-    /** Disparar delata: el enemigo queda identificado hasta el turno siguiente. */
-    public static final double REVEAL_INFO = IDENTIFIED_INFO;
-
     // Tope pasivo: potencia de sensores x detectabilidad x caída^distancia. La detectabilidad comprime la firma de la
     // clase, (firma / 100)^EXPONENTE: un acorazado (100) se ve 1,4 veces mejor que un caza ligero (10), no 10 veces.
     public static final double DETECTABILITY_EXPONENT = 0.15;

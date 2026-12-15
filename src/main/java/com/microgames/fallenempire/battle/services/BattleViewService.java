@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.player.PlayerTag;
+import com.microgames.fallenempire.player.PlayerTagService;
 import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
@@ -75,12 +77,15 @@ public class BattleViewService {
     private final ShipClassWeaponRepository loadouts;
     private final BattleAcquisitionRepository acquisitions;
 
+    private final PlayerTagService playerTags;
+
     public BattleViewService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
                              BattleOrderRepository orders, BattleVisibilityRepository visibilities,
                              BattleZoneRepository zones, OrderTypeRepository orderTypes,
                              BattleTurnLogRepository logs, BattleOrderService orderService,
                              OrderValidator validator, ShipClassWeaponRepository loadouts,
-                             BattleAcquisitionRepository acquisitions) {
+                             BattleAcquisitionRepository acquisitions, PlayerTagService playerTags) {
+        this.playerTags = playerTags;
         this.loadouts = loadouts;
         this.acquisitions = acquisitions;
         this.games = games;
@@ -177,7 +182,7 @@ public class BattleViewService {
         List<BattleView.TargetOption> strikeTargets = new ArrayList<>();
         for (BattleStack e : strikeCandidates) {
             BattleView.UnitCard card = enemyCard(e, enemyName.apply(e.getId()), infoByStack.getOrDefault(e.getId(), 0.0),
-                    InfoFormulas.stableOffset(battle.getSeed(), ownSide.getId(), e.getId()));
+                    InfoFormulas.stableOffset(battle.getSeed(), ownSide.getId(), e.getId()), turn);
             int ez = StackManeuvers.zoneAt(e, turn);
             String zone = shortName(zoneNames.getOrDefault(ez, "Zona " + ez));
             String label = card.name() + " · " + card.title() + " en " + zone + (card.detail() != null ? " (" + card.detail() + ")" : "");
@@ -262,12 +267,10 @@ public class BattleViewService {
         // ---------- Indicadores ----------
         int ownShips = ownStacks.stream().mapToInt(BattleStack::getShipCount).sum();
         int detectedGroups = 0;
-        int detectedShips = 0;
         int undetected = 0;
         for (BattleStack e : enemyStacks) {
             if (InfoFormulas.level(infoByStack.getOrDefault(e.getId(), 0.0)) >= 1) {
                 detectedGroups++;
-                detectedShips += e.getShipCount();
             } else if (!infoByStack.containsKey(e.getId())) {
                 undetected++;   // todavía sin calcular (antes del primer turno)
             }
@@ -314,7 +317,8 @@ public class BattleViewService {
                 game.getSpeedFactor(),
                 new BattleView.SideStats((int) Math.round(ownSide.getMorale()), (int) Math.round(ownSide.getSupplies()),
                         ownSide.getCommandPoints(), ownShips),
-                enemyIndicator(detectedGroups, detectedShips, ownShips),
+                playerTag(ownSide),
+                playerTag(enemySide),
                 detectedGroups,
                 undetected,
                 zoneViews,
@@ -725,24 +729,10 @@ public class BattleViewService {
         };
     }
 
-    /** Valoración genérica de lo detectado frente a la flota propia, sin cifras. */
-    private static String enemyIndicator(int detectedGroups, int detectedShips, int ownShips) {
-        if (detectedGroups == 0) {
-            return "Sin contactos enemigos detectados.";
-        }
-        double ratio = ownShips <= 0 ? 99 : (double) detectedShips / ownShips;
-        String text;
-        if (ratio < 0.5) {
-            text = "Lo detectado es claramente menor que tu flota";
-        } else if (ratio < 0.9) {
-            text = "Lo detectado es menor que tu flota";
-        } else if (ratio <= 1.1) {
-            text = "Fuerzas igualadas según lo detectado";
-        } else if (ratio <= 2.0) {
-            text = "Lo detectado supera a tu flota";
-        } else {
-            text = "Lo detectado supera claramente a tu flota";
-        }
-        return text + " (puede haber enemigos sin detectar).";
+    /** Jugador del bando (el bot si no tiene usuario), con su papel en la batalla. */
+    private BattleView.PlayerTag playerTag(BattleSide side) {
+        PlayerTag tag = playerTags.tag(side.getUserId());
+        String role = side.getSideRole() == SideRole.ATTACKER ? "Atacante" : "Defensor";
+        return new BattleView.PlayerTag(tag.name(), tag.icon(), role);
     }
 }

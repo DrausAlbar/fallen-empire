@@ -13,8 +13,12 @@ public class SecurityConfig {
 
     private final String webUrl;
 
-    public SecurityConfig(@Value("${fe.web-url}") String webUrl) {
+    private final int webPublicPort;
+
+    public SecurityConfig(@Value("${fe.web-url}") String webUrl,
+                          @Value("${fe.web-public-port:0}") int webPublicPort) {
         this.webUrl = webUrl;
+        this.webPublicPort = webPublicPort;
     }
 
     @Bean
@@ -26,11 +30,13 @@ public class SecurityConfig {
             )
             // No hay formulario de login aquí: quien no tiene sesión va al login de la web.
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((request, response, e) -> response.sendRedirect(webUrl + "/login"))
+                .authenticationEntryPoint((request, response, e) ->
+                        response.sendRedirect(PublicUrls.forRequest(webUrl, request, webPublicPort) + "/login"))
             )
             .logout(logout -> logout
                 .logoutUrl("/logout")
-                .logoutSuccessUrl(webUrl + "/home")
+                .logoutSuccessHandler((request, response, auth) ->
+                        response.sendRedirect(PublicUrls.forRequest(webUrl, request, webPublicPort) + "/home"))
             );
         return http.build();
     }

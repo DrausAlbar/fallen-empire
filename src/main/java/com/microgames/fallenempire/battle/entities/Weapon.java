@@ -96,6 +96,22 @@ public class Weapon {
     public void setResolution(double resolution) { this.resolution = resolution; }
     public double getTrackingSpeed() { return trackingSpeed; }
     public void setTrackingSpeed(double trackingSpeed) { this.trackingSpeed = trackingSpeed; }
+    /**
+     * Delación: información que gana el bando enemigo sobre el grupo cada vez que dispara esta arma, sin pasar de
+     * revealCap. Calculada con la recarga: un arma lenta delata más por disparo para delatar parecido por turno.
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double revealGain = 0;
+
+    /** Tope de la delación: disparar nunca sube la información del enemigo por encima de este valor. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double revealCap = 0;
+
+    public double getRevealGain() { return revealGain; }
+    public void setRevealGain(double revealGain) { this.revealGain = revealGain; }
+    public double getRevealCap() { return revealCap; }
+    public void setRevealCap(double revealCap) { this.revealCap = revealCap; }
+
     public double getLockThreshold() { return lockThreshold; }
     public void setLockThreshold(double lockThreshold) { this.lockThreshold = lockThreshold; }
     public double getAccuracy() { return accuracy; }

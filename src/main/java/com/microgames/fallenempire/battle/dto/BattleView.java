@@ -18,12 +18,17 @@ public record BattleView(
         long secondsToOrders,        // segundos REALES hasta el cierre de órdenes (ya depende de la velocidad actual)
         double speedFactor,
         SideStats own,
-        String enemyIndicator,
+        PlayerTag ownPlayer,         // jugador de cada bando (nombre y avatar), encima de su lado del campo
+        PlayerTag enemyPlayer,
         int enemyContacts,           // grupos enemigos con la posición fijada (nivel 1 o 2)
         int undetectedEnemies,       // grupos enemigos sin información calculada todavía (antes del primer turno)
         List<ZoneView> zones,
         List<StackView> stacks,
         List<ReportLine> reports) {
+
+    /** Nombre y avatar de un jugador (o del bot) y su papel en la batalla. */
+    public record PlayerTag(String name, String icon, String role) {
+    }
 
     public record SideStats(int morale, int supplies, int commandPoints, int ships) {
     }

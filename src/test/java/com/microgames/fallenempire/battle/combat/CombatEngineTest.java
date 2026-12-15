@@ -343,16 +343,31 @@ class CombatEngineTest {
     }
 
     @Test
-    void firingRevealsTheShooterToTheEnemyUntilTheNextTurn() {
+    void firingRevealsTheShooterUpToTheWeaponCap() {
+        double quiet = defenderInfoAboutTheShooterAfterFiring(0, 0);
+        assertEquals(quiet + 7, defenderInfoAboutTheShooterAfterFiring(7, 100), 1e-9);   // suma su delación
+        assertEquals(quiet + 4, defenderInfoAboutTheShooterAfterFiring(50, quiet + 4), 1e-9);   // hasta su tope
+        assertEquals(quiet, defenderInfoAboutTheShooterAfterFiring(50, quiet - 1), 1e-9);   // si ya sabía más, nada
+    }
+
+    /** Información del defensor sobre el atacante tras un turno en que el atacante dispara su arma. */
+    private double defenderInfoAboutTheShooterAfterFiring(double gain, double cap) {
+        Weapon w = weapon(9L, "REVEAL", 10, 10, 1);
+        w.setRevealGain(gain);
+        w.setRevealCap(cap);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         CombatState st = state(1, a, d);
+        st.visibilities().stream()          // el defensor apenas conocía al atacante
+                .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
+                .forEach(v -> v.setInfo(20));
 
-        engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
+        TurnReport r = engine.resolve(st, catalog(List.of(slot(ship, 1, w, 2))), new FixedRandom());
 
-        boolean revealed = st.visibilities().stream().anyMatch(v ->
-                v.getObserverSide() == defender && v.getTargetStack() == a && v.getRevealedUntilTurn() == 2);
-        assertTrue(revealed);
+        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+        return st.visibilities().stream()
+                .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
+                .findFirst().orElseThrow().getInfo();
     }
 
     // ---------- Intercepción ----------

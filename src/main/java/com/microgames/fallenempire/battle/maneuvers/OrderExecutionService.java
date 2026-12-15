@@ -15,6 +15,7 @@ import com.microgames.fallenempire.battle.entities.BattleCooldown;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
+import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.ModifierSource;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -106,6 +107,7 @@ public class OrderExecutionService {
             if (type.getBehavior() == OrderBehavior.WITHDRAW) {
                 // Retirada: cancela la misión y vuelve, sin disparar, a la zona anterior a su origen.
                 if (StackManeuvers.canCancelMission(stack)) {
+                    forgetBoostedLocks(stack, stack.getMissionOrder());
                     StackManeuvers.cancelMission(stack, StackManeuvers.defaultRetreatZone(stack), currentTurn, geometry);
                     activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
                     events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_CANCELLED, stack.getId(), null));
@@ -180,6 +182,7 @@ public class OrderExecutionService {
             if (s.getMissionPhase() == null || s.getMissionPhase() == MissionPhase.NONE) {
                 continue;
             }
+            forgetBoostedLocks(s, s.getMissionOrder());
             StackManeuvers.cancelMission(s, currentTurn, geometry);
             activeModifiers.deleteByStackIdAndModifierSource(s.getId(), ModifierSource.ORDER);
             events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_FAILED, s.getId(), null));
@@ -222,12 +225,34 @@ public class OrderExecutionService {
                 case RETURN_STARTED -> events.add(new ManeuverEvent(ManeuverEvent.Type.RETURN_STARTED, s.getId(), null));
                 case FINISHED -> {
                     applyCooldown(s, outcome.finishedOrder(), nextTurn);
+                    forgetBoostedLocks(s, outcome.finishedOrder());
                     events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_ENDED, s.getId(), null));
                 }
                 default -> { }
             }
         }
         return events;
+    }
+
+    /**
+     * Las fijaciones conseguidas con una bonificación de adquisición de la orden (bombardeo) no se heredan: al terminar
+     * la misión, o al cancelarse o fracasar, el grupo pierde todas sus fijaciones y las vuelve a ganar a ritmo normal.
+     */
+    private void forgetBoostedLocks(BattleStack stack, OrderType order) {
+        if (order == null || order.getId() == null) {
+            return;
+        }
+        boolean boosted = orderModifiers.findByOrderTypeId(order.getId()).stream()
+                .anyMatch(m -> m.getStat() == ModifierStat.ACQUISITION && m.getAmount() > 1.0);
+        if (!boosted) {
+            return;
+        }
+        for (BattleAcquisition a : acquisitions.findByAttackerStackId(stack.getId())) {
+            if (a.getProgress() > 0) {
+                a.setProgress(0);
+                acquisitions.save(a);
+            }
+        }
     }
 
     // ---------- Cooldowns y visibilidad ----------

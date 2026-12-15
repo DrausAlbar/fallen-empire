@@ -169,9 +169,6 @@ public class CombatEngine {
                     info = InfoFormulas.afterRetreat(info, target.getShipClass().getSize(), retreated);
                 }
                 info = InfoFormulas.nextInfo(info, cap, recon);
-                if (row.getRevealedUntilTurn() > 0 && row.getRevealedUntilTurn() >= st.turn()) {
-                    info = Math.max(info, InfoFormulas.REVEAL_INFO);   // disparó hace poco: queda identificado
-                }
                 row.setInfo(info);
                 row.setLastZone(targetZone);
                 row.setVisibilityLevel(InfoFormulas.level(info));
@@ -382,10 +379,30 @@ public class CombatEngine {
                 shooter.setSlot2TargetId(target.getId());
                 shooter.setSlot2FiredTurn(st.turn());
             }
-            // Disparar delata al grupo: el bando enemigo lo ve identificado hasta el turno siguiente.
-            links.visibility(target.getSide(), shooter).setRevealedUntilTurn(st.turn() + 1);
         }
+        reveal(volleys, links);
         return volleys;
+    }
+
+    /**
+     * Disparar delata al grupo: cada andanada suma al bando enemigo la delación del arma (revealGain) sin pasar de su
+     * tope (revealCap; si ya sabía más, no cambia). Se aplica al terminar todos los disparos, así ambos bandos
+     * disparan con lo que sabían al empezar el turno.
+     */
+    private static void reveal(List<Volley> volleys, Links links) {
+        for (Volley v : volleys) {
+            Weapon w = v.weapon();
+            if (w.getRevealGain() <= 0) {
+                continue;
+            }
+            BattleVisibility row = links.visibility(v.target().getSide(), v.shooter());
+            double info = row.getInfo() <= 0 ? InfoFormulas.INFO_FLOOR : row.getInfo();
+            if (info < w.getRevealCap()) {
+                info = Math.min(w.getRevealCap(), info + w.getRevealGain());
+                row.setInfo(info);
+                row.setVisibilityLevel(InfoFormulas.level(info));
+            }
+        }
     }
 
     /**

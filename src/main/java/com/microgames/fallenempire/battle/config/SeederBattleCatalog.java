@@ -173,6 +173,7 @@ public class SeederBattleCatalog {
             ensureWeaponNamesAndCooldowns(weapons);
             ensureRevaluation(classes, weapons, weaponRanges);
             ensureBombardOrder(orders, orderModifiers, classes);
+            ensureWeaponReveal(weapons);
         };
     }
 
@@ -516,6 +517,42 @@ public class SeederBattleCatalog {
         OrderType saved = repo.save(o);
         modifier(modRepo, saved, null, ModifierStat.EXPOSURE, ModifierOperation.MULTIPLY, STRIKE_EXPOSURE_MULTIPLIER);
         modifier(modRepo, saved, null, ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, STRIKE_SIGNATURE_MULTIPLIER);
+    }
+
+    /**
+     * Delación al disparar: información que gana el enemigo sobre el grupo por andanada y su tope. La ganancia sale
+     * de la recarga: disparando sin parar, el exceso sobre lo que ya se ve se estabiliza en ganancia / (1 - 0,8^n),
+     * con n = recarga + 1 (un 20 % de decaimiento por turno). Corta distancia: unos +10; cañón pesado +14; artillería
+     * +25; baterías principal y pesada +30; misiles y torpedos +10. Los cañones delatan hasta identificado (60); los
+     * misiles, solo la posición (45).
+     */
+    private static final Map<String, double[]> WEAPON_REVEAL = Map.ofEntries(
+            Map.entry("AUTOCANNON",        new double[] { 2, 60 }),
+            Map.entry("ASSAULT_CANNON",    new double[] { 2, 60 }),
+            Map.entry("ANTI_AIR",          new double[] { 2, 60 }),
+            Map.entry("MEDIUM_CANNON",     new double[] { 4, 60 }),
+            Map.entry("SECONDARY_BATTERY", new double[] { 4, 60 }),
+            Map.entry("HEAVY_CANNON",      new double[] { 5, 60 }),
+            Map.entry("HEAVY_BATTERY",     new double[] { 11, 60 }),
+            Map.entry("ARTILLERY",         new double[] { 15, 60 }),
+            Map.entry("MAIN_BATTERY",      new double[] { 18, 60 }),
+            Map.entry("LIGHT_MISSILE",     new double[] { 5, 45 }),
+            Map.entry("TORPEDO",           new double[] { 6, 45 }));
+
+    /** Aplica WEAPON_REVEAL una vez: mientras ningún arma tenga tope de delación. */
+    private void ensureWeaponReveal(WeaponRepository repo) {
+        List<Weapon> all = repo.findAll();
+        if (all.stream().anyMatch(w -> w.getRevealCap() > 0)) {
+            return;
+        }
+        for (Weapon w : all) {
+            double[] v = WEAPON_REVEAL.get(w.getCode());
+            if (v != null) {
+                w.setRevealGain(v[0]);
+                w.setRevealCap(v[1]);
+                repo.save(w);
+            }
+        }
     }
 
     // Bombardeo: sigilo como el reconocimiento; fija el blanco tres veces más rápido para torpedear en su único turno.
