@@ -216,7 +216,8 @@ public class GameService {
                     g.getSpeedFactor(),
                     LocalDateTime.ofInstant(g.getStartsAt(), zone),
                     joined,
-                    !joined && players < g.getMaxPlayers());
+                    !joined && players < g.getMaxPlayers(),
+                    staff && !joined);
         }).toList();
     }
 
@@ -226,10 +227,14 @@ public class GameService {
         return gamePlayerRepository.existsByGameIdAndUserId(gameId, userId);
     }
 
-    /** Vacío si la partida no existe o el usuario no participa en ella. */
+    /**
+     * Vacío si la partida no existe o el usuario no participa en ella. El personal (moderadores y master) puede verla
+     * aunque no juegue: entra como espectador.
+     */
     @Transactional(readOnly = true)
-    public Optional<GameView> getGameView(Long gameId, Long userId) {
-        if (!gamePlayerRepository.existsByGameIdAndUserId(gameId, userId)) {
+    public Optional<GameView> getGameView(Long gameId, Long userId, boolean staff) {
+        boolean player = gamePlayerRepository.existsByGameIdAndUserId(gameId, userId);
+        if (!player && !staff) {
             return Optional.empty();
         }
         return gameRepository.findById(gameId).map(g -> {
@@ -253,7 +258,8 @@ public class GameService {
                     isBattleTest(g),
                     BATTLE_TEST_WINS_TO_WIN,
                     scores,
-                    winner);
+                    winner,
+                    !player);
         });
     }
 

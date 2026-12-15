@@ -48,7 +48,7 @@ public class GameController {
             RedirectAttributes redirectAttributes,
             Model model) {
 
-        Optional<GameView> view = gameService.getGameView(id, principal.getUserId());
+        Optional<GameView> view = gameService.getGameView(id, principal.getUserId(), principal.isStaff());
         if (view.isEmpty()) {
             redirectAttributes.addFlashAttribute("errors", List.of("No participas en esa partida."));
             return "redirect:/games";

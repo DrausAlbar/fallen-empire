@@ -15,6 +15,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.microgames.fallenempire.battle.services.BattleOrderService;
 import com.microgames.fallenempire.battle.services.BattleService;
 import com.microgames.fallenempire.battle.services.BattleViewService;
+import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.game.dto.GameView;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.security.GamePrincipal;
@@ -37,17 +38,21 @@ public class BattleController {
 
     @GetMapping("/games/{id}/battle")
     public String view(@PathVariable Long id,
+                       @RequestParam(name = "as", required = false) String as,
                        @AuthenticationPrincipal GamePrincipal principal,
                        RedirectAttributes redirectAttributes,
                        Model model) {
 
-        Optional<GameView> game = gameService.getGameView(id, principal.getUserId());
+        Optional<GameView> game = gameService.getGameView(id, principal.getUserId(), principal.isStaff());
         if (game.isEmpty()) {
             redirectAttributes.addFlashAttribute("errors", List.of("No participas en esa partida."));
             return "redirect:/games";
         }
+        // Espectador: bando desde el que se ve (?as=DEFENDER); el atacante por defecto.
+        SideRole viewAs = "DEFENDER".equalsIgnoreCase(as) ? SideRole.DEFENDER : SideRole.ATTACKER;
         model.addAttribute("game", game.get());
-        model.addAttribute("battle", battleViewService.getView(id, principal.getUserId(), principal.isStaff()).orElse(null));
+        model.addAttribute("battle",
+                battleViewService.getView(id, principal.getUserId(), principal.isStaff(), viewAs).orElse(null));
         return "battle";
     }
 

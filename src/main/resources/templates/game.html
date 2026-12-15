@@ -11,6 +11,9 @@
 <main class="text-center">
     <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
     <h3 th:text="${game.name()}"></h3>
+    <div th:if="${game.spectator()}" class="alert alert-secondary py-2">
+        <i class="fa-solid fa-eye"></i> Modo espectador: no participas en esta partida.
+    </div>
     <div id="lobby-wait" class="d-none" th:if="${game.status().name() == 'LOBBY' and game.battleTest()}"></div>
 
     <p th:if="${game.status().name() == 'LOBBY' and game.battleTest()}">

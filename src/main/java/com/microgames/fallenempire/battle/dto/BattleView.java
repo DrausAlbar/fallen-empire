@@ -24,7 +24,9 @@ public record BattleView(
         int undetectedEnemies,       // grupos enemigos sin información calculada todavía (antes del primer turno)
         List<ZoneView> zones,
         List<StackView> stacks,
-        List<ReportLine> reports) {
+        List<ReportLine> reports,
+        boolean spectator,           // personal viendo una batalla en la que no juega: lo ve todo, sin órdenes
+        String viewRole) {           // bando desde el que se ve (ATTACKER / DEFENDER)
 
     /** Nombre y avatar de un jugador (o del bot) y su papel en la batalla. */
     public record PlayerTag(String name, String icon, String role, String record) {   // record: "12 V · 5 D", null para el bot
@@ -50,7 +52,7 @@ public record BattleView(
                            String statusLabel, String detail, boolean enemy, boolean identified, boolean hasOrder,
                            int info, String statusKind,   // statusKind: color del estado (null en enemigos)
                            List<WeaponView> weapons,
-                           Exposure exposure) {   // lo que el enemigo sabe de este grupo (null en enemigos)
+                           Exposure exposure) {   // propios: lo que el enemigo sabe de él; enemigos: lo que sabes tú
     }
 
     /**
@@ -58,7 +60,9 @@ public record BattleView(
      * "Identificado", "Número exacto", "Información completa") y kind para el color (contact, position, identified,
      * exact o full).
      */
-    public record Exposure(String label, String kind) {
+    /** Exposición de un grupo propio: lo que el enemigo sabe de él, por niveles (1 solo contacto … 5 información completa). */
+    public record Exposure(String label, String kind, int level, String icon) {
+        public static final int MAX_LEVEL = 5;
     }
 
     public record StackView(

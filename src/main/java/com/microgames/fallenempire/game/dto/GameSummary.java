@@ -15,5 +15,6 @@ public record GameSummary(
         double speedFactor,
         LocalDateTime startsAt,
         boolean joined,
-        boolean canJoin) {
+        boolean canJoin,
+        boolean canSpectate) {       // personal que no juega en ella: puede verla como espectador
 }

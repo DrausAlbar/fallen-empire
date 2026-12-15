@@ -44,6 +44,7 @@ import com.microgames.fallenempire.battle.orders.OrderRejection;
 import com.microgames.fallenempire.battle.orders.OrderValidator;
 import com.microgames.fallenempire.battle.repository.BattleAcquisitionRepository;
 import com.microgames.fallenempire.battle.repository.BattleOrderRepository;
+import com.microgames.fallenempire.battle.repository.BattleRepository;
 import com.microgames.fallenempire.battle.repository.BattleSideRepository;
 import com.microgames.fallenempire.battle.repository.BattleStackRepository;
 import com.microgames.fallenempire.battle.repository.BattleTurnLogRepository;
@@ -79,6 +80,7 @@ public class BattleViewService {
     private final BattleAcquisitionRepository acquisitions;
 
     private final PlayerTagService playerTags;
+    private final BattleRepository battles;
     private final PlayerStatsService playerStats;
 
     public BattleViewService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
@@ -87,7 +89,8 @@ public class BattleViewService {
                              BattleTurnLogRepository logs, BattleOrderService orderService,
                              OrderValidator validator, ShipClassWeaponRepository loadouts,
                              BattleAcquisitionRepository acquisitions, PlayerTagService playerTags,
-                             PlayerStatsService playerStats) {
+                             PlayerStatsService playerStats, BattleRepository battles) {
+        this.battles = battles;
         this.playerTags = playerTags;
         this.playerStats = playerStats;
         this.loadouts = loadouts;
@@ -104,12 +107,26 @@ public class BattleViewService {
         this.validator = validator;
     }
 
-    /** Vacío si el usuario no tiene ninguna batalla en la partida. */
+    /**
+     * Vista de la batalla del usuario en la partida; vacío si no tiene ninguna.
+     * El personal (moderadores y master) que no juega en ella la ve como espectador: la última batalla de la
+     * partida desde el bando viewAs (el atacante si es null), con toda la información de los dos bandos y sin órdenes.
+     */
     @Transactional(readOnly = true)
-    public Optional<BattleView> getView(Long gameId, Long userId, boolean staff) {
+    public Optional<BattleView> getView(Long gameId, Long userId, boolean staff, SideRole viewAs) {
         Optional<BattleSide> found = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId);
-        if (found.isEmpty()) {
-            return Optional.empty();
+        boolean spectator = found.isEmpty();
+        if (spectator) {
+            if (!staff) {
+                return Optional.empty();
+            }
+            SideRole role = viewAs == null ? SideRole.ATTACKER : viewAs;
+            found = battles.findFirstByGameIdOrderByIdDesc(gameId)
+                    .flatMap(b -> sides.findByBattleId(b.getId()).stream()
+                            .filter(sd -> sd.getSideRole() == role).findFirst());
+            if (found.isEmpty()) {
+                return Optional.empty();
+            }
         }
         BattleSide ownSide = found.get();
         Battle battle = ownSide.getBattle();
@@ -132,6 +149,7 @@ public class BattleViewService {
         boolean active = battle.getStatus() == BattleStatus.ACTIVE;
         long deadline = orderService.secondsToDeadline(game, battle, Instant.now());
         boolean ordersOpen = active && deadline > 0;
+        boolean canOrder = ordersOpen && !spectator;   // el espectador ve el plazo, pero no da órdenes
 
         Map<Long, BattleOrder> given = new HashMap<>();
         for (BattleOrder o : orders.findByStackSideBattleIdAndTurnNumber(battle.getId(), turn)) {
@@ -143,6 +161,9 @@ public class BattleViewService {
         Map<Long, Double> infoByStack = new HashMap<>();
         for (BattleVisibility v : visibilities.findByObserverSideId(ownSide.getId())) {
             infoByStack.put(v.getTargetStack().getId(), v.getInfo());
+        }
+        if (spectator) {
+            enemyStacks.forEach(e -> infoByStack.put(e.getId(), 100.0));   // el espectador lo ve todo
         }
         // Lo que el enemigo sabe de cada grupo propio (sin fila todavía: el suelo).
         Map<Long, Double> enemyInfoByStack = new HashMap<>();
@@ -172,15 +193,15 @@ public class BattleViewService {
         }
 
         // ---------- Grupos propios con sus órdenes ----------
-        List<OrderType> types = ordersOpen
+        List<OrderType> types = canOrder
                 ? orderTypes.findAll().stream().filter(OrderType::isPlayerSelectable)
                         .sorted(Comparator.comparing(OrderType::getId)).toList()
                 : List.of();
-        OrderContext ctx = ordersOpen ? orderService.buildContext(turn, ownSide, ownStacks, given.values()) : null;
+        OrderContext ctx = canOrder ? orderService.buildContext(turn, ownSide, ownStacks, given.values()) : null;
         ZoneGeometry geometry = new ZoneGeometry(zoneList);
 
         // Objetivos de incursión: grupos enemigos con la posición fijada (nivel ≥ 1), descritos según lo que se sabe.
-        List<BattleStack> strikeCandidates = ordersOpen
+        List<BattleStack> strikeCandidates = canOrder
                 ? enemyStacks.stream().filter(e -> ctx.enemyLevel(e.getId()) >= 1).toList()
                 : List.of();
         List<BattleView.TargetOption> strikeTargets = new ArrayList<>();
@@ -203,8 +224,8 @@ public class BattleViewService {
         List<BattleView.StackView> stackViews = new ArrayList<>();
         for (BattleStack s : ownStacks) {
             BattleOrder g = given.get(s.getId());
-            List<BattleStack> candidates = ordersOpen ? reinforceCandidates(s, ownStacks, ctx) : List.of();
-            List<BattleView.OrderOption> options = ordersOpen
+            List<BattleStack> candidates = canOrder ? reinforceCandidates(s, ownStacks, ctx) : List.of();
+            List<BattleView.OrderOption> options = canOrder
                     && !reinforcedBy.containsKey(s.getId())
                     ? optionsFor(s, g, types, ctx, candidates, strikeCandidates, geometry, zoneNames)
                     : List.of();
@@ -214,7 +235,7 @@ public class BattleViewService {
                         GroupNames.own(c) + " (" + c.getShipCount() + " naves)", "ALLY"));
             }
             targets.addAll(strikeTargets);
-            if (ordersOpen) {
+            if (canOrder) {
                 targets.addAll(retreatTargets(s, turn, geometry, zoneNames));
                 for (OrderType type : types) {
                     if (StackManeuvers.hasDestinationChoice(type)) {
@@ -285,6 +306,8 @@ public class BattleViewService {
         if (!active) {
             if (battle.getWinnerRole() == null) {
                 resultLabel = "Empate";
+            } else if (spectator) {
+                resultLabel = battle.getWinnerRole() == SideRole.ATTACKER ? "Gana el atacante" : "Gana el defensor";
             } else {
                 resultLabel = battle.getWinnerRole() == ownSide.getSideRole() ? "Victoria" : "Derrota";
             }
@@ -327,7 +350,9 @@ public class BattleViewService {
                 undetected,
                 zoneViews,
                 stackViews,
-                reports));
+                reports,
+                spectator,
+                ownSide.getSideRole().name()));
     }
 
     /**
@@ -564,7 +589,7 @@ public class BattleViewService {
         return new BattleView.UnitCard(null, name, title, 0,
                 status ? hullPercent(e) : -1, status ? shieldPercent(e) : -1,
                 knowledgeLabel(info), shipsLabel, true, level >= 1, false, (int) Math.round(info), null, weapons,
-                null);
+                knowledge(info));
     }
 
     /** Armas de un grupo enemigo con información completa: solo el tipo y los turnos que le faltan para disparar. */
@@ -586,19 +611,19 @@ public class BattleViewService {
 
     private static BattleView.Exposure knowledge(double info) {
         if (info >= InfoFormulas.FULL_INFO) {
-            return new BattleView.Exposure("Información completa", "full");
+            return new BattleView.Exposure("Información completa", "full", 5, "fa-bullseye");
         }
         if (info >= InfoFormulas.STATUS_INFO) {
-            return new BattleView.Exposure("Estado", "status");
+            return new BattleView.Exposure("Estado", "status", 4, "fa-magnifying-glass");
         }
         int level = InfoFormulas.level(info);
         if (level >= 2) {
-            return new BattleView.Exposure("Identificado", "identified");
+            return new BattleView.Exposure("Identificado", "identified", 3, "fa-eye");
         }
         if (level == 1) {
-            return new BattleView.Exposure("Posición fijada", "position");
+            return new BattleView.Exposure("Posición fijada", "position", 2, "fa-location-crosshairs");
         }
-        return new BattleView.Exposure("Solo contacto", "contact");
+        return new BattleView.Exposure("Solo contacto", "contact", 1, "fa-eye-slash");
     }
 
     /** Lo que el enemigo sabe de un grupo propio; sin fila todavía, el suelo. */

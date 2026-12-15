@@ -55,6 +55,9 @@
                     <a th:if="${game.joined()}" th:href="@{/games/{id}(id=${game.id()})}"
    class="btn btn-sm fe-btn">Entrar</a>
                     <span th:if="${!game.joined() and !game.canJoin()}" class="badge text-bg-secondary">Completa</span>
+                    <a th:if="${game.canSpectate()}" th:href="@{/games/{id}(id=${game.id()})}"
+                       class="btn btn-sm btn-outline-light" title="Ver la partida sin jugar (personal)">
+                        <i class="fa-solid fa-eye"></i> Espectar</a>
                 </td>
             </tr>
             </tbody>

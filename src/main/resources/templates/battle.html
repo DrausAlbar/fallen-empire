@@ -47,7 +47,12 @@
     .st-fallback { color:#FB923C; }
     .st-retreat { color:#F87171; }
     /* lo que el enemigo sabe de un grupo propio: de gris (solo contacto) a rojo (información completa) */
-    .exposure { font-size:.62rem; }
+    .exposure { font-size:.62rem; display:flex; align-items:center; gap:3px; flex-wrap:wrap; }
+    .exp-icon { width:1.1em; text-align:center; }
+    /* niveles de exposición: 5 marcas, encendidas hasta el nivel actual con su color */
+    .exp-pips { display:inline-flex; gap:2px; }
+    .exp-pips i { display:inline-block; width:6px; height:6px; border-radius:1px; background:#334155; }
+    .exp-pips i.on { background:currentColor; }
     .exp-contact { color:#94A3B8; }
     .exp-position { color:#FACC15; }
     .exp-identified { color:#FB923C; }
@@ -103,6 +108,18 @@
         <a th:href="@{/games/{id}(id=${game.id()})}">Volver a la partida</a>
     </div>
 
+    <!-- Espectador (personal): ve la batalla desde el bando elegido, con toda la información y sin órdenes -->
+    <div th:if="${battle != null and battle.spectator()}"
+         class="alert alert-secondary py-2 d-flex flex-wrap align-items-center gap-3">
+        <span><i class="fa-solid fa-eye"></i> <strong>Modo espectador</strong> · se ve todo, sin dar órdenes</span>
+        <span class="ms-auto">Ver como:
+            <a th:href="@{/games/{id}/battle(id=${game.id()},as='ATTACKER')}"
+               th:classappend="${battle.viewRole() == 'ATTACKER'} ? 'fw-bold' : ''">Atacante</a> |
+            <a th:href="@{/games/{id}/battle(id=${game.id()},as='DEFENDER')}"
+               th:classappend="${battle.viewRole() == 'DEFENDER'} ? 'fw-bold' : ''">Defensor</a>
+        </span>
+    </div>
+
     <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
     <div th:if="${errors}" class="alert alert-danger">
         <ul class="mb-0">
@@ -133,8 +150,8 @@
         <p th:if="${game.status().name() == 'FINISHED'}" class="mb-0">La partida ha terminado.</p>
     </div>
     <div th:if="${battle == null and !game.battleTest()}" class="p-4 text-center panel-fe">
-        <p>No tienes ninguna batalla en esta partida.</p>
-        <form th:if="${game.status().name() == 'RUNNING'}"
+        <p th:text="${game.spectator()} ? 'Esta partida no tiene ninguna batalla todavía.' : 'No tienes ninguna batalla en esta partida.'">No tienes ninguna batalla en esta partida.</p>
+        <form th:if="${game.status().name() == 'RUNNING' and !game.spectator()}"
               th:action="@{/games/{id}/battle(id=${game.id()})}" method="post">
             <button type="submit" class="btn" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
                 Iniciar escaramuza (contra el bot)
@@ -185,7 +202,7 @@
                     <span class="player-avatar"><i class="fa-solid" th:classappend="${battle.ownPlayer().icon()}"></i></span>
                     <span>
                         <span class="player-name" th:text="${battle.ownPlayer().name()}">Jugador</span>
-                        <span class="player-role" th:text="${battle.ownPlayer().role()} + ' · tú'">Atacante</span>
+                        <span class="player-role" th:text="${battle.spectator()} ? ${battle.ownPlayer().role()} : ${battle.ownPlayer().role()} + ' · tú'">Atacante</span>
                         <span class="player-record" th:if="${battle.ownPlayer().record()}" th:text="${battle.ownPlayer().record()}"
                               title="Batallas ganadas (V), perdidas (D) y empatadas (E)">0 V · 0 D</span>
                     </span>
@@ -221,7 +238,14 @@
                                     <div class="bar bar-hull"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
                                     <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
                                 </th:block>
-                                <div class="unit-sub" th:text="${u.statusLabel()}"></div>
+                                <div class="exposure" th:classappend="${'exp-' + u.exposure().kind()}"
+                                     th:title="${'Información: lo que sabes de este grupo (nivel ' + u.exposure().level() + ' de 5)'}">
+                                    <i class="fa-solid exp-icon" th:classappend="${u.exposure().icon()}"></i>
+                                    <span class="unit-sub">Información:</span>
+                                    <span th:text="${u.exposure().label()}"></span>
+                                    <span class="exp-pips"><i th:each="n : ${#numbers.sequence(1, 5)}"
+                                                              th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
+                                </div>
                                 <div th:each="w : ${u.weapons()}" class="unit-sub"
                                      th:title="${w.name() + ' ×' + w.mounts() + ' · recarga ' + w.cooldownTurns() + ' t'}"
                                      th:text="${w.slot() + '. ' + w.name() + ' · ' + (w.turnsToReady() == 0 ? 'lista' : 'CD ' + w.turnsToReady() + ' t')}"></div>
@@ -239,9 +263,13 @@
                                 <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
                                 <div class="unit-sub"><span class="st" th:classappend="'st-' + ${u.statusKind()}"
                                                             th:text="${u.statusLabel()}"></span></div>
-                                <div class="exposure" title="Lo que el enemigo sabe de este grupo">
-                                    <span class="unit-sub">Enemigo: </span><span th:class="${'exp-' + u.exposure().kind()}"
-                                                                                th:text="${u.exposure().label()}"></span>
+                                <div class="exposure" th:classappend="${'exp-' + u.exposure().kind()}"
+                                     th:title="${'Exposición: lo que el enemigo sabe de este grupo (nivel ' + u.exposure().level() + ' de 5)'}">
+                                    <i class="fa-solid exp-icon" th:classappend="${u.exposure().icon()}"></i>
+                                    <span class="unit-sub">Exposición:</span>
+                                    <span th:text="${u.exposure().label()}"></span>
+                                    <span class="exp-pips"><i th:each="n : ${#numbers.sequence(1, 5)}"
+                                                              th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
                                 </div>
                                 <div class="weapons">
                                     <div th:each="w : ${u.weapons()}" class="wpn"
@@ -299,9 +327,13 @@
                             <span class="st" th:classappend="'st-' + ${s.statusKind()}" th:text="${s.statusLabel()}"></span>
                             <span th:if="${s.missionLabel()}" th:text="'· ' + ${s.missionLabel()}"></span>
                         </div>
-                        <div class="small mb-2">
-                            El enemigo sabe de este grupo:
-                            <span th:class="${'exp-' + s.exposure().kind()}" th:text="${s.exposure().label()}"></span>
+                        <div class="small mb-2" th:classappend="${'exp-' + s.exposure().kind()}"
+                             title="Exposición: lo que el enemigo sabe de este grupo">
+                            <i class="fa-solid exp-icon" th:classappend="${s.exposure().icon()}"></i>
+                            <span class="text-secondary">Exposición:</span>
+                            <span th:text="${s.exposure().label()}"></span>
+                            <span class="exp-pips ms-1"><i th:each="n : ${#numbers.sequence(1, 5)}"
+                                                           th:classappend="${n <= s.exposure().level()} ? 'on'"></i></span>
                         </div>
                         <div class="small mb-2">
                             <div th:each="w : ${s.weapons()}">
@@ -321,8 +353,9 @@
                         </div>
                         <div th:if="${#lists.isEmpty(s.options()) and s.givenOrder() == null and !battle.finished()}"
                              class="small">
-                            <span th:if="${battle.ordersOpen()}">Este grupo no puede recibir órdenes ahora; continúa con lo que hace.</span>
-                            <span th:unless="${battle.ordersOpen()}">Las órdenes de este turno están cerradas.</span>
+                            <span th:if="${battle.spectator()}">Modo espectador: no se pueden dar órdenes.</span>
+                            <span th:if="${battle.ordersOpen() and !battle.spectator()}">Este grupo no puede recibir órdenes ahora; continúa con lo que hace.</span>
+                            <span th:if="${!battle.ordersOpen() and !battle.spectator()}">Las órdenes de este turno están cerradas.</span>
                         </div>
 
                         <form th:if="${!#lists.isEmpty(s.options())}"

@@ -17,7 +17,8 @@ public record GameView(
         boolean battleTest,          // pruebas de batalla: batallas seguidas entre dos jugadores
         int winsToWin,               // victorias necesarias para ganar (pruebas de batalla)
         List<PlayerScore> scores,    // jugadores y victorias, por orden de llegada
-        String winnerName) {         // null mientras no haya ganador
+        String winnerName,           // null mientras no haya ganador
+        boolean spectator) {         // personal que la ve sin jugar en ella
 
     public record PlayerScore(String name, int wins, boolean you, PlayerRecord record) {
     }
