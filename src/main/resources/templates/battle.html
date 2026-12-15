@@ -91,6 +91,7 @@
     .player-own .player-name { color:#38BDF8; }
     .player-enemy .player-name { color:#F87171; }
     .player-role { display:block; font-size:.75rem; color:#94A3B8; }
+    .player-record { display:block; font-size:.7rem; color:#CBD5E1; }
     .players-vs { color:#64748B; font-weight:bold; font-size:.85rem; }
     .legend span.sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
     .report-lines { padding-left:1.1rem; margin-bottom:.5rem; font-size:.85rem; }
@@ -185,6 +186,8 @@
                     <span>
                         <span class="player-name" th:text="${battle.ownPlayer().name()}">Jugador</span>
                         <span class="player-role" th:text="${battle.ownPlayer().role()} + ' · tú'">Atacante</span>
+                        <span class="player-record" th:if="${battle.ownPlayer().record()}" th:text="${battle.ownPlayer().record()}"
+                              title="Batallas ganadas (V), perdidas (D) y empatadas (E)">0 V · 0 D</span>
                     </span>
                 </div>
                 <div class="players-vs">vs</div>
@@ -192,6 +195,8 @@
                     <span>
                         <span class="player-name" th:text="${battle.enemyPlayer().name()}">Rival</span>
                         <span class="player-role" th:text="${battle.enemyPlayer().role()}">Defensor</span>
+                        <span class="player-record" th:if="${battle.enemyPlayer().record()}" th:text="${battle.enemyPlayer().record()}"
+                              title="Batallas ganadas (V), perdidas (D) y empatadas (E)">0 V · 0 D</span>
                     </span>
                     <span class="player-avatar"><i class="fa-solid" th:classappend="${battle.enemyPlayer().icon()}"></i></span>
                 </div>

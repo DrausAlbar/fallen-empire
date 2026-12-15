@@ -7,6 +7,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
+import com.microgames.fallenempire.player.PlayerTagService;
+import com.microgames.fallenempire.player.WebProfile;
 import com.microgames.fallenempire.security.GamePrincipal;
 
 /** Datos disponibles en todas las plantillas. */
@@ -17,10 +19,20 @@ public class GlobalModelAdvice {
 
     private final int webPublicPort;
 
+    private final PlayerTagService playerTags;
+
     public GlobalModelAdvice(@Value("${fe.web-url}") String webUrl,
-                             @Value("${fe.web-public-port:0}") int webPublicPort) {
+                             @Value("${fe.web-public-port:0}") int webPublicPort,
+                             PlayerTagService playerTags) {
         this.webUrl = webUrl;
         this.webPublicPort = webPublicPort;
+        this.playerTags = playerTags;
+    }
+
+    /** Avatar y tema del perfil de la web del jugador (los de por defecto sin sesión). */
+    @ModelAttribute("currentProfile")
+    public WebProfile currentProfile(@AuthenticationPrincipal GamePrincipal principal) {
+        return principal != null ? playerTags.profile(principal.getUserId()) : WebProfile.DEFAULT;
     }
 
     /** Dirección de la web tal como la verá el navegador de este jugador (PublicUrls). */

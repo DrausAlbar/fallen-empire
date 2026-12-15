@@ -1,4 +1,5 @@
-<!-- Fragmentos de Fallen Empire. El CSS base se enlaza desde la web (webUrl). -->
+<!-- Fragmentos de Fallen Empire. El CSS base se enlaza desde la web (webUrl), y el tema y el avatar son los que el
+     jugador eligió en su perfil de la web (currentProfile, PlayerTagService.profile). -->
 
 <head th:fragment="fe_head">
     <meta charset="UTF-8">
@@ -9,23 +10,36 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" th:href="${webUrl} + '/css/microgames01.css'">
+    <!-- Tema del perfil de la web: los dos colores de los que sale toda la paleta (valores de una lista fija) -->
+    <style th:inline="css">:root { --mg-accent: [(${currentProfile?.themeAccent() ?: '#38BDF8'})]; --mg-base: [(${currentProfile?.themeBase() ?: '#0F172A'})]; }
+        .fe-btn { background-color: var(--mg-accent); color: var(--mg-on-accent); font-weight: bold; }
+        .fe-btn:hover { background-color: var(--mg-accent); color: var(--mg-on-accent); filter: brightness(1.1); }
+        .fe-you { color: var(--mg-accent); }</style>
 </head>
 
 <header th:fragment="fe_header">
     <div class="bar-bottom">
         <h2>Fallen Empire</h2>
         <p>Gestiona colonias. Conquista sectores.</p>
-        <nav class="mb-3">
-            <a th:href="@{/}">Inicio</a> |
-            <a th:href="@{/games}">Partidas</a> |
-            <a th:href="${webUrl} + '/home'">MicroGames</a>
-            <form th:if="${currentUsername}" th:action="@{/logout}" method="post" class="d-inline">
-                | <button type="submit" class="btn btn-link p-0 align-baseline">
-                    Salir (<span th:text="${currentUsername}"></span>)
-                  </button>
-            </form>
-        </nav>
     </div>
+    <nav class="mg-userbar mb-3">
+        <a th:href="@{/}"><i class="fa-solid fa-house"></i> Inicio</a>
+        <span class="mg-sep" aria-hidden="true">|</span>
+        <a th:href="@{/games}"><i class="fa-solid fa-flag"></i> Partidas</a>
+        <span class="mg-sep" aria-hidden="true">|</span>
+        <a th:href="${webUrl} + '/home'"><i class="fa-solid fa-gamepad"></i> MicroGames</a>
+        <th:block th:if="${currentUsername}">
+            <span class="mg-sep" aria-hidden="true">|</span>
+            <a th:href="${webUrl} + '/account/profile'" title="Mi cuenta en MicroGames">
+                <i class="fa-solid" th:classappend="${currentProfile?.avatarIcon() ?: 'fa-user-astronaut'}"></i> <span th:text="${currentUsername}">usuario</span>
+            </a>
+            <span class="mg-sep" aria-hidden="true">|</span>
+            <!-- Cerrar sesión va por POST (CSRF): es un botón con aspecto de enlace -->
+            <form th:action="@{/logout}" method="post" class="d-inline">
+                <button type="submit" class="mg-link-btn"><i class="fa-solid fa-right-from-bracket"></i> Salir</button>
+            </form>
+        </th:block>
+    </nav>
 </header>
 
 <footer th:fragment="fe_footer">

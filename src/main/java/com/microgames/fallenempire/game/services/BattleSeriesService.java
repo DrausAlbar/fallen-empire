@@ -15,6 +15,7 @@ import com.microgames.fallenempire.battle.services.BattleService;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
+import com.microgames.fallenempire.player.PlayerStatsService;
 
 /**
  * Pruebas de batalla: dos jugadores se enfrentan en batallas seguidas, siempre con la misma flota de prueba.
@@ -29,13 +30,15 @@ public class BattleSeriesService {
     private final BattleRepository battles;
     private final BattleSideRepository sides;
     private final BattleService battleService;
+    private final PlayerStatsService stats;
 
     public BattleSeriesService(GamePlayerRepository players, BattleRepository battles, BattleSideRepository sides,
-                               BattleService battleService) {
+                               BattleService battleService, PlayerStatsService stats) {
         this.players = players;
         this.battles = battles;
         this.sides = sides;
         this.battleService = battleService;
+        this.stats = stats;
     }
 
     @Transactional
@@ -45,19 +48,23 @@ public class BattleSeriesService {
         }
         List<GamePlayer> ps = players.findByGameIdOrderById(game.getId());
 
-        // 1. Sumar las victorias de las batallas terminadas (una sola vez cada una).
+        // 1. Sumar las victorias de las batallas terminadas (una sola vez cada una), en el marcador de la partida y
+        //    en el historial de los jugadores.
         for (Battle b : battles.findByGameIdAndStatus(game.getId(), BattleStatus.FINISHED)) {
             if (b.isScored()) {
                 continue;
             }
             b.setScored(true);
+            List<BattleSide> bs = sides.findByBattleId(b.getId());
             if (b.getWinnerRole() == null) {
-                continue;   // empate
+                stats.recordBattleDraw(userOf(bs, 0), userOf(bs, 1));
+                continue;
             }
-            Long winnerUserId = sides.findByBattleId(b.getId()).stream()
-                    .filter(s -> s.getSideRole() == b.getWinnerRole())
-                    .map(BattleSide::getUserId)
-                    .findFirst().orElse(null);
+            Long winnerUserId = bs.stream().filter(s -> s.getSideRole() == b.getWinnerRole())
+                    .map(BattleSide::getUserId).findFirst().orElse(null);
+            Long loserUserId = bs.stream().filter(s -> s.getSideRole() != b.getWinnerRole())
+                    .map(BattleSide::getUserId).findFirst().orElse(null);
+            stats.recordBattle(winnerUserId, loserUserId);
             ps.stream().filter(p -> p.getUserId().equals(winnerUserId)).findFirst()
                     .ifPresent(p -> p.setBattleWins(p.getBattleWins() + 1));
         }
@@ -69,6 +76,7 @@ public class BattleSeriesService {
         if (champion != null) {
             game.setWinnerUserId(champion.getUserId());
             game.finish(now);
+            stats.recordGame(champion.getUserId(), ps.stream().map(GamePlayer::getUserId).toList());
             return;
         }
 
@@ -80,5 +88,9 @@ public class BattleSeriesService {
         GamePlayer attacker = ps.get(played % 2);
         GamePlayer defender = ps.get((played + 1) % 2);
         battleService.createBattle(game, attacker.getUserId(), defender.getUserId(), gameSeconds);
+    }
+
+    private static Long userOf(List<BattleSide> sides, int index) {
+        return index < sides.size() ? sides.get(index).getUserId() : null;
     }
 }

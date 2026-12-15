@@ -28,6 +28,7 @@ import com.microgames.fallenempire.game.repository.GameRepository;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
 import com.microgames.fallenempire.player.PlayerAccount;
 import com.microgames.fallenempire.player.PlayerAccountRepository;
+import com.microgames.fallenempire.player.PlayerStatsService;
 
 @Service
 public class GameService {
@@ -43,12 +44,15 @@ public class GameService {
     private final GameTypeRepository gameTypeRepository;
     private final GamePlayerRepository gamePlayerRepository;
     private final PlayerAccountRepository playerAccounts;
+    private final PlayerStatsService playerStats;
 
     public GameService(GameRepository gameRepository,
             GameTypeRepository gameTypeRepository,
             GamePlayerRepository gamePlayerRepository,
-            PlayerAccountRepository playerAccounts) {
+            PlayerAccountRepository playerAccounts,
+            PlayerStatsService playerStats) {
         this.playerAccounts = playerAccounts;
+        this.playerStats = playerStats;
         this.gameRepository = gameRepository;
         this.gameTypeRepository = gameTypeRepository;
         this.gamePlayerRepository = gamePlayerRepository;
@@ -216,6 +220,12 @@ public class GameService {
         }).toList();
     }
 
+    /** Si el usuario es jugador de la partida. */
+    @Transactional(readOnly = true)
+    public boolean isPlayer(Long gameId, Long userId) {
+        return gamePlayerRepository.existsByGameIdAndUserId(gameId, userId);
+    }
+
     /** Vacío si la partida no existe o el usuario no participa en ella. */
     @Transactional(readOnly = true)
     public Optional<GameView> getGameView(Long gameId, Long userId) {
@@ -227,7 +237,8 @@ public class GameService {
             String winner = null;
             for (GamePlayer p : gamePlayerRepository.findByGameIdOrderById(g.getId())) {
                 String name = playerName(p.getUserId());
-                scores.add(new GameView.PlayerScore(name, p.getBattleWins(), p.getUserId().equals(userId)));
+                scores.add(new GameView.PlayerScore(name, p.getBattleWins(), p.getUserId().equals(userId),
+                        playerStats.record(p.getUserId())));
                 if (p.getUserId().equals(g.getWinnerUserId())) {
                     winner = name;
                 }

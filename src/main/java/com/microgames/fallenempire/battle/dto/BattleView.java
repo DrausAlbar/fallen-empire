@@ -27,7 +27,7 @@ public record BattleView(
         List<ReportLine> reports) {
 
     /** Nombre y avatar de un jugador (o del bot) y su papel en la batalla. */
-    public record PlayerTag(String name, String icon, String role) {
+    public record PlayerTag(String name, String icon, String role, String record) {   // record: "12 V · 5 D", null para el bot
     }
 
     public record SideStats(int morale, int supplies, int commandPoints, int ships) {

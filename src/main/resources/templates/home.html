@@ -11,7 +11,16 @@
 <main class="text-center">
     <h3>Bienvenido, <span th:text="${currentUsername}"></span></h3>
     <p>Elige una partida o crea la tuya.</p>
-    <a th:href="@{/games}" class="btn" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+    <div class="mb-3" style="display:inline-block; text-align:left; border:1px solid #334155; border-radius:8px; padding:8px 16px;">
+        <div class="small" style="color:#94A3B8;">Tu historial</div>
+        <div>Batallas: <strong style="color:#4ADE80;" th:text="${record.battlesWon()} + ' V'">0 V</strong>
+            · <strong style="color:#F87171;" th:text="${record.battlesLost()} + ' D'">0 D</strong>
+            <span th:if="${record.battlesDrawn() > 0}" th:text="' · ' + ${record.battlesDrawn()} + ' E'"></span></div>
+        <div>Partidas: <strong style="color:#4ADE80;" th:text="${record.gamesWon()} + ' V'">0 V</strong>
+            · <strong style="color:#F87171;" th:text="${record.gamesLost()} + ' D'">0 D</strong></div>
+    </div>
+    <br>
+    <a th:href="@{/games}" class="btn fe-btn">
         Ver partidas
     </a>
 </main>

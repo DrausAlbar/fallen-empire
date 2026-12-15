@@ -13,28 +13,37 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.security.GamePrincipal;
 import com.microgames.fallenempire.security.SsoService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Punto de entrada desde la web: canjea el token de un solo uso y crea la sesión del juego. */
+/**
+ * Punto de entrada desde la web: canjea el token de un solo uso y crea la sesión del juego. Con join (una invitación
+ * del chat de la web), además intenta unir al jugador a esa partida: GameService.join lo comprueba todo.
+ */
 @Controller
 public class SsoController {
 
     private final SsoService ssoService;
+    private final GameService gameService;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
-    public SsoController(SsoService ssoService) {
+    public SsoController(SsoService ssoService, GameService gameService) {
         this.ssoService = ssoService;
+        this.gameService = gameService;
     }
 
     @GetMapping("/sso")
     public String sso(@RequestParam(name = "token", required = false) String token,
+                      @RequestParam(name = "join", required = false) Long join,
                       HttpServletRequest request,
-                      HttpServletResponse response) {
+                      HttpServletResponse response,
+                      RedirectAttributes redirectAttributes) {
 
         if (token == null || token.isBlank()) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -59,6 +68,19 @@ public class SsoController {
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);
 
+        if (join != null) {
+            GamePrincipal player = principal.get();
+            var errors = gameService.join(join, player.getUserId(), player.isStaff());
+            if (errors.isEmpty()) {
+                redirectAttributes.addFlashAttribute("message", "Te has unido a la partida.");
+                return "redirect:/games/" + join;
+            }
+            if (gameService.isPlayer(join, player.getUserId())) {
+                return "redirect:/games/" + join;   // ya estaba en la partida: se le lleva a ella
+            }
+            redirectAttributes.addFlashAttribute("errors", errors);
+            return "redirect:/games";
+        }
         return "redirect:/";
     }
 }

@@ -21,6 +21,7 @@ import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.player.PlayerTag;
 import com.microgames.fallenempire.player.PlayerTagService;
+import com.microgames.fallenempire.player.PlayerStatsService;
 import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
@@ -78,14 +79,17 @@ public class BattleViewService {
     private final BattleAcquisitionRepository acquisitions;
 
     private final PlayerTagService playerTags;
+    private final PlayerStatsService playerStats;
 
     public BattleViewService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
                              BattleOrderRepository orders, BattleVisibilityRepository visibilities,
                              BattleZoneRepository zones, OrderTypeRepository orderTypes,
                              BattleTurnLogRepository logs, BattleOrderService orderService,
                              OrderValidator validator, ShipClassWeaponRepository loadouts,
-                             BattleAcquisitionRepository acquisitions, PlayerTagService playerTags) {
+                             BattleAcquisitionRepository acquisitions, PlayerTagService playerTags,
+                             PlayerStatsService playerStats) {
         this.playerTags = playerTags;
+        this.playerStats = playerStats;
         this.loadouts = loadouts;
         this.acquisitions = acquisitions;
         this.games = games;
@@ -733,6 +737,7 @@ public class BattleViewService {
     private BattleView.PlayerTag playerTag(BattleSide side) {
         PlayerTag tag = playerTags.tag(side.getUserId());
         String role = side.getSideRole() == SideRole.ATTACKER ? "Atacante" : "Defensor";
-        return new BattleView.PlayerTag(tag.name(), tag.icon(), role);
+        String record = side.getUserId() == null ? null : playerStats.record(side.getUserId()).battlesText();
+        return new BattleView.PlayerTag(tag.name(), tag.icon(), role, record);
     }
 }

@@ -9,6 +9,7 @@
 <header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
 
 <main class="text-center">
+    <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
     <h3 th:text="${game.name()}"></h3>
     <div id="lobby-wait" class="d-none" th:if="${game.status().name() == 'LOBBY' and game.battleTest()}"></div>
 
@@ -30,16 +31,17 @@
     <div th:if="${game.battleTest()}" class="mb-3">
         <p class="mb-1">Marcador · gana quien llegue a <span th:text="${game.winsToWin()}"></span> victorias</p>
         <div th:each="p : ${game.scores()}">
-            <span th:text="${p.name()}" th:style="${p.you()} ? 'color:#38BDF8' : ''"></span>:
+            <span th:text="${p.name()}" th:classappend="${p.you()} ? 'fe-you'"></span>:
             <strong th:text="${p.wins()}"></strong>
+            <span class="small" style="color:#94A3B8;"
+                  th:text="'(historial: batallas ' + ${p.record().battlesText()} + ', partidas ' + ${p.record().gamesText()} + ')'"></span>
         </div>
         <p th:if="${game.winnerName()}" class="mt-2" style="color:#FACC15; font-weight:bold;"
            th:text="'Ganador: ' + ${game.winnerName()}"></p>
     </div>
 
     <p th:if="${game.status().name() == 'RUNNING'}">
-        <a th:href="@{/games/{id}/battle(id=${game.id()})}" class="btn"
-           style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">Batalla</a>
+        <a th:href="@{/games/{id}/battle(id=${game.id()})}" class="btn fe-btn">Batalla</a>
     </p>
 
     <a th:href="@{/games}">Volver a las partidas</a>

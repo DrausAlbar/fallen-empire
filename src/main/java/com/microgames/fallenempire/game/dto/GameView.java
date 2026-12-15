@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.microgames.fallenempire.game.entities.GameStatus;
+import com.microgames.fallenempire.player.PlayerRecord;
 
 /** Datos de la pantalla de una partida. Se calcula en el servidor para no exponer entidades. */
 public record GameView(
@@ -18,6 +19,6 @@ public record GameView(
         List<PlayerScore> scores,    // jugadores y victorias, por orden de llegada
         String winnerName) {         // null mientras no haya ganador
 
-    public record PlayerScore(String name, int wins, boolean you) {
+    public record PlayerScore(String name, int wins, boolean you, PlayerRecord record) {
     }
 }

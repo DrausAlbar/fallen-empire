@@ -11,7 +11,7 @@
 <main>
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h3 class="mb-0">Partidas</h3>
-        <a th:href="@{/games/new}" class="btn" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
+        <a th:href="@{/games/new}" class="btn fe-btn">
             Crear partida
         </a>
     </div>
@@ -49,12 +49,11 @@
                 <td th:text="${#temporals.format(game.startsAt(), 'dd/MM/yyyy HH:mm')}"></td>
                 <td class="text-end">
                     <form th:if="${game.canJoin()}" th:action="@{/games/{id}/join(id=${game.id()})}" method="post">
-                        <button type="submit" class="btn btn-sm"
-                                style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">Unirme</button>
+                        <button type="submit" class="btn btn-sm fe-btn">Unirme</button>
                     </form>
                     <span th:if="${game.joined()}" class="badge text-bg-success">Ya participas</span>
                     <a th:if="${game.joined()}" th:href="@{/games/{id}(id=${game.id()})}"
-   class="btn btn-sm" style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">Entrar</a>
+   class="btn btn-sm fe-btn">Entrar</a>
                     <span th:if="${!game.joined() and !game.canJoin()}" class="badge text-bg-secondary">Completa</span>
                 </td>
             </tr>
