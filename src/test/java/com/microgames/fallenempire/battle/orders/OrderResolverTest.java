@@ -35,7 +35,7 @@ class OrderResolverTest {
     private final OrderType fallBack = orderType(3L, "FALL_BACK", OrderBehavior.FALL_BACK, 100, -1);
     private final OrderType reinforce = orderType(4L, "REINFORCE", OrderBehavior.REINFORCE, 100, 0);
     private final OrderType recon = orderType(5L, "RECON", OrderBehavior.STANDARD, 25, 2);
-    private final OrderType withdraw = orderType(7L, "RETIRADA", OrderBehavior.WITHDRAW, 100, -1);
+    private final OrderType withdraw = orderType(7L, "WITHDRAW", OrderBehavior.WITHDRAW, 100, -1);
 
     // ---------- Orden pedida ----------
 
@@ -115,7 +115,7 @@ class OrderResolverTest {
         s.setMissionPhase(MissionPhase.OUTBOUND);
         s.setOriginZone(2);
         ResolvedOrder r = resolve(s, request(s, withdraw, 100, null), ctx());
-        assertEquals("RETIRADA", r.orderType().getCode());
+        assertEquals("WITHDRAW", r.orderType().getCode());
         // el repliegue es solo para grupos en posición
         assertEquals(OrderRejection.STACK_BUSY, resolve(s, request(s, fallBack, 100, null), ctx()).rejected());
     }
@@ -283,14 +283,14 @@ class OrderResolverTest {
 
     @Test
     void strikeNeedsALocatedLiveEnemyTarget() {
-        OrderType strike = orderType(6L, "INCURSION", OrderBehavior.STRIKE, 100, 1);
+        OrderType strike = orderType(6L, "STRIKE", OrderBehavior.STRIKE, 100, 1);
         BattleStack a = stack(1L, SideRole.ATTACKER, fighter, 7, 4, StackStatus.IN_POSITION);   // 7 + 1 = 9: fuera del eje
         BattleStack prize = stack(9L, SideRole.DEFENDER, cruiser, 8, 1, StackStatus.IN_POSITION);
         OrderContext located = new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(9L, 1));
 
         // el destino es la zona del objetivo, no el desplazamiento de la orden
         ResolvedOrder ok = resolve(a, request(a, strike, 100, prize), located);
-        assertEquals("INCURSION", ok.orderType().getCode());
+        assertEquals("STRIKE", ok.orderType().getCode());
         assertEquals(prize, ok.targetStack());
 
         // sin la posición fijada (nivel 0), sin objetivo, propio o destruido: no vale

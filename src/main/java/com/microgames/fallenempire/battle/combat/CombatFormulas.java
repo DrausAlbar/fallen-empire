@@ -42,7 +42,7 @@ public final class CombatFormulas {
     // Escudo: fracción máxima del daño que la penetración hace atravesar
     public static final double MAX_SHIELD_BLEED = 0.8;
     // Paso mínimo: aunque la penetración no supere el escudo, siempre pasa una parte pequeña, que crece con la
-    // penetración del arma y tiende a MIN_BLEED_MAX (autocañón 1,8 %, cañón de destructor 10 %, acorazado 15 %).
+    // penetración del arma y tiende a MIN_BLEED_MAX (autocañón 1,8 %, cañón pesado 10 %, batería principal 15 %).
     public static final double MIN_BLEED_MAX = 0.2;
     public static final double MIN_BLEED_HALF_PENETRATION = 40.0;
 

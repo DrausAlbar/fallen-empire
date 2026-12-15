@@ -34,14 +34,14 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
  * tabla está vacía, así que cambiar un valor aquí no pisa lo que ya esté en la BD.
  * La matriz de eficacia (fe_damage_multiplier) y las estrategias quedan vacías a propósito.
  *
- * Las órdenes que se añaden después de la primera carga (REINFORCE, AVANCE) se crean con un bloque "asegurar":
+ * Las órdenes que se añaden después de la primera carga (REINFORCE, ADVANCE) se crean con un bloque "asegurar":
  * solo se insertan si no existen, así aparecen también en una BD ya poblada.
  */
 @Configuration
 public class SeederBattleCatalog {
 
     /** Órdenes que aparecen en el menú del jugador (el resto, sin terminar, quedan ocultas). */
-    private static final List<String> PLAYER_ORDER_CODES = List.of("HOLD", "AVANCE", "RECON", "FALL_BACK", "REINFORCE");
+    private static final List<String> PLAYER_ORDER_CODES = List.of("HOLD", "ADVANCE", "RECON", "FALL_BACK", "REINFORCE");
 
     /** Valores iniciales de Avance (provisionales). */
     private static final double ADVANCE_ACCURACY_MULTIPLIER = 0.9;
@@ -84,14 +84,14 @@ public class SeederBattleCatalog {
             Map.entry("AUTOCANNON",        new double[] { 10, 60, 0.3 }),
             Map.entry("LIGHT_MISSILE",     new double[] { 15, 40, 0.6 }),
             Map.entry("ASSAULT_CANNON",    new double[] { 15, 45, 0.4 }),
-            Map.entry("HEAVY_MISSILE",     new double[] { 40, 25, 0.8 }),
+            Map.entry("TORPEDO",     new double[] { 40, 25, 0.8 }),
             Map.entry("ANTI_AIR",          new double[] { 8, 80, 0.3 }),
-            Map.entry("DESTROYER_CANNON",  new double[] { 30, 15, 0.8 }),
+            Map.entry("HEAVY_CANNON",  new double[] { 30, 15, 0.8 }),
             Map.entry("ARTILLERY",         new double[] { 60, 6, 1.0 }),
             Map.entry("MEDIUM_CANNON",     new double[] { 30, 20, 0.7 }),
-            Map.entry("BATTLESHIP_CANNON", new double[] { 80, 5, 1.0 }),
+            Map.entry("MAIN_BATTERY", new double[] { 80, 5, 1.0 }),
             Map.entry("SECONDARY_BATTERY", new double[] { 20, 30, 0.5 }),
-            Map.entry("CAPITAL_CANNON",    new double[] { 60, 8, 1.0 }));
+            Map.entry("HEAVY_BATTERY",    new double[] { 60, 8, 1.0 }));
 
     /**
      * Tabla de alcances (provisional): eficacia a distancia efectiva 0, 1, 2, 3 y 4. Más allá del último valor, fuera
@@ -101,34 +101,34 @@ public class SeederBattleCatalog {
             Map.entry("AUTOCANNON",        new double[] { 1.0, 0.25 }),
             Map.entry("LIGHT_MISSILE",     new double[] { 0.4, 1.0, 0.7 }),
             Map.entry("ASSAULT_CANNON",    new double[] { 1.0, 0.35 }),
-            Map.entry("HEAVY_MISSILE",     new double[] { 0.35, 1.0, 0.8 }),
+            Map.entry("TORPEDO",     new double[] { 0.35, 1.0, 0.8 }),
             Map.entry("ANTI_AIR",          new double[] { 1.0, 0.5 }),
-            Map.entry("DESTROYER_CANNON",  new double[] { 0.6, 1.0, 0.45 }),
+            Map.entry("HEAVY_CANNON",  new double[] { 0.6, 1.0, 0.45 }),
             Map.entry("MEDIUM_CANNON",     new double[] { 1.0, 0.8, 0.4 }),
             Map.entry("SECONDARY_BATTERY", new double[] { 1.0, 0.7, 0.3 }),
             Map.entry("ARTILLERY",         new double[] { 0.2, 0.5, 0.9, 1.0, 0.7 }),
-            Map.entry("BATTLESHIP_CANNON", new double[] { 0.2, 0.4, 0.8, 1.0, 0.8 }),
-            Map.entry("CAPITAL_CANNON",    new double[] { 0.3, 0.6, 1.0, 1.0, 0.7 }));
+            Map.entry("MAIN_BATTERY", new double[] { 0.2, 0.4, 0.8, 1.0, 0.8 }),
+            Map.entry("HEAVY_BATTERY",    new double[] { 0.3, 0.6, 1.0, 1.0, 0.7 }));
 
     /** Prioridad de objetivo de cada arma: el tamaño de blanco que prefiere. */
     private static final Map<String, ShipSize> WEAPON_PREFERRED_SIZES = Map.ofEntries(
             Map.entry("AUTOCANNON", ShipSize.SMALL),
             Map.entry("LIGHT_MISSILE", ShipSize.MEDIUM),
             Map.entry("ASSAULT_CANNON", ShipSize.SMALL),
-            Map.entry("HEAVY_MISSILE", ShipSize.LARGE),
+            Map.entry("TORPEDO", ShipSize.LARGE),
             Map.entry("ANTI_AIR", ShipSize.SMALL),
-            Map.entry("DESTROYER_CANNON", ShipSize.MEDIUM),
+            Map.entry("HEAVY_CANNON", ShipSize.MEDIUM),
             Map.entry("MEDIUM_CANNON", ShipSize.MEDIUM),
             Map.entry("SECONDARY_BATTERY", ShipSize.SMALL),
             Map.entry("ARTILLERY", ShipSize.LARGE),
-            Map.entry("BATTLESHIP_CANNON", ShipSize.LARGE),
-            Map.entry("CAPITAL_CANNON", ShipSize.LARGE));
+            Map.entry("MAIN_BATTERY", ShipSize.LARGE),
+            Map.entry("HEAVY_BATTERY", ShipSize.LARGE));
 
     /** Clases cuyo arma 1 era la de distancia: se intercambian para que la 1 sea siempre la de corta distancia. */
     private static final Map<String, String> LONG_RANGE_PRIMARY = Map.of(
             "CRUISER", "ARTILLERY",
-            "BATTLESHIP", "BATTLESHIP_CANNON",
-            "CAPITAL", "CAPITAL_CANNON");
+            "BATTLESHIP", "MAIN_BATTERY",
+            "CAPITAL", "HEAVY_BATTERY");
 
     /** Incursión (provisional): muy expuesta en destino y durante el viaje. */
     private static final double STRIKE_EXPOSURE_MULTIPLIER = 1.5;
@@ -156,6 +156,7 @@ public class SeederBattleCatalog {
             if (orders.count() == 0) {
                 seedOrders(orders, orderModifiers, classes);
             }
+            normalizeCodes(weapons, orders);
             ensureStructuralOrders(orders);
             ensureAdvanceOrder(orders, orderModifiers);
             ensureShipSizes(classes);
@@ -169,12 +170,13 @@ public class SeederBattleCatalog {
             ensureMissileDefense(classes);
             ensureInformationModel(classes, weapons, weaponRanges, orders);
             ensureReconChoice(orders);
+            ensureWeaponNamesAndCooldowns(weapons);
         };
     }
 
     /**
      * Modelo de información por topes: tipo y potencia de sensores de cada clase, todas las armas disparan desde el
-     * nivel 1 (posición fijada), el cañón de destructor llega solo a 2 zonas (con poca eficacia) y el reconocimiento
+     * nivel 1 (posición fijada), el cañón pesado (destructor) llega solo a 2 zonas (con poca eficacia) y el reconocimiento
      * suma 40 en su zona y 25 en la siguiente. Se aplica una vez, mientras alguna clase no tenga tipo de sensores.
      */
     private void ensureInformationModel(ShipClassRepository classes, WeaponRepository weapons,
@@ -197,8 +199,8 @@ public class SeederBattleCatalog {
                 weapons.save(w);
             }
         }
-        double[] destroyer = WEAPON_RANGES.get("DESTROYER_CANNON");
-        Long destroyerCannonId = weapons.findAll().stream().filter(w -> "DESTROYER_CANNON".equals(w.getCode()))
+        double[] destroyer = WEAPON_RANGES.get("HEAVY_CANNON");
+        Long destroyerCannonId = weapons.findAll().stream().filter(w -> "HEAVY_CANNON".equals(w.getCode()))
                 .map(Weapon::getId).findFirst().orElse(null);
         for (WeaponRange r : ranges.findAll()) {
             // el id del arma se lee sin cargarla (la relación es lazy y aquí no hay transacción)
@@ -217,6 +219,77 @@ public class SeederBattleCatalog {
             o.setReconNextZoneInfo(RECON_NEXT_ZONE_INFO);
             orders.save(o);
         });
+    }
+
+    /** Códigos antiguos de armas que ya no coinciden con su nombre → código normalizado. */
+    private static final Map<String, String> RENAMED_WEAPON_CODES = Map.of(
+            "HEAVY_MISSILE", "TORPEDO",
+            "DESTROYER_CANNON", "HEAVY_CANNON",
+            "BATTLESHIP_CANNON", "MAIN_BATTERY",
+            "CAPITAL_CANNON", "HEAVY_BATTERY");
+
+    /** Códigos antiguos de órdenes (en español) → código normalizado en inglés, como el resto. */
+    private static final Map<String, String> RENAMED_ORDER_CODES = Map.of(
+            "AVANCE", "ADVANCE",
+            "INCURSION", "STRIKE",
+            "RETIRADA", "WITHDRAW");
+
+    /**
+     * Renombra los códigos antiguos. Va antes que los demás pasos, que buscan por código: si no, crearían duplicados.
+     * Las filas se referencian por id, así que las partidas existentes no se ven afectadas. Idempotente.
+     */
+    private void normalizeCodes(WeaponRepository weapons, OrderTypeRepository orders) {
+        RENAMED_WEAPON_CODES.forEach((oldCode, newCode) -> weapons.findByCode(oldCode).ifPresent(w -> {
+            if (weapons.findByCode(newCode).isEmpty()) {
+                w.setCode(newCode);
+                weapons.save(w);
+            }
+        }));
+        RENAMED_ORDER_CODES.forEach((oldCode, newCode) -> orders.findByCode(oldCode).ifPresent(o -> {
+            if (orders.findByCode(newCode).isEmpty()) {
+                o.setCode(newCode);
+                orders.save(o);
+            }
+        }));
+    }
+
+    /**
+     * Nombre y recarga (turnos de espera entre disparos) de cada arma. Las de corta distancia de los cazas y el
+     * antiaéreo disparan cada turno; las de corta de las naves grandes, cada 2; las de distancia más pesadas, cada 4.
+     */
+    private static final Map<String, Object[]> WEAPON_NAMES_AND_COOLDOWNS = Map.ofEntries(
+            Map.entry("AUTOCANNON",        new Object[] { "Autocañón", 0 }),
+            Map.entry("ASSAULT_CANNON",    new Object[] { "Cañón de asalto", 0 }),
+            Map.entry("ANTI_AIR",          new Object[] { "Antiaéreo", 0 }),
+            Map.entry("MEDIUM_CANNON",     new Object[] { "Cañón medio", 1 }),
+            Map.entry("SECONDARY_BATTERY", new Object[] { "Batería secundaria", 1 }),
+            Map.entry("LIGHT_MISSILE",     new Object[] { "Misil ligero", 2 }),
+            Map.entry("TORPEDO",     new Object[] { "Torpedo", 3 }),
+            Map.entry("HEAVY_CANNON",  new Object[] { "Cañón pesado", 1 }),
+            Map.entry("ARTILLERY",         new Object[] { "Artillería", 3 }),
+            Map.entry("MAIN_BATTERY", new Object[] { "Batería principal", 3 }),
+            Map.entry("HEAVY_BATTERY",    new Object[] { "Batería pesada", 1 }));
+
+    /**
+     * Aplica WEAPON_NAMES_AND_COOLDOWNS. Se aplica una vez: mientras algún arma conserve un nombre distinto del de la
+     * tabla (los nombres antiguos), así no pisa recargas ajustadas después en la BD.
+     */
+    private void ensureWeaponNamesAndCooldowns(WeaponRepository repo) {
+        List<Weapon> all = repo.findAll();
+        boolean pending = all.stream().anyMatch(w -> WEAPON_NAMES_AND_COOLDOWNS.containsKey(w.getCode())
+                && !WEAPON_NAMES_AND_COOLDOWNS.get(w.getCode())[0].equals(w.getName()));
+        if (!pending) {
+            return;
+        }
+        for (Weapon w : all) {
+            Object[] row = WEAPON_NAMES_AND_COOLDOWNS.get(w.getCode());
+            if (row == null) {
+                continue;
+            }
+            w.setName((String) row[0]);
+            w.setCooldownTurns((Integer) row[1]);
+            repo.save(w);
+        }
     }
 
     /**
@@ -347,11 +420,11 @@ public class SeederBattleCatalog {
      */
     private void ensureStrikeOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
                                    ShipClassRepository classes) {
-        if (repo.existsByCode("INCURSION")) {
+        if (repo.existsByCode("STRIKE")) {
             return;
         }
         OrderType o = new OrderType();
-        o.setCode("INCURSION");
+        o.setCode("STRIKE");
         o.setName("Incursión");
         o.setBehavior(OrderBehavior.STRIKE);
         o.setMovementMode(MovementMode.TRANSIT);
@@ -435,9 +508,9 @@ public class SeederBattleCatalog {
         }
         // Retirada: cancela una misión en curso y vuelve, sin disparar, a la zona anterior a su origen. Es la única
         // orden que admite un grupo en misión; sin enfriamiento.
-        if (!repo.existsByCode("RETIRADA")) {
+        if (!repo.existsByCode("WITHDRAW")) {
             OrderType w = new OrderType();
-            w.setCode("RETIRADA");
+            w.setCode("WITHDRAW");
             w.setName("Retirada");
             w.setBehavior(OrderBehavior.WITHDRAW);
             w.setCommitmentPercent(100);
@@ -462,11 +535,11 @@ public class SeederBattleCatalog {
      * combatiendo con precisión reducida y es adquirido por el enemigo algo más rápido (EXPOSURE).
      */
     private void ensureAdvanceOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
-        if (repo.existsByCode("AVANCE")) {
+        if (repo.existsByCode("ADVANCE")) {
             return;
         }
         OrderType o = new OrderType();
-        o.setCode("AVANCE");
+        o.setCode("ADVANCE");
         o.setName("Avance");
         o.setBehavior(OrderBehavior.STANDARD);
         o.setMovementMode(MovementMode.ADVANCE);
@@ -520,14 +593,14 @@ public class SeederBattleCatalog {
         weapon(repo, "AUTOCANNON", "Autocañón", 2, 4, 0.9, 0, 0, false, 2, 0);
         weapon(repo, "LIGHT_MISSILE", "Misil ligero", 15, 20, 0.8, 1, 2, true, 2, 0);
         weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 6, 10, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "HEAVY_MISSILE", "Misil pesado", 40, 45, 0.8, 2, 2, true, 2, 0);
+        weapon(repo, "TORPEDO", "Torpedo", 40, 45, 0.8, 2, 3, true, 2, 0);
         weapon(repo, "ANTI_AIR", "Antiaéreo", 4, 5, 0.9, 0, 0, false, 2, 1);
-        weapon(repo, "DESTROYER_CANNON", "Cañón de destructor", 30, 40, 0.8, 2, 1, false, 2, 0);
-        weapon(repo, "ARTILLERY", "Artillería", 40, 70, 0.75, 4, 1, false, 1, 0);
-        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 10, 25, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "BATTLESHIP_CANNON", "Cañón de acorazado", 80, 120, 0.7, 4, 1, false, 1, 0);
-        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 8, 20, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "CAPITAL_CANNON", "Cañón de capital", 35, 70, 0.75, 4, 1, false, 1, 0);
+        weapon(repo, "HEAVY_CANNON", "Cañón pesado", 30, 40, 0.8, 2, 1, false, 2, 0);
+        weapon(repo, "ARTILLERY", "Artillería", 40, 70, 0.75, 4, 3, false, 1, 0);
+        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 10, 25, 0.85, 1, 1, false, 2, 0);
+        weapon(repo, "MAIN_BATTERY", "Batería principal", 80, 120, 0.7, 4, 3, false, 1, 0);
+        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 8, 20, 0.85, 1, 1, false, 2, 0);
+        weapon(repo, "HEAVY_BATTERY", "Batería pesada", 35, 70, 0.75, 4, 1, false, 1, 0);
     }
 
     private void weapon(WeaponRepository repo, String code, String name, double damage, double penetration,
@@ -584,11 +657,11 @@ public class SeederBattleCatalog {
 
     private void seedLoadouts(ShipClassWeaponRepository repo, ShipClassRepository classes, WeaponRepository weapons) {
         loadout(repo, classes, weapons, "LIGHT_FIGHTER", "AUTOCANNON", 4, "LIGHT_MISSILE", 2);
-        loadout(repo, classes, weapons, "HEAVY_FIGHTER", "ASSAULT_CANNON", 4, "HEAVY_MISSILE", 1);
-        loadout(repo, classes, weapons, "DESTROYER", "ANTI_AIR", 6, "DESTROYER_CANNON", 2);
+        loadout(repo, classes, weapons, "HEAVY_FIGHTER", "ASSAULT_CANNON", 4, "TORPEDO", 1);
+        loadout(repo, classes, weapons, "DESTROYER", "ANTI_AIR", 6, "HEAVY_CANNON", 2);
         loadout(repo, classes, weapons, "CRUISER", "MEDIUM_CANNON", 6, "ARTILLERY", 4);
-        loadout(repo, classes, weapons, "BATTLESHIP", "SECONDARY_BATTERY", 10, "BATTLESHIP_CANNON", 4);
-        loadout(repo, classes, weapons, "CAPITAL", "MEDIUM_CANNON", 6, "CAPITAL_CANNON", 3);
+        loadout(repo, classes, weapons, "BATTLESHIP", "SECONDARY_BATTERY", 10, "MAIN_BATTERY", 4);
+        loadout(repo, classes, weapons, "CAPITAL", "MEDIUM_CANNON", 6, "HEAVY_BATTERY", 3);
     }
 
     private void loadout(ShipClassWeaponRepository repo, ShipClassRepository classes, WeaponRepository weapons,

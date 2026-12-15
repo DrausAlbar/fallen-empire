@@ -120,7 +120,7 @@ class AdvanceOrderTest {
 
     private static OrderType advanceOrder() {
         OrderType t = new OrderType();
-        t.setCode("AVANCE");
+        t.setCode("ADVANCE");
         t.setMovementMode(MovementMode.ADVANCE);
         t.setZoneOffset(1);
         t.setDurationTurns(0);
