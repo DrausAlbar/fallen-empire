@@ -15,6 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.battle.combat.CombatFixtures.FixedRandom;
+import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
@@ -83,6 +84,59 @@ class CombatCovertTest {
     }
 
     @Test
+    void anUndetectedGroupOnItsWayBackDoesNotFire() {
+        BattleStack recon = returning(covert(stack(10L, attacker, scout, 5, 2)));
+        BattleStack enemy = stack(20L, defender, blindShip, 5, 1);
+
+        TurnReport r = engine.resolve(state(recon, enemy), cat, new FixedRandom());
+
+        assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
+        assertTrue(r.failedMissionStackIds().isEmpty());
+    }
+
+    @Test
+    void aGroupDetectedOnItsWayBackReturnsFireAndWithdraws() {
+        BattleStack recon = returning(covert(stack(10L, attacker, scout, 5, 2)));
+        BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
+
+        CombatState st = state(recon, enemy, 25);
+        // conserva la fijación que hizo en destino (de viaje no se fija blanco)
+        BattleAcquisition lock = new BattleAcquisition();
+        lock.setAttackerStack(recon);
+        lock.setTargetStack(enemy);
+        lock.setProgress(1.0);
+        st.acquisitions().add(lock);
+        TurnReport r = engine.resolve(st, cat, new FixedRandom());
+
+        // aunque va de viaje, devuelve el fuego; tras el combate se retira (failMissions)
+        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+        assertEquals(List.of(10L), r.failedMissionStackIds());
+    }
+
+    @Test
+    void aBombardAttacksAtItsDestinationAndDoesNotFailThere() {
+        BattleStack bomber = covert(stack(10L, attacker, scout, 5, 2));
+        bomber.getMissionOrder().setCovertStrike(true);
+        BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
+
+        TurnReport r = engine.resolve(state(bomber, enemy, 25), cat, new FixedRandom());
+
+        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+        assertTrue(r.failedMissionStackIds().isEmpty());          // en destino ataca a la vista: no fracasa
+    }
+
+    @Test
+    void aBombardIsCovertOnItsWayBack() {
+        BattleStack bomber = returning(covert(stack(10L, attacker, scout, 5, 2)));
+        bomber.getMissionOrder().setCovertStrike(true);
+        BattleStack enemy = stack(20L, defender, blindShip, 5, 1);
+
+        TurnReport r = engine.resolve(state(bomber, enemy), cat, new FixedRandom());
+
+        assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
+    }
+
+    @Test
     void aGroupThatIsNotCovertFiresNormally() {
         BattleStack normal = stack(10L, attacker, scout, 5, 2);
         BattleStack enemy = stack(20L, defender, blindShip, 5, 1);
@@ -123,6 +177,13 @@ class CombatCovertTest {
         s.setMissionOrder(recon);
         s.setMissionPhase(MissionPhase.ON_STATION);
         s.setStatus(StackStatus.ON_MISSION);
+        return s;
+    }
+
+    /** De vuelta al origen: en viaje (no dispara salvo que lo detecten). */
+    private static BattleStack returning(BattleStack s) {
+        s.setMissionPhase(MissionPhase.RETURNING);
+        s.setStatus(StackStatus.IN_TRANSIT);
         return s;
     }
 

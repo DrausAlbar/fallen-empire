@@ -199,14 +199,19 @@ class StackManeuversTest {
     }
 
     @Test
-    void cancellingAGroupThatIsAlreadyReturningDoesNothing() {
+    void aGroupDetectedOnItsWayBackWithdrawsToTheZoneBeforeItsOrigin() {
         BattleStack s = stack(2, 10);
         launch(s, recon, 5);
         StackManeuvers.advance(s, 8);
-        StackManeuvers.advance(s, 11);                           // empieza la vuelta
-        StackManeuvers.cancelMission(s, 12, geometry);
-        assertEquals(14, s.getArrivesAtTurn());
-        assertEquals(recon, s.getMissionOrder());
+        StackManeuvers.advance(s, 11);                           // empieza la vuelta: de la 4 a la 2, llega al 14
+        assertEquals(3, StackManeuvers.zoneAt(s, 12));
+
+        StackManeuvers.cancelMission(s, 12, geometry);           // detectado de vuelta: se retira
+        assertEquals(3, s.getZoneIndex());                       // parte de la zona por la que pasaba
+        assertEquals(1, s.getOriginZone());                      // a la anterior a su origen (la 2)
+        assertEquals(14, s.getArrivesAtTurn());                  // de la 3 a la 1: 250 / 150 = 2 turnos
+        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
+        assertNull(s.getMissionOrder());                         // la retirada no genera enfriamiento
     }
 
     // ---------- Repliegue desde la posición ----------

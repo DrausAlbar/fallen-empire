@@ -176,7 +176,8 @@ public class OrderExecutionService {
     public List<ManeuverEvent> failMissions(Collection<BattleStack> failed, int currentTurn, ZoneGeometry geometry) {
         List<ManeuverEvent> events = new ArrayList<>();
         for (BattleStack s : failed) {
-            if (s.getMissionPhase() == MissionPhase.NONE || s.getMissionPhase() == MissionPhase.RETURNING) {
+            // También de vuelta: un encubierto detectado al regresar se retira para escapar.
+            if (s.getMissionPhase() == null || s.getMissionPhase() == MissionPhase.NONE) {
                 continue;
             }
             StackManeuvers.cancelMission(s, currentTurn, geometry);

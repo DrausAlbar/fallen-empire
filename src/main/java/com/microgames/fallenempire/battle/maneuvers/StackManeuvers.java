@@ -130,7 +130,7 @@ public final class StackManeuvers {
      */
     public static void cancelMission(BattleStack s, int destination, int currentTurn, ZoneGeometry geometry) {
         MissionPhase phase = s.getMissionPhase();
-        if (phase == MissionPhase.NONE || phase == MissionPhase.RETURNING) {
+        if (phase == null || phase == MissionPhase.NONE) {
             return;
         }
         int here = zoneAt(s, currentTurn);
@@ -172,6 +172,10 @@ public final class StackManeuvers {
             int travelled = Math.max(0, s.getMissionTravelTurns() - (s.getArrivesAtTurn() - currentTurn));
             return travelled + geometry.travelTurns(origin, destination, speed);
         }
+        // De vuelta (misión encubierta detectada al regresar): desde la zona por la que pasa.
+        if (s.getMissionPhase() == MissionPhase.RETURNING) {
+            return geometry.travelTurns(zoneAt(s, currentTurn), destination, speed);
+        }
         return geometry.travelTurns(s.getZoneIndex(), destination, speed);
     }
 
@@ -195,11 +199,11 @@ public final class StackManeuvers {
     }
 
     /**
-     * Zona de repliegue más adelantada que se puede elegir: en misión, la anterior a su origen; en posición, la
+     * Zona de repliegue más adelantada que se puede elegir: en misión (también de vuelta), la anterior a su origen; en posición, la
      * anterior a la suya (si ya está en su reserva, la propia reserva, que no es un repliegue válido).
      */
     public static int defaultRetreatZone(BattleStack s) {
-        boolean inMission = canCancelMission(s);
+        boolean inMission = canCancelMission(s) || s.getMissionPhase() == MissionPhase.RETURNING;
         int reference = inMission && s.getOriginZone() != null ? s.getOriginZone() : s.getZoneIndex();
         return fallbackZone(s.getSide().getSideRole(), reference);
     }

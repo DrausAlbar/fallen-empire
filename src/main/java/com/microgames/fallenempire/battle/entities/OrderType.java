@@ -75,12 +75,22 @@ public class OrderType {
     private int maxZoneOffset = 0;
 
     /**
-     * Misión encubierta (reconocimiento): el grupo no inicia ataques. Si el enemigo lo detecta (le fija la posición),
-     * devuelve el fuego ese turno y, tras el combate, la misión fracasa y se repliega como con FALL_BACK.
-     * Al lanzarla, el enemigo pierde la pista del grupo que sale (su información vuelve al suelo).
+     * Misión encubierta (reconocimiento, bombardeo): en la ida, en destino (salvo covertStrike) y en la vuelta el grupo
+     * no inicia ataques. Si el enemigo lo detecta (le fija la posición), devuelve el fuego ese turno, aunque vaya de
+     * viaje, y tras el combate se retira (como con la orden Retirada) a la zona anterior a su origen.
      */
     @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
     private boolean covert = false;
+
+    /**
+     * Encubierta solo en el viaje (bombardeo): en destino ataca con normalidad y no fracasa por ser detectada; la ida
+     * y la vuelta siguen siendo encubiertas.
+     */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean covertStrike = false;
+
+    public boolean isCovertStrike() { return covertStrike; }
+    public void setCovertStrike(boolean covertStrike) { this.covertStrike = covertStrike; }
 
     /** Multiplica la información que gana el enemigo sobre el grupo mientras dura la misión (menor = más sigiloso). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")

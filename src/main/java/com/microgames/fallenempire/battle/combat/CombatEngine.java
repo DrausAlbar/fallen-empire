@@ -51,7 +51,7 @@ public class CombatEngine {
 
         updateVisibility(st, cat, stats, links);
         Set<Long> compromised = compromisedCovertStacks(st, links);
-        updateAcquisition(st, cat, stats, links);
+        updateAcquisition(st, cat, stats, links, compromised);
 
         Map<Long, Double> hullBefore = hullBySide(st);
         List<Volley> volleys = fire(st, cat, stats, links, compromised, rng);
@@ -88,11 +88,20 @@ public class CombatEngine {
 
     // ---------- Misiones encubiertas ----------
 
-    /** Grupo en ida o en destino con una orden encubierta (reconocimiento). */
+    /**
+     * Grupo con una orden encubierta (reconocimiento, bombardeo) en una fase encubierta: la ida, la vuelta y el
+     * destino, salvo en las órdenes que atacan en destino (covertStrike).
+     */
     static boolean onCovertMission(BattleStack s) {
         OrderType order = s.getMissionOrder();
-        return order != null && order.isCovert()
-                && (s.getMissionPhase() == MissionPhase.OUTBOUND || s.getMissionPhase() == MissionPhase.ON_STATION);
+        if (order == null || !order.isCovert() || s.getMissionPhase() == null) {
+            return false;
+        }
+        return switch (s.getMissionPhase()) {
+            case OUTBOUND, RETURNING -> true;
+            case ON_STATION -> !order.isCovertStrike();
+            default -> false;
+        };
     }
 
     /** Encubiertos a los que el enemigo ya les ha fijado la posición (nivel 1 o más): devuelven el fuego y fracasan. */
@@ -199,9 +208,11 @@ public class CombatEngine {
 
     // ---------- 2. Adquisición de objetivo ----------
 
-    private void updateAcquisition(CombatState st, CombatCatalog cat, StatResolver stats, Links links) {
+    private void updateAcquisition(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
+                                   Set<Long> compromised) {
         for (BattleStack shooter : st.allStacks()) {
-            if (isInactive(shooter)) {
+            // De viaje no se fija blanco, salvo el encubierto detectado, que va a devolver el fuego.
+            if (isInactive(shooter) && !compromised.contains(shooter.getId())) {
                 continue;
             }
             List<ShipClassWeapon> loadout = cat.loadout(shooter.getShipClass().getId());
@@ -265,7 +276,8 @@ public class CombatEngine {
         // que solo alcanza su zona), luego las más flexibles, que se adaptan a lo que dejan las otras.
         List<FireTask> tasks = new ArrayList<>();
         for (BattleStack shooter : st.allStacks()) {
-            if (isInactive(shooter)) {
+            // De viaje no se dispara, salvo el encubierto detectado: devuelve el fuego aunque vaya de camino.
+            if (isInactive(shooter) && !compromised.contains(shooter.getId())) {
                 continue;
             }
             // En misión encubierta no se inicia el ataque: solo devuelve el fuego si ha sido detectado.

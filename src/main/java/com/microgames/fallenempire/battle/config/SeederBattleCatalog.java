@@ -172,6 +172,7 @@ public class SeederBattleCatalog {
             ensureReconChoice(orders);
             ensureWeaponNamesAndCooldowns(weapons);
             ensureRevaluation(classes, weapons, weaponRanges);
+            ensureBombardOrder(orders, orderModifiers, classes);
         };
     }
 
@@ -515,6 +516,43 @@ public class SeederBattleCatalog {
         OrderType saved = repo.save(o);
         modifier(modRepo, saved, null, ModifierStat.EXPOSURE, ModifierOperation.MULTIPLY, STRIKE_EXPOSURE_MULTIPLIER);
         modifier(modRepo, saved, null, ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, STRIKE_SIGNATURE_MULTIPLIER);
+    }
+
+    // Bombardeo: sigilo como el reconocimiento; fija el blanco tres veces más rápido para torpedear en su único turno.
+    private static final double BOMBARD_DETECTION_FACTOR = 0.8;
+    private static final double BOMBARD_SIGNATURE_MULTIPLIER = 0.5;
+    private static final double BOMBARD_ACQUISITION_MULTIPLIER = 3.0;
+
+    /**
+     * Bombardeo (caza pesado): va 1 o 2 zonas adelante sin dejarse ver (encubierto en la ida y la vuelta), pasa un
+     * turno en destino atacando y vuelve. Si lo detectan de camino, devuelve el fuego y se retira.
+     */
+    private void ensureBombardOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
+                                    ShipClassRepository classes) {
+        if (repo.existsByCode("BOMBARD")) {
+            return;
+        }
+        OrderType o = new OrderType();
+        o.setCode("BOMBARD");
+        o.setName("Bombardeo");
+        o.setBehavior(OrderBehavior.STANDARD);
+        o.setMovementMode(MovementMode.TRANSIT);
+        o.setCommitmentPercent(100);
+        o.setDurationTurns(1);
+        o.setCooldownTurns(3);
+        o.setZoneOffset(1);
+        o.setMaxZoneOffset(2);
+        o.setAutoReturn(true);
+        o.setInRandomPool(false);
+        o.setCovert(true);
+        o.setCovertStrike(true);
+        o.setDetectionFactor(BOMBARD_DETECTION_FACTOR);
+        o.setPlayerSelectable(true);
+        classes.findByCode("HEAVY_FIGHTER").ifPresent(sc -> o.getAllowedClasses().add(sc));
+        OrderType saved = repo.save(o);
+        modifier(modRepo, saved, null, ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, BOMBARD_SIGNATURE_MULTIPLIER);
+        modifier(modRepo, saved, null, ModifierStat.ACQUISITION, ModifierOperation.MULTIPLY,
+                BOMBARD_ACQUISITION_MULTIPLIER);
     }
 
     /** Tamaño de cada clase (lo que se ve con poca información y cuánto se pierde de ella al retroceder). */
