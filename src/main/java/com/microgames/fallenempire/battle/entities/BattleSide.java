@@ -54,6 +54,9 @@ public class BattleSide {
     @Column(nullable = false)
     private int strategyEndsAtTurn = 0;
 
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int groupCounter = 0;
+
     public Long getId() { return id; }
     public Battle getBattle() { return battle; }
     public void setBattle(Battle battle) { this.battle = battle; }
@@ -69,6 +72,9 @@ public class BattleSide {
     public void setCommandPoints(int commandPoints) { this.commandPoints = commandPoints; }
     public StrategyType getCurrentStrategy() { return currentStrategy; }
     public void setCurrentStrategy(StrategyType currentStrategy) { this.currentStrategy = currentStrategy; }
+    /** Grupos creados en este bando (para numerar sus nombres). */
+    public int getGroupCounter() { return groupCounter; }
+    public void setGroupCounter(int groupCounter) { this.groupCounter = groupCounter; }
     public int getStrategyEndsAtTurn() { return strategyEndsAtTurn; }
     public void setStrategyEndsAtTurn(int strategyEndsAtTurn) { this.strategyEndsAtTurn = strategyEndsAtTurn; }
 }

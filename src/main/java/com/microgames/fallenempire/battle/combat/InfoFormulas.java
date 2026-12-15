@@ -7,67 +7,72 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
 /**
  * Información que un bando tiene de cada grupo enemigo (0-100). Funciones puras y constantes PROVISIONALES.
  *
- * Cada turno: retroceso del objetivo (pierde según su tamaño) → decaimiento proporcional → ganancias (pasiva y
- * reconocimiento) → revelado por disparar → límites [suelo, 100].
- * Con decaimiento proporcional, una ganancia pasiva constante g lleva la información a un nivel de reposo g / DECAY:
- * lo pasivo marca ese nivel, el reconocimiento lo supera y luego la información vuelve a bajar hacia él.
+ * Toda batalla empieza en el suelo. Cada turno: retroceso del objetivo (pierde según su tamaño) → se acerca una
+ * fracción (APPROACH_RATE) a su tope, subiendo o bajando → suma del reconocimiento → revelado por disparar →
+ * límites [suelo, 100]. El tope es lo que permite ver el mejor observador del bando (potencia de sus sensores,
+ * caída por zona de su tipo de sensores, detectabilidad del objetivo y distancia); el reconocimiento lo sube a 100.
+ * Cuanto más cerca, más alto el tope y más rápido se gana; lejos del tope por arriba, la información decae hacia él.
  */
 public final class InfoFormulas {
 
     public static final double INFO_FLOOR = 10.0;   // siempre se sabe al menos la zona y el tamaño del grupo
     public static final double INFO_MAX = 100.0;
-    public static final double DECAY = 0.15;        // fracción que se pierde cada turno
+    public static final double APPROACH_RATE = 0.2; // fracción de la diferencia con el tope que se recorre cada turno
 
-    // Umbrales de lo que se sabe
-    public static final double POSITION_INFO = 30.0;     // nivel 1: posición fijada y número aproximado de naves
-    public static final double IDENTIFIED_INFO = 60.0;   // nivel 2: clase identificada
-    public static final double EXACT_COUNT_INFO = 75.0;  // número exacto de naves
-    public static final double FULL_INFO = 90.0;         // estado de casco y escudo
+    // Umbrales de lo que se sabe. Bajo POSITION_INFO, solo contacto: la zona y el tamaño del grupo.
+    public static final double POSITION_INFO = 30.0;     // nivel 1: posición fijada y clase de nave
+    public static final double IDENTIFIED_INFO = 60.0;   // nivel 2: identificado, número de naves (aproximado)
+    public static final double STATUS_INFO = 75.0;       // estado: número exacto, casco y escudo
+    public static final double FULL_INFO = 90.0;         // información completa: enfriamiento de sus armas
 
     /** Disparar delata: el enemigo queda identificado hasta el turno siguiente. */
     public static final double REVEAL_INFO = IDENTIFIED_INFO;
 
-    // Ganancia pasiva: sensores x firma / 100 x ESCALA x FACTOR^distancia
-    public static final double PASSIVE_SCALE = 5.0;
-    public static final double PASSIVE_DISTANCE_FACTOR = 0.5;
+    // Tope pasivo: potencia de sensores x detectabilidad x caída^distancia. La detectabilidad comprime la firma de la
+    // clase, (firma / 100)^EXPONENTE: un acorazado (100) se ve 1,4 veces mejor que un caza ligero (10), no 10 veces.
+    public static final double DETECTABILITY_EXPONENT = 0.15;
+    public static final double REFERENCE_SIGNATURE = 100.0;
 
-    /** Firma de referencia del reconocimiento en la zona siguiente: firma / (firma + REF). */
-    public static final double RECON_SIGNATURE_REF = 20.0;
-
-    // Margen de error del número de naves: ±50 % en 30, ±10 % en 60, exacto en 75
-    public static final double COUNT_ERROR_AT_POSITION = 0.5;
-    public static final double COUNT_ERROR_AT_IDENTIFIED = 0.1;
+    // Margen de error del número de naves: ±20 % al identificarlo (60), se estrecha hasta exacto en el estado (75)
+    public static final double COUNT_ERROR_AT_IDENTIFIED = 0.2;
 
     private InfoFormulas() {
     }
 
-    /** Lo que gana por turno un observador sobre un objetivo sin hacer nada especial. */
-    public static double passiveGain(double sensors, double signature, int distance) {
-        if (sensors <= 0 || signature <= 0) {
+    /** Lo fácil que es detectar una clase según su firma: (firma / 100)^DETECTABILITY_EXPONENT. */
+    public static double detectability(double classSignature) {
+        if (classSignature <= 0) {
             return 0;
         }
-        return sensors * signature / 100.0 * PASSIVE_SCALE * Math.pow(PASSIVE_DISTANCE_FACTOR, Math.max(0, distance));
-    }
-
-    /** Reconocimiento sobre la zona siguiente: los grupos grandes se ven bien, los cazas apenas. */
-    public static double reconNextZoneGain(double baseGain, double signature) {
-        if (baseGain <= 0 || signature <= 0) {
-            return 0;
-        }
-        return baseGain * signature / (signature + RECON_SIGNATURE_REF);
+        return Math.pow(classSignature / REFERENCE_SIGNATURE, DETECTABILITY_EXPONENT);
     }
 
     /**
-     * Primera vez que se calcula: el nivel de reposo de la ganancia pasiva (lo visto durante la aproximación)
-     * más lo que aporte el reconocimiento de este turno.
+     * Tope de información que un observador permite sobre un objetivo: potencia x detectabilidad x caída^distancia x
+     * multiplicador de firma (tránsito, reconocimiento, artillería...: firma efectiva / firma de la clase, sin
+     * comprimir), entre el suelo y 100.
      */
-    public static double initialInfo(double passiveGain, double reconGain) {
-        return clamp(Math.max(0, passiveGain) / DECAY + Math.max(0, reconGain));
+    public static double passiveCap(double sensors, double falloff, double classSignature, double signatureMultiplier,
+                                    int distance) {
+        if (sensors <= 0) {
+            return INFO_FLOOR;
+        }
+        return clamp(sensors * detectability(classSignature) * Math.max(0, signatureMultiplier)
+                * Math.pow(Math.max(0, falloff), Math.max(0, distance)));
     }
 
-    /** Un turno: decae y suma lo ganado. */
-    public static double nextInfo(double info, double gain) {
-        return clamp(info * (1 - DECAY) + Math.max(0, gain));
+    /** Reconocimiento sobre la zona siguiente: escala con la detectabilidad del objetivo. */
+    public static double reconNextZoneGain(double baseGain, double classSignature) {
+        if (baseGain <= 0) {
+            return 0;
+        }
+        return baseGain * detectability(classSignature);
+    }
+
+    /** Un turno: se acerca una fracción a su tope (subiendo o bajando) y suma lo que aporte el reconocimiento. */
+    public static double nextInfo(double info, double cap, double bonus) {
+        double current = clamp(info);
+        return clamp(current + APPROACH_RATE * (clamp(cap) - current) + Math.max(0, bonus));
     }
 
     /** El objetivo retrocede 'zones' zonas hacia su lado: se pierde información según su tamaño. Avanzar no resta. */
@@ -103,17 +108,13 @@ public final class InfoFormulas {
 
     /** Margen de error relativo del número de naves; -1 si con esa información todavía no se conoce. */
     public static double countError(double info) {
-        if (info < POSITION_INFO) {
+        if (info < IDENTIFIED_INFO - 1e-9) {
             return -1;
         }
-        if (info >= EXACT_COUNT_INFO) {
+        if (info >= STATUS_INFO) {
             return 0;
         }
-        if (info <= IDENTIFIED_INFO) {
-            double t = (info - POSITION_INFO) / (IDENTIFIED_INFO - POSITION_INFO);
-            return COUNT_ERROR_AT_POSITION + (COUNT_ERROR_AT_IDENTIFIED - COUNT_ERROR_AT_POSITION) * t;
-        }
-        double t = (info - IDENTIFIED_INFO) / (EXACT_COUNT_INFO - IDENTIFIED_INFO);
+        double t = (info - IDENTIFIED_INFO) / (STATUS_INFO - IDENTIFIED_INFO);
         return COUNT_ERROR_AT_IDENTIFIED * (1 - t);
     }
 

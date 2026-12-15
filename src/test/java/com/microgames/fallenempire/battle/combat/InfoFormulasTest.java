@@ -12,47 +12,60 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
 class InfoFormulasTest {
 
     @Test
-    void passiveGainDependsOnSensorsSignatureAndDistance() {
-        // sensores 50 contra firma 100 a 2 zonas: 50 x 1 x 5 x 0,25
-        assertEquals(62.5, InfoFormulas.passiveGain(50, 100, 2), 1e-9);
-        // el mismo observador contra un caza (firma 10): diez veces menos
-        assertEquals(6.25, InfoFormulas.passiveGain(50, 10, 2), 1e-9);
-        // cada zona de distancia la reduce a la mitad
-        assertEquals(12.5, InfoFormulas.passiveGain(50, 10, 1), 1e-9);
-        assertEquals(0, InfoFormulas.passiveGain(0, 10, 0), 1e-9);
+    void detectabilityCompressesTheSignature() {
+        assertEquals(1.0, InfoFormulas.detectability(100), 1e-9);
+        assertEquals(Math.pow(0.1, 0.15), InfoFormulas.detectability(10), 1e-9);   // caza ligero: ~0,71
+        assertEquals(0, InfoFormulas.detectability(0), 1e-9);
     }
 
     @Test
-    void theFirstCalculationStartsAtThePassiveRestLevel() {
-        assertEquals(40.0, InfoFormulas.initialInfo(6, 0), 1e-9);              // 6 / 0,15
-        assertEquals(InfoFormulas.INFO_FLOOR, InfoFormulas.initialInfo(0, 0), 1e-9);
-        assertEquals(InfoFormulas.INFO_MAX, InfoFormulas.initialInfo(50, 0), 1e-9);
-        assertEquals(95.0, InfoFormulas.initialInfo(6, 55), 1e-9);             // + reconocimiento de este turno
+    void theCapDependsOnSensorsTypeDetectabilityAndDistance() {
+        // crucero (85, largo alcance 0,85) contra un acorazado (firma 100) a 4 zonas: 85 x 0,85^4
+        assertEquals(85 * Math.pow(0.85, 4), InfoFormulas.passiveCap(85, 0.85, 100, 1, 4), 1e-9);
+        // la firma efectiva reducida (en tránsito, x0,5) baja el tope en proporción
+        assertEquals(85 * Math.pow(0.85, 4) * 0.5, InfoFormulas.passiveCap(85, 0.85, 100, 0.5, 4), 1e-9);
+        // los sensores de proximidad no ven nada de lejos, pero lo ven todo de cerca
+        assertEquals(InfoFormulas.INFO_FLOOR, InfoFormulas.passiveCap(200, 0.5, 10, 1, 5), 1e-9);
+        assertEquals(InfoFormulas.INFO_MAX, InfoFormulas.passiveCap(200, 0.5, 10, 1, 0), 1e-9);
+        assertEquals(InfoFormulas.INFO_FLOOR, InfoFormulas.passiveCap(0, 0.85, 100, 1, 0), 1e-9);
     }
 
     @Test
-    void withoutSourcesTheInformationDecaysToTheFloor() {
-        assertEquals(85.0, InfoFormulas.nextInfo(100, 0), 1e-9);
-        double info = 100;
-        for (int i = 0; i < 30; i++) {
-            info = InfoFormulas.nextInfo(info, 0);
-        }
-        assertEquals(InfoFormulas.INFO_FLOOR, info, 1e-9);
+    void aCruiserFixesTheLineFromTheLineButCannotIdentifyMediumOrSmallTargetsUpClose() {
+        double small = InfoFormulas.detectability(10);
+        double medium = InfoFormulas.detectability(50);
+        assertTrue(85 * small * Math.pow(0.85, 4) >= InfoFormulas.POSITION_INFO);      // a 4 zonas, posición fijada
+        assertTrue(85 * medium * Math.pow(0.85, 2) < InfoFormulas.IDENTIFIED_INFO);    // a 2 zonas, sin identificar
+        assertTrue(85 * small * Math.pow(0.85, 2) < InfoFormulas.IDENTIFIED_INFO);
     }
 
     @Test
-    void twoReconTurnsRevealAFighterFromTheFloor() {
+    void theInformationApproachesItsCapGradually() {
+        // empieza en el suelo y recorre el 20 % de la diferencia cada turno
+        assertEquals(10 + 0.2 * 40, InfoFormulas.nextInfo(InfoFormulas.INFO_FLOOR, 50, 0), 1e-9);
         double info = InfoFormulas.INFO_FLOOR;
-        info = InfoFormulas.nextInfo(info, 55);    // 10 x 0,85 + 55 = 63,5
-        assertEquals(63.5, info, 1e-9);
-        info = InfoFormulas.nextInfo(info, 55);
-        assertTrue(info >= InfoFormulas.FULL_INFO);
+        for (int i = 0; i < 80; i++) {
+            info = InfoFormulas.nextInfo(info, 50, 0);
+        }
+        assertEquals(50.0, info, 1e-5);
+        // por encima del tope decae hacia él
+        assertEquals(100 - 0.2 * 50, InfoFormulas.nextInfo(100, 50, 0), 1e-9);
+        assertEquals(100 - 0.2 * 90, InfoFormulas.nextInfo(100, InfoFormulas.INFO_FLOOR, 0), 1e-9);
     }
 
     @Test
-    void reconOnTheNextZoneSeesBigGroupsBetterThanFighters() {
-        assertEquals(25 * 100.0 / 120, InfoFormulas.reconNextZoneGain(25, 100), 1e-9);
-        assertEquals(25 * 10.0 / 30, InfoFormulas.reconNextZoneGain(25, 10), 1e-9);
+    void twoReconTurnsRevealTheirZoneFromTheFloor() {
+        // el reconocimiento sube el tope a 100 y suma 40 por turno
+        double info = InfoFormulas.nextInfo(InfoFormulas.INFO_FLOOR, 100, 40);   // 10 + 18 + 40 = 68
+        assertEquals(68.0, info, 1e-9);
+        info = InfoFormulas.nextInfo(info, 100, 40);
+        assertEquals(InfoFormulas.INFO_MAX, info, 1e-9);
+    }
+
+    @Test
+    void reconOnTheNextZoneScalesWithDetectability() {
+        assertEquals(25.0, InfoFormulas.reconNextZoneGain(25, 100), 1e-9);
+        assertEquals(25 * Math.pow(0.1, 0.15), InfoFormulas.reconNextZoneGain(25, 10), 1e-9);
     }
 
     @Test
@@ -77,16 +90,17 @@ class InfoFormulasTest {
     @Test
     void theShipCountRangeNarrowsWithInformation() {
         assertNull(InfoFormulas.countRange(20, 29, 0.5));                            // solo contacto
-        assertArrayEquals(new int[] { 10, 30 }, InfoFormulas.countRange(20, 30, 0.5));  // ±50 %
-        assertArrayEquals(new int[] { 20, 24 }, InfoFormulas.countRange(20, 60, 0.0));  // ±10 %, todo por encima
-        assertArrayEquals(new int[] { 16, 20 }, InfoFormulas.countRange(20, 60, 1.0));  // todo por debajo
-        assertArrayEquals(new int[] { 20, 20 }, InfoFormulas.countRange(20, 75, 0.3));  // exacto
+        assertNull(InfoFormulas.countRange(20, 59, 0.5));                            // posición fijada: solo la clase
+        assertArrayEquals(new int[] { 16, 24 }, InfoFormulas.countRange(20, 60, 0.5));  // identificado: ±20 %
+        assertArrayEquals(new int[] { 20, 28 }, InfoFormulas.countRange(20, 60, 0.0));  // todo por encima
+        assertArrayEquals(new int[] { 12, 20 }, InfoFormulas.countRange(20, 60, 1.0));  // todo por debajo
+        assertArrayEquals(new int[] { 20, 20 }, InfoFormulas.countRange(20, 75, 0.3));  // estado: exacto
     }
 
     @Test
     void theShipCountRangeAlwaysContainsTheRealValue() {
         for (int ships = 1; ships <= 60; ships += 7) {
-            for (double info = 30; info <= 100; info += 4.5) {
+            for (double info = 60; info <= 100; info += 4.5) {
                 for (double offset = 0; offset < 1; offset += 0.13) {
                     int[] r = InfoFormulas.countRange(ships, info, offset);
                     assertTrue(r[0] >= 1 && r[0] <= ships && r[1] >= ships,

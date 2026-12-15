@@ -57,6 +57,23 @@ public class BattleStack {
     @Column(nullable = false)
     private int slot2ReadyAtTurn = 0;
 
+    /** Último blanco de cada arma y turno en que disparó (para mostrar qué hace cada arma). */
+    @Column
+    private Long slot1TargetId;
+
+    @Column
+    private Integer slot1FiredTurn;
+
+    @Column
+    private Long slot2TargetId;
+
+    @Column
+    private Integer slot2FiredTurn;
+
+    /** Nombre corto del grupo (p. ej. "CL-3"): se asigna al crearlo o al separarse; al unirse se queda el del receptor. */
+    @Column(length = 20)
+    private String name;
+
     /** Orden preseleccionada. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "default_order_id")
@@ -112,6 +129,16 @@ public class BattleStack {
     public int getSlot1ReadyAtTurn() { return slot1ReadyAtTurn; }
     public void setSlot1ReadyAtTurn(int slot1ReadyAtTurn) { this.slot1ReadyAtTurn = slot1ReadyAtTurn; }
     public int getSlot2ReadyAtTurn() { return slot2ReadyAtTurn; }
+    public Long getSlot1TargetId() { return slot1TargetId; }
+    public void setSlot1TargetId(Long slot1TargetId) { this.slot1TargetId = slot1TargetId; }
+    public Integer getSlot1FiredTurn() { return slot1FiredTurn; }
+    public void setSlot1FiredTurn(Integer slot1FiredTurn) { this.slot1FiredTurn = slot1FiredTurn; }
+    public Long getSlot2TargetId() { return slot2TargetId; }
+    public void setSlot2TargetId(Long slot2TargetId) { this.slot2TargetId = slot2TargetId; }
+    public Integer getSlot2FiredTurn() { return slot2FiredTurn; }
+    public void setSlot2FiredTurn(Integer slot2FiredTurn) { this.slot2FiredTurn = slot2FiredTurn; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public void setSlot2ReadyAtTurn(int slot2ReadyAtTurn) { this.slot2ReadyAtTurn = slot2ReadyAtTurn; }
     public OrderType getDefaultOrder() { return defaultOrder; }
     public void setDefaultOrder(OrderType defaultOrder) { this.defaultOrder = defaultOrder; }

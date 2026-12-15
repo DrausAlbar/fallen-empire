@@ -35,6 +35,7 @@ class OrderResolverTest {
     private final OrderType fallBack = orderType(3L, "FALL_BACK", OrderBehavior.FALL_BACK, 100, -1);
     private final OrderType reinforce = orderType(4L, "REINFORCE", OrderBehavior.REINFORCE, 100, 0);
     private final OrderType recon = orderType(5L, "RECON", OrderBehavior.STANDARD, 25, 2);
+    private final OrderType withdraw = orderType(7L, "RETIRADA", OrderBehavior.WITHDRAW, 100, -1);
 
     // ---------- Orden pedida ----------
 
@@ -109,12 +110,21 @@ class OrderResolverTest {
     }
 
     @Test
-    void busyStackAcceptsFallBack() {
+    void busyStackAcceptsOnlyTheWithdrawal() {
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_TRANSIT);
         s.setMissionPhase(MissionPhase.OUTBOUND);
         s.setOriginZone(2);
-        ResolvedOrder r = resolve(s, request(s, fallBack, 100, null), ctx());
-        assertEquals("FALL_BACK", r.orderType().getCode());
+        ResolvedOrder r = resolve(s, request(s, withdraw, 100, null), ctx());
+        assertEquals("RETIRADA", r.orderType().getCode());
+        // el repliegue es solo para grupos en posición
+        assertEquals(OrderRejection.STACK_BUSY, resolve(s, request(s, fallBack, 100, null), ctx()).rejected());
+    }
+
+    @Test
+    void aGroupInPositionHasNothingToWithdrawFrom() {
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_POSITION);
+        ResolvedOrder r = resolve(s, request(s, withdraw, 100, null), ctx());
+        assertEquals(OrderRejection.NOTHING_TO_CANCEL, r.rejected());
     }
 
     @Test
@@ -122,7 +132,7 @@ class OrderResolverTest {
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 5, StackStatus.IN_TRANSIT);
         s.setMissionPhase(MissionPhase.RETURNING);
         s.setOriginZone(1);
-        ResolvedOrder r = resolve(s, request(s, fallBack, 100, null), ctx());
+        ResolvedOrder r = resolve(s, request(s, withdraw, 100, null), ctx());
         assertTrue(r.continuesMission());
         assertEquals(OrderRejection.STACK_BUSY, r.rejected());
     }
@@ -142,6 +152,27 @@ class OrderResolverTest {
         BattleOrder same = request(s, fallBack, 100, null);
         same.setTargetZone(3);
         assertEquals(OrderRejection.RETREAT_ZONE_INVALID, resolve(s, same, ctx()).rejected());
+    }
+
+    @Test
+    void reconGoesOneOrTwoZonesAheadAsChosen() {
+        OrderType scouting = orderType(8L, "RECON2", OrderBehavior.STANDARD, 100, 1);
+        scouting.setMaxZoneOffset(2);
+        BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 3, 10, StackStatus.IN_POSITION);
+
+        for (int zone : new int[] { 4, 5 }) {
+            BattleOrder order = request(s, scouting, 100, null);   // cualquier porcentaje, hasta el 100 %
+            order.setTargetZone(zone);
+            ResolvedOrder r = resolve(s, order, ctx());
+            assertEquals("RECON2", r.orderType().getCode());
+            assertEquals(zone, r.targetZone());
+        }
+        BattleOrder tooFar = request(s, scouting, 100, null);
+        tooFar.setTargetZone(6);
+        assertEquals(OrderRejection.INVALID_DESTINATION, resolve(s, tooFar, ctx()).rejected());
+        BattleOrder behind = request(s, scouting, 100, null);
+        behind.setTargetZone(2);
+        assertEquals(OrderRejection.INVALID_DESTINATION, resolve(s, behind, ctx()).rejected());
     }
 
     @Test

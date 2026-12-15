@@ -20,6 +20,7 @@ import com.microgames.fallenempire.battle.repository.BattleStackRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.rules.BattleRules;
+import com.microgames.fallenempire.battle.rules.GroupNames;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GameStatus;
 import com.microgames.fallenempire.game.services.GameService;
@@ -30,18 +31,21 @@ import com.microgames.fallenempire.game.repository.GameRepository;
 @Service
 public class BattleService {
 
-    /** Código de clase, profundidad propia (0 = tu reserva ... 3 = tu frente) y número de naves. */
-    private record FleetEntry(String classCode, int depth, int ships) {
+    /** Código de clase y número de naves. */
+    private record FleetEntry(String classCode, int ships) {
     }
+
+    /** Todos los grupos empiezan en su retaguardia (profundidad propia 1: 0 = tu reserva ... 3 = tu frente). */
+    private static final int SPAWN_DEPTH = 1;
 
     /** Flota prefijada y simétrica para los dos bandos; provisional, para probar y equilibrar. */
     private static final List<FleetEntry> SKIRMISH_FLEET = List.of(
-            new FleetEntry("CAPITAL", 0, 1),
-            new FleetEntry("BATTLESHIP", 1, 1),
-            new FleetEntry("CRUISER", 2, 2),
-            new FleetEntry("LIGHT_FIGHTER", 2, 20),
-            new FleetEntry("HEAVY_FIGHTER", 2, 6),
-            new FleetEntry("DESTROYER", 3, 4));
+            new FleetEntry("CAPITAL", 1),
+            new FleetEntry("BATTLESHIP", 1),
+            new FleetEntry("CRUISER", 2),
+            new FleetEntry("LIGHT_FIGHTER", 20),
+            new FleetEntry("HEAVY_FIGHTER", 6),
+            new FleetEntry("DESTROYER", 4));
 
     private final GameRepository games;
     private final GamePlayerRepository players;
@@ -109,9 +113,9 @@ public class BattleService {
             ShipClass shipClass = classes.findByCode(entry.classCode())
                     .orElseThrow(() -> new IllegalStateException("Falta la clase " + entry.classCode()));
             // La profundidad se traduce a zona del eje: el defensor la cuenta desde el otro extremo.
-            stacks.save(newStack(attacker, shipClass, BattleRules.depth(SideRole.ATTACKER, entry.depth()),
+            stacks.save(newStack(attacker, shipClass, BattleRules.depth(SideRole.ATTACKER, SPAWN_DEPTH),
                     entry.ships(), hold));
-            stacks.save(newStack(defender, shipClass, BattleRules.depth(SideRole.DEFENDER, entry.depth()),
+            stacks.save(newStack(defender, shipClass, BattleRules.depth(SideRole.DEFENDER, SPAWN_DEPTH),
                     entry.ships(), hold));
         }
         return battle;
@@ -134,6 +138,7 @@ public class BattleService {
         s.setHullPool((double) ships * shipClass.getHull());
         s.setShieldPool((double) ships * shipClass.getShield());
         s.setDefaultOrder(hold);   // sin orden del jugador, el grupo mantiene posición
+        GroupNames.assign(s);
         return s;
     }
 }

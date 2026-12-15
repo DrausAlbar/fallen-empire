@@ -88,9 +88,14 @@ class StackManeuversTest {
         launch(s, recon, 5);                                     // 3 turnos de viaje -> llega al turno 8
         assertEquals(8, s.getArrivesAtTurn());
 
+        // de la zona 2 a la 4 en 3 turnos: el turno de la orden en la 2, luego pasa por la 3
+        assertEquals(2, StackManeuvers.zoneAt(s, 5));
         assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 6).kind());
+        assertEquals(3, StackManeuvers.zoneAt(s, 6));
         assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 7).kind());
+        assertEquals(3, StackManeuvers.zoneAt(s, 7));
         assertEquals(MissionOutcome.Kind.ARRIVED, StackManeuvers.advance(s, 8).kind());
+        assertEquals(4, StackManeuvers.zoneAt(s, 8));
         assertEquals(4, s.getZoneIndex());
         assertEquals(11, s.getReturnAtTurn());                   // 3 turnos de estancia: 8, 9, 10
 
@@ -224,19 +229,20 @@ class StackManeuversTest {
     }
 
     @Test
-    void aRetreatMovesAwayZoneByZoneAndEndsInTheChosenZone() {
-        BattleStack s = stack(4, 10);                            // de la 4 a la 1: 450 unidades / 150 = 3 turnos
+    void aControlledRetreatFightsMovesSlowerAndEndsInTheChosenZone() {
+        BattleStack s = stack(4, 10);                            // de la 4 a la 1: 450 unidades / (150 × 0,75) = 5 turnos
         StackManeuvers.retreat(s, 1, 5, geometry);
 
         assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
-        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
-        assertEquals(8, s.getArrivesAtTurn());
+        assertEquals(StackStatus.ON_MISSION, s.getStatus());     // sigue combatiendo, sin ventajas de tránsito
+        assertNull(s.getMissionOrder());
+        assertEquals(10, s.getArrivesAtTurn());
         assertEquals(4, StackManeuvers.zoneAt(s, 5));
         assertEquals(3, StackManeuvers.zoneAt(s, 6));
-        assertEquals(2, StackManeuvers.zoneAt(s, 7));
+        assertEquals(2, StackManeuvers.zoneAt(s, 8));
         assertFalse(StackManeuvers.canCancelMission(s));
 
-        StackManeuvers.advance(s, 8);
+        StackManeuvers.advance(s, 10);
         assertEquals(1, s.getZoneIndex());
         assertEquals(StackStatus.IN_POSITION, s.getStatus());
     }
@@ -246,11 +252,29 @@ class StackManeuversTest {
         BattleStack s = stack(2, 10);
         launch(s, recon, 5);
         StackManeuvers.advance(s, 8);                            // en destino (zona 4)
-        StackManeuvers.cancelMission(s, 0, 9, geometry);         // de la 4 a la 0: 550 / 150 = 4 turnos
+        StackManeuvers.cancelMission(s, 0, 9, geometry);         // de la 4 a la 0: 550 / 150 = 4 turnos, a toda velocidad
 
+        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());     // la retirada no dispara y tiene las ventajas del tránsito
         assertEquals(13, s.getArrivesAtTurn());
         StackManeuvers.advance(s, 13);
         assertEquals(0, s.getZoneIndex());
+    }
+
+    @Test
+    void anOrderWithADestinationChoiceGoesToTheChosenZone() {
+        OrderType scouting = order("RECON", 1, 2, 2, true);
+        scouting.setMaxZoneOffset(2);
+        BattleStack s = stack(3, 10);
+
+        assertEquals(List.of(4, 5), StackManeuvers.missionDestinations(s, scouting));
+        assertEquals(5, StackManeuvers.missionDestination(s, scouting, 5));
+        assertEquals(4, StackManeuvers.missionDestination(s, scouting, null));   // sin elegir: 1 zona
+        assertEquals(4, StackManeuvers.missionDestination(s, scouting, 7));      // fuera de rango: la de por defecto
+        // cerca del final del campo solo quedan las zonas que existen
+        assertEquals(List.of(8), StackManeuvers.missionDestinations(stack(7, 10), scouting));
+        // una orden sin elección va siempre a su desplazamiento
+        assertEquals(List.of(5), StackManeuvers.missionDestinations(s, recon));
+        assertEquals(5, StackManeuvers.missionDestination(s, recon, 4));
     }
 
     // ---------- Ayudas ----------

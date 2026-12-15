@@ -27,7 +27,7 @@ public class OrderValidator {
         return validate(stack, type, percent, targetStack, null, ctx);
     }
 
-    /** Vacío = válida. targetZone: zona elegida para el repliegue (null = la de por defecto). */
+    /** Vacío = válida. targetZone: zona elegida para el repliegue o el destino de la misión (null = el de por defecto). */
     public Optional<OrderRejection> validate(BattleStack stack, OrderType type, int percent,
                                              BattleStack targetStack, Integer targetZone, OrderContext ctx) {
         OrderBehavior behavior = type.getBehavior();
@@ -36,15 +36,17 @@ public class OrderValidator {
         Integer retreatZone = fallBack ? (targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(stack))
                 : null;
 
-        // 1. Un grupo ocupado solo admite el repliegue (cancelar la misión), y solo en la ida o en destino:
-        //    de vuelta o ya replegándose no se puede cambiar nada (el repliegue no se cancela).
+        // 1. Un grupo ocupado solo admite la retirada (cancelar la misión, a la zona anterior a su origen), y solo en
+        //    la ida o en destino: de vuelta, replegándose o en retirada no se puede cambiar nada.
+        boolean withdraw = behavior == OrderBehavior.WITHDRAW;
         if (stack.getStatus() != StackStatus.IN_POSITION) {
-            if (!fallBack || !StackManeuvers.canCancelMission(stack)) {
-                return Optional.of(OrderRejection.STACK_BUSY);
-            }
-            return StackManeuvers.isValidRetreatZone(stack, retreatZone)
+            return withdraw && StackManeuvers.canCancelMission(stack)
                     ? Optional.empty()
-                    : Optional.of(OrderRejection.RETREAT_ZONE_INVALID);
+                    : Optional.of(OrderRejection.STACK_BUSY);
+        }
+        // En posición no hay misión que cancelar: para retroceder está el repliegue.
+        if (withdraw) {
+            return Optional.of(OrderRejection.NOTHING_TO_CANCEL);
         }
 
         // 2. HOLD nunca falla.
@@ -96,6 +98,11 @@ public class OrderValidator {
         } else if (type.getZoneOffset() != 0 && behavior != OrderBehavior.STRIKE) {
             int destination = BattleRules.destinationZone(role, stack.getZoneIndex(), type.getZoneOffset());
             if (!BattleRules.isValidZone(destination)) {
+                return Optional.of(OrderRejection.INVALID_DESTINATION);
+            }
+            // Destino a elegir (reconocimiento: 1 o 2 zonas adelante); sin elección, el de su desplazamiento.
+            if (StackManeuvers.hasDestinationChoice(type) && targetZone != null
+                    && !StackManeuvers.missionDestinations(stack, type).contains(targetZone)) {
                 return Optional.of(OrderRejection.INVALID_DESTINATION);
             }
         }

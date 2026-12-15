@@ -62,6 +62,22 @@ class AdvanceOrderTest {
     }
 
     @Test
+    void aSlowAdvanceChangesZoneHalfwayThroughTheTrip() {
+        BattleStack slow = stack(2, 40);                          // 4 turnos de viaje: turnos 5, 6, 7 y 8
+        launch(slow, 5);
+        assertEquals(2, StackManeuvers.zoneAt(slow, 5));          // turno de la orden: aún en el origen
+        assertEquals(2, StackManeuvers.zoneAt(slow, 6));          // 1/4 del viaje
+        assertEquals(3, StackManeuvers.zoneAt(slow, 7));          // mitad del viaje: ya cuenta en la zona nueva
+        assertEquals(3, StackManeuvers.zoneAt(slow, 8));
+
+        BattleStack fast = stack(2, 150);                          // 1 turno: combate en el origen y llega
+        launch(fast, 5);
+        assertEquals(2, StackManeuvers.zoneAt(fast, 5));
+        StackManeuvers.advance(fast, 6);
+        assertEquals(3, StackManeuvers.zoneAt(fast, 6));
+    }
+
+    @Test
     void itsModifiersLastExactlyWhileTheGroupIsMoving() {
         // viaje de 4 turnos lanzado en el 5: ida en los turnos 5, 6, 7 y 8; llega al empezar el 9
         assertEquals(8, StackManeuvers.missionLastTurn(advance, 4, 5));

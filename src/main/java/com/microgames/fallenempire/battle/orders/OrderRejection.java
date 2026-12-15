@@ -13,7 +13,8 @@ public enum OrderRejection {
     STRIKE_TARGET_INVALID("El objetivo debe ser un grupo enemigo con la posición fijada."),
     RETREAT_ZONE_INVALID("La zona de repliegue debe estar en la retaguardia del grupo."),
     RECEIVING_REINFORCEMENT("Este grupo va a recibir refuerzos: solo puede mantener posición."),
-    NOT_SELECTABLE("Esa orden no está disponible.");
+    NOT_SELECTABLE("Esa orden no está disponible."),
+    NOTHING_TO_CANCEL("El grupo no tiene ninguna misión que cancelar.");
 
     private final String message;
 

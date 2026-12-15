@@ -7,7 +7,10 @@ package com.microgames.fallenempire.battle.entities;
 public enum OrderBehavior {
     STANDARD,    // se rige por los datos del catálogo
     HOLD,        // mantener posición: sin restricciones ni CD, último recurso cuando una orden no es válida
-    FALL_BACK,   // repliegue a una zona de la retaguardia (BattleOrder.targetZone); cancela la misión en la ida o en destino
+    FALL_BACK,   // repliegue controlado de un grupo en posición a una zona de su retaguardia (BattleOrder.targetZone):
+                 // al 75 % de velocidad y combatiendo con normalidad
+    WITHDRAW,    // retirada: cancela la misión (en la ida o en destino) y vuelve a la zona anterior a su origen,
+                 // sin disparar y con las defensas del viaje
     REINFORCE,   // suma este grupo a otro de su bando, clase y zona (BattleOrder.targetStack)
     STRIKE       // incursión: va a la zona de un grupo enemigo localizado (BattleOrder.targetStack) y lo ataca
 }

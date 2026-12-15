@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.slot;
@@ -34,7 +35,7 @@ class CombatExposureTest {
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
 
     // adquisición 0,4 por turno: con un solo turno nadie llega a 1,0 y no hay disparos
-    private final ShipClass ship = shipClass(1L, "SHIP", 100, 50, 10, 50, 100, 0.4);
+    private final ShipClass ship = shipClass(1L, "SHIP", 100, 50, 10, 50, 1000, 0.4);
     private final Weapon gun = weapon(1L, "GUN", 10, 10, 1);
     private final ShipClassWeapon gunSlot = slot(ship, 1, gun, 2);
 
@@ -45,7 +46,7 @@ class CombatExposureTest {
         BattleActiveModifier exposed = exposure(defender, d, 2.0);
 
         CombatState st = new CombatState(1, 4, List.of(attacker, defender), List.of(a, d),
-                new ArrayList<>(), new ArrayList<>(), List.of(exposed));
+                knownTo(List.of(a, d)), new ArrayList<>(), List.of(exposed));
         engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
 
         assertEquals(0.8, progress(st, a, d), 1e-9);   // el atacante fija al grupo expuesto el doble de rápido
@@ -58,7 +59,7 @@ class CombatExposureTest {
         BattleStack d = stack(20L, defender, ship, 4, 5);
 
         CombatState st = new CombatState(1, 4, List.of(attacker, defender), List.of(a, d),
-                new ArrayList<>(), new ArrayList<>(), List.of());
+                knownTo(List.of(a, d)), new ArrayList<>(), List.of());
         engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
 
         assertEquals(0.4, progress(st, a, d), 1e-9);

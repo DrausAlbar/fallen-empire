@@ -41,6 +41,10 @@ public final class CombatFormulas {
 
     // Escudo: fracción máxima del daño que la penetración hace atravesar
     public static final double MAX_SHIELD_BLEED = 0.8;
+    // Paso mínimo: aunque la penetración no supere el escudo, siempre pasa una parte pequeña, que crece con la
+    // penetración del arma y tiende a MIN_BLEED_MAX (autocañón 1,8 %, cañón de destructor 10 %, acorazado 15 %).
+    public static final double MIN_BLEED_MAX = 0.2;
+    public static final double MIN_BLEED_HALF_PENETRATION = 40.0;
 
     // Fuego focalizado y disperso: esta fracción de las naves que disparan (redondeando hacia arriba) concentra sus
     // armas en una nave cada vez; el resto dispara cada impacto contra una nave al azar del grupo blanco.
@@ -65,9 +69,9 @@ public final class CombatFormulas {
 
     /**
      * Fracción del daño que la penetración hace atravesar el escudo (va al casco aunque quede escudo):
-     * 1 - escudo por nave / penetración, entre 0 y MAX_SHIELD_BLEED. Si la penetración no supera el escudo de una
-     * nave, no pasa nada: un autocañón (4) no atraviesa el escudo de un caza (10), pero un cañón medio (25) hace
-     * pasar el 60 %; contra un destructor (80) el mismo cañón no pasa y hay que agotar el escudo antes.
+     * 1 - escudo por nave / penetración, con un mínimo que depende solo del arma (minShieldBleed) y un tope de
+     * MAX_SHIELD_BLEED. Un cañón medio (25) hace pasar el 60 % contra un caza (escudo 10); contra un destructor (80)
+     * solo pasa su mínimo, 7,7 %, así que el escudo protege casi todo hasta que se agota.
      */
     public static double shieldBleed(double penetration, double shieldPerShip) {
         if (shieldPerShip <= 0) {
@@ -76,7 +80,15 @@ public final class CombatFormulas {
         if (penetration <= 0) {
             return 0.0;
         }
-        return clamp(1 - shieldPerShip / penetration, 0, MAX_SHIELD_BLEED);
+        return clamp(Math.max(minShieldBleed(penetration), 1 - shieldPerShip / penetration), 0, MAX_SHIELD_BLEED);
+    }
+
+    /** Parte del daño que siempre atraviesa el escudo: MIN_BLEED_MAX * pen / (pen + MIN_BLEED_HALF_PENETRATION). */
+    public static double minShieldBleed(double penetration) {
+        if (penetration <= 0) {
+            return 0.0;
+        }
+        return MIN_BLEED_MAX * penetration / (penetration + MIN_BLEED_HALF_PENETRATION);
     }
 
     /** Naves de un grupo que hacen fuego focalizado: FOCUS_FRACTION de ellas, redondeando hacia arriba. */
@@ -140,9 +152,17 @@ public final class CombatFormulas {
         return 1.0 - DAMAGE_VARIANCE + 2 * DAMAGE_VARIANCE * r01;
     }
 
-    /** Distancia efectiva de un disparo: |zonas| + penalización de alcance de la zona objetivo (las Reservas suman 1). */
-    public static int effectiveDistance(int shooterZone, int targetZone, int targetReachPenalty) {
-        return Math.abs(shooterZone - targetZone) + targetReachPenalty;
+    /**
+     * Distancia efectiva de un disparo: |zonas| más la penalización de alcance de las dos zonas (las Reservas suman 1),
+     * tanto si el blanco está en una Reserva como si se dispara desde ella. Dentro de la misma zona no hay penalización:
+     * es combate a corta distancia.
+     */
+    public static int effectiveDistance(int shooterZone, int targetZone, int shooterReachPenalty,
+                                        int targetReachPenalty) {
+        if (shooterZone == targetZone) {
+            return 0;
+        }
+        return Math.abs(shooterZone - targetZone) + shooterReachPenalty + targetReachPenalty;
     }
 
     public static double clamp(double value, double min, double max) {

@@ -17,6 +17,7 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.SensorType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.SideRole;
@@ -34,25 +35,31 @@ class CombatInfoTest {
     private final BattleSide attacker = side(1L, SideRole.ATTACKER);
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
 
-    // casco, escudo, blindaje, firma, sensores, adquisición
-    private final ShipClass fighter = sized(shipClass(1L, "FIGHTER", 20, 0, 0, 10, 20, 0.5), ShipSize.SMALL);
-    private final ShipClass cruiser = sized(shipClass(2L, "CRUISER", 300, 0, 0, 50, 50, 0.5), ShipSize.MEDIUM);
-    private final ShipClass battleship = sized(shipClass(3L, "BATTLESHIP", 800, 0, 0, 100, 40, 0.5), ShipSize.LARGE);
+    // casco, escudo, blindaje, firma, sensores (potencia), adquisición
+    private final ShipClass fighter = sensed(sized(shipClass(1L, "FIGHTER", 20, 0, 0, 10, 200, 0.5), ShipSize.SMALL),
+            SensorType.PROXIMITY);
+    private final ShipClass cruiser = sensed(sized(shipClass(2L, "CRUISER", 300, 0, 0, 50, 85, 0.5), ShipSize.MEDIUM),
+            SensorType.LONG_RANGE);
+    private final ShipClass battleship = sensed(sized(shipClass(3L, "BATTLESHIP", 800, 0, 0, 100, 80, 0.5),
+            ShipSize.LARGE), SensorType.LONG_RANGE);
     private final ShipClass blind = sized(shipClass(4L, "BLIND", 100, 0, 0, 50, 0, 0.5), ShipSize.MEDIUM);
 
     @Test
-    void theFirstCalculationStartsAtThePassiveRestLevel() {
+    void theInformationStartsAtTheFloorAndApproachesItsCap() {
         BattleStack observer = stack(10L, attacker, cruiser, 2, 1);
-        BattleStack farFighter = stack(20L, defender, fighter, 5, 10);    // 50 x 0,1 x 5 x 0,125 = 3,125 -> 20,8
-        BattleStack farBattleship = stack(21L, defender, battleship, 5, 1);   // 31,25 -> 208 -> 100
+        BattleStack farBattleship = stack(21L, defender, battleship, 6, 1);   // línea a línea: 4 zonas
+        double cap = 85 * Math.pow(0.85, 4);                                   // ~44,4
 
-        CombatState st = state(1, List.of(observer, farFighter, farBattleship), new ArrayList<>());
+        CombatState st = state(1, List.of(observer, farBattleship), new ArrayList<>());
         engine.resolve(st, cat, new FixedRandom());
+        assertEquals(10 + 0.2 * (cap - 10), row(st, attacker, farBattleship).getInfo(), 1e-9);
+        assertEquals(0, row(st, attacker, farBattleship).getVisibilityLevel());
 
-        assertEquals(3.125 / InfoFormulas.DECAY, row(st, attacker, farFighter).getInfo(), 1e-9);
-        assertEquals(0, row(st, attacker, farFighter).getVisibilityLevel());
-        assertEquals(100.0, row(st, attacker, farBattleship).getInfo(), 1e-9);
-        assertEquals(2, row(st, attacker, farBattleship).getVisibilityLevel());
+        for (int turn = 2; turn <= 60; turn++) {
+            engine.resolve(state(turn, List.of(observer, farBattleship), st.visibilities()), cat, new FixedRandom());
+        }
+        assertEquals(cap, row(st, attacker, farBattleship).getInfo(), 1e-3);
+        assertEquals(1, row(st, attacker, farBattleship).getVisibilityLevel());   // posición fijada: se le puede disparar
     }
 
     @Test
@@ -68,10 +75,9 @@ class CombatInfoTest {
         CombatState t1 = state(1, List.of(recon, enemyFighter, enemyCruiser), rows);
         engine.resolve(t1, cat, new FixedRandom());
 
-        // caza: 10 x 0,85 + pasiva (20 x 0,1 x 5 = 10) + 55
-        assertEquals(73.5, row(t1, attacker, enemyFighter).getInfo(), 1e-9);
-        // crucero: 8,5 + pasiva (20 x 0,5 x 5 x 0,5 = 25) + 25 x 50/70
-        assertEquals(8.5 + 25 + 25 * 50.0 / 70, row(t1, attacker, enemyCruiser).getInfo(), 1e-9);
+        // el tope pasa a 100: caza 10 + 0,2 x 90 + 40; crucero 10 + 0,2 x 90 + 25 x detectabilidad
+        assertEquals(68.0, row(t1, attacker, enemyFighter).getInfo(), 1e-9);
+        assertEquals(28 + 25 * InfoFormulas.detectability(50), row(t1, attacker, enemyCruiser).getInfo(), 1e-9);
 
         CombatState t2 = state(2, List.of(recon, enemyFighter, enemyCruiser), t1.visibilities());
         engine.resolve(t2, cat, new FixedRandom());
@@ -88,7 +94,8 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(idle, enemyFighter), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(18.5, row(st, attacker, enemyFighter).getInfo(), 1e-9);
+        // los sensores de proximidad dan tope 100 en su zona, pero se llega poco a poco: 10 + 0,2 x 90
+        assertEquals(28.0, row(st, attacker, enemyFighter).getInfo(), 1e-9);
     }
 
     @Test
@@ -106,9 +113,10 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(observer, smallBack, largeBack, smallForward), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(100 * 0.4 * 0.85, row(st, attacker, smallBack).getInfo(), 1e-9);
-        assertEquals(100 * 0.9 * 0.85, row(st, attacker, largeBack).getInfo(), 1e-9);
-        assertEquals(85.0, row(st, attacker, smallForward).getInfo(), 1e-9);      // avanzar no resta
+        // pierde según el tamaño y luego decae hacia el suelo (el observador no ve nada): x - 0,2 x (x - 10)
+        assertEquals(40 - 0.2 * 30, row(st, attacker, smallBack).getInfo(), 1e-9);
+        assertEquals(90 - 0.2 * 80, row(st, attacker, largeBack).getInfo(), 1e-9);
+        assertEquals(100 - 0.2 * 90, row(st, attacker, smallForward).getInfo(), 1e-9);   // avanzar no resta
         assertEquals(6, row(st, attacker, smallBack).getLastZone());
     }
 
@@ -122,13 +130,18 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(moving, enemy), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(42.5, row(st, attacker, enemy).getInfo(), 1e-9);   // solo decae
+        assertEquals(50 - 0.2 * 40, row(st, attacker, enemy).getInfo(), 1e-9);   // solo decae hacia el suelo
     }
 
     // ---------- Ayudas ----------
 
     private CombatState state(int turn, List<BattleStack> stacks, List<BattleVisibility> rows) {
         return new CombatState(turn, 4, List.of(attacker, defender), stacks, rows, new ArrayList<>(), List.of());
+    }
+
+    private static ShipClass sensed(ShipClass c, SensorType type) {
+        c.setSensorType(type);
+        return c;
     }
 
     private static ShipClass sized(ShipClass c, ShipSize size) {
@@ -139,7 +152,7 @@ class CombatInfoTest {
     private static void onRecon(BattleStack s) {
         OrderType recon = new OrderType();
         recon.setCode("RECON");
-        recon.setReconZoneInfo(55);
+        recon.setReconZoneInfo(40);
         recon.setReconNextZoneInfo(25);
         s.setMissionOrder(recon);
         s.setMissionPhase(MissionPhase.ON_STATION);

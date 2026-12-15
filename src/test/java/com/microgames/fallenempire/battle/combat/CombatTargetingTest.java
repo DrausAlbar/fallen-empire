@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.slot;
@@ -33,7 +34,7 @@ class CombatTargetingTest {
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
 
     // casco 100, escudo 0, blindaje 10, firma 50, sensores 100, adquisición 1,0
-    private final ShipClass ship = shipClass(1L, "SHIP", 100, 0, 10, 50, 100, 1.0);
+    private final ShipClass ship = shipClass(1L, "SHIP", 100, 0, 10, 50, 1000, 1.0);
 
     // ---------- Posición durante el viaje y fuego de paso ----------
 
@@ -74,7 +75,7 @@ class CombatTargetingTest {
 
     @Test
     void lightWeaponsLockFasterThanHeavyOnes() {
-        ShipClass slow = shipClass(2L, "SLOW", 100, 0, 10, 50, 100, 0.4);   // fija 0,4 por turno
+        ShipClass slow = shipClass(2L, "SLOW", 100, 0, 10, 50, 1000, 0.4);   // fija 0,4 por turno
         Weapon light = weapon(2L, "LIGHT", 5, 10, 1);
         light.setLockThreshold(0.3);
         Weapon heavy = weapon(3L, "HEAVY", 50, 10, 1);
@@ -94,9 +95,9 @@ class CombatTargetingTest {
 
     @Test
     void lightWeaponsPickSmallTargetsAndHeavyWeaponsPickBigOnes() {
-        ShipClass fighter = shipClass(3L, "FIGHTER", 20, 0, 5, 10, 100, 1.0);
+        ShipClass fighter = shipClass(3L, "FIGHTER", 20, 0, 5, 10, 1000, 1.0);
         fighter.setEvasion(40);
-        ShipClass hulk = shipClass(4L, "HULK", 800, 0, 80, 100, 100, 1.0);
+        ShipClass hulk = shipClass(4L, "HULK", 800, 0, 80, 100, 1000, 1.0);
         Weapon autocannon = weapon(4L, "AUTO", 4, 4, 1);
         autocannon.setResolution(10);
         autocannon.setTrackingSpeed(60);
@@ -119,8 +120,8 @@ class CombatTargetingTest {
 
     @Test
     void aStrikeGroupShootsItsTargetEvenIfAnotherIsMoreAttractive() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 100, 1.0);
-        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 100, 1.0);
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 1000, 1.0);
+        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 1000, 1.0);
         Weapon gun = weapon(6L, "GUN", 10, 5, 2);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
 
@@ -140,8 +141,8 @@ class CombatTargetingTest {
 
     @Test
     void groupsDoNotWasteTheirFireOnAnAlreadyCoveredSmallTarget() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 100, 1.0);
-        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 20, 50, 100, 1.0);   // blindaje 20: factor 0,5
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 1000, 1.0);
+        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 20, 50, 1000, 1.0);   // blindaje 20: factor 0,5
         Weapon gun = weapon(6L, "GUN", 10, 10, 2);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
 
@@ -158,8 +159,8 @@ class CombatTargetingTest {
 
     @Test
     void aStrikeGroupThatLostItsTargetShootsAnotherGroupInTheMissionZone() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 100, 1.0);
-        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 100, 1.0);
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 1000, 1.0);
+        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 1000, 1.0);
         Weapon gun = weapon(6L, "GUN", 10, 5, 2);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
 
@@ -203,7 +204,7 @@ class CombatTargetingTest {
 
     @Test
     void penetratingWeaponsHitTheHullOfSmallShipsThroughTheirShield() {
-        ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 100, 1.0);   // escudo 10 por nave, sin blindaje
+        ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 1000, 1.0);   // escudo 10 por nave, sin blindaje
         Weapon cannon = weapon(8L, "CANNON", 8, 25, 1);                          // penetración 25: pasa el 60 %
         BattleStack a = stack(10L, attacker, ship, 3, 1);                        // 1 nave, 1 montura: 1 impacto
         BattleStack d = stack(20L, defender, fighter, 4, 5);
@@ -216,22 +217,23 @@ class CombatTargetingTest {
     }
 
     @Test
-    void weakWeaponsMustDepleteTheShieldFirst() {
-        ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 100, 1.0);
-        Weapon autocannon = weapon(9L, "AUTO", 8, 4, 1);                          // penetración 4: no atraviesa
+    void weakWeaponsBarelyGetThroughTheShield() {
+        ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 1000, 1.0);
+        Weapon autocannon = weapon(9L, "AUTO", 8, 4, 1);                          // penetración 4: pasa el mínimo, 1,8 %
         BattleStack a = stack(10L, attacker, ship, 3, 1);
         BattleStack d = stack(20L, defender, fighter, 4, 5);
 
         engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, autocannon, 1))), new FixedRandom());
 
-        // el mismo impacto de 8 se queda entero en el escudo del caza: el casco no se toca
-        assertEquals(50.0 - 8.0, d.getShieldPool(), 1e-9);
-        assertEquals(100.0, d.getHullPool(), 1e-9);
+        // el mismo impacto de 8 se queda casi entero en el escudo del caza: al casco llegan 8 x 0,2 x 4 / 44
+        double bleed = 8 * 0.2 * 4 / 44;
+        assertEquals(50.0 - 8.0 + bleed, d.getShieldPool(), 1e-9);
+        assertEquals(100.0 - bleed, d.getHullPool(), 1e-9);
     }
 
     @Test
     void aPenetratingWeaponCanDownSmallShipsBeforeTheirShieldIsGone() {
-        ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 100, 1.0);
+        ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 1000, 1.0);
         Weapon cannon = weapon(8L, "CANNON", 10, 25, 1);
         BattleStack a = stack(10L, attacker, ship, 3, 5);                        // 5 naves x 2 monturas = 10 impactos
         BattleStack d = stack(20L, defender, fighter, 4, 5);
@@ -250,9 +252,9 @@ class CombatTargetingTest {
 
     @Test
     void aWeaponPrefersItsTargetSize() {
-        ShipClass small = shipClass(9L, "SMALL", 100, 0, 10, 50, 100, 1.0);
+        ShipClass small = shipClass(9L, "SMALL", 100, 0, 10, 50, 1000, 1.0);
         small.setSize(ShipSize.SMALL);
-        ShipClass large = shipClass(10L, "LARGE", 100, 0, 10, 50, 100, 1.0);
+        ShipClass large = shipClass(10L, "LARGE", 100, 0, 10, 50, 1000, 1.0);
         large.setSize(ShipSize.LARGE);
         Weapon gun = weapon(10L, "GUN", 10, 10, 1);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
@@ -295,7 +297,7 @@ class CombatTargetingTest {
     }
 
     private CombatState state(int turn, BattleStack... stacks) {
-        return new CombatState(turn, 4, List.of(attacker, defender), List.of(stacks), new ArrayList<>(),
+        return new CombatState(turn, 4, List.of(attacker, defender), List.of(stacks), knownTo(List.of(stacks)),
                 new ArrayList<>(), List.of());
     }
 }

@@ -171,9 +171,12 @@ public class BattleOrderService {
         BattleOrder existing = requested.stream()
                 .filter(o -> o.getStack().getId().equals(stack.getId())).findFirst().orElse(null);
         if (existing != null) {
-            boolean isFallBackReplacement = type.getBehavior() == OrderBehavior.FALL_BACK
-                    && existing.getOrderType().getBehavior() != OrderBehavior.FALL_BACK;
-            if (!isFallBackReplacement) {
+            // Mantener posición es la orden por defecto y se puede cambiar por cualquier otra. Las demás, una vez
+            // dadas, solo se sustituyen por el repliegue (en posición) o la retirada (en misión), que no se cambian.
+            OrderBehavior before = existing.getOrderType().getBehavior();
+            boolean holdReplacement = before == OrderBehavior.HOLD;
+            boolean backReplacement = isBackOrder(type.getBehavior()) && !isBackOrder(before);
+            if (!holdReplacement && !backReplacement) {
                 return List.of("Este grupo ya tiene orden para este turno; solo se puede cambiar ordenando el repliegue.");
             }
             requested.remove(existing);   // el contexto no debe contar la orden que se sustituye
@@ -192,11 +195,21 @@ public class BattleOrderService {
         order.setTurnNumber(turn);
         order.setCommitmentPercent(effectivePercent);
         boolean fallBack = type.getBehavior() == OrderBehavior.FALL_BACK;
-        order.setTargetZone(fallBack ? (targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(stack)) : null);
+        Integer zone = null;
+        if (fallBack) {
+            zone = targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(stack);
+        } else if (StackManeuvers.hasDestinationChoice(type)) {
+            zone = StackManeuvers.missionDestination(stack, type, targetZone);
+        }
+        order.setTargetZone(zone);
         boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE;
         order.setTargetStack(needsTarget ? target : null);
         order.setOrderSource(OrderSource.PLAYER);
         orders.save(order);
         return List.of();
+    }
+
+    private static boolean isBackOrder(OrderBehavior b) {
+        return b == OrderBehavior.FALL_BACK || b == OrderBehavior.WITHDRAW;
     }
 }

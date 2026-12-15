@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.slot;
@@ -45,7 +46,7 @@ class CombatEngineTest {
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
 
     // casco 100, escudo 50, blindaje 10, firma 50, sensores 100, adquisición 1,0 (fija el objetivo en el mismo turno)
-    private final ShipClass ship = shipClass(1L, "SHIP", 100, 50, 10, 50, 100, 1.0);
+    private final ShipClass ship = shipClass(1L, "SHIP", 100, 50, 10, 50, 1000, 1.0);
     private final Weapon gun = weapon(1L, "GUN", 10, 10, 1);
     private final ShipClassWeapon gunSlot = slot(ship, 1, gun, 2);
 
@@ -58,19 +59,20 @@ class CombatEngineTest {
 
         TurnReport r = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
 
-        // 10 impactos x 10 = 100 de daño bruto. Focalizado (2 paquetes de 20): la nave en el punto de mira se queda con
-        // 10 de escudo. Disperso (6 impactos): la nave que los recibe agota su escudo (50) y el sexto le da en el casco.
+        // 10 impactos x 10 = 100 de daño bruto. El arma (penetración 10) siempre hace pasar el 4 % al casco.
+        // Focalizado (2 paquetes de 20): el escudo de la nave en el punto de mira pierde 38,4 y el casco 1,6.
+        // Disperso (6 impactos): la nave que los recibe agota su escudo (50) y pierde 10 de casco.
         assertEquals(2, r.volleys().size());
         assertEquals(100.0, r.volleys().get(0).damage(), 1e-9);
-        assertEquals(250.0 - 40.0 - 50.0, d.getShieldPool(), 1e-9);
-        assertEquals(500.0 - 10.0, d.getHullPool(), 1e-9);
+        assertEquals(250.0 - 38.4 - 50.0, d.getShieldPool(), 1e-9);
+        assertEquals(500.0 - 100.0 + 38.4 + 50.0, d.getHullPool(), 1e-9);   // lo que no absorbe el escudo
         assertEquals(5, d.getShipCount());
         assertFalse(r.finished());
     }
 
     @Test
     void focusedFireLosesItsOverkillAndSpreadFireWearsDownTheGroup() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 100, 1.0);
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
         Weapon heavy = weapon(5L, "HEAVY", 30, 10, 1);
         BattleStack a = stack(10L, attacker, bare, 3, 5);
         BattleStack d = stack(20L, defender, bare, 4, 5);
@@ -90,7 +92,7 @@ class CombatEngineTest {
 
     @Test
     void armorReducesTheDamageThatPassesTheShields() {
-        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 40, 50, 100, 1.0);
+        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 40, 50, 1000, 1.0);
         Weapon light = weapon(6L, "LIGHT", 10, 10, 1);       // penetración 10 contra blindaje 40 -> factor 0,25
         BattleStack a = stack(10L, attacker, armored, 3, 5);
         BattleStack d = stack(20L, defender, armored, 4, 5);
@@ -110,9 +112,9 @@ class CombatEngineTest {
         engine.resolve(stateWith(1, List.of(a, d), List.of(doubleDamage)), catalog(List.of(gunSlot)), new FixedRandom());
 
         // el grupo bufado hace el doble (impactos de 20): los 2 paquetes de 40 vacían el escudo de una nave (50) y los
-        // 6 impactos dispersos, el de otra. El enemigo hace el daño normal: 40 + 50 de escudo.
+        // 6 impactos dispersos, el de otra. El enemigo hace el daño normal: 38,4 + 50 de escudo (el 4 % pasa al casco).
         assertEquals(250.0 - 50.0 - 50.0, d.getShieldPool(), 1e-9);
-        assertEquals(250.0 - 90.0, a.getShieldPool(), 1e-9);     // el enemigo no
+        assertEquals(250.0 - 88.4, a.getShieldPool(), 1e-9);     // el enemigo no
     }
 
     @Test
@@ -123,13 +125,13 @@ class CombatEngineTest {
 
         engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
 
-        assertEquals(160.0 + 5 * 4, d.getShieldPool(), 1e-9);
+        assertEquals(161.6 + 5 * 4, d.getShieldPool(), 1e-9);
     }
 
     @Test
     void aHitStrongerThanAShipsLifeDestroysItAtOnce() {
-        ShipClass gunner = shipClass(7L, "GUNNER", 100, 0, 10, 50, 100, 1.0);
-        ShipClass target = shipClass(8L, "TARGET", 100, 0, 10, 50, 100, 1.0);   // sin armas: no devuelve el fuego
+        ShipClass gunner = shipClass(7L, "GUNNER", 100, 0, 10, 50, 1000, 1.0);
+        ShipClass target = shipClass(8L, "TARGET", 100, 0, 10, 50, 1000, 1.0);   // sin armas: no devuelve el fuego
         Weapon bomb = weapon(7L, "BOMB", 150, 10, 1);
         BattleStack a = stack(10L, attacker, gunner, 3, 4);                     // 4 naves x 1 montura
         BattleStack d = stack(20L, defender, target, 4, 10);
@@ -152,15 +154,15 @@ class CombatEngineTest {
 
     /** 20 naves contra 20, con dados reales: devuelve naves, casco y escudo del defensor tras un turno. */
     private double[] spreadFireOutcome(long seed) {
-        ShipClass gunner = shipClass(7L, "GUNNER", 100, 30, 10, 50, 100, 1.0);
-        ShipClass target = shipClass(8L, "TARGET", 40, 20, 5, 50, 100, 1.0);
+        ShipClass gunner = shipClass(7L, "GUNNER", 100, 30, 10, 50, 1000, 1.0);
+        ShipClass target = shipClass(8L, "TARGET", 40, 20, 5, 50, 1000, 1.0);
         Weapon gun = weapon(7L, "GUN2", 12, 15, 1);
         gun.setAccuracy(0.6);
         BattleSide att = side(1L, SideRole.ATTACKER);
         BattleSide def = side(2L, SideRole.DEFENDER);
         BattleStack a = stack(10L, att, gunner, 3, 20);
         BattleStack d = stack(20L, def, target, 4, 20);
-        engine.resolve(new CombatState(1, 4, List.of(att, def), List.of(a, d), new ArrayList<>(), new ArrayList<>(), List.of()),
+        engine.resolve(new CombatState(1, 4, List.of(att, def), List.of(a, d), knownTo(List.of(a, d)), new ArrayList<>(), List.of()),
                 catalog(List.of(slot(gunner, 1, gun, 4))), new java.util.Random(seed));
         return new double[] {d.getShipCount(), d.getHullPool(), d.getShieldPool()};
     }
@@ -169,7 +171,7 @@ class CombatEngineTest {
 
     @Test
     void theSideWithNoShipsLeftLosesByAnnihilation() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 100, 1.0);
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
         Weapon strong = weapon(5L, "STRONG", 100, 10, 1);
         BattleStack a = stack(10L, attacker, bare, 3, 10);
         BattleStack d = stack(20L, defender, bare, 4, 1);
@@ -188,7 +190,7 @@ class CombatEngineTest {
 
     @Test
     void bothSidesWipedOutInTheSameTurnIsADraw() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 100, 1.0);
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
         Weapon strong = weapon(5L, "STRONG", 100, 10, 1);
         BattleStack a = stack(10L, attacker, bare, 3, 5);
         BattleStack d = stack(20L, defender, bare, 4, 5);
@@ -202,7 +204,7 @@ class CombatEngineTest {
     @Test
     void aSideWithZeroMoraleLoses() {
         defender.setMorale(10);
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 100, 1.0);
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
         Weapon heavy = weapon(5L, "HEAVY", 30, 10, 1);
         BattleStack a = stack(10L, attacker, bare, 3, 5);
         BattleStack d = stack(20L, defender, bare, 4, 5);
@@ -218,7 +220,7 @@ class CombatEngineTest {
 
     @Test
     void aGroupNeedsSeveralTurnsToAcquireATargetWhenItsAcquisitionIsLow() {
-        ShipClass slow = shipClass(7L, "SLOW", 100, 50, 10, 50, 100, 0.5);
+        ShipClass slow = shipClass(7L, "SLOW", 100, 50, 10, 50, 1000, 0.5);
         BattleStack a = stack(10L, attacker, slow, 3, 5);
         BattleStack d = stack(20L, defender, slow, 4, 5);
         CombatCatalog cat = catalog(List.of(slot(slow, 1, gun, 2)));
@@ -264,17 +266,21 @@ class CombatEngineTest {
 
     @Test
     void aWeaponThatNeedsIdentificationCannotShootAtATargetOnlySeenAsAPosition() {
-        // ganancia pasiva 5 x 50/100 x 5 x 0,5 = 6,25 -> reposo 6,25 / 0,15 ≈ 42: posición fijada, sin identificar
-        ship.setSensors(5);
+        // información 40 (sube a 52 este turno): posición fijada, sin identificar
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
-        assertTrue(engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom()).volleys().isEmpty());
+        assertTrue(engine.resolve(positionOnly(a, d), catalog(List.of(gunSlot)), new FixedRandom()).volleys().isEmpty());
 
         gun.setMinVisibility(1);                                  // un arma que solo necesita la posición sí dispara
-        gun.setLockThreshold(0.5);   // con info ≈ 42 la fijación avanza 0,74 por turno: un umbral bajo dispara ya
+        gun.setLockThreshold(0.5);   // con info 52 la fijación avanza 0,79 por turno: un umbral bajo dispara ya
         BattleStack a2 = stack(11L, attacker, ship, 3, 5);
         BattleStack d2 = stack(21L, defender, ship, 4, 5);
-        assertEquals(2, engine.resolve(state(1, a2, d2), catalog(List.of(gunSlot)), new FixedRandom()).volleys().size());
+        assertEquals(2, engine.resolve(positionOnly(a2, d2), catalog(List.of(gunSlot)), new FixedRandom()).volleys().size());
+    }
+
+    private CombatState positionOnly(BattleStack... stacks) {
+        return new CombatState(1, 4, List.of(attacker, defender), List.of(stacks), knownTo(List.of(stacks), 40),
+                new ArrayList<>(), List.of());
     }
 
     @Test
@@ -287,6 +293,53 @@ class CombatEngineTest {
 
         assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 20L));   // el otro sí le dispara
+    }
+
+    @Test
+    void anAdvancingGroupKeepsFiringWhileItMoves() {
+        com.microgames.fallenempire.battle.entities.OrderType advance =
+                new com.microgames.fallenempire.battle.entities.OrderType();
+        advance.setCode("ADVANCE");
+        advance.setMovementMode(com.microgames.fallenempire.battle.entities.MovementMode.ADVANCE);
+        BattleStack a = stack(10L, attacker, ship, 3, 5);
+        // Avance en curso: ida hacia la zona 4, que dura 2 turnos (como lo deja StackManeuvers.startMission)
+        a.setMissionOrder(advance);
+        a.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.OUTBOUND);
+        a.setStatus(StackStatus.ON_MISSION);
+        a.setOriginZone(3);
+        a.setDestinationZone(4);
+        a.setMissionTravelTurns(2);
+        a.setArrivesAtTurn(3);
+        BattleStack d = stack(20L, defender, ship, 4, 5);
+
+        TurnReport r = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
+
+        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+    }
+
+    @Test
+    void aControlledRetreatFiresButAWithdrawalDoesNot() {
+        BattleStack a = stack(10L, attacker, ship, 4, 5);
+        BattleStack d = stack(20L, defender, ship, 4, 5);
+        // Repliegue controlado de la 4 a la 3 (en misión, sin orden de misión): sigue combatiendo
+        com.microgames.fallenempire.battle.maneuvers.StackManeuvers.retreat(a, 3, 1, geometryOneTurn());
+        assertEquals(StackStatus.ON_MISSION, a.getStatus());
+        TurnReport fighting = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
+        assertTrue(fighting.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+
+        // Retirada (en tránsito): no dispara
+        BattleStack b = stack(11L, attacker, ship, 4, 5);
+        b.setStatus(StackStatus.IN_TRANSIT);
+        b.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.RETURNING);
+        b.setOriginZone(3);
+        b.setArrivesAtTurn(3);
+        BattleStack e = stack(21L, defender, ship, 4, 5);
+        TurnReport withdrawing = engine.resolve(state(1, b, e), catalog(List.of(gunSlot)), new FixedRandom());
+        assertTrue(withdrawing.volleys().stream().noneMatch(v -> v.shooterStackId() == 11L));
+    }
+
+    private static com.microgames.fallenempire.battle.maneuvers.ZoneGeometry geometryOneTurn() {
+        return com.microgames.fallenempire.battle.maneuvers.ZoneGeometry.of(0, 1, 1, 1, 1, 1, 1, 1, 1);
     }
 
     @Test
@@ -306,13 +359,13 @@ class CombatEngineTest {
 
     @Test
     void aDestroyerCoversTheGroupsBehindItButNotThoseAhead() {
-        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 100, 1.0);
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
         missile.setInterceptable(true);
-        ShipClass escort = shipClass(3L, "ESCORT", 100, 0, 200, 50, 100, 1.0);   // blindado: no es buen blanco
+        ShipClass escort = shipClass(3L, "ESCORT", 100, 0, 200, 50, 1000, 1.0);   // blindado: no es buen blanco
         Weapon antiAir = weapon(3L, "AA", 1, 1, 0);
         antiAir.setInterceptCapacity(1);
-        ShipClass bare = shipClass(4L, "BARE", 100, 0, 0, 50, 100, 1.0);
+        ShipClass bare = shipClass(4L, "BARE", 100, 0, 0, 50, 1000, 1.0);
         CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(escort, 1, antiAir, 4)));
 
         // el defensor avanza bajando el índice: con el destructor en la 4, la 5 queda detrás de él
@@ -336,11 +389,11 @@ class CombatEngineTest {
 
     @Test
     void aMissileThatIsNotStoppedAlwaysHits() {
-        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 100, 1.0);
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
         missile.setInterceptable(true);
         missile.setAccuracy(0.1);                       // un cañón con esta precisión fallaría siempre con el dado de 0,5
-        ShipClass target = shipClass(4L, "TARGET", 100, 0, 0, 50, 100, 1.0);
+        ShipClass target = shipClass(4L, "TARGET", 100, 0, 0, 50, 1000, 1.0);
         CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2)));
 
         TurnReport r = engine.resolve(state(1, stack(10L, attacker, launcher, 3, 2), stack(20L, defender, target, 4, 1)),
@@ -350,10 +403,10 @@ class CombatEngineTest {
 
     @Test
     void aShipDodgesMissilesMoreEasilyTheFurtherAwayTheyAreLaunched() {
-        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 100, 1.0);
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
         missile.setInterceptable(true);
-        ShipClass fighter = shipClass(4L, "FIGHTER", 100, 0, 0, 50, 100, 1.0);
+        ShipClass fighter = shipClass(4L, "FIGHTER", 100, 0, 0, 50, 1000, 1.0);
         fighter.setMissileDefense(0.6);
         CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2)));
 
@@ -372,10 +425,10 @@ class CombatEngineTest {
 
     @Test
     void antiAirCapacityInTheTargetZoneCancelsInterceptableShots() {
-        ShipClass attackerClass = shipClass(2L, "ATT", 100, 0, 10, 50, 100, 1.0);
+        ShipClass attackerClass = shipClass(2L, "ATT", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 1);
         missile.setInterceptable(true);
-        ShipClass defenderClass = shipClass(3L, "DEF", 100, 0, 10, 50, 100, 1.0);
+        ShipClass defenderClass = shipClass(3L, "DEF", 100, 0, 10, 50, 1000, 1.0);
         Weapon antiAir = weapon(3L, "AA", 1, 1, 1);
         antiAir.setInterceptCapacity(1);
 
@@ -416,7 +469,7 @@ class CombatEngineTest {
     }
 
     private CombatState stateWith(int turn, List<BattleStack> stacks, List<BattleActiveModifier> modifiers) {
-        return new CombatState(turn, 4, List.of(attacker, defender), stacks, new ArrayList<>(), new ArrayList<>(),
+        return new CombatState(turn, 4, List.of(attacker, defender), stacks, knownTo(stacks), new ArrayList<>(),
                 modifiers);
     }
 

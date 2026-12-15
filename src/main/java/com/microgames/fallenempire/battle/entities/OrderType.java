@@ -68,6 +68,13 @@ public class OrderType {
     private int zoneOffset = 0;
 
     /**
+     * Si es mayor que zoneOffset, el jugador elige el destino entre zoneOffset y este valor (BattleOrder.targetZone).
+     * Reconocimiento: 1 o 2 zonas adelante. 0 = destino fijo.
+     */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int maxZoneOffset = 0;
+
+    /**
      * Misión encubierta (reconocimiento): el grupo no inicia ataques. Si el enemigo lo detecta (le fija la posición),
      * devuelve el fuego ese turno y, tras el combate, la misión fracasa y se repliega como con FALL_BACK.
      * Al lanzarla, el enemigo pierde la pista del grupo que sale (su información vuelve al suelo).
@@ -136,6 +143,8 @@ public class OrderType {
     public void setDurationTurns(int durationTurns) { this.durationTurns = durationTurns; }
     public int getCooldownTurns() { return cooldownTurns; }
     public void setCooldownTurns(int cooldownTurns) { this.cooldownTurns = cooldownTurns; }
+    public int getMaxZoneOffset() { return maxZoneOffset; }
+    public void setMaxZoneOffset(int maxZoneOffset) { this.maxZoneOffset = maxZoneOffset; }
     public int getZoneOffset() { return zoneOffset; }
     public void setZoneOffset(int zoneOffset) { this.zoneOffset = zoneOffset; }
     public boolean isPlayerSelectable() { return playerSelectable; }

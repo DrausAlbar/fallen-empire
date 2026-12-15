@@ -8,6 +8,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
@@ -22,6 +23,39 @@ final class CombatFixtures {
     }
 
     /** Sin evasión ni regeneración de escudo; esas se cambian con los setters cuando un test las necesita. */
+    /**
+     * Filas de información ya acumulada: cada bando tiene 'info' sobre cada grupo enemigo, en su zona actual.
+     * La información empieza en el suelo y sube poco a poco; los escenarios que no prueban la información parten de
+     * aquí para que el resultado no dependa de cuántos turnos lleva la batalla.
+     */
+    static List<BattleVisibility> knownTo(List<BattleStack> stacks, double info) {
+        List<BattleVisibility> rows = new ArrayList<>();
+        for (BattleStack observer : stacks) {
+            BattleSide side = observer.getSide();
+            if (rows.stream().anyMatch(v -> v.getObserverSide() == side)) {
+                continue;
+            }
+            for (BattleStack target : stacks) {
+                if (target.getSide() == side) {
+                    continue;
+                }
+                BattleVisibility v = new BattleVisibility();
+                v.setObserverSide(side);
+                v.setTargetStack(target);
+                v.setInfo(info);
+                v.setLastZone(target.getZoneIndex());
+                v.setVisibilityLevel(com.microgames.fallenempire.battle.combat.InfoFormulas.level(info));
+                rows.add(v);
+            }
+        }
+        return rows;
+    }
+
+    /** Información completa (100) de cada bando sobre todos los grupos enemigos. */
+    static List<BattleVisibility> knownTo(List<BattleStack> stacks) {
+        return knownTo(stacks, InfoFormulas.INFO_MAX);
+    }
+
     static ShipClass shipClass(long id, String code, int hull, int shield, int armor, int signature, int sensors,
                                double acquisition) {
         ShipClass c = new ShipClass();

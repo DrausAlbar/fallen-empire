@@ -16,9 +16,10 @@ class CombatFormulasTest {
 
     @Test
     void penetrationLetsPartOfTheDamageThroughTheShield() {
-        assertEquals(0.0, CombatFormulas.shieldBleed(4, 10), 1e-9);    // autocañón contra caza: nada
-        assertEquals(0.6, CombatFormulas.shieldBleed(25, 10), 1e-9);   // cañón medio contra caza: 60 %
-        assertEquals(0.0, CombatFormulas.shieldBleed(25, 80), 1e-9);   // ...contra destructor: nada
+        assertEquals(0.2 * 4 / 44, CombatFormulas.shieldBleed(4, 10), 1e-9);    // autocañón contra caza: 1,8 %
+        assertEquals(0.6, CombatFormulas.shieldBleed(25, 10), 1e-9);            // cañón medio contra caza: 60 %
+        assertEquals(0.2 * 25 / 65, CombatFormulas.shieldBleed(25, 80), 1e-9);  // ...contra destructor: 7,7 %
+        assertEquals(0.15, CombatFormulas.shieldBleed(120, 1000), 1e-9);        // acorazado contra escudo enorme: 15 %
         assertEquals(CombatFormulas.MAX_SHIELD_BLEED, CombatFormulas.shieldBleed(1000, 10), 1e-9);   // el tope
         assertEquals(1.0, CombatFormulas.shieldBleed(4, 0), 1e-9);     // sin escudo: todo pasa
     }
@@ -89,8 +90,10 @@ class CombatFormulasTest {
 
     @Test
     void reservesAddOneToTheEffectiveDistance() {
-        assertEquals(1, CombatFormulas.effectiveDistance(3, 4, 0));
-        assertEquals(2, CombatFormulas.effectiveDistance(7, 8, 1));
-        assertEquals(0, CombatFormulas.effectiveDistance(4, 4, 0));
+        assertEquals(1, CombatFormulas.effectiveDistance(3, 4, 0, 0));
+        assertEquals(2, CombatFormulas.effectiveDistance(7, 8, 0, 1));   // hacia la Reserva
+        assertEquals(2, CombatFormulas.effectiveDistance(8, 7, 1, 0));   // desde la Reserva, igual
+        assertEquals(0, CombatFormulas.effectiveDistance(4, 4, 0, 0));
+        assertEquals(0, CombatFormulas.effectiveDistance(8, 8, 1, 1));   // dentro de la Reserva: corta distancia
     }
 }

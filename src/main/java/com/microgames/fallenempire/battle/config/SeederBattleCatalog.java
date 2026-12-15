@@ -13,6 +13,7 @@ import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.MovementMode;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
+import com.microgames.fallenempire.battle.entities.SensorType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.ShipSize;
@@ -46,10 +47,31 @@ public class SeederBattleCatalog {
     private static final double ADVANCE_ACCURACY_MULTIPLIER = 0.9;
     private static final double ADVANCE_EXPOSURE_MULTIPLIER = 1.15;
 
-    /** Reconocimiento (provisional): con 2 turnos en destino un caza enemigo de su zona pasa del suelo a ~100. */
-    private static final double RECON_ZONE_INFO = 55.0;
+    /**
+     * Reconocimiento (provisional): en destino sube el tope a 100 y suma cada turno. Con 2 turnos lo de su zona pasa
+     * del suelo a 100 y lo de la zona siguiente a ~85.
+     */
+    private static final double RECON_ZONE_INFO = 40.0;
     private static final double RECON_NEXT_ZONE_INFO = 25.0;
+
+    /** Sensores de cada clase: tipo y potencia (provisional). */
+    private static final Map<String, SensorType> SENSOR_TYPES = Map.of(
+            "LIGHT_FIGHTER", SensorType.PROXIMITY,
+            "HEAVY_FIGHTER", SensorType.PROXIMITY,
+            "DESTROYER", SensorType.LONG_RANGE,
+            "CRUISER", SensorType.LONG_RANGE,
+            "BATTLESHIP", SensorType.LONG_RANGE,
+            "CAPITAL", SensorType.COMMAND_NETWORK);
+    private static final Map<String, Integer> SENSOR_POWER = Map.of(
+            "LIGHT_FIGHTER", 200,
+            "HEAVY_FIGHTER", 160,
+            "DESTROYER", 80,
+            "CRUISER", 85,
+            "BATTLESHIP", 80,
+            "CAPITAL", 90);
     private static final int RECON_DURATION_TURNS = 2;
+    /** El reconocimiento va de 1 a RECON_MAX_ZONE_OFFSET zonas adelante (elige el jugador). */
+    private static final int RECON_MAX_ZONE_OFFSET = 2;
     /** Sigilo: el enemigo gana un 80 % de la información normal sobre el grupo (además de su firma x0,5). */
     private static final double RECON_DETECTION_FACTOR = 0.8;
 
@@ -81,7 +103,7 @@ public class SeederBattleCatalog {
             Map.entry("ASSAULT_CANNON",    new double[] { 1.0, 0.35 }),
             Map.entry("HEAVY_MISSILE",     new double[] { 0.35, 1.0, 0.8 }),
             Map.entry("ANTI_AIR",          new double[] { 1.0, 0.5 }),
-            Map.entry("DESTROYER_CANNON",  new double[] { 0.6, 1.0, 0.8, 0.3 }),
+            Map.entry("DESTROYER_CANNON",  new double[] { 0.6, 1.0, 0.45 }),
             Map.entry("MEDIUM_CANNON",     new double[] { 1.0, 0.8, 0.4 }),
             Map.entry("SECONDARY_BATTERY", new double[] { 1.0, 0.7, 0.3 }),
             Map.entry("ARTILLERY",         new double[] { 0.2, 0.5, 0.9, 1.0, 0.7 }),
@@ -145,7 +167,70 @@ public class SeederBattleCatalog {
             ensureLoadoutSlots(classes, weapons, loadouts);
             ensurePlayerOrders(orders);
             ensureMissileDefense(classes);
+            ensureInformationModel(classes, weapons, weaponRanges, orders);
+            ensureReconChoice(orders);
         };
+    }
+
+    /**
+     * Modelo de información por topes: tipo y potencia de sensores de cada clase, todas las armas disparan desde el
+     * nivel 1 (posición fijada), el cañón de destructor llega solo a 2 zonas (con poca eficacia) y el reconocimiento
+     * suma 40 en su zona y 25 en la siguiente. Se aplica una vez, mientras alguna clase no tenga tipo de sensores.
+     */
+    private void ensureInformationModel(ShipClassRepository classes, WeaponRepository weapons,
+                                        WeaponRangeRepository ranges, OrderTypeRepository orders) {
+        if (classes.findAll().stream().noneMatch(c -> c.getSensorType() == null)) {
+            return;
+        }
+        for (ShipClass c : classes.findAll()) {
+            SensorType type = SENSOR_TYPES.get(c.getCode());
+            if (type == null) {
+                continue;
+            }
+            c.setSensorType(type);
+            c.setSensors(SENSOR_POWER.get(c.getCode()));
+            classes.save(c);
+        }
+        for (Weapon w : weapons.findAll()) {
+            if (w.getMinVisibility() > 1) {
+                w.setMinVisibility(1);
+                weapons.save(w);
+            }
+        }
+        double[] destroyer = WEAPON_RANGES.get("DESTROYER_CANNON");
+        Long destroyerCannonId = weapons.findAll().stream().filter(w -> "DESTROYER_CANNON".equals(w.getCode()))
+                .map(Weapon::getId).findFirst().orElse(null);
+        for (WeaponRange r : ranges.findAll()) {
+            // el id del arma se lee sin cargarla (la relación es lazy y aquí no hay transacción)
+            if (destroyerCannonId == null || !destroyerCannonId.equals(r.getWeapon().getId())) {
+                continue;
+            }
+            if (r.getDistance() >= destroyer.length) {
+                ranges.delete(r);
+            } else {
+                r.setEfficiency(destroyer[r.getDistance()]);
+                ranges.save(r);
+            }
+        }
+        orders.findByCode("RECON").ifPresent(o -> {
+            o.setReconZoneInfo(RECON_ZONE_INFO);
+            o.setReconNextZoneInfo(RECON_NEXT_ZONE_INFO);
+            orders.save(o);
+        });
+    }
+
+    /**
+     * Reconocimiento: el jugador elige cuántas naves envía (hasta el 100 %) y si va 1 o 2 zonas adelante. Se aplica
+     * una vez, mientras la orden no deje elegir destino.
+     */
+    private void ensureReconChoice(OrderTypeRepository repo) {
+        repo.findByCode("RECON").ifPresent(o -> {
+            if (o.getMaxZoneOffset() <= o.getZoneOffset()) {
+                o.setMaxZoneOffset(RECON_MAX_ZONE_OFFSET);
+                o.setCommitmentPercent(100);
+                repo.save(o);
+            }
+        });
     }
 
     /**
@@ -348,6 +433,22 @@ public class SeederBattleCatalog {
             r.setInRandomPool(false);   // necesita un grupo destino, nunca sale al azar
             repo.save(r);
         }
+        // Retirada: cancela una misión en curso y vuelve, sin disparar, a la zona anterior a su origen. Es la única
+        // orden que admite un grupo en misión; sin enfriamiento.
+        if (!repo.existsByCode("RETIRADA")) {
+            OrderType w = new OrderType();
+            w.setCode("RETIRADA");
+            w.setName("Retirada");
+            w.setBehavior(OrderBehavior.WITHDRAW);
+            w.setCommitmentPercent(100);
+            w.setDurationTurns(0);
+            w.setCooldownTurns(0);
+            w.setZoneOffset(-1);
+            w.setAutoReturn(false);
+            w.setInRandomPool(false);
+            w.setPlayerSelectable(true);
+            repo.save(w);
+        }
         // Mantener posición y Reforzar están siempre en el menú del jugador.
         repo.findByCode("REINFORCE").filter(o -> !o.isPlayerSelectable()).ifPresent(o -> {
             o.setPlayerSelectable(true);
@@ -515,7 +616,7 @@ public class SeederBattleCatalog {
         // Mantener posición: orden predeterminada neutra, cualquier clase
         order(repo, "HOLD", "Mantener posición", 100, 1, 0, 0, true, true);
 
-        OrderType recon = order(repo, "RECON", "Reconocimiento", 25, 2, 2, 1, true, false);
+        OrderType recon = order(repo, "RECON", "Reconocimiento", 100, 2, 2, 1, true, false);
         recon.getAllowedClasses().add(byCode.get("LIGHT_FIGHTER"));
         repo.save(recon);
         modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 0.5);
@@ -542,7 +643,7 @@ public class SeederBattleCatalog {
         modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.INTERCEPTION, ModifierOperation.MULTIPLY, 1.5);
         modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.SPEED, ModifierOperation.MULTIPLY, 0.5);
 
-        order(repo, "FALL_BACK", "Repliegue", 100, 1, 0, -1, false, false);
+        order(repo, "FALL_BACK", "Repliegue", 100, 1, 0, -1, false, false);   // la Retirada se crea en ensureStructuralOrders
     }
 
     private OrderType order(OrderTypeRepository repo, String code, String name, int commitment, int duration,

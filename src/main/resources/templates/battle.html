@@ -13,8 +13,8 @@
 
     /* ---------- Gráfico de zonas ---------- */
     .battlefield-wrap { overflow-x:auto; padding-bottom:6px; }
-    .battlefield { display:flex; gap:6px; min-width:1180px; }
-    .zone { flex:1 1 0; min-width:124px; background:#0F172A; border:1px solid #475569; border-radius:8px;
+    .battlefield { display:flex; gap:6px; min-width:1400px; }   /* en pantallas estrechas se desplaza en horizontal */
+    .zone { flex:1 1 0; min-width:148px; background:#0F172A; border:1px solid #475569; border-radius:8px;
             display:flex; flex-direction:column; }
     .zone-head { text-align:center; font-size:.8rem; font-weight:bold; padding:6px 4px;
                  border-bottom:1px solid #475569; border-radius:8px 8px 0 0; }
@@ -25,7 +25,8 @@
     .zone-unknown .zone-head { background:rgba(148,163,184,.10); }
     .zone-body { padding:6px; display:flex; flex-direction:column; gap:6px; min-height:170px; }
 
-    .unit { border-radius:6px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:1px solid; }
+    .unit { border-radius:6px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:1px solid;
+            container-type:inline-size; min-width:0; }
     .unit-own { background:rgba(56,189,248,.10); border-color:#38BDF8; cursor:pointer; }
     .unit-own:hover, .unit-own:focus { background:rgba(56,189,248,.22); outline:none; }
     .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC; }
@@ -39,11 +40,33 @@
     .bar-shield > span { background:#38BDF8; }
     .order-flag { color:#FACC15; }
     .st { font-weight:bold; }
-    .st-position { color:#94A3B8; }
+    .st-position { color:#4ADE80; }     /* en posición: espera órdenes, verde llamativo */
     .st-mission { color:#38BDF8; }
     .st-transit { color:#FACC15; }
-    .st-returning { color:#2DD4BF; }
+    .st-returning { color:#C084FC; }
+    .st-fallback { color:#FB923C; }
     .st-retreat { color:#F87171; }
+    /* lo que el enemigo sabe de un grupo propio: de gris (solo contacto) a rojo (información completa) */
+    .exposure { font-size:.62rem; }
+    .exp-contact { color:#94A3B8; }
+    .exp-position { color:#FACC15; }
+    .exp-identified { color:#FB923C; }
+    .exp-status { color:#F87171; }
+    .exp-full { color:#EF4444; font-weight:bold; }
+    /* nombre corto del grupo y estado de sus armas */
+    .unit-name { display:inline-block; font-size:.62rem; font-weight:bold; padding:0 4px; margin-right:3px;
+                 border-radius:3px; background:#0F172A; color:#F8FAFC; border:1px solid #475569; letter-spacing:.03em; }
+    .weapons { display:grid; grid-template-columns:1fr 1fr; gap:3px; margin-top:3px; }
+    .wpn { font-size:.6rem; line-height:1.15; padding:2px 3px; border-radius:3px; background:rgba(15,23,42,.55);
+           min-width:0; overflow-wrap:anywhere; }
+    .wpn-name { font-weight:bold; color:#E2E8F0; }
+    /* tarjeta estrecha: las dos armas una debajo de otra en lugar de en paralelo */
+    @container (max-width: 190px) { .weapons { grid-template-columns:1fr; } }
+    .wpn-reload { color:#FBBF24; }
+    .wpn-fire { color:#F87171; }
+    .wpn-locked { color:#4ADE80; }
+    .wpn-aim { color:#38BDF8; }
+    .wpn-idle { color:#94A3B8; }
     .order-list { display:flex; flex-direction:column; gap:4px; }
     .order-option { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:6px 8px; border-radius:6px;
                     border:1px solid #475569; cursor:pointer; }
@@ -157,7 +180,7 @@
                             <div th:each="u : ${z.enemy()}" class="unit unit-enemy"
                                  th:title="'Información: ' + ${u.info()} + ' / 100'">
                                 <div class="unit-title">
-                                    <span th:text="${u.title()}"></span>
+                                    <span><span class="unit-name" th:text="${u.name()}"></span><span th:text="${u.title()}"></span></span>
                                     <span class="unit-sub" th:text="${u.info()} + '%'"></span>
                                 </div>
                                 <div th:if="${u.detail() != null}" th:text="${u.detail()}"></div>
@@ -166,13 +189,16 @@
                                     <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
                                 </th:block>
                                 <div class="unit-sub" th:text="${u.statusLabel()}"></div>
+                                <div th:each="w : ${u.weapons()}" class="unit-sub"
+                                     th:title="${w.name() + ' ×' + w.mounts() + ' · recarga ' + w.cooldownTurns() + ' t'}"
+                                     th:text="${w.slot() + '. ' + w.name() + ' · ' + (w.turnsToReady() == 0 ? 'lista' : 'CD ' + w.turnsToReady() + ' t')}"></div>
                             </div>
 
                             <!-- tus grupos -->
                             <div th:each="u : ${z.own()}" class="unit unit-own" role="button" tabindex="0"
                                  th:data-stack="${u.stackId()}">
                                 <div class="unit-title">
-                                    <span th:text="${u.title()}"></span>
+                                    <span><span class="unit-name" th:text="${u.name()}"></span><span th:text="${u.title()}"></span></span>
                                     <span><span th:text="'×' + ${u.ships()}"></span>
                                           <span th:if="${u.hasOrder()}" class="order-flag" title="Orden dada">●</span></span>
                                 </div>
@@ -180,6 +206,22 @@
                                 <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
                                 <div class="unit-sub"><span class="st" th:classappend="'st-' + ${u.statusKind()}"
                                                             th:text="${u.statusLabel()}"></span></div>
+                                <div class="exposure" title="Lo que el enemigo sabe de este grupo">
+                                    <span class="unit-sub">Enemigo: </span><span th:class="${'exp-' + u.exposure().kind()}"
+                                                                                th:text="${u.exposure().label()}"></span>
+                                </div>
+                                <div class="weapons">
+                                    <div th:each="w : ${u.weapons()}" class="wpn"
+                                         th:title="${w.name() + ' ×' + w.mounts() + ' · recarga ' + w.cooldownTurns() + ' t'}">
+                                        <div class="wpn-name" th:text="${w.slot() + '. ' + w.name()}"></div>
+                                        <div th:class="${'wpn-' + w.stateKind()}"
+                                             th:text="${w.state() + (w.target() != null ? ' → ' + w.target() : '')}"></div>
+                                        <div class="unit-sub">
+                                            <span th:text="${w.turnsToReady() == 0 ? 'Lista' : 'CD ' + w.turnsToReady() + ' t'}"></span>
+                                            · <span th:text="${'Mun. ' + w.ammo()}"></span>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -215,7 +257,7 @@
 
                     <div th:each="s : ${battle.stacks()}" class="order-panel d-none" th:data-stack="${s.id()}">
                         <div class="d-flex justify-content-between">
-                            <strong th:text="${s.className() + ' #' + s.id() + ' ×' + s.ships()}"></strong>
+                            <strong><span class="unit-name" th:text="${s.name()}"></span><span th:text="${s.className() + ' ×' + s.ships()}"></span></strong>
                             <span class="small" th:text="${s.zoneName()}"></span>
                         </div>
                         <div class="small mb-2">
@@ -225,6 +267,10 @@
                             <span th:if="${s.missionLabel()}" th:text="'· ' + ${s.missionLabel()}"></span>
                         </div>
                         <div class="small mb-2">
+                            El enemigo sabe de este grupo:
+                            <span th:class="${'exp-' + s.exposure().kind()}" th:text="${s.exposure().label()}"></span>
+                        </div>
+                        <div class="small mb-2">
                             <div th:each="w : ${s.weapons()}">
                                 <span th:text="${'Arma ' + w.slot() + ' (' + (w.slot() == 1 ? 'corta' : 'distancia') + '): '
                                         + w.name() + ' ×' + w.mounts()}"></span>
@@ -232,6 +278,9 @@
                                 <span th:if="${w.turnsToReady() == 0}" style="color:#4ADE80;">· lista</span>
                                 <span th:unless="${w.turnsToReady() == 0}" style="color:#FBBF24;"
                                       th:text="${'· lista en ' + w.turnsToReady() + ' t'}"></span>
+                                <span th:class="${'wpn-' + w.stateKind()}"
+                                      th:text="${'· ' + w.state() + (w.target() != null ? ' → ' + w.target() : '')}"></span>
+                                <span class="unit-sub" th:text="${'· munición ' + w.ammo()}"></span>
                             </div>
                         </div>
                         <div th:if="${s.givenOrder()}" class="small mb-2" style="color:#38BDF8;">
@@ -254,7 +303,8 @@
                                            th:value="${o.orderTypeId()}"
                                            th:data-percents="${#strings.listJoin(o.percents(), ',')}"
                                            th:data-target="${o.targetKind() != null ? o.targetKind() : ''}"
-                                           th:disabled="${!o.available()}">
+                                           th:disabled="${!o.available()}"
+                                           th:checked="${o.selected()}">
                                     <span class="order-name" th:text="${o.name()}"></span>
                                     <span th:if="${o.hint()}" class="order-hint" th:text="${o.hint()}"></span>
                                     <span th:unless="${o.available()}" class="order-reason" th:text="${o.reason()}"></span>
@@ -275,7 +325,7 @@
                                 <div class="col-12 col-md-3 d-flex align-items-end">
                                     <button type="submit" class="btn btn-sm w-100 order-submit" disabled
                                             style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
-                                        <span th:text="${s.givenOrder() != null ? 'Replegar' : 'Dar orden'}"></span>
+                                        <span th:text="${#lists.size(s.options()) == 1 ? s.options()[0].name() : 'Dar orden'}"></span>
                                     </button>
                                 </div>
                             </div>
@@ -344,12 +394,16 @@
     } catch (e) { /* sin almacenamiento */ }
 
     // ---------- Formularios: porcentajes y objetivo según la orden elegida ----------
-    // Objetivos: grupo aliado (refuerzo), grupo enemigo (incursión) o zona de la retaguardia (repliegue).
+    // Objetivos: grupo aliado (refuerzo), grupo enemigo (incursión), zona de la retaguardia (repliegue) o zona de
+    // destino de una misión que deja elegirla (AHEAD-<orden>, p. ej. el reconocimiento).
     const TARGETS = {
         ALLY: { name: 'targetStackId', label: 'Grupo a reforzar' },
         ENEMY: { name: 'targetStackId', label: 'Grupo enemigo' },
         ZONE: { name: 'targetZone', label: 'Zona de repliegue' }
     };
+    function targetSpec(kind) {
+        return kind.indexOf('AHEAD-') === 0 ? { name: 'targetZone', label: 'Zona de destino' } : TARGETS[kind];
+    }
     document.querySelectorAll('.order-form').forEach(function (form) {
         const radios = Array.from(form.querySelectorAll('.order-type'));
         const pctSel = form.querySelector('.order-percent');
@@ -393,8 +447,8 @@
                 targetSel.value = first ? first.value : '';
             }
             if (needsTarget) {
-                targetSel.name = TARGETS[kind].name;
-                targetLabel.textContent = TARGETS[kind].label;
+                targetSel.name = targetSpec(kind).name;
+                targetLabel.textContent = targetSpec(kind).label;
             } else {
                 targetSel.removeAttribute('name');
             }

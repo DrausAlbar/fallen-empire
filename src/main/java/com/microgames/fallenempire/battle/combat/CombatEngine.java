@@ -21,6 +21,7 @@ import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.SensorType;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
@@ -115,8 +116,8 @@ public class CombatEngine {
 
     /**
      * Información de cada bando sobre cada grupo enemigo (ver InfoFormulas):
-     * pasiva = el mejor de sus grupos activos (sensores, firma del objetivo y distancia);
-     * reconocimiento = suma de los grupos en destino con una orden que lo genera (su zona y la siguiente).
+     * tope = el que permite el mejor de sus grupos activos (potencia y tipo de sensores, detectabilidad y distancia);
+     * reconocimiento = sube el tope a 100 y suma lo de los grupos en destino con esa orden (su zona y la siguiente).
      */
     private void updateVisibility(CombatState st, CombatCatalog cat, StatResolver stats, Links links) {
         for (BattleSide observer : st.sides()) {
@@ -128,33 +129,37 @@ public class CombatEngine {
             }
             for (BattleStack target : st.stacksOf(st.enemyOf(observer))) {
                 int targetZone = st.zoneOf(target);
-                double signature = effectiveSignature(stats, target);
-                double passive = 0;
+                double classSignature = target.getShipClass().getSignature();
+                double signatureMultiplier = classSignature > 0 ? effectiveSignature(stats, target) / classSignature : 0;
+                double cap = InfoFormulas.INFO_FLOOR;
                 double recon = 0;
+                boolean scouted = false;
                 for (BattleStack o : observers) {
                     int distance = Math.abs(st.zoneOf(o) - targetZone);
                     double sensors = stats.apply(ModifierStat.SENSORS, o, o.getShipClass().getSensors());
-                    passive = Math.max(passive, InfoFormulas.passiveGain(sensors, signature, distance));
-                    recon += reconGain(st, o, targetZone, signature);
+                    cap = Math.max(cap, InfoFormulas.passiveCap(sensors, sensorFalloff(o.getShipClass()),
+                            classSignature, signatureMultiplier, distance));
+                    if (scouts(st, o, targetZone)) {
+                        scouted = true;
+                        recon += reconGain(st, o, targetZone, classSignature);
+                    }
                 }
                 double stealth = detectionFactor(target);
-                passive *= cat.detectionModifier(targetZone) * stealth;
+                cap *= cat.detectionModifier(targetZone) * stealth;
+                if (scouted) {
+                    cap = InfoFormulas.INFO_MAX;   // el reconocimiento sube el tope hasta el máximo
+                }
                 recon *= stealth;
 
+                // Empieza en el suelo y se acerca poco a poco a su tope; retroceder hace perder según el tamaño.
                 BattleVisibility row = links.visibility(observer, target);
-                double info;
-                if (row.getInfo() <= 0) {
-                    info = InfoFormulas.initialInfo(passive, recon);   // primer cálculo: lo visto durante la aproximación
-                } else {
-                    info = row.getInfo();
-                    if (row.getLastZone() != null) {
-                        SideRole role = target.getSide().getSideRole();
-                        int retreated = BattleRules.depth(role, row.getLastZone())
-                                - BattleRules.depth(role, targetZone);
-                        info = InfoFormulas.afterRetreat(info, target.getShipClass().getSize(), retreated);
-                    }
-                    info = InfoFormulas.nextInfo(info, passive + recon);
+                double info = row.getInfo() <= 0 ? InfoFormulas.INFO_FLOOR : row.getInfo();
+                if (row.getInfo() > 0 && row.getLastZone() != null) {
+                    SideRole role = target.getSide().getSideRole();
+                    int retreated = BattleRules.depth(role, row.getLastZone()) - BattleRules.depth(role, targetZone);
+                    info = InfoFormulas.afterRetreat(info, target.getShipClass().getSize(), retreated);
                 }
+                info = InfoFormulas.nextInfo(info, cap, recon);
                 if (row.getRevealedUntilTurn() > 0 && row.getRevealedUntilTurn() >= st.turn()) {
                     info = Math.max(info, InfoFormulas.REVEAL_INFO);   // disparó hace poco: queda identificado
                 }
@@ -165,21 +170,31 @@ public class CombatEngine {
         }
     }
 
-    /** Reconocimiento: en destino, todo lo de su zona y, según la firma, lo de la zona siguiente hacia el enemigo. */
-    private static double reconGain(CombatState st, BattleStack observer, int targetZone, double targetSignature) {
+    /** Caída por zona de los sensores de la clase; sin tipo asignado, como los de largo alcance. */
+    private static double sensorFalloff(ShipClass c) {
+        SensorType type = c.getSensorType() != null ? c.getSensorType() : SensorType.LONG_RANGE;
+        return type.getFalloff();
+    }
+
+    /** El grupo está en destino con una orden que da información y el objetivo está en su zona o en la siguiente. */
+    private static boolean scouts(CombatState st, BattleStack observer, int targetZone) {
         OrderType order = observer.getMissionOrder();
-        if (observer.getMissionPhase() != MissionPhase.ON_STATION || order == null) {
-            return 0;
+        if (observer.getMissionPhase() != MissionPhase.ON_STATION || order == null
+                || (order.getReconZoneInfo() <= 0 && order.getReconNextZoneInfo() <= 0)) {
+            return false;
         }
         int zone = st.zoneOf(observer);
-        if (targetZone == zone) {
+        return targetZone == zone
+                || targetZone == BattleRules.destinationZone(observer.getSide().getSideRole(), zone, 1);
+    }
+
+    /** Reconocimiento: en destino suma cada turno sobre lo de su zona y, según la detectabilidad, lo de la siguiente. */
+    private static double reconGain(CombatState st, BattleStack observer, int targetZone, double classSignature) {
+        OrderType order = observer.getMissionOrder();
+        if (targetZone == st.zoneOf(observer)) {
             return Math.max(0, order.getReconZoneInfo());
         }
-        int next = BattleRules.destinationZone(observer.getSide().getSideRole(), zone, 1);
-        if (targetZone == next) {
-            return InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), targetSignature);
-        }
-        return 0;
+        return InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), classSignature);
     }
 
     // ---------- 2. Adquisición de objetivo ----------
@@ -220,8 +235,10 @@ public class CombatEngine {
     }
 
     private static int distance(CombatState st, CombatCatalog cat, BattleStack shooter, BattleStack target) {
+        int shooterZone = st.zoneOf(shooter);
         int targetZone = st.zoneOf(target);
-        return CombatFormulas.effectiveDistance(st.zoneOf(shooter), targetZone, cat.reachPenalty(targetZone));
+        return CombatFormulas.effectiveDistance(shooterZone, targetZone, cat.reachPenalty(shooterZone),
+                cat.reachPenalty(targetZone));
     }
 
     private boolean anyWeaponReaches(CombatState st, BattleStack shooter, BattleStack target,
@@ -346,8 +363,12 @@ public class CombatEngine {
 
             if (slotNo == 1) {
                 shooter.setSlot1ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
+                shooter.setSlot1TargetId(target.getId());
+                shooter.setSlot1FiredTurn(st.turn());
             } else {
                 shooter.setSlot2ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
+                shooter.setSlot2TargetId(target.getId());
+                shooter.setSlot2FiredTurn(st.turn());
             }
             // Disparar delata al grupo: el bando enemigo lo ve identificado hasta el turno siguiente.
             links.visibility(target.getSide(), shooter).setRevealedUntilTurn(st.turn() + 1);

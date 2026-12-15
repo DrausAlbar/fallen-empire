@@ -9,7 +9,6 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleCooldown;
@@ -20,7 +19,6 @@ import com.microgames.fallenempire.battle.entities.ModifierSource;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
-import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.orders.ResolvedOrder;
 import com.microgames.fallenempire.battle.repository.BattleActiveModifierRepository;
 import com.microgames.fallenempire.battle.repository.BattleAcquisitionRepository;
@@ -105,20 +103,25 @@ public class OrderExecutionService {
             if (type.getBehavior() == OrderBehavior.HOLD || type.getBehavior() == OrderBehavior.REINFORCE) {
                 continue;   // HOLD no hace nada (también el grupo que se queda al dividir); REINFORCE ya se aplicó
             }
-            if (type.getBehavior() == OrderBehavior.FALL_BACK) {
-                int zone = resolved.targetZone() != null
-                        ? resolved.targetZone()
-                        : StackManeuvers.defaultRetreatZone(stack);
+            if (type.getBehavior() == OrderBehavior.WITHDRAW) {
+                // Retirada: cancela la misión y vuelve, sin disparar, a la zona anterior a su origen.
                 if (StackManeuvers.canCancelMission(stack)) {
-                    StackManeuvers.cancelMission(stack, zone, currentTurn, geometry);
+                    StackManeuvers.cancelMission(stack, StackManeuvers.defaultRetreatZone(stack), currentTurn, geometry);
                     activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
                     events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_CANCELLED, stack.getId(), null));
-                } else {
-                    retreat(stack, resolved.percent(), zone, currentTurn, geometry, events);
                 }
                 continue;
             }
-            startMission(stack, type, resolved.percent(), resolved.targetStack(), currentTurn, geometry, events);
+            if (type.getBehavior() == OrderBehavior.FALL_BACK) {
+                // Repliegue controlado desde la posición, a la zona elegida.
+                int zone = resolved.targetZone() != null
+                        ? resolved.targetZone()
+                        : StackManeuvers.defaultRetreatZone(stack);
+                retreat(stack, resolved.percent(), zone, currentTurn, geometry, events);
+                continue;
+            }
+            startMission(stack, type, resolved.percent(), resolved.targetStack(), resolved.targetZone(), currentTurn,
+                    geometry, events);
         }
         return events;
     }
@@ -145,16 +148,15 @@ public class OrderExecutionService {
         return child;
     }
 
-    private void startMission(BattleStack stack, OrderType type, int percent, BattleStack target, int currentTurn,
-                              ZoneGeometry geometry, List<ManeuverEvent> events) {
+    private void startMission(BattleStack stack, OrderType type, int percent, BattleStack target, Integer chosenZone,
+                              int currentTurn, ZoneGeometry geometry, List<ManeuverEvent> events) {
         BattleStack mover = splitOff(stack, percent, events);   // el padre se queda en HOLD
 
-        SideRole role = mover.getSide().getSideRole();
         BattleStack strikeTarget = type.getBehavior() == OrderBehavior.STRIKE ? target : null;
-        // Incursión: va a la zona donde está ahora su objetivo. El resto: el desplazamiento de la orden.
+        // Incursión: va a la zona donde está ahora su objetivo. El resto: la zona elegida o el desplazamiento de la orden.
         int destination = strikeTarget != null
                 ? strikeTarget.getZoneIndex()
-                : BattleRules.destinationZone(role, mover.getZoneIndex(), type.getZoneOffset());
+                : StackManeuvers.missionDestination(mover, type, chosenZone);
         int travel = destination == mover.getZoneIndex()
                 ? 0
                 : geometry.travelTurns(mover.getZoneIndex(), destination, mover.getShipClass().getSpeed());
@@ -164,21 +166,7 @@ public class OrderExecutionService {
             mover.setMissionTargetId(strikeTarget.getId());
         }
         copyOrderModifiers(mover, type, StackManeuvers.missionLastTurn(type, travel, currentTurn));
-        if (type.isCovert()) {
-            loseTrack(mover);
-        }
         events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_STARTED, mover.getId(), null));
-    }
-
-    /** Misión encubierta: el grupo que sale se escabulle y el enemigo pierde su pista (información al suelo). */
-    private void loseTrack(BattleStack mover) {
-        for (BattleVisibility v : visibilities.findByTargetStackId(mover.getId())) {
-            v.setInfo(InfoFormulas.INFO_FLOOR);
-            v.setVisibilityLevel(InfoFormulas.level(InfoFormulas.INFO_FLOOR));
-            v.setLastZone(mover.getZoneIndex());
-            v.setRevealedUntilTurn(0);
-            visibilities.save(v);
-        }
     }
 
     // ---------- Tras el combate: misiones fracasadas ----------

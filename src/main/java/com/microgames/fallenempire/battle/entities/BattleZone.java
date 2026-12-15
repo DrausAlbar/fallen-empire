@@ -32,7 +32,7 @@ public class BattleZone {
     @Column(nullable = false)
     private int travelUnitsFromPrevious;
 
-    /** Distancia extra para alcanzar esta zona con un arma (las Reservas suman 1). Distancia efectiva = |a - b| + reachPenalty del objetivo. */
+    /** Distancia extra para disparar hacia esta zona o desde ella (las Reservas suman 1). Ver CombatFormulas.effectiveDistance. */
     @Column(nullable = false)
     private int reachPenalty = 0;
 

@@ -81,6 +81,14 @@ public class ShipClass {
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double missileDefense = 0;
 
+    /** Tipo de sensores: con 'sensors' (la potencia) decide la información que el grupo obtiene según la distancia. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20, columnDefinition = "VARCHAR(20)")
+    private SensorType sensorType;
+
+    public SensorType getSensorType() { return sensorType; }
+    public void setSensorType(SensorType sensorType) { this.sensorType = sensorType; }
+
     public double getMissileDefense() { return missileDefense; }
     public void setMissileDefense(double missileDefense) { this.missileDefense = missileDefense; }
 

@@ -38,14 +38,27 @@ public record BattleView(
      * Enemigo: título (clase si está identificado, si no "Grupo pequeño/mediano/grande"), statusLabel = lo que se
      * sabe, detail = número de naves (aproximado o exacto; null si aún no se conoce), naves = 0, porcentajes = -1
      * salvo con información completa, e info = información acumulada (0-100).
+     * name: nombre corto del grupo ("CL-3"; en enemigos, un indicativo que no revela nada, "K07").
+     * weapons: estado de las dos armas (solo en los propios; vacío en enemigos).
      */
-    public record UnitCard(Long stackId, String title, int ships, int hullPercent, int shieldPercent,
+    public record UnitCard(Long stackId, String name, String title, int ships, int hullPercent, int shieldPercent,
                            String statusLabel, String detail, boolean enemy, boolean identified, boolean hasOrder,
-                           int info, String statusKind) {   // statusKind: color del estado (null en enemigos)
+                           int info, String statusKind,   // statusKind: color del estado (null en enemigos)
+                           List<WeaponView> weapons,
+                           Exposure exposure) {   // lo que el enemigo sabe de este grupo (null en enemigos)
+    }
+
+    /**
+     * Lo que el enemigo sabe de un grupo propio, por niveles: label ("Solo contacto", "Posición fijada",
+     * "Identificado", "Número exacto", "Información completa") y kind para el color (contact, position, identified,
+     * exact o full).
+     */
+    public record Exposure(String label, String kind) {
     }
 
     public record StackView(
             Long id,
+            String name,                 // nombre corto del grupo ("CL-3")
             String className,
             String zoneName,
             int ships,
@@ -55,17 +68,24 @@ public record BattleView(
             String statusKind,           // position, mission, transit, returning o retreat (color del estado)
             String missionLabel,         // null si no tiene misión
             List<WeaponView> weapons,    // arma 1 (corta distancia) y arma 2 (distancia)
+            Exposure exposure,           // lo que el enemigo sabe de este grupo
             String givenOrder,          // orden ya dada para este turno (null si no hay)
             List<OrderOption> options,   // vacío si no se pueden dar órdenes
             List<TargetOption> targets) {
     }
 
-    /** Arma de una ranura del grupo propio: tipo, armas por nave, recarga y turnos que faltan para disparar. */
-    public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady) {
+    /**
+     * Arma de una ranura del grupo propio: tipo, armas por nave, recarga y turnos que faltan para disparar.
+     * state: Recargando, Disparando, Fijado, Apuntando o Sin blanco; stateKind: su color (reload, fire, locked, aim o
+     * idle); target: nombre del blanco (null si no tiene); ammo: munición (marcador hasta que existan los suministros).
+     */
+    public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady,
+                             String state, String stateKind, String target, String ammo) {
     }
 
     public record OrderOption(Long orderTypeId, String name, boolean available, String reason, String hint,
-                              String targetKind, List<Integer> percents) {   // targetKind: null, "ALLY", "ENEMY" o "ZONE"
+                              String targetKind, List<Integer> percents,
+                              boolean selected) {   // targetKind: null, "ALLY", "ENEMY" o "ZONE"; selected: marcada por defecto (Mantener posición)
     }
 
     public record TargetOption(Long id, String label, String kind) {

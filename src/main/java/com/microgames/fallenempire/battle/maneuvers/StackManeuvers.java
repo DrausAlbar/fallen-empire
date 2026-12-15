@@ -10,6 +10,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.rules.BattleRules;
+import com.microgames.fallenempire.battle.rules.GroupNames;
 
 /**
  * Operaciones sobre grupos: dividir, unir, iniciar/cancelar/avanzar misiones.
@@ -52,6 +53,11 @@ public final class StackManeuvers {
         child.setShieldPool(shield);
         child.setSlot1ReadyAtTurn(parent.getSlot1ReadyAtTurn());
         child.setSlot2ReadyAtTurn(parent.getSlot2ReadyAtTurn());
+        child.setSlot1TargetId(parent.getSlot1TargetId());
+        child.setSlot1FiredTurn(parent.getSlot1FiredTurn());
+        child.setSlot2TargetId(parent.getSlot2TargetId());
+        child.setSlot2FiredTurn(parent.getSlot2FiredTurn());
+        GroupNames.assign(child);   // la parte que se separa recibe un nombre nuevo
         child.setDefaultOrder(parent.getDefaultOrder());
 
         parent.setShipCount(total - sent);
@@ -102,12 +108,16 @@ public final class StackManeuvers {
         return launchTurn + travelTurns + type.getDurationTurns() + back - 1;
     }
 
+    /** Velocidad del repliegue controlado (FALL_BACK) respecto a la de la clase. */
+    public static final double CONTROLLED_RETREAT_SPEED = 0.75;
+
     /**
-     * Repliegue (orden FALL_BACK o misión fallida): cancela la misión y el grupo se retira a la zona ANTERIOR a su
-     * origen (una hacia su propio lado; si el origen es su reserva, al propio origen). El tiempo cuenta la distancia:
-     * en la ida, lo ya viajado más el tramo del origen a la zona de repliegue; en destino, el trayecto completo
-     * desde allí. Si ya está en la zona de repliegue, la misión termina en el sitio.
-     * Una misión cancelada NO genera cooldown (missionOrder pasa a null). Si ya volvía, no hace nada.
+     * Retirada (orden WITHDRAW o misión fallida): cancela la misión y el grupo se retira a la zona ANTERIOR a su
+     * origen (una hacia su propio lado; si el origen es su reserva, al propio origen), a toda velocidad, en tránsito
+     * (no dispara; evasión alta, firma baja y defensas contra misiles). El tiempo cuenta la distancia: en la ida, lo ya
+     * viajado más el tramo del origen a la zona de retirada; en destino, el trayecto completo desde allí. Si ya está en
+     * esa zona, la misión termina en el sitio. Una misión cancelada NO genera cooldown (missionOrder pasa a null).
+     * Si ya volvía, no hace nada.
      */
     public static void cancelMission(BattleStack s, int currentTurn, ZoneGeometry geometry) {
         cancelMission(s, defaultRetreatZone(s), currentTurn, geometry);
@@ -130,19 +140,25 @@ public final class StackManeuvers {
             return;
         }
         s.setZoneIndex(here);
-        beginRetreat(s, destination, back, currentTurn);
+        beginRetreat(s, destination, back, currentTurn, false);
     }
 
     /**
-     * Repliegue de un grupo en posición hacia una zona de su retaguardia. Se aleja zona a zona (zoneAt) en
-     * tránsito, con la evasión alta y la firma baja del viaje, y no se puede cancelar.
+     * Repliegue controlado de un grupo en posición hacia una zona de su retaguardia: se aleja zona a zona (zoneAt)
+     * al 75 % de su velocidad y sigue combatiendo con normalidad (sin las ventajas del viaje). No se puede cancelar.
      */
     public static void retreat(BattleStack s, int destination, int currentTurn, ZoneGeometry geometry) {
-        int back = retreatTurns(s, destination, currentTurn, geometry);
+        int back = controlledRetreatTurns(s, destination, geometry);
         if (back <= 0) {
             return;
         }
-        beginRetreat(s, destination, back, currentTurn);
+        beginRetreat(s, destination, back, currentTurn, true);
+    }
+
+    /** Turnos del repliegue controlado desde la zona del grupo: al 75 % de su velocidad. */
+    public static int controlledRetreatTurns(BattleStack s, int destination, ZoneGeometry geometry) {
+        int speed = Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * CONTROLLED_RETREAT_SPEED));
+        return geometry.travelTurns(s.getZoneIndex(), destination, speed);
     }
 
     /**
@@ -159,14 +175,16 @@ public final class StackManeuvers {
         return geometry.travelTurns(s.getZoneIndex(), destination, speed);
     }
 
-    private static void beginRetreat(BattleStack s, int destination, int travelTurns, int currentTurn) {
+    /** fighting: repliegue controlado (sigue combatiendo, ON_MISSION); si no, retirada en tránsito (IN_TRANSIT). */
+    private static void beginRetreat(BattleStack s, int destination, int travelTurns, int currentTurn,
+                                     boolean fighting) {
         s.setOriginZone(destination);            // al llegar, el grupo queda en la zona de repliegue
         s.setDestinationZone(null);
         s.setMissionTravelTurns(travelTurns);    // duración de este viaje: sirve para saber por dónde va
         s.setMissionTargetId(null);
         s.setMissionOrder(null);                 // sin cooldown al llegar
         s.setMissionPhase(MissionPhase.RETURNING);
-        s.setStatus(StackStatus.IN_TRANSIT);
+        s.setStatus(fighting ? StackStatus.ON_MISSION : StackStatus.IN_TRANSIT);
         s.setArrivesAtTurn(currentTurn + travelTurns);
         s.setReturnAtTurn(null);
     }
@@ -200,14 +218,45 @@ public final class StackManeuvers {
         return zones;
     }
 
+    /**
+     * Destinos que admite una orden desde la zona del grupo: de zoneOffset a maxZoneOffset zonas hacia el enemigo
+     * (solo zoneOffset si la orden no deja elegir), sin salir del campo.
+     */
+    public static List<Integer> missionDestinations(BattleStack s, OrderType type) {
+        SideRole role = s.getSide().getSideRole();
+        List<Integer> zones = new ArrayList<>();
+        for (int offset = type.getZoneOffset(); offset <= Math.max(type.getZoneOffset(), type.getMaxZoneOffset());
+             offset++) {
+            int zone = BattleRules.destinationZone(role, s.getZoneIndex(), offset);
+            if (BattleRules.isValidZone(zone)) {
+                zones.add(zone);
+            }
+        }
+        return zones;
+    }
+
+    /** La orden deja elegir el destino entre varias zonas. */
+    public static boolean hasDestinationChoice(OrderType type) {
+        return type.getMaxZoneOffset() > type.getZoneOffset();
+    }
+
+    /** Destino de la misión: la zona elegida si la orden lo permite y es válida; si no, la de su desplazamiento. */
+    public static int missionDestination(BattleStack s, OrderType type, Integer chosenZone) {
+        if (hasDestinationChoice(type) && chosenZone != null && missionDestinations(s, type).contains(chosenZone)) {
+            return chosenZone;
+        }
+        return BattleRules.destinationZone(s.getSide().getSideRole(), s.getZoneIndex(), type.getZoneOffset());
+    }
+
     public static boolean isValidRetreatZone(BattleStack s, Integer zone) {
         return zone != null && retreatZones(s).contains(zone);
     }
 
     /**
      * Zona por la que pasa el grupo en el turno dado. Fuera de un viaje es su zoneIndex. En la ida y en la vuelta
-     * avanza de forma proporcional al tiempo de viaje (truncando: no "llega" antes de tiempo), así que un grupo que
-     * cruza zonas con enemigos puede recibir fuego de paso. La zona guardada no cambia hasta la llegada.
+     * avanza de forma proporcional al tiempo de viaje, redondeando: pasa a la zona siguiente al llevar recorrida la mitad
+     * del tramo (un viaje de 3 turnos a la zona contigua cuenta en la nueva desde el tercero). Así se ve avanzar y un
+     * grupo que cruza zonas con enemigos recibe fuego de paso. La zona guardada no cambia hasta la llegada.
      */
     public static int zoneAt(BattleStack s, int turn) {
         if (s.getMissionPhase() == null) {
@@ -224,7 +273,9 @@ public final class StackManeuvers {
         }
         int elapsed = Math.max(0, Math.min(travel, travel - (s.getArrivesAtTurn() - turn)));
         int from = s.getZoneIndex();
-        return from + (to - from) * elapsed / travel;   // la división entera trunca hacia el origen en ambos sentidos
+        int zones = Math.abs(to - from);
+        int done = (2 * zones * elapsed + travel) / (2 * travel);   // zonas recorridas, redondeando a la mitad
+        return from + Integer.signum(to - from) * done;
     }
 
     /** Zona de repliegue: una hacia el propio lado desde el origen, sin salir del campo. */

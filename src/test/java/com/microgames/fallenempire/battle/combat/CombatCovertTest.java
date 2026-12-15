@@ -34,9 +34,9 @@ class CombatCovertTest {
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
 
     // casco, escudo, blindaje, firma, sensores, adquisición (1,0: fija el blanco en el mismo turno)
-    private final ShipClass scout = shipClass(1L, "SCOUT", 20, 0, 0, 10, 20, 1.0);
+    private final ShipClass scout = shipClass(1L, "SCOUT", 20, 0, 0, 10, 1000, 1.0);   // ve del todo al enemigo
     private final ShipClass blindShip = shipClass(2L, "BLIND", 100, 0, 0, 50, 0, 1.0);
-    private final ShipClass sharpShip = shipClass(3L, "SHARP", 100, 0, 0, 50, 100, 1.0);
+    private final ShipClass sharpShip = shipClass(3L, "SHARP", 100, 0, 0, 50, 1000, 1.0);   // tope 100 a cualquier distancia
 
     private final Weapon gun = weapon(1L, "GUN", 1, 1, 0);
     private final CombatCatalog cat = catalog(List.of(
@@ -60,11 +60,11 @@ class CombatCovertTest {
         BattleStack recon = covert(stack(10L, attacker, scout, 5, 2));
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
-        CombatState st = state(recon, enemy);
+        CombatState st = state(recon, enemy, 25);    // el enemigo ya lo iba siguiendo
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        // 10 x 0,85 + (100 x 10/100 x 5) x 0,8 de sigilo = 48,5 -> posición fijada
-        assertEquals(48.5, info(st, defender, recon), 1e-9);
+        // tope 100 x 0,8 de sigilo = 80: 25 + 0,2 x 55 = 36 -> posición fijada
+        assertEquals(36.0, info(st, defender, recon), 1e-9);
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
         assertEquals(List.of(10L), r.failedMissionStackIds());
     }
@@ -72,13 +72,13 @@ class CombatCovertTest {
     @Test
     void theDetectionFactorSlowsDownTheEnemyInformation() {
         BattleStack recon = covert(stack(10L, attacker, scout, 5, 2));
-        recon.getMissionOrder().setDetectionFactor(0.1);                    // 50 x 0,1 = 5 por turno
+        recon.getMissionOrder().setDetectionFactor(0.1);                    // tope 100 x 0,1: no pasa del suelo
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
-        CombatState st = state(recon, enemy);
+        CombatState st = state(recon, enemy, 25);
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(13.5, info(st, defender, recon), 1e-9);
+        assertEquals(25 - 0.2 * 15, info(st, defender, recon), 1e-9);     // pierde la pista: baja hacia el suelo
         assertTrue(r.failedMissionStackIds().isEmpty());
     }
 
@@ -96,13 +96,23 @@ class CombatCovertTest {
 
     /** Estado con la información del defensor sobre el primer grupo ya en el suelo (como tras lanzar la misión). */
     private CombatState state(BattleStack own, BattleStack enemy) {
+        return state(own, enemy, InfoFormulas.INFO_FLOOR);
+    }
+
+    /** El defensor tiene 'enemyInfo' sobre el primer grupo; el atacante conoce del todo al segundo. */
+    private CombatState state(BattleStack own, BattleStack enemy, double enemyInfo) {
         BattleVisibility row = new BattleVisibility();
         row.setObserverSide(defender);
         row.setTargetStack(own);
-        row.setInfo(InfoFormulas.INFO_FLOOR);
+        row.setInfo(enemyInfo);
         row.setLastZone(own.getZoneIndex());
+        BattleVisibility known = new BattleVisibility();
+        known.setObserverSide(attacker);
+        known.setTargetStack(enemy);
+        known.setInfo(InfoFormulas.INFO_MAX);
+        known.setLastZone(enemy.getZoneIndex());
         return new CombatState(1, 4, List.of(attacker, defender), List.of(own, enemy),
-                new ArrayList<>(List.of(row)), new ArrayList<>(), List.of());
+                new ArrayList<>(List.of(row, known)), new ArrayList<>(), List.of());
     }
 
     private static BattleStack covert(BattleStack s) {
