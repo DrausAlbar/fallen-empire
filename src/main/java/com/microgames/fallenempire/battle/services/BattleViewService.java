@@ -142,7 +142,9 @@ public class BattleViewService {
         if (battle.isEmpty() && staff) {
             battle = battles.findFirstByGameIdOrderByIdDesc(gameId);
         }
-        return battle.map(b -> b.getId() + "-" + b.getTurnNumber() + "-" + b.getStatus()).orElse("none");
+        // Cuántos bandos han pulsado "Empezar": la pantalla previa se recarga cuando el rival lo pulsa.
+        return battle.map(b -> b.getId() + "-" + b.getTurnNumber() + "-" + b.getStatus() + "-"
+                + sides.findByBattleId(b.getId()).stream().filter(BattleSide::isReady).count()).orElse("none");
     }
 
     /**
@@ -376,6 +378,7 @@ public class BattleViewService {
                 case GOAL_ACHIEVED -> "Objetivo cumplido";
                 case MORALE -> "Moral agotada";
                 case ANNIHILATION -> "Aniquilación";
+                case TURN_LIMIT -> "Límite de " + BattleRules.MAX_TURNS + " turnos";
                 case SUPPLIES -> "Sin suministros";
             };
         }
@@ -418,7 +421,13 @@ public class BattleViewService {
                 spectator,
                 ownSide.getSideRole().name(),
                 strategyView(ownSide, active && !spectator),
-                spectator ? strategyView(enemySide, false) : null));
+                spectator ? strategyView(enemySide, false) : null,
+                battle.getGoal().getLabel(),
+                battle.getGoal().getObjective(),
+                battle.getName(),
+                active && (!ownSide.isReady() || !enemySide.isReady()),
+                ownSide.isReady(),
+                enemySide.isReady()));
     }
 
     /** Estrategia de un bando para la cabecera; canChoose: el jugador puede elegir la del próximo ciclo. */

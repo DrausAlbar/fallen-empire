@@ -16,7 +16,9 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.entities.BattleGoal;
 import com.microgames.fallenempire.battle.entities.BattleStatus;
+import com.microgames.fallenempire.game.names.PlaceNames;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.repository.BattleSideRepository;
@@ -43,7 +45,8 @@ public class GameService {
     /** Pruebas de batalla: el único tipo de partida que ven los jugadores; el resto, solo el personal. */
     public static final String BATTLE_TEST_TYPE_CODE = "BATTLE_TEST";
     public static final double BATTLE_TEST_SPEED = 10.0;
-    public static final int BATTLE_TEST_WINS_TO_WIN = 5;
+    /** Pruebas de batalla al mejor de 5: como mucho 5 batallas; gana quien tenga más victorias (puede haber empate). */
+    public static final int BATTLE_TEST_BEST_OF = 5;
 
     private final GameRepository gameRepository;
     private final GameTypeRepository gameTypeRepository;
@@ -91,6 +94,11 @@ public class GameService {
                 .toList();
     }
 
+    /** Lo que se juega en la partida, para su nombre: las pruebas de batalla son batallas espaciales. */
+    static String gameLabel(GameType type) {
+        return BATTLE_TEST_TYPE_CODE.equals(type.getCode()) ? BattleGoal.OPEN_BATTLE.getLabel() : type.getName();
+    }
+
     /** Las pruebas de batalla tienen jugadores, velocidad e inicio fijos: se ignora lo que llegue del formulario. */
     private static void applyTypeRules(CreateGameDTO dto, GameType type) {
         if (BATTLE_TEST_TYPE_CODE.equals(type.getCode())) {
@@ -134,7 +142,7 @@ public class GameService {
         applyTypeRules(dto, type);
 
         Game game = new Game();
-        game.setName(dto.getName().trim());
+        game.setName(PlaceNames.game(gameLabel(type), java.util.concurrent.ThreadLocalRandom.current()));
         game.setGameType(type);
         game.setCreatedById(creatorUserId);
         game.setMaxPlayers(dto.getMaxPlayers());
@@ -267,7 +275,7 @@ public class GameService {
                     g.currentGameSeconds(Instant.now()),
                     LocalDateTime.ofInstant(g.getStartsAt(), ZoneId.systemDefault()),
                     isBattleTest(g),
-                    BATTLE_TEST_WINS_TO_WIN,
+                    BATTLE_TEST_BEST_OF,
                     scores,
                     winner,
                     !player,
@@ -303,7 +311,7 @@ public class GameService {
                 winner = sides.stream().filter(s -> s.getSideRole() == b.getWinnerRole()).findFirst()
                         .map(this::sideName).orElse("—");
             }
-            result.add(new GameView.BattleResult(number, left, right, winner, finished,
+            result.add(new GameView.BattleResult(number, b.getGoal().getLabel(), b.getName(), left, right, winner, finished,
                     finished && b.getWinnerRole() == null));
         }
         return result;

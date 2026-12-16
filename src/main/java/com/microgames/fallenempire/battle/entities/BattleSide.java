@@ -62,6 +62,10 @@ public class BattleSide {
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int groupCounter = 0;
 
+    /** Ha pulsado "Empezar" en la pantalla previa: la batalla no corre hasta que lo están los dos (el bot siempre). */
+    @Column(nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT 1")
+    private boolean ready = true;
+
     public Long getId() { return id; }
     public Battle getBattle() { return battle; }
     public void setBattle(Battle battle) { this.battle = battle; }
@@ -84,4 +88,6 @@ public class BattleSide {
     public void setPendingStrategy(StrategyType pendingStrategy) { this.pendingStrategy = pendingStrategy; }
     public int getStrategyEndsAtTurn() { return strategyEndsAtTurn; }
     public void setStrategyEndsAtTurn(int strategyEndsAtTurn) { this.strategyEndsAtTurn = strategyEndsAtTurn; }
+    public boolean isReady() { return ready; }
+    public void setReady(boolean ready) { this.ready = ready; }
 }

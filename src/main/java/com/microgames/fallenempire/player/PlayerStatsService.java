@@ -55,6 +55,16 @@ public class PlayerStatsService {
         }
     }
 
+    /** Partida en empate: un empate de partida para cada jugador. */
+    @Transactional
+    public void recordGameDraw(Collection<Long> playerUserIds) {
+        for (Long userId : playerUserIds) {
+            if (userId != null) {
+                stats(userId).addGameDraw();
+            }
+        }
+    }
+
     @Transactional(readOnly = true)
     public PlayerRecord record(Long userId) {
         if (userId == null) {

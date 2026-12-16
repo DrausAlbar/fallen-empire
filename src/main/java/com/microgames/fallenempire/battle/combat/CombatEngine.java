@@ -957,7 +957,7 @@ public class CombatEngine {
         BattleEndReason attackerLoss = lossReason(st, cat, st.attacker());
         BattleEndReason defenderLoss = lossReason(st, cat, st.defender());
         if (attackerLoss == null && defenderLoss == null) {
-            return new Outcome(null, null);
+            return st.turn() >= BattleRules.MAX_TURNS ? turnLimitOutcome(st) : new Outcome(null, null);
         }
         if (attackerLoss != null && defenderLoss != null) {
             return new Outcome(attackerLoss, null);                  // empate: los dos caen a la vez
@@ -966,6 +966,32 @@ public class CombatEngine {
             return new Outcome(attackerLoss, SideRole.DEFENDER);
         }
         return new Outcome(defenderLoss, SideRole.ATTACKER);
+    }
+
+    /**
+     * Límite de turnos: gana el bando que conserve al menos TURN_LIMIT_HULL_RATIO veces el casco total del otro
+     * (sumando todas sus naves); si no, empate.
+     */
+    private static Outcome turnLimitOutcome(CombatState st) {
+        double attackerHull = hullOf(st, st.attacker());
+        double defenderHull = hullOf(st, st.defender());
+        SideRole winner = null;
+        if (attackerHull >= BattleRules.TURN_LIMIT_HULL_RATIO * defenderHull) {
+            winner = SideRole.ATTACKER;
+        } else if (defenderHull >= BattleRules.TURN_LIMIT_HULL_RATIO * attackerHull) {
+            winner = SideRole.DEFENDER;
+        }
+        return new Outcome(BattleEndReason.TURN_LIMIT, winner);
+    }
+
+    private static double hullOf(CombatState st, BattleSide side) {
+        double hull = 0;
+        for (BattleStack s : st.stacksOf(side)) {
+            if (s.getShipCount() > 0) {
+                hull += s.getHullPool();
+            }
+        }
+        return hull;
     }
 
     /** Por qué un bando pierde (prioridad: aniquilación, moral, suministros); null si sigue en pie. */

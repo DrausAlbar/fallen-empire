@@ -31,7 +31,13 @@ public record BattleView(
         boolean spectator,           // personal viendo una batalla en la que no juega: lo ve todo, sin órdenes
         String viewRole,             // bando desde el que se ve (ATTACKER / DEFENDER)
         StrategyView strategy,       // estrategia del bando propio (y el selector del próximo ciclo)
-        StrategyView enemyStrategy) {   // la del enemigo: solo para el espectador (null para el jugador)
+        StrategyView enemyStrategy,  // la del enemigo: solo para el espectador (null para el jugador)
+        String battleType,           // tipo de batalla (BattleGoal), entre los dos jugadores
+        String objective,            // objetivo de la batalla, debajo del tipo
+        String place,                // lugar de la batalla ("Sector Ardent"), null en las antiguas
+        boolean waitingStart,        // pantalla previa: algún bando aún no ha pulsado "Empezar"
+        boolean ownReady,            // el bando propio ya ha pulsado "Empezar"
+        boolean enemyReady) {        // el rival ya ha pulsado "Empezar" (el bot siempre)
 
     /**
      * Estrategia de un bando: la actual (null antes del primer turno) y hasta qué turno dura, la elegida para el

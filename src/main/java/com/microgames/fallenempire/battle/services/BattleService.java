@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
+import com.microgames.fallenempire.game.names.PlaceNames;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -100,6 +102,7 @@ public class BattleService {
         Battle battle = new Battle();
         battle.setGame(game);
         battle.setSeed(ThreadLocalRandom.current().nextLong());
+        battle.setName(PlaceNames.sector(new java.util.Random(battle.getSeed())));
         battle.setStartedAtGameSeconds(nowGameSeconds);
         battle.setNextTurnAtGameSeconds(nowGameSeconds + battle.getTurnDurationSeconds());
         battle = battles.save(battle);
@@ -122,11 +125,47 @@ public class BattleService {
         return battle;
     }
 
+    /** La batalla espera a que los dos bandos pulsen "Empezar": hasta entonces no corre su reloj de turnos. */
+    public static boolean waitingStart(List<BattleSide> battleSides) {
+        return battleSides.stream().anyMatch(s -> !s.isReady());
+    }
+
+    /**
+     * El jugador pulsa "Empezar" en la pantalla previa. Cuando lo han hecho los dos, arranca el reloj de la batalla:
+     * el primer turno se resuelve un turno completo después. Con la partida bloqueada, como el tic, para que los dos
+     * clics a la vez no se pisen.
+     */
+    @Transactional
+    public List<String> markReady(Long gameId, Long userId) {
+        Game game = games.findByIdForUpdate(gameId).orElse(null);
+        if (game == null) {
+            return List.of("La partida no existe.");
+        }
+        BattleSide side = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId).orElse(null);
+        if (side == null) {
+            return List.of("No tienes ninguna batalla en esta partida.");
+        }
+        Battle battle = side.getBattle();
+        if (battle.getStatus() != BattleStatus.ACTIVE || side.isReady()) {
+            return List.of();
+        }
+        side.setReady(true);
+        sides.save(side);
+        if (!waitingStart(sides.findByBattleId(battle.getId()))) {
+            long now = game.currentGameSeconds(Instant.now());
+            battle.setStartedAtGameSeconds(now);
+            battle.setNextTurnAtGameSeconds(now + battle.getTurnDurationSeconds());
+            battles.save(battle);
+        }
+        return List.of();
+    }
+
     private BattleSide newSide(Battle battle, SideRole role, Long userId) {
         BattleSide side = new BattleSide();
         side.setBattle(battle);
         side.setSideRole(role);
         side.setUserId(userId);
+        side.setReady(userId == null);   // el jugador pulsa "Empezar"; el bot ya está listo
         return sides.save(side);
     }
 

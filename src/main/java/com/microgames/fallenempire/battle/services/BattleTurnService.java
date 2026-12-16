@@ -129,6 +129,9 @@ public class BattleTurnService {
     @Transactional
     public void resolveDueTurns(Long gameId, long gameSeconds) {
         for (Battle battle : battles.findByGameIdAndStatus(gameId, BattleStatus.ACTIVE)) {
+            if (BattleService.waitingStart(sides.findByBattleId(battle.getId()))) {
+                continue;   // pantalla previa: aún falta que alguien pulse "Empezar"
+            }
             int resolved = 0;
             while (battle.getStatus() == BattleStatus.ACTIVE
                     && gameSeconds >= battle.getNextTurnAtGameSeconds()

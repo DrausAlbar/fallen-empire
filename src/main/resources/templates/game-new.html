@@ -24,12 +24,6 @@
             <form th:action="@{/games}" th:object="${createGameDTO}" method="post">
 
                 <div class="mb-3">
-                    <label for="name" class="form-label">Nombre</label>
-                    <input type="text" id="name" class="form-control" th:field="*{name}" maxlength="60">
-                    <div class="text-danger small" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
-                </div>
-
-                <div class="mb-3">
                     <label for="gameTypeId" class="form-label">Tipo de partida</label>
                     <select id="gameTypeId" class="form-select" th:field="*{gameTypeId}">
                         <option th:each="t : ${gameTypes}" th:value="${t.id}" th:data-code="${t.code}"
@@ -40,8 +34,8 @@
                 </div>
 
                 <p id="battle-test-note" class="small d-none" style="color:#94A3B8;">
-                    Dos jugadores, velocidad x15. La partida empieza cuando se une el segundo jugador; las batallas
-                    se suceden con flotas iguales y gana quien llegue antes a 5 victorias.
+                    Dos jugadores, velocidad x10. La partida empieza cuando se une el segundo jugador; se juegan
+                    al mejor de 5 batallas con flotas iguales y puede acabar en empate. El nombre se genera solo.
                 </p>
                 <div class="mb-3 free-option">
                     <label for="maxPlayers" class="form-label">Número de jugadores</label>

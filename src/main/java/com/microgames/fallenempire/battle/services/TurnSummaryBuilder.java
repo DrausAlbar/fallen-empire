@@ -350,6 +350,7 @@ public final class TurnSummaryBuilder {
             case MORALE -> "moral agotada";
             case ANNIHILATION -> "aniquilación";
             case SUPPLIES -> "sin suministros";
+            case TURN_LIMIT -> "límite de turnos";
         };
     }
 }

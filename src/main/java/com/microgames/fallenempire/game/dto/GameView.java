@@ -15,7 +15,7 @@ public record GameView(
         long gameSeconds,
         LocalDateTime startsAt,
         boolean battleTest,          // pruebas de batalla: batallas seguidas entre dos jugadores
-        int winsToWin,               // victorias necesarias para ganar (pruebas de batalla)
+        int bestOf,                  // pruebas de batalla: al mejor de N batallas
         List<PlayerScore> scores,    // jugadores y victorias, por orden de llegada
         String winnerName,           // null mientras no haya ganador
         boolean spectator,           // personal que la ve sin jugar en ella
@@ -25,7 +25,8 @@ public record GameView(
     }
 
     /** Una batalla de la partida: jugadores a cada lado y ganador ("Empate" o "En curso" si no lo hay). */
-    public record BattleResult(int number, String left, String right, String winner, boolean finished,
+    /** type: tipo de batalla (BattleGoal), "Batalla espacial". */
+    public record BattleResult(int number, String type, String place, String left, String right, String winner, boolean finished,
                                boolean draw) {
     }
 }

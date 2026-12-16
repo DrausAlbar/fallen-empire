@@ -11,6 +11,15 @@ public final class BattleRules {
     /** Tope de grupos por bando: evita subdividir sin fin. */
     public static final int MAX_GROUPS_PER_SIDE = 30;
 
+    /** Turnos que dura como mucho una batalla: al resolver el último se decide por el casco que queda. */
+    public static final int MAX_TURNS = 100;
+
+    /**
+     * Al llegar a MAX_TURNS gana quien conserve al menos 3 de casco por cada 2 del rival (TURN_LIMIT_HULL_RATIO);
+     * si no, empate. Victoria provisional, hasta que haya objetivos.
+     */
+    public static final double TURN_LIMIT_HULL_RATIO = 1.5;
+
     public static final int FIRST_ZONE = 0;
     public static final int LAST_ZONE = 8;
 

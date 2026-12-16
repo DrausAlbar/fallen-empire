@@ -32,6 +32,10 @@ public class Battle {
     @Column(nullable = false, length = 30)
     private BattleGoal goal = BattleGoal.OPEN_BATTLE;
 
+    /** Nombre del lugar de la batalla ("Sector Ardent"); null en las batallas anteriores. */
+    @Column(length = 60)
+    private String name;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private BattleStatus status = BattleStatus.ACTIVE;
@@ -72,6 +76,9 @@ public class Battle {
     public Long getId() { return id; }
     public Game getGame() { return game; }
     public void setGame(Game game) { this.game = game; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
     public BattleGoal getGoal() { return goal; }
     public void setGoal(BattleGoal goal) { this.goal = goal; }
     public BattleStatus getStatus() { return status; }

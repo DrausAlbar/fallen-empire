@@ -42,7 +42,7 @@
          th:data-running="${game.status().name() == 'RUNNING'}">00:00:00</div>
     <p class="small">Velocidad x<span th:text="${game.speedFactor()}"></span></p>
     <div th:if="${game.battleTest()}" class="mb-3">
-        <p class="mb-1">Marcador · gana quien llegue a <span th:text="${game.winsToWin()}"></span> victorias</p>
+        <p class="mb-1">Marcador · al mejor de <span th:text="${game.bestOf()}"></span> batallas (puede acabar en empate)</p>
         <div th:each="p : ${game.scores()}">
             <span th:text="${p.name()}" th:classappend="${p.you()} ? 'fe-you'"></span>:
             <strong th:text="${p.wins()}"></strong>
@@ -51,6 +51,8 @@
         </div>
         <p th:if="${game.winnerName()}" class="mt-2" style="color:#FACC15; font-weight:bold;"
            th:text="'Ganador: ' + ${game.winnerName()}"></p>
+        <p th:if="${game.winnerName() == null and game.status().name() == 'FINISHED'}" class="mt-2"
+           style="color:#CBD5E1; font-weight:bold;">Empate</p>
     </div>
 
     <div th:unless="${#lists.isEmpty(game.battles())}" class="mb-3">
@@ -59,7 +61,7 @@
             <div th:each="b : ${game.battles()}" class="fe-battle-row">
                 <span class="fe-b-left" th:text="${b.left()}"></span>
                 <span class="fe-b-sep">|</span>
-                <span class="fe-b-name" th:text="'Batalla espacial ' + ${b.number()}"></span>
+                <span class="fe-b-name" th:text="${b.type()} + ' ' + ${b.number()} + (${b.place()} != null ? ' · ' + ${b.place()} : '')"></span>
                 <span class="fe-b-sep">|</span>
                 <span class="fe-b-right" th:text="${b.right()}"></span>
                 <span class="fe-b-sep">|</span>

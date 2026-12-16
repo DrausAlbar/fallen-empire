@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
+
+<style>
+    .ready-panel { background-color:#1E293B; border-radius:10px; border:1px solid #475569; padding:2.5rem 1.5rem; }
+    .ready-grid { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:1.5rem; }
+    .ready-player { display:flex; flex-direction:column; align-items:center; gap:.6rem; text-align:center; min-width:0; }
+    .ready-avatar { width:84px; height:84px; border-radius:50%; display:inline-flex; align-items:center;
+                    justify-content:center; font-size:2.3rem; border:3px solid; }
+    .ready-own .ready-avatar { color:#38BDF8; border-color:#38BDF8; background:rgba(56,189,248,.12); }
+    .ready-enemy .ready-avatar { color:#F87171; border-color:#F87171; background:rgba(248,113,113,.12); }
+    .ready-name { font-size:1.35rem; font-weight:bold; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ready-own .ready-name { color:#38BDF8; }
+    .ready-enemy .ready-name { color:#F87171; }
+    .ready-role { font-size:.8rem; color:#94A3B8; margin-top:-.4rem; }
+    .ready-record { font-size:.75rem; color:#CBD5E1; }
+    .ready-btn { min-width:170px; padding:.6rem 1.4rem; font-size:1.05rem; }
+    .ready-state { display:inline-flex; align-items:center; gap:.45rem; min-width:170px; justify-content:center;
+                   padding:.6rem 1.2rem; border-radius:8px; font-weight:bold; font-size:.95rem; }
+    .ready-state.is-ready { color:#4ADE80; border:2px solid #4ADE80; background:rgba(74,222,128,.10); }
+    .ready-state.is-waiting { color:#FACC15; border:2px dashed #FACC15; background:rgba(250,204,21,.08); }
+    .ready-state.is-waiting i { animation:ready-spin 1.6s linear infinite; }
+    @keyframes ready-spin { to { transform:rotate(360deg); } }
+    .ready-center { display:flex; flex-direction:column; align-items:center; gap:.35rem; text-align:center; }
+    .ready-type { color:#E2E8F0; font-weight:bold; letter-spacing:.05em; text-transform:uppercase; font-size:1.1rem; }
+    .ready-type i { color:var(--mg-accent, #A78BFA); margin-right:6px; }
+    .ready-place { color:var(--mg-accent, #A78BFA); font-weight:600; font-size:.95rem; }
+    .ready-objective { font-size:.8rem; color:#94A3B8; max-width:240px; }
+    .ready-objective b { color:#CBD5E1; }
+    .ready-vs { font-size:.75rem; color:#64748B; letter-spacing:.3em; margin-top:.4rem; }
+    .ready-note { color:#94A3B8; font-size:.85rem; text-align:center; margin-top:2rem; }
+    @media (max-width: 767.98px) {
+        .ready-grid { grid-template-columns:1fr; }
+    }
+</style>
+
+<main>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Batalla · <span th:text="${game.name()}"></span></h3>
+        <a th:href="@{/games/{id}(id=${game.id()})}">Volver a la partida</a>
+    </div>
+
+    <div th:if="${errors}" class="alert alert-danger">
+        <ul class="mb-0">
+            <li th:each="error : ${errors}" th:text="${error}"></li>
+        </ul>
+    </div>
+
+    <div id="ready-state" class="d-none"
+         th:data-stamp="${stamp}"
+         th:data-state-url="@{/games/{id}/battle/state(id=${game.id()})}"></div>
+
+    <div class="ready-panel">
+        <div class="ready-grid">
+            <!-- jugador propio (o el bando elegido por el espectador) -->
+            <div class="ready-player ready-own">
+                <span class="ready-avatar"><i class="fa-solid" th:classappend="${battle.ownPlayer().icon()}"></i></span>
+                <span class="ready-name" th:text="${battle.ownPlayer().name()}">Jugador</span>
+                <span class="ready-role" th:text="${battle.spectator()} ? ${battle.ownPlayer().role()} : ${battle.ownPlayer().role()} + ' · tú'">Atacante</span>
+                <span class="ready-record" th:if="${battle.ownPlayer().record()}" th:text="${battle.ownPlayer().record()}"></span>
+
+                <form th:if="${!battle.spectator() and !battle.ownReady()}"
+                      th:action="@{/games/{id}/battle/ready(id=${game.id()})}" method="post">
+                    <button type="submit" class="btn fe-btn ready-btn"><i class="fa-solid fa-play"></i> Empezar</button>
+                </form>
+                <span th:if="${battle.spectator() or battle.ownReady()}" class="ready-state"
+                      th:classappend="${battle.ownReady()} ? 'is-ready' : 'is-waiting'">
+                    <i class="fa-solid" th:classappend="${battle.ownReady()} ? 'fa-check' : 'fa-hourglass-half'"></i>
+                    <span th:text="${battle.ownReady()} ? 'Listo' : 'En espera'">Listo</span>
+                </span>
+            </div>
+
+            <!-- tipo de batalla, sector y objetivo -->
+            <div class="ready-center">
+                <span class="ready-type"><i class="fa-solid fa-meteor"></i><span th:text="${battle.battleType()}">Batalla espacial</span></span>
+                <span class="ready-place" th:if="${battle.place()}" th:text="${battle.place()}">Sector Ardent</span>
+                <span class="ready-objective"><b>Objetivo:</b> <span th:text="${battle.objective()}">Destruir la flota enemiga</span></span>
+                <span class="ready-vs">VS</span>
+            </div>
+
+            <!-- rival -->
+            <div class="ready-player ready-enemy">
+                <span class="ready-avatar"><i class="fa-solid" th:classappend="${battle.enemyPlayer().icon()}"></i></span>
+                <span class="ready-name" th:text="${battle.enemyPlayer().name()}">Rival</span>
+                <span class="ready-role" th:text="${battle.enemyPlayer().role()}">Defensor</span>
+                <span class="ready-record" th:if="${battle.enemyPlayer().record()}" th:text="${battle.enemyPlayer().record()}"></span>
+                <span class="ready-state" th:classappend="${battle.enemyReady()} ? 'is-ready' : 'is-waiting'">
+                    <i class="fa-solid" th:classappend="${battle.enemyReady()} ? 'fa-check' : 'fa-hourglass-half'"></i>
+                    <span th:text="${battle.enemyReady()} ? 'Listo' : 'En espera'">En espera</span>
+                </span>
+            </div>
+        </div>
+
+        <p class="ready-note mb-0"
+           th:text="${battle.spectator()} ? 'La batalla empieza cuando los dos jugadores pulsen Empezar.'
+                    : (${battle.ownReady()} ? 'Esperando a que el rival pulse Empezar. La batalla se abrirá sola.'
+                    : 'La batalla empieza cuando los dos jugadores pulsen Empezar.')">
+        </p>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
+
+<script>
+// Se recarga cuando el rival pulsa "Empezar" o empieza la batalla (cambia la marca de estado).
+(function () {
+    const state = document.getElementById('ready-state');
+    if (!state) return;
+    const stamp = state.dataset.stamp;
+    setInterval(function () {
+        if (document.hidden) return;
+        fetch(state.dataset.stateUrl, { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { if (d && d.stamp !== stamp) location.reload(); })
+            .catch(function () { });
+    }, 3000);
+})();
+</script>
+</body>
+</html>

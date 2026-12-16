@@ -162,6 +162,9 @@ public class BattleOrderService {
         if (battle.getStatus() != BattleStatus.ACTIVE) {
             return List.of("La batalla ya ha terminado.");
         }
+        if (BattleService.waitingStart(sides.findByBattleId(battle.getId()))) {
+            return List.of("La batalla aún no ha empezado.");
+        }
         if (secondsToDeadline(game, battle, Instant.now()) <= 0) {
             return List.of("El plazo para dar órdenes de este turno ha terminado.");
         }

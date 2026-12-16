@@ -191,7 +191,11 @@
     }
 
     /* ---------- Jugadores sobre sus bandos ---------- */
-    .players-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    /* Tres columnas: los lados ocupan lo mismo, así el tipo de batalla queda en el centro. */
+    .players-bar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px;
+                   margin-bottom:10px; }
+    .players-bar .player-own { justify-self:start; }
+    .players-bar .player-enemy { justify-self:end; }
     .player-tag { display:flex; align-items:center; gap:10px; min-width:0; }
     .player-enemy { text-align:right; }
     .player-avatar { width:40px; height:40px; border-radius:50%; display:inline-flex; align-items:center;
@@ -203,7 +207,14 @@
     .player-enemy .player-name { color:#F87171; }
     .player-role { display:block; font-size:.75rem; color:#94A3B8; }
     .player-record { display:block; font-size:.7rem; color:#CBD5E1; }
-    .players-vs { color:#64748B; font-weight:bold; font-size:.85rem; }
+    .battle-type { display:flex; flex-direction:column; align-items:center; text-align:center; gap:2px;
+                   padding:0 6px; }
+    .bt-name { color:#E2E8F0; font-weight:bold; font-size:1rem; letter-spacing:.04em; text-transform:uppercase;
+               white-space:nowrap; }
+    .bt-name i { color:var(--mg-accent, #A78BFA); margin-right:4px; }
+    .bt-place { font-size:.8rem; color:var(--mg-accent, #A78BFA); font-weight:600; letter-spacing:.03em; }
+    .bt-objective { font-size:.72rem; color:#94A3B8; max-width:220px; }
+    .bt-objective b { color:#CBD5E1; font-weight:600; }
     /* Estrategia del bando, al lado del nombre y el avatar */
     .player-info { display:flex; flex-direction:column; min-width:0; }
     .player-strategy { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin-left:8px;
@@ -224,7 +235,8 @@
                       background:transparent; color:#C4B5FD; }
     .ps-form button:hover { background:rgba(167,139,250,.2); }
     @media (max-width: 900px) {
-        .players-bar { flex-wrap:wrap; }
+        .players-bar { grid-template-columns:1fr; justify-items:center; }
+        .players-bar .player-own, .players-bar .player-enemy { justify-self:center; }
         .player-tag { flex-wrap:wrap; }
     }
     /* ---------- Franja del turno (debajo de los jugadores) ---------- */
@@ -325,9 +337,10 @@
             <span th:text="${p.name()}" th:style="${p.you()} ? 'color:#38BDF8' : ''"></span>
             <strong th:text="${p.wins()}"></strong>
         </span>
-        <span class="small" style="color:#94A3B8;" th:text="'Gana quien llegue a ' + ${game.winsToWin()} + ' victorias'"></span>
+        <span class="small" style="color:#94A3B8;" th:text="'Al mejor de ' + ${game.bestOf()} + ' batallas'"></span>
         <strong th:if="${game.winnerName()}" style="color:#FACC15;"
                 th:text="'Ganador de la partida: ' + ${game.winnerName()}"></strong>
+        <strong th:if="${game.winnerName() == null and game.status().name() == 'FINISHED'}" style="color:#CBD5E1;">Partida en empate</strong>
     </div>
 
     <!-- Pruebas de batalla: a la espera de la siguiente batalla o del rival, la página se recarga sola -->
@@ -413,7 +426,11 @@
                         </form>
                     </span>
                 </div>
-                <div class="players-vs">vs</div>
+                <div class="battle-type">
+                    <span class="bt-name"><i class="fa-solid fa-meteor"></i><span th:text="${battle.battleType()}">Batalla espacial</span></span>
+                    <span class="bt-place" th:if="${battle.place()}" th:text="${battle.place()}">Sector Ardent</span>
+                    <span class="bt-objective"><b>Objetivo:</b> <span th:text="${battle.objective()}">Destruir la flota enemiga o quebrar su moral</span></span>
+                </div>
                 <div class="player-tag player-enemy">
                     <span class="player-strategy" th:if="${battle.enemyStrategy() != null && battle.enemyStrategy().currentName() != null}">
                         <span class="ps-current" th:title="${battle.enemyStrategy().currentDescription()}">

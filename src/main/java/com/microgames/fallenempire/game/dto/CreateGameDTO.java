@@ -2,15 +2,9 @@ package com.microgames.fallenempire.game.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 public class CreateGameDTO {
-
-    @NotBlank(message = "El nombre es obligatorio")
-    @Size(max = 60, message = "El nombre no puede tener más de 60 caracteres")
-    private String name;
 
     @NotNull(message = "Elige un tipo de partida")
     private Long gameTypeId;
@@ -27,9 +21,6 @@ public class CreateGameDTO {
     @Min(0)
     @Max(168)
     private Integer startDelayHours = 24;
-
-    public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
 
     public Long getGameTypeId() { return gameTypeId; }
     public void setGameTypeId(Long gameTypeId) { this.gameTypeId = gameTypeId; }

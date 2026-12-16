@@ -31,6 +31,9 @@ public class PlayerStats {
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int gamesLost;
 
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int gamesDrawn;
+
     protected PlayerStats() {
     }
 
@@ -43,6 +46,7 @@ public class PlayerStats {
     public void addBattleDraw() { battlesDrawn++; }
     public void addGameWin() { gamesWon++; }
     public void addGameLoss() { gamesLost++; }
+    public void addGameDraw() { gamesDrawn++; }
 
     public Long getId() { return id; }
     public int getBattlesWon() { return battlesWon; }
@@ -50,4 +54,5 @@ public class PlayerStats {
     public int getBattlesDrawn() { return battlesDrawn; }
     public int getGamesWon() { return gamesWon; }
     public int getGamesLost() { return gamesLost; }
+    public int getGamesDrawn() { return gamesDrawn; }
 }

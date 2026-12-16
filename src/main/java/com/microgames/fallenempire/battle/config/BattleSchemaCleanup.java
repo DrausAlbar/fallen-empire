@@ -39,7 +39,8 @@ public class BattleSchemaCleanup {
             new String[] { "fe_game_type", "victory_type", "VARCHAR(30) NOT NULL" },    // 0.0.1i: BATTLE_WINS
             new String[] { "fe_battle_modifier", "stat", "VARCHAR(30) NOT NULL" },        // 0.0.2b: REVEAL
             new String[] { "fe_order_type_modifier", "stat", "VARCHAR(30) NOT NULL" },
-            new String[] { "fe_strategy_type_modifier", "stat", "VARCHAR(30) NOT NULL" });
+            new String[] { "fe_strategy_type_modifier", "stat", "VARCHAR(30) NOT NULL" },
+            new String[] { "fe_battle", "end_reason", "VARCHAR(30) NULL" });                // 0.0.2c: TURN_LIMIT
 
     private final JdbcTemplate jdbc;
 

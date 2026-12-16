@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.battle.services.BattleOrderService;
+import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.services.BattleService;
 import com.microgames.fallenempire.battle.services.BattleStrategyService;
 import com.microgames.fallenempire.battle.services.BattleViewService;
@@ -56,11 +57,12 @@ public class BattleController {
         }
         // Espectador: bando desde el que se ve (?as=DEFENDER); el atacante por defecto.
         SideRole viewAs = "DEFENDER".equalsIgnoreCase(as) ? SideRole.DEFENDER : SideRole.ATTACKER;
+        BattleView battle = battleViewService.getView(id, principal.getUserId(), principal.isStaff(), viewAs).orElse(null);
         model.addAttribute("game", game.get());
-        model.addAttribute("battle",
-                battleViewService.getView(id, principal.getUserId(), principal.isStaff(), viewAs).orElse(null));
+        model.addAttribute("battle", battle);
         model.addAttribute("stamp", battleViewService.stateStamp(id, principal.getUserId(), principal.isStaff()));
-        return "battle";
+        // Pantalla previa: los dos jugadores pulsan "Empezar" antes de que corra la batalla.
+        return battle != null && battle.waitingStart() ? "battle-ready" : "battle";
     }
 
     /** Estado ligero de la batalla (cambia con cada turno): la página lo consulta para recargarse solo entonces. */
@@ -68,6 +70,18 @@ public class BattleController {
     @ResponseBody
     public Map<String, String> state(@PathVariable Long id, @AuthenticationPrincipal GamePrincipal principal) {
         return Map.of("stamp", battleViewService.stateStamp(id, principal.getUserId(), principal.isStaff()));
+    }
+
+    /** El jugador pulsa "Empezar" en la pantalla previa; cuando lo han hecho los dos, empieza la batalla. */
+    @PostMapping("/games/{id}/battle/ready")
+    public String ready(@PathVariable Long id,
+                        @AuthenticationPrincipal GamePrincipal principal,
+                        RedirectAttributes redirectAttributes) {
+        List<String> errors = battleService.markReady(id, principal.getUserId());
+        if (!errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
     }
 
     /** Inicia una escaramuza contra el bot. */

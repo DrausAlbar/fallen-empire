@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import com.microgames.fallenempire.battle.combat.CombatFixtures.FixedRandom;
 import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
 import com.microgames.fallenempire.battle.entities.BattleEndReason;
+import com.microgames.fallenempire.battle.rules.BattleRules;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.ModifierOperation;
@@ -220,6 +221,48 @@ class CombatEngineTest {
         assertEquals(0.0, defender.getMorale(), 1e-9);
         assertEquals(BattleEndReason.MORALE, r.endReason());
         assertEquals(SideRole.ATTACKER, r.winner());
+    }
+
+    @Test
+    void atTheTurnLimitTheSideWithThreeToTwoHullWins() {
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
+        Weapon blank = weapon(5L, "BLANK", 0, 10, 1);
+        BattleStack a = stack(10L, attacker, bare, 0, 6);
+        BattleStack d = stack(20L, defender, bare, 8, 4);
+
+        TurnReport r = engine.resolve(state(BattleRules.MAX_TURNS, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
+                new FixedRandom());
+
+        // 6000 de casco contra 4000: justo 3 a 2
+        assertEquals(BattleEndReason.TURN_LIMIT, r.endReason());
+        assertEquals(SideRole.ATTACKER, r.winner());
+    }
+
+    @Test
+    void atTheTurnLimitWithoutThreeToTwoItIsADraw() {
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
+        Weapon blank = weapon(5L, "BLANK", 0, 10, 1);
+        BattleStack a = stack(10L, attacker, bare, 0, 5);
+        BattleStack d = stack(20L, defender, bare, 8, 4);
+
+        TurnReport r = engine.resolve(state(BattleRules.MAX_TURNS, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
+                new FixedRandom());
+
+        assertEquals(BattleEndReason.TURN_LIMIT, r.endReason());
+        assertNull(r.winner());
+    }
+
+    @Test
+    void beforeTheTurnLimitTheBattleGoesOn() {
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
+        Weapon blank = weapon(5L, "BLANK", 0, 10, 1);
+        BattleStack a = stack(10L, attacker, bare, 0, 6);
+        BattleStack d = stack(20L, defender, bare, 8, 1);
+
+        TurnReport r = engine.resolve(state(BattleRules.MAX_TURNS - 1, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
+                new FixedRandom());
+
+        assertNull(r.endReason());
     }
 
     // ---------- Adquisición, cooldown, alcance y visibilidad ----------
