@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.controllers;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.battle.services.BattleOrderService;
@@ -53,7 +55,15 @@ public class BattleController {
         model.addAttribute("game", game.get());
         model.addAttribute("battle",
                 battleViewService.getView(id, principal.getUserId(), principal.isStaff(), viewAs).orElse(null));
+        model.addAttribute("stamp", battleViewService.stateStamp(id, principal.getUserId(), principal.isStaff()));
         return "battle";
+    }
+
+    /** Estado ligero de la batalla (cambia con cada turno): la página lo consulta para recargarse solo entonces. */
+    @GetMapping("/games/{id}/battle/state")
+    @ResponseBody
+    public Map<String, String> state(@PathVariable Long id, @AuthenticationPrincipal GamePrincipal principal) {
+        return Map.of("stamp", battleViewService.stateStamp(id, principal.getUserId(), principal.isStaff()));
     }
 
     /** Inicia una escaramuza contra el bot. */

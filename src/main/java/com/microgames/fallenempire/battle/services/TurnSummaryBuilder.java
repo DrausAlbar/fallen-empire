@@ -156,14 +156,15 @@ public final class TurnSummaryBuilder {
             for (SlotInfo slot : g.info.slots()) {
                 String weapon = weaponNames.getOrDefault(slot.weaponCode(), slot.weaponCode());
                 int count = slot.mounts() * g.info.ships();
-                int toReady = Math.max(0, slot.readyAtTurn() - (turn + 1));
+                // Turnos que faltan para poder disparar, contando el siguiente como 1 (0: podía disparar este turno).
+                int toReady = Math.max(0, slot.readyAtTurn() - turn);
                 boolean fired = slot.firedTurn() != null && slot.firedTurn() == turn && slot.targetStackId() != null;
                 if (fired) {
                     StackInfo t = stacks.get(slot.targetStackId());
                     String name = t == null ? "destruido" : t.callsign();
                     String cls = t == null ? null : knownClass(t);
                     long hits = g.firedHits.getOrDefault(weapon + "\u0000" + slot.targetStackId(), 0L);
-                    g.weapons.add(new WeaponLine(weapon, count, "FIRED", name, cls, toReady, hits));
+                    g.weapons.add(new WeaponLine(weapon, count, "FIRED", name, cls, Math.max(0, toReady - 1), hits));
                 } else if (toReady > 0) {
                     g.weapons.add(new WeaponLine(weapon, count, "RELOADING", null, null, toReady, 0));
                 } else {

@@ -83,6 +83,12 @@ public class BattleOrderService {
     }
 
     /** Segundos reales que quedan para dar órdenes del turno actual; 0 = cerrado. */
+    /** Segundos reales que dura el plazo de órdenes de un turno completo, a la velocidad actual (para la barra). */
+    public long orderWindowSeconds(Game game, Battle battle) {
+        long turnReal = (long) Math.ceil(battle.getTurnDurationSeconds() / Math.max(1e-9, game.getSpeedFactor()));
+        return Math.max(1, turnReal - lockSeconds);
+    }
+
     public long secondsToDeadline(Game game, Battle battle, Instant now) {
         if (battle.getStatus() != BattleStatus.ACTIVE || game.getStatus() != GameStatus.RUNNING) {
             return 0;

@@ -33,7 +33,8 @@ class TurnSummaryBuilderTest {
                     new SlotInfo(2, "ARTILLERY", 4, TURN + 3, TURN - 1, 11L))),         // recargando 2 t
             2L, new StackInfo(SideRole.ATTACKER, "Caza ligero", "CL-2", "K22", 20, 10, null, List.of(
                     new SlotInfo(1, "AUTOCANNON", 4, TURN, null, null))),               // sin objetivo
-            3L, new StackInfo(SideRole.ATTACKER, "Destructor", "DE-3", "K33", 6, 10, null, List.of()),
+            3L, new StackInfo(SideRole.ATTACKER, "Destructor", "DE-3", "K33", 6, 10, null, List.of(
+                    new SlotInfo(2, "HEAVY_CANNON", 2, TURN + 1, TURN - 1, 11L))),        // recarga 1: no dispara este turno
             10L, new StackInfo(SideRole.DEFENDER, "Caza ligero", "CL-1", "K07", 20, 80, null, List.of()),
             11L, new StackInfo(SideRole.DEFENDER, "Destructor", "DE-2", "K41", 5, 10, null, List.of()));
 
@@ -77,7 +78,7 @@ class TurnSummaryBuilderTest {
         assertEquals("Caza ligero", cannon.targetClass());      // se le tiene fijada la posición
         assertEquals(1, cannon.turnsToReady());
         assertEquals("RELOADING", cruiser.weapons().get(1).state());
-        assertEquals(2, cruiser.weapons().get(1).turnsToReady());
+        assertEquals(3, cruiser.weapons().get(1).turnsToReady());
         ResultLine hit = cruiser.results().get(0);
         assertEquals("K07", hit.target());
         assertEquals(120, hit.shield());
@@ -93,6 +94,14 @@ class TurnSummaryBuilderTest {
 
         assertEquals("Moral 87 · 27 naves", r.fleet());
         assertNull(r.result());
+    }
+
+    @Test
+    void theTurnAfterFiringAReloadingWeaponShowsAsReloadingNotIdle() {
+        GroupRow destroyer = attackerView().groups().stream()
+                .filter(g -> "DE-3".equals(g.name())).findFirst().orElseThrow();
+        assertEquals("RELOADING", destroyer.weapons().get(0).state());
+        assertEquals(1, destroyer.weapons().get(0).turnsToReady());   // lista el próximo turno
     }
 
     @Test

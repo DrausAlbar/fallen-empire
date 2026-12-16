@@ -18,6 +18,7 @@ public record BattleView(
         String endReasonLabel,
         boolean ordersOpen,
         long secondsToOrders,        // segundos REALES hasta el cierre de órdenes (ya depende de la velocidad actual)
+        long orderWindowSeconds,     // segundos REALES que dura el plazo completo de un turno (barra de progreso)
         double speedFactor,
         SideStats own,
         PlayerTag ownPlayer,         // jugador de cada bando (nombre y avatar), encima de su lado del campo
@@ -82,7 +83,21 @@ public record BattleView(
             Exposure exposure,           // lo que el enemigo sabe de este grupo
             String givenOrder,          // orden ya dada para este turno (null si no hay)
             List<OrderOption> options,   // vacío si no se pueden dar órdenes
-            List<TargetOption> targets) {
+            List<TargetOption> targets,
+            Details details) {           // datos ampliados para la ventana de órdenes
+    }
+
+    /**
+     * Datos ampliados de un grupo propio: casco y escudo en números (actual y máximo del grupo), regeneración del
+     * escudo, blindaje, evasión, firma, velocidad y sus sensores (tipo, descripción y potencia).
+     */
+    public record Details(long hull, long hullMax, long shield, long shieldMax, long shieldRegen,
+                          int armor, int evasion, int signature, int speed,
+                          String sensorType, String sensorDescription, int sensors) {
+    }
+
+    /** Eficacia de un arma a una distancia (0 = misma zona); percent -1 si no llega. */
+    public record RangeCell(int distance, int percent) {
     }
 
     /**
@@ -91,7 +106,9 @@ public record BattleView(
      * idle); target: nombre del blanco (null si no tiene); ammo: munición (marcador hasta que existan los suministros).
      */
     public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady,
-                             String state, String stateKind, String target, String ammo) {
+                             String state, String stateKind, String target, String ammo,
+                             int damage, int penetration, boolean missile,
+                             List<RangeCell> ranges) {   // eficacia por distancia (0..4); vacío si no se muestra
     }
 
     public record OrderOption(Long orderTypeId, String name, boolean available, String reason, String hint,

@@ -34,7 +34,12 @@ import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.SensorType;
+import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
+import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.entities.WeaponRange;
+import com.microgames.fallenempire.battle.repository.WeaponRangeRepository;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
@@ -81,6 +86,7 @@ public class BattleViewService {
 
     private final PlayerTagService playerTags;
     private final BattleRepository battles;
+    private final WeaponRangeRepository weaponRanges;
     private final PlayerStatsService playerStats;
 
     public BattleViewService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
@@ -89,8 +95,10 @@ public class BattleViewService {
                              BattleTurnLogRepository logs, BattleOrderService orderService,
                              OrderValidator validator, ShipClassWeaponRepository loadouts,
                              BattleAcquisitionRepository acquisitions, PlayerTagService playerTags,
-                             PlayerStatsService playerStats, BattleRepository battles) {
+                             PlayerStatsService playerStats, BattleRepository battles,
+                             WeaponRangeRepository weaponRanges) {
         this.battles = battles;
+        this.weaponRanges = weaponRanges;
         this.playerTags = playerTags;
         this.playerStats = playerStats;
         this.loadouts = loadouts;
@@ -105,6 +113,20 @@ public class BattleViewService {
         this.logs = logs;
         this.orderService = orderService;
         this.validator = validator;
+    }
+
+    /**
+     * Marca ligera de la batalla que ve el usuario (id, turno y estado): cambia al resolverse un turno o al empezar
+     * otra batalla. La página la consulta cada pocos segundos y solo se recarga cuando cambia. "none" si no ve ninguna.
+     */
+    @Transactional(readOnly = true)
+    public String stateStamp(Long gameId, Long userId, boolean staff) {
+        Optional<Battle> battle = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId)
+                .map(BattleSide::getBattle);
+        if (battle.isEmpty() && staff) {
+            battle = battles.findFirstByGameIdOrderByIdDesc(gameId);
+        }
+        return battle.map(b -> b.getId() + "-" + b.getTurnNumber() + "-" + b.getStatus()).orElse("none");
     }
 
     /**
@@ -259,7 +281,8 @@ public class BattleViewService {
                     exposure(enemyInfoByStack.get(s.getId())),
                     givenOrderLabel(s, g, reinforcedBy, zoneNames),
                     options,
-                    targets));
+                    targets,
+                    details(s)));
         }
 
         // ---------- Gráfico de zonas: rectángulos propios y contactos enemigos ----------
@@ -346,6 +369,7 @@ public class BattleViewService {
                 endReasonLabel,
                 ordersOpen,
                 deadline,
+                orderService.orderWindowSeconds(game, battle),
                 game.getSpeedFactor(),
                 new BattleView.SideStats((int) Math.round(ownSide.getMorale()), (int) Math.round(ownSide.getSupplies()),
                         ownSide.getCommandPoints(), ownShips),
@@ -608,7 +632,8 @@ public class BattleViewService {
         for (ShipClassWeapon slot : loadouts.findByShipClassId(e.getShipClass().getId())) {
             int readyAt = slot.getSlot() == 1 ? e.getSlot1ReadyAtTurn() : e.getSlot2ReadyAtTurn();
             result.add(new BattleView.WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
-                    slot.getWeapon().getCooldownTurns(), Math.max(0, readyAt - turn), null, null, null, null));
+                    slot.getWeapon().getCooldownTurns(), Math.max(0, readyAt - turn), null, null, null, null,
+                    0, 0, slot.getWeapon().isInterceptable(), List.of()));
         }
         result.sort(Comparator.comparingInt(BattleView.WeaponView::slot));
         return result;
@@ -695,8 +720,7 @@ public class BattleViewService {
     /**
      * Las dos armas del grupo: cuántos turnos le faltan a cada una para volver a disparar (0 = lista) y qué hace.
      * - Recargando: disparó y aún no está lista (blanco: al que disparó).
-     * - Disparando: disparó el último turno y ya está lista.
-     * - Fijado: tiene un blanco fijado por encima de su umbral, pero no disparó (fuera de alcance o de visibilidad).
+     * - Disparando: está lista y dispara en el turno que viene (disparó el último turno o tiene un blanco fijado).
      * - Apuntando: la fijación sobre su mejor blanco aún no llega a su umbral (con el porcentaje).
      * - Sin blanco.
      * Los blancos se nombran con el indicativo enemigo (o "destruido").
@@ -732,8 +756,9 @@ public class BattleViewService {
                 double lock = Math.max(1e-6, Math.min(1.0, slot.getWeapon().getLockThreshold()));
                 target = enemyName.apply(bestAim.getTargetStack().getId());
                 if (bestAim.getProgress() >= lock - 1e-9) {
-                    state = "Fijado";
-                    kind = "locked";
+                    // Lista y con el blanco fijado: dispara en el turno que viene.
+                    state = "Disparando";
+                    kind = "fire";
                 } else {
                     state = "Apuntando " + (int) Math.round(100 * bestAim.getProgress() / lock) + " %";
                     kind = "aim";
@@ -743,11 +768,50 @@ public class BattleViewService {
                 kind = "idle";
             }
             result.add(new BattleView.WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
-                    slot.getWeapon().getCooldownTurns(), toReady, state, kind, target, AMMO_PLACEHOLDER));
+                    slot.getWeapon().getCooldownTurns(), toReady, state, kind, target, AMMO_PLACEHOLDER,
+                    (int) Math.round(slot.getWeapon().getDamage()), (int) Math.round(slot.getWeapon().getPenetration()),
+                    slot.getWeapon().isInterceptable(), ranges(slot.getWeapon())));
         }
         result.sort(Comparator.comparingInt(BattleView.WeaponView::slot));
         return result;
     }
+
+    /** Casco y escudo en números, y las características de la clase para la ventana de órdenes. */
+    private static BattleView.Details details(BattleStack s) {
+        ShipClass c = s.getShipClass();
+        long n = s.getShipCount();
+        SensorType sensor = c.getSensorType();
+        return new BattleView.Details(
+                Math.round(s.getHullPool()), n * c.getHull(),
+                Math.round(s.getShieldPool()), n * c.getShield(), n * c.getShieldRegen(),
+                c.getArmor(), c.getEvasion(), c.getSignature(), c.getSpeed(),
+                sensor == null ? "—" : sensor.getLabel(), sensor == null ? null : sensor.getDescription(),
+                c.getSensors());
+    }
+
+    /** Eficacia del arma en cada distancia, de la misma zona a 4 zonas (la tabla de alcances). */
+    private List<BattleView.RangeCell> ranges(Weapon w) {
+        if (rangeCache == null) {
+            Map<Long, Map<Integer, Double>> all = new HashMap<>();
+            for (WeaponRange r : weaponRanges.findAll()) {
+                all.computeIfAbsent(r.getWeapon().getId(), k -> new HashMap<>()).put(r.getDistance(), r.getEfficiency());
+            }
+            rangeCache = all;
+        }
+        Map<Integer, Double> byDistance = rangeCache.getOrDefault(w.getId(), Map.of());
+        List<BattleView.RangeCell> cells = new ArrayList<>();
+        for (int d = 0; d <= MAX_SHOWN_RANGE; d++) {
+            Double eff = byDistance.get(d);
+            cells.add(new BattleView.RangeCell(d, eff == null || eff <= 0 ? -1 : (int) Math.round(eff * 100)));
+        }
+        return cells;
+    }
+
+    /** Distancias que se muestran en la tabla de alcances de la ventana (línea a línea son 4 zonas). */
+    private static final int MAX_SHOWN_RANGE = 4;
+
+    /** La tabla de alcances es un catálogo: se lee una vez y se guarda (cambia solo con los seeders, al arrancar). */
+    private volatile Map<Long, Map<Integer, Double>> rangeCache;
 
     private static int hullPercent(BattleStack s) {
         return percent(s.getHullPool(), (double) s.getShipCount() * s.getShipClass().getHull());
