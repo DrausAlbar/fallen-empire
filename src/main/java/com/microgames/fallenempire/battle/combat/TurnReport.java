@@ -21,8 +21,14 @@ public record TurnReport(
         BattleEndReason endReason,
         SideRole winner) {
 
+    /**
+     * Andanada de un arma: damage = daño bruto de los impactos; shieldDamage y hullDamage = lo que quitó de verdad al
+     * escudo y al casco (tras penetración y blindaje, sin el sobrante); penetrated = la parte del casco que pasó a
+     * través del escudo con la nave aún con escudo.
+     */
     public record VolleyReport(Long shooterStackId, Long targetStackId, String weaponCode,
-                               long shots, long intercepted, double hits, double damage) {
+                               long shots, long intercepted, double hits, double damage,
+                               double shieldDamage, double hullDamage, double penetrated) {
     }
 
     public record StackLoss(Long stackId, int shipsLost, double hullLost, double shieldLost) {

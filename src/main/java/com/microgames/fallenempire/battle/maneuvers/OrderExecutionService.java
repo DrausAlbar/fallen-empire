@@ -136,6 +136,15 @@ public class OrderExecutionService {
         events.add(new ManeuverEvent(ManeuverEvent.Type.RETREAT_STARTED, mover.getId(), null));
     }
 
+    /**
+     * Separa ya, al dar la orden, la parte comprometida en un grupo nuevo, para que el resto quede libre y pueda
+     * recibir otra orden en el mismo turno. Devuelve el grupo que se separa (el mismo si va el grupo entero).
+     */
+    @Transactional
+    public BattleStack detach(BattleStack stack, int percent) {
+        return splitOff(stack, percent, new ArrayList<>());
+    }
+
     /** Separa las naves comprometidas en un grupo nuevo (el resto se queda en HOLD). Sin división, el mismo grupo. */
     private BattleStack splitOff(BattleStack stack, int percent, List<ManeuverEvent> events) {
         int sent = BattleRules.shipsSent(stack.getShipCount(), percent);

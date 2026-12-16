@@ -55,16 +55,19 @@ public class CombatEngine {
 
         Map<Long, Double> hullBefore = hullBySide(st);
         List<Volley> volleys = fire(st, cat, stats, links, compromised, rng);
-        List<TurnReport.StackLoss> losses = applyDamage(st, volleys, rng);
+        List<double[]> dealt = new ArrayList<>();   // por andanada: daño al escudo, al casco y casco a través del escudo
+        List<TurnReport.StackLoss> losses = applyDamage(st, volleys, rng, dealt);
         Map<Long, Double> hullAfter = hullBySide(st);
 
         postTurn(st, cat, stats, hullBefore, hullAfter);
         Outcome outcome = checkEnd(st, cat);
 
         List<TurnReport.VolleyReport> volleyReports = new ArrayList<>();
-        for (Volley v : volleys) {
+        for (int i = 0; i < volleys.size(); i++) {
+            Volley v = volleys.get(i);
+            double[] d = dealt.get(i);
             volleyReports.add(new TurnReport.VolleyReport(v.shooter().getId(), v.target().getId(),
-                    v.weapon().getCode(), v.shots(), v.intercepted(), v.hits(), v.rawDamage()));
+                    v.weapon().getCode(), v.shots(), v.intercepted(), v.hits(), v.rawDamage(), d[0], d[1], d[2]));
         }
         List<Long> destroyedIds = new ArrayList<>();
         for (BattleStack d : st.destroyedStacks()) {
@@ -118,7 +121,16 @@ public class CombatEngine {
     /** Factor de sigilo de la misión en curso: multiplica la información que gana el enemigo sobre el grupo. */
     private static double detectionFactor(BattleStack s) {
         OrderType order = s.getMissionOrder();
-        return order == null ? 1.0 : Math.max(0, order.getDetectionFactor());
+        if (order == null) {
+            return 1.0;
+        }
+        double factor = Math.max(0, order.getDetectionFactor());
+        // En el reconocimiento, cuantas más naves, más se le ve.
+        return isRecon(order) ? factor * InfoFormulas.reconDetectionScale(s.getShipCount()) : factor;
+    }
+
+    private static boolean isRecon(OrderType order) {
+        return order.getReconZoneInfo() > 0 || order.getReconNextZoneInfo() > 0;
     }
 
     // ---------- 1. Visibilidad ----------
@@ -143,20 +155,25 @@ public class CombatEngine {
                 double cap = InfoFormulas.INFO_FLOOR;
                 double recon = 0;
                 boolean scouted = false;
+                double reconCap = 0;
+                int closest = Integer.MAX_VALUE;
                 for (BattleStack o : observers) {
                     int distance = Math.abs(st.zoneOf(o) - targetZone);
+                    closest = Math.min(closest, distance);
                     double sensors = stats.apply(ModifierStat.SENSORS, o, o.getShipClass().getSensors());
                     cap = Math.max(cap, InfoFormulas.passiveCap(sensors, sensorFalloff(o.getShipClass()),
                             classSignature, signatureMultiplier, distance));
                     if (scouts(st, o, targetZone)) {
                         scouted = true;
                         recon += reconGain(st, o, targetZone, classSignature);
+                        reconCap = Math.max(reconCap,
+                                InfoFormulas.INFO_MAX * InfoFormulas.reconEfficiency(o.getShipCount()));
                     }
                 }
                 double stealth = detectionFactor(target);
                 cap *= cat.detectionModifier(targetZone) * stealth;
                 if (scouted) {
-                    cap = InfoFormulas.INFO_MAX;   // el reconocimiento sube el tope hasta el máximo
+                    cap = Math.max(cap, reconCap);   // el reconocimiento sube el tope según cuántos cazas lo hacen
                 }
                 recon *= stealth;
 
@@ -168,7 +185,7 @@ public class CombatEngine {
                     int retreated = BattleRules.depth(role, row.getLastZone()) - BattleRules.depth(role, targetZone);
                     info = InfoFormulas.afterRetreat(info, target.getShipClass().getSize(), retreated);
                 }
-                info = InfoFormulas.nextInfo(info, cap, recon);
+                info = InfoFormulas.nextInfo(info, cap, recon, InfoFormulas.approachRate(closest));
                 row.setInfo(info);
                 row.setLastZone(targetZone);
                 row.setVisibilityLevel(InfoFormulas.level(info));
@@ -189,18 +206,37 @@ public class CombatEngine {
                 || (order.getReconZoneInfo() <= 0 && order.getReconNextZoneInfo() <= 0)) {
             return false;
         }
-        int zone = st.zoneOf(observer);
-        return targetZone == zone
-                || targetZone == BattleRules.destinationZone(observer.getSide().getSideRole(), zone, 1);
+        return reconZonesAhead(st, observer, targetZone) >= 0;
     }
 
-    /** Reconocimiento: en destino suma cada turno sobre lo de su zona y, según la detectabilidad, lo de la siguiente. */
+    /**
+     * Zonas por delante del grupo de reconocimiento a las que llega su barrido: la suya (0), la siguiente (1) y la
+     * de después (2); -1 si el objetivo queda fuera.
+     */
+    private static int reconZonesAhead(CombatState st, BattleStack observer, int targetZone) {
+        int zone = st.zoneOf(observer);
+        SideRole role = observer.getSide().getSideRole();
+        for (int ahead = 0; ahead <= 2; ahead++) {
+            if (targetZone == BattleRules.destinationZone(role, zone, ahead)) {
+                return ahead;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Reconocimiento: en destino suma cada turno lo de su zona y, según la detectabilidad, lo de la siguiente y la
+     * mitad de eso en la de después (RECON_FAR_ZONE_FACTOR).
+     */
     private static double reconGain(CombatState st, BattleStack observer, int targetZone, double classSignature) {
         OrderType order = observer.getMissionOrder();
-        if (targetZone == st.zoneOf(observer)) {
-            return Math.max(0, order.getReconZoneInfo());
+        double efficiency = InfoFormulas.reconEfficiency(observer.getShipCount());
+        int ahead = reconZonesAhead(st, observer, targetZone);
+        if (ahead == 0) {
+            return Math.max(0, order.getReconZoneInfo()) * efficiency;
         }
-        return InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), classSignature);
+        double next = InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), classSignature) * efficiency;
+        return ahead == 1 ? next : next * InfoFormulas.RECON_FAR_ZONE_FACTOR;
     }
 
     // ---------- 2. Adquisición de objetivo ----------
@@ -577,18 +613,21 @@ public class CombatEngine {
      * pasar más); lo que llega al casco se reduce con el blindaje.
      * Al terminar, las naves vivas vuelven a ser el grupo: se cuentan y se suman su casco y su escudo.
      */
-    private List<TurnReport.StackLoss> applyDamage(CombatState st, List<Volley> volleys, RandomGenerator rng) {
+    private List<TurnReport.StackLoss> applyDamage(CombatState st, List<Volley> volleys, RandomGenerator rng,
+                                                   List<double[]> dealt) {
         Map<Long, VirtualGroup> groups = new LinkedHashMap<>();
         for (Volley v : volleys) {
             BattleStack t = v.target();
             VirtualGroup g = groups.computeIfAbsent(t.getId(), k -> new VirtualGroup(t));
+            double[] d = new double[3];
+            dealt.add(d);
             for (int h : v.focusHits()) {
                 if (h > 0 && g.aliveCount() > 0) {
-                    g.hit(g.focused(), h * v.damagePerHit(), v.penetration(), v.armorFactor());
+                    g.hit(g.focused(), h * v.damagePerHit(), v.penetration(), v.armorFactor(), d);
                 }
             }
             for (int i = 0; i < v.spreadHits() && g.aliveCount() > 0; i++) {
-                g.hit(g.randomAlive(rng), v.damagePerHit(), v.penetration(), v.armorFactor());
+                g.hit(g.randomAlive(rng), v.damagePerHit(), v.penetration(), v.armorFactor(), d);
             }
         }
 
@@ -657,17 +696,28 @@ public class CombatEngine {
             return alive[pick];
         }
 
-        /** Aplica un impacto (o un paquete) a una nave; si su casco llega a 0, cae y el daño sobrante se pierde. */
-        void hit(int ship, double damage, double penetration, double armorFactor) {
+        /**
+         * Aplica un impacto (o un paquete) a una nave; si su casco llega a 0, cae y el daño sobrante se pierde.
+         * Suma en dealt lo causado: [0] escudo, [1] casco y [2] la parte del casco que pasó a través del escudo
+         * (penetración, con la nave aún con escudo).
+         */
+        void hit(int ship, double damage, double penetration, double armorFactor, double[] dealt) {
             if (hull[ship] <= 1e-9) {
                 return;
             }
-            double bleed = shield[ship] > 1e-9
+            boolean shielded = shield[ship] > 1e-9;
+            double bleed = shielded
                     ? CombatFormulas.shieldBleed(penetration, hardness, maxShield > 0 ? shield[ship] / maxShield : 1.0)
                     : 1.0;
             double absorbed = Math.min(shield[ship], damage * (1 - bleed));
             shield[ship] -= absorbed;
-            hull[ship] -= (damage - absorbed) * armorFactor;
+            double toHull = Math.min(hull[ship], (damage - absorbed) * armorFactor);
+            hull[ship] -= toHull;
+            dealt[0] += absorbed;
+            dealt[1] += toHull;
+            if (shielded) {
+                dealt[2] += toHull;
+            }
             if (hull[ship] <= 1e-9) {
                 hull[ship] = 0;
                 shield[ship] = 0;

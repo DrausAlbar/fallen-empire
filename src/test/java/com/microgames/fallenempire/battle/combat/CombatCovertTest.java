@@ -64,8 +64,8 @@ class CombatCovertTest {
         CombatState st = state(recon, enemy, 25);    // el enemigo ya lo iba siguiendo
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        // tope 100 x 0,8 de sigilo = 80: 25 + 0,2 x 55 = 36 -> posición fijada
-        assertEquals(36.0, info(st, defender, recon), 1e-9);
+        // tope 100 x 0,8 de sigilo = 80; en la misma zona se acerca un 45 %: 25 + 0,45 x 55 = 49,75 -> posición fijada
+        assertEquals(49.75, info(st, defender, recon), 1e-9);
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
         assertEquals(List.of(10L), r.failedMissionStackIds());
     }
@@ -79,7 +79,7 @@ class CombatCovertTest {
         CombatState st = state(recon, enemy, 25);
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(25 - 0.2 * 15, info(st, defender, recon), 1e-9);     // pierde la pista: baja hacia el suelo
+        assertEquals(25 - 0.45 * 15, info(st, defender, recon), 1e-9);    // pierde la pista: baja hacia el suelo
         assertTrue(r.failedMissionStackIds().isEmpty());
     }
 

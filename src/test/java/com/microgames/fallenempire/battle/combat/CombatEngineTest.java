@@ -66,6 +66,12 @@ class CombatEngineTest {
         assertEquals(100.0, r.volleys().get(0).damage(), 1e-9);
         assertEquals(250.0 - 38.4 - 50.0, d.getShieldPool(), 1e-9);
         assertEquals(500.0 - 100.0 + 38.4 + 50.0, d.getHullPool(), 1e-9);   // lo que no absorbe el escudo
+        // El informe de la andanada contra d separa lo que quitó al escudo, al casco y lo que penetró: todo lo del
+        // casco pasó a través del escudo (las naves aún tenían escudo al recibir cada impacto).
+        TurnReport.VolleyReport onD = r.volleys().stream().filter(v -> v.targetStackId() == 20L).findFirst().orElseThrow();
+        assertEquals(88.4, onD.shieldDamage(), 1e-9);
+        assertEquals(11.6, onD.hullDamage(), 1e-9);
+        assertEquals(11.6, onD.penetrated(), 1e-9);
         assertEquals(5, d.getShipCount());
         assertFalse(r.finished());
     }

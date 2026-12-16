@@ -187,9 +187,10 @@ public class BattleViewService {
         }
 
         List<BattleZone> zoneList = zones.findAllByOrderByAxisIndex();
+        // Nombres desde el punto de vista de quien mira: sus zonas tal cual y las del enemigo con "enemigo/a".
         Map<Integer, String> zoneNames = new HashMap<>();
         for (BattleZone z : zoneList) {
-            zoneNames.put(z.getAxisIndex(), z.getName());
+            zoneNames.put(z.getAxisIndex(), viewerZoneName(z.getName(), z.getAxisIndex(), ownSide.getSideRole()));
         }
 
         // ---------- Grupos propios con sus órdenes ----------
@@ -251,8 +252,8 @@ public class BattleViewService {
                     s.getShipCount(),
                     hullPercent(s),
                     shieldPercent(s),
-                    statusLabel(s),
-                    statusKind(s),
+                    shownStatusLabel(s, g, reinforcedBy.get(s.getId())),
+                    shownStatusKind(s, g, reinforcedBy.get(s.getId())),
                     missionLabel(s),
                     weaponsOf(s, turn, aimsByStack.getOrDefault(s.getId(), List.of()), enemyName),
                     exposure(enemyInfoByStack.get(s.getId())),
@@ -268,8 +269,10 @@ public class BattleViewService {
             for (BattleStack s : ownStacks) {
                 if (StackManeuvers.zoneAt(s, turn) == z.getAxisIndex()) {   // en viaje: la zona por la que pasa
                     ownCards.add(new BattleView.UnitCard(s.getId(), GroupNames.own(s), s.getShipClass().getName(),
-                            s.getShipCount(), hullPercent(s), shieldPercent(s), statusLabel(s), missionLabel(s),
-                            false, true, given.containsKey(s.getId()), -1, statusKind(s),
+                            s.getShipCount(), hullPercent(s), shieldPercent(s),
+                            shownStatusLabel(s, given.get(s.getId()), reinforcedBy.get(s.getId())), missionLabel(s),
+                            false, true, given.containsKey(s.getId()), -1,
+                            shownStatusKind(s, given.get(s.getId()), reinforcedBy.get(s.getId())),
                             weaponsOf(s, turn, aimsByStack.getOrDefault(s.getId(), List.of()), enemyName),
                             exposure(enemyInfoByStack.get(s.getId()))));
                 }
@@ -282,7 +285,7 @@ public class BattleViewService {
                             InfoFormulas.stableOffset(battle.getSeed(), ownSide.getId(), e.getId()), turn));
                 }
             }
-            zoneViews.add(new BattleView.ZoneView(shortName(z.getName()), ownCards, enemyCards));
+            zoneViews.add(new BattleView.ZoneView(zoneNames.get(z.getAxisIndex()), ownCards, enemyCards));
         }
         // El eje es absoluto: el defensor lo ve de su reserva a la enemiga, es decir, al revés.
         if (ownSide.getSideRole() == SideRole.DEFENDER) {
@@ -326,10 +329,12 @@ public class BattleViewService {
         for (int i = allLogs.size() - 1; i >= from; i--) {
             BattleTurnLog l = allLogs.get(i);
             String text = l.summaryFor(ownSide.getSideRole());
-            List<String> lines = text == null || text.isBlank()
-                    ? List.of("Sin resumen disponible para este turno.")
-                    : Arrays.asList(text.split("\n"));
-            reports.add(new BattleView.ReportLine(l.getTurnNumber(), lines, staff ? l.getSummary() : null));
+            TurnSummaryBuilder.SideTurnReport report = TurnReportJson.read(text);
+            List<String> lines = report != null ? List.of()
+                    : text == null || text.isBlank()
+                            ? List.of("Sin resumen disponible para este turno.")
+                            : Arrays.asList(text.split("\n"));
+            reports.add(new BattleView.ReportLine(l.getTurnNumber(), report, lines));
         }
 
         return Optional.of(new BattleView(
@@ -443,9 +448,10 @@ public class BattleViewService {
                 continue;
             }
             String hint = orderHint(stack, type, ctx.currentTurn(), geometry, zoneNames);
+            List<String> scale = missionScale(stack, type, percents);
             if (rejection.isEmpty()) {
                 result.add(new BattleView.OrderOption(type.getId(), type.getName(), true, null, hint, targetKind,
-                        percents, hold));
+                        percents, hold, scale));
                 continue;
             }
             String reason = rejection.get().getMessage();
@@ -458,7 +464,7 @@ public class BattleViewService {
                 reason = "No hay ningún grupo enemigo con la posición fijada.";
             }
             result.add(new BattleView.OrderOption(type.getId(), type.getName(), false, reason, hint, targetKind,
-                    percents, false));
+                    percents, false, scale));
         }
         return result;
     }
@@ -552,11 +558,15 @@ public class BattleViewService {
                                                                     ZoneGeometry geometry,
                                                                     Map<Integer, String> zoneNames) {
         List<BattleView.TargetOption> result = new ArrayList<>();
-        for (int zone : StackManeuvers.missionDestinations(stack, type)) {
+        List<Integer> zones = StackManeuvers.missionDestinations(stack, type);
+        // El reconocimiento sale marcado a la zona más lejana que permite (2 zonas adelante si las hay).
+        Integer preferred = type.getReconZoneInfo() > 0 && !zones.isEmpty() ? zones.get(zones.size() - 1) : null;
+        for (int zone : zones) {
             int travel = geometry.travelTurns(stack.getZoneIndex(), zone, stack.getShipClass().getSpeed());
             String label = shortName(zoneNames.getOrDefault(zone, "Zona " + zone)) + " · " + turnsLabel(travel)
                     + " de viaje";
-            result.add(new BattleView.TargetOption((long) zone, label, destinationKind(type)));
+            result.add(new BattleView.TargetOption((long) zone, label, destinationKind(type),
+                    preferred != null && zone == preferred));
         }
         return result;
     }
@@ -636,6 +646,47 @@ public class BattleViewService {
     /** "Reserva (atacante)" -> "Reserva": en el gráfico las zonas se nombran por su posición, no por bando. */
     private static String shortName(String zoneName) {
         return zoneName.replaceAll("\\s*\\(.*\\)", "").trim();
+    }
+
+    /**
+     * Nombre de una zona para quien la mira: las suyas sin más ("Frente") y las del enemigo marcadas ("Frente enemigo",
+     * "Línea enemiga"), para distinguirlas. Tierra de nadie no es de nadie.
+     */
+    /**
+     * Valor y riesgo de un reconocimiento con cada porcentaje de naves, para que el jugador elija: el valor es la
+     * eficacia (InfoFormulas.reconEfficiency) y el riesgo, cuánto más se le ve (reconDetectionScale). Vacío si la
+     * orden no es de reconocimiento.
+     */
+    private static List<String> missionScale(BattleStack stack, OrderType type, List<Integer> percents) {
+        if (type.getReconZoneInfo() <= 0 && type.getReconNextZoneInfo() <= 0) {
+            return List.of();
+        }
+        List<String> result = new ArrayList<>();
+        for (int p : percents) {
+            int ships = BattleRules.shipsSent(stack.getShipCount(), p);
+            double efficiency = InfoFormulas.reconEfficiency(ships);
+            double detection = InfoFormulas.reconDetectionScale(ships);
+            String value = efficiency < 0.3 ? "Muy bajo" : efficiency < 0.55 ? "Bajo" : efficiency < 0.75 ? "Medio"
+                    : efficiency < 0.88 ? "Alto" : "Muy alto";
+            String risk = detection < 0.85 ? "Bajo" : detection < 1.05 ? "Medio" : detection < 1.2 ? "Alto" : "Muy alto";
+            result.add(ships + (ships == 1 ? " nave" : " naves") + " · Valor: " + value + " ("
+                    + Math.round(efficiency * 100) + " %) · Riesgo: " + risk);
+        }
+        return result;
+    }
+
+    /** Tierra de nadie: la zona central del eje. */
+    private static final int MIDDLE_ZONE = (BattleRules.FIRST_ZONE + BattleRules.LAST_ZONE) / 2;
+
+    static String viewerZoneName(String zoneName, int axisIndex, SideRole viewer) {
+        String base = shortName(zoneName);
+        boolean enemyZone = viewer == SideRole.ATTACKER
+                ? axisIndex > MIDDLE_ZONE
+                : axisIndex < MIDDLE_ZONE;
+        if (!enemyZone) {
+            return base;
+        }
+        return base + (base.endsWith("a") ? " enemiga" : " enemigo");
     }
 
     /** Munición de cada arma: marcador hasta que exista el sistema de suministros. */
@@ -746,6 +797,24 @@ public class BattleViewService {
             default -> "En tránsito";
         };
         return s.getMissionOrder() != null ? base + ": " + s.getMissionOrder().getName() : base;
+    }
+
+    /**
+     * Estado que se muestra: con una orden dada para el próximo turno (o si otro grupo va a reforzarlo) ya no está
+     * esperando órdenes, así que sale "Orden: Avance" o "Recibe refuerzos de CL-4" en su propio color; si no, su estado.
+     */
+    private static String shownStatusKind(BattleStack s, BattleOrder given, String reinforcer) {
+        return given != null || reinforcer != null ? "ordered" : statusKind(s);
+    }
+
+    private static String shownStatusLabel(BattleStack s, BattleOrder given, String reinforcer) {
+        if (reinforcer != null) {
+            return "Recibe refuerzos de " + reinforcer;
+        }
+        if (given != null) {
+            return "Orden: " + given.getOrderType().getName();
+        }
+        return statusLabel(s);
     }
 
     private static String missionLabel(BattleStack s) {

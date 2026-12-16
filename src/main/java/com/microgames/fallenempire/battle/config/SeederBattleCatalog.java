@@ -51,8 +51,14 @@ public class SeederBattleCatalog {
      * Reconocimiento (provisional): en destino sube el tope a 100 y suma cada turno. Con 2 turnos lo de su zona pasa
      * del suelo a 100 y lo de la zona siguiente a ~85.
      */
-    private static final double RECON_ZONE_INFO = 40.0;
-    private static final double RECON_NEXT_ZONE_INFO = 25.0;
+    private static final double RECON_ZONE_INFO = 60.0;
+    private static final double RECON_NEXT_ZONE_INFO = 40.0;
+    // Valores anteriores, para subirlos una sola vez en las BD ya sembradas (ensureReconAndFighterBoost).
+    private static final double OLD_RECON_ZONE_INFO = 40.0;
+    private static final double OLD_RECON_NEXT_ZONE_INFO = 25.0;
+    private static final Map<String, int[]> FIGHTER_EVASION = Map.of(   // clase -> { antes, ahora }
+            "LIGHT_FIGHTER", new int[] { 40, 60 },
+            "HEAVY_FIGHTER", new int[] { 30, 45 });
 
     /** Sensores de cada clase: tipo y potencia (provisional). */
     private static final Map<String, SensorType> SENSOR_TYPES = Map.of(
@@ -174,6 +180,7 @@ public class SeederBattleCatalog {
             ensureRevaluation(classes, weapons, weaponRanges);
             ensureBombardOrder(orders, orderModifiers, classes);
             ensureWeaponReveal(weapons);
+            ensureReconAndFighterBoost(orders, classes);
         };
     }
 
@@ -640,6 +647,26 @@ public class SeederBattleCatalog {
         });
     }
 
+    /**
+     * Reconocimiento más fuerte (60 en su zona y 40 en la siguiente por turno) y más evasión para los cazas (ligero 60,
+     * pesado 45). Solo cambia los valores que siguen siendo los anteriores, así no pisa ajustes hechos en la BD.
+     */
+    private void ensureReconAndFighterBoost(OrderTypeRepository orderRepo, ShipClassRepository classRepo) {
+        orderRepo.findByCode("RECON").ifPresent(o -> {
+            if (o.getReconZoneInfo() == OLD_RECON_ZONE_INFO && o.getReconNextZoneInfo() == OLD_RECON_NEXT_ZONE_INFO) {
+                o.setReconZoneInfo(RECON_ZONE_INFO);
+                o.setReconNextZoneInfo(RECON_NEXT_ZONE_INFO);
+                orderRepo.save(o);
+            }
+        });
+        FIGHTER_EVASION.forEach((code, v) -> classRepo.findByCode(code).ifPresent(c -> {
+            if (c.getEvasion() == v[0]) {
+                c.setEvasion(v[1]);
+                classRepo.save(c);
+            }
+        }));
+    }
+
     private void ensureStructuralOrders(OrderTypeRepository repo) {
         repo.findByCode("HOLD").ifPresent(o -> { o.setBehavior(OrderBehavior.HOLD); o.setPlayerSelectable(true); repo.save(o); });
         repo.findByCode("FALL_BACK").ifPresent(o -> { o.setBehavior(OrderBehavior.FALL_BACK); repo.save(o); });
@@ -775,8 +802,8 @@ public class SeederBattleCatalog {
 
     private void seedClasses(ShipClassRepository repo) {
         // código, nombre, casco, escudo, regen, blindaje, evasión, firma, velocidad, sensores, adquisición
-        ship(repo, "LIGHT_FIGHTER", "Caza ligero", 120, 60, 15, 5, 40, 10, 150, 20, 0.6);
-        ship(repo, "HEAVY_FIGHTER", "Caza pesado", 240, 120, 24, 10, 30, 15, 120, 20, 0.5);
+        ship(repo, "LIGHT_FIGHTER", "Caza ligero", 120, 60, 15, 5, 60, 10, 150, 20, 0.6);
+        ship(repo, "HEAVY_FIGHTER", "Caza pesado", 240, 120, 24, 10, 45, 15, 120, 20, 0.5);
         ship(repo, "DESTROYER", "Destructor", 960, 600, 120, 30, 20, 30, 80, 40, 0.5);
         ship(repo, "CRUISER", "Crucero", 1560, 1000, 150, 50, 10, 50, 60, 50, 0.4);
         ship(repo, "BATTLESHIP", "Acorazado", 4080, 1800, 180, 90, 5, 100, 40, 40, 0.25);

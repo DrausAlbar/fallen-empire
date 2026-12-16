@@ -5,6 +5,7 @@ import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.stack;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -64,7 +65,7 @@ class CombatInfoTest {
 
     @Test
     void reconOnStationAddsInformationEveryTurnOnItsZoneAndTheNextOne() {
-        BattleStack recon = stack(10L, attacker, fighter, 5, 2);
+        BattleStack recon = stack(10L, attacker, fighter, 5, 20);   // 20 cazas: eficacia 92 %
         onRecon(recon);
         BattleStack enemyFighter = stack(20L, defender, fighter, 5, 10);   // misma zona
         BattleStack enemyCruiser = stack(21L, defender, cruiser, 6, 1);    // zona siguiente hacia el enemigo
@@ -75,13 +76,36 @@ class CombatInfoTest {
         CombatState t1 = state(1, List.of(recon, enemyFighter, enemyCruiser), rows);
         engine.resolve(t1, cat, new FixedRandom());
 
-        // el tope pasa a 100: caza 10 + 0,2 x 90 + 40; crucero 10 + 0,2 x 90 + 25 x detectabilidad
-        assertEquals(68.0, row(t1, attacker, enemyFighter).getInfo(), 1e-9);
-        assertEquals(28 + 25 * InfoFormulas.detectability(50), row(t1, attacker, enemyCruiser).getInfo(), 1e-9);
+        // el tope sube a 100 x eficacia y de cerca se acerca más rápido: caza (misma zona, tope pasivo 100)
+        // 10 + 0,45 x 90 + 40 x eficacia; crucero (a 1 zona) 10 + 0,3 x (100 x eficacia - 10) + 25 x detectab. x eficacia
+        double e = InfoFormulas.reconEfficiency(20);
+        assertEquals(50.5 + 40 * e, row(t1, attacker, enemyFighter).getInfo(), 1e-9);
+        assertEquals(10 + 0.3 * (100 * e - 10) + 25 * InfoFormulas.detectability(50) * e,
+                row(t1, attacker, enemyCruiser).getInfo(), 1e-9);
 
         CombatState t2 = state(2, List.of(recon, enemyFighter, enemyCruiser), t1.visibilities());
         engine.resolve(t2, cat, new FixedRandom());
         assertEquals(100.0, row(t2, attacker, enemyFighter).getInfo(), 1e-9);   // dos turnos bastan para un caza
+    }
+
+    @Test
+    void reconAlsoSweepsTheSecondZoneAheadAtHalfTheGain() {
+        BattleStack recon = stack(10L, attacker, fighter, 5, 20);
+        onRecon(recon);
+        BattleStack farCruiser = stack(21L, defender, cruiser, 7, 1);   // dos zonas por delante
+        BattleStack beyond = stack(22L, defender, cruiser, 8, 1);       // tres: fuera del barrido
+        List<BattleVisibility> rows = new ArrayList<>(List.of(
+                existing(attacker, farCruiser, InfoFormulas.INFO_FLOOR, 7),
+                existing(attacker, beyond, InfoFormulas.INFO_FLOOR, 8)));
+
+        CombatState st = state(1, List.of(recon, farCruiser, beyond), rows);
+        engine.resolve(st, cat, new FixedRandom());
+
+        // tope 100 x eficacia, a 2 zonas se acerca un 20 %: 10 + 0,2 x (100e - 10) + 25 x detectab. x e x 0,5
+        double e = InfoFormulas.reconEfficiency(20);
+        assertEquals(10 + 0.2 * (100 * e - 10) + 25 * InfoFormulas.detectability(50) * e * InfoFormulas.RECON_FAR_ZONE_FACTOR,
+                row(st, attacker, farCruiser).getInfo(), 1e-9);
+        assertTrue(row(st, attacker, beyond).getInfo() < 28);
     }
 
     @Test
@@ -94,8 +118,27 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(idle, enemyFighter), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        // los sensores de proximidad dan tope 100 en su zona, pero se llega poco a poco: 10 + 0,2 x 90
-        assertEquals(28.0, row(st, attacker, enemyFighter).getInfo(), 1e-9);
+        // los sensores de proximidad dan tope 100 en su zona; en la misma zona se acerca un 45 %: 10 + 0,45 x 90
+        assertEquals(50.5, row(st, attacker, enemyFighter).getInfo(), 1e-9);
+    }
+
+    @Test
+    void aSingleShipBarelyScoutsAndMoreShipsAreEasierToSpot() {
+        assertEquals(0.118, InfoFormulas.reconEfficiency(1), 1e-3);
+        assertEquals(0.465, InfoFormulas.reconEfficiency(5), 1e-3);
+        assertEquals(0.713, InfoFormulas.reconEfficiency(10), 1e-3);
+        assertEquals(0.918, InfoFormulas.reconEfficiency(20), 1e-3);
+        assertEquals(0.812, InfoFormulas.reconDetectionScale(5), 1e-3);
+        assertEquals(1.0, InfoFormulas.reconDetectionScale(10), 1e-9);
+        assertEquals(1.231, InfoFormulas.reconDetectionScale(20), 1e-3);
+    }
+
+    @Test
+    void informationApproachesFasterTheCloserTheObserver() {
+        assertEquals(0.45, InfoFormulas.approachRate(0), 1e-9);
+        assertEquals(0.3, InfoFormulas.approachRate(1), 1e-9);
+        assertEquals(0.2, InfoFormulas.approachRate(2), 1e-9);
+        assertEquals(0.2, InfoFormulas.approachRate(Integer.MAX_VALUE), 1e-9);   // sin observadores activos
     }
 
     @Test

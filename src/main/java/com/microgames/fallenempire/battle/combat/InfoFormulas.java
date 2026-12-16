@@ -18,6 +18,9 @@ public final class InfoFormulas {
     public static final double INFO_FLOOR = 10.0;   // siempre se sabe al menos la zona y el tamaño del grupo
     public static final double INFO_MAX = 100.0;
     public static final double APPROACH_RATE = 0.2; // fracción de la diferencia con el tope que se recorre cada turno
+    // De cerca la información cambia más rápido: fracción por turno según la distancia del observador más cercano.
+    public static final double APPROACH_RATE_SAME_ZONE = 0.45;
+    public static final double APPROACH_RATE_ADJACENT = 0.3;
 
     // Umbrales de lo que se sabe. Bajo POSITION_INFO, solo contacto: la zona y el tamaño del grupo.
     public static final double POSITION_INFO = 30.0;     // nivel 1: posición fijada y clase de nave
@@ -58,6 +61,34 @@ public final class InfoFormulas {
                 * Math.pow(Math.max(0, falloff), Math.max(0, distance)));
     }
 
+    /** Eficacia del reconocimiento según cuántos cazas lo hacen: 1 - e^(-n / RECON_SHIPS_SCALE). */
+    public static final double RECON_SHIPS_SCALE = 8.0;
+    /** Más cazas, más fáciles de ver: el sigilo de la orden se multiplica por (n / 10)^0,3. */
+    public static final double RECON_DETECTION_REFERENCE_SHIPS = 10.0;
+    public static final double RECON_DETECTION_EXPONENT = 0.3;
+
+    /**
+     * Eficacia de un reconocimiento hecho por n naves (0 a 1): crece deprisa al principio y se aplana. Una nave sola
+     * apenas sirve (12 %), 5 dan un 46 %, 10 un 71 % y 20 un 92 %. Multiplica lo que suma y el tope al que llega.
+     */
+    public static double reconEfficiency(int ships) {
+        if (ships <= 0) {
+            return 0;
+        }
+        return 1 - Math.exp(-ships / RECON_SHIPS_SCALE);
+    }
+
+    /** Cuánto más se le ve a un grupo de reconocimiento por ser grande: 5 naves x0,81, 10 x1, 20 x1,23. */
+    public static double reconDetectionScale(int ships) {
+        if (ships <= 0) {
+            return 0;
+        }
+        return Math.pow(ships / RECON_DETECTION_REFERENCE_SHIPS, RECON_DETECTION_EXPONENT);
+    }
+
+    /** Lo que suma el reconocimiento en la segunda zona por delante: esta fracción de lo de la siguiente. */
+    public static final double RECON_FAR_ZONE_FACTOR = 0.5;
+
     /** Reconocimiento sobre la zona siguiente: escala con la detectabilidad del objetivo. */
     public static double reconNextZoneGain(double baseGain, double classSignature) {
         if (baseGain <= 0) {
@@ -68,8 +99,26 @@ public final class InfoFormulas {
 
     /** Un turno: se acerca una fracción a su tope (subiendo o bajando) y suma lo que aporte el reconocimiento. */
     public static double nextInfo(double info, double cap, double bonus) {
+        return nextInfo(info, cap, bonus, APPROACH_RATE);
+    }
+
+    public static double nextInfo(double info, double cap, double bonus, double rate) {
         double current = clamp(info);
-        return clamp(current + APPROACH_RATE * (clamp(cap) - current) + Math.max(0, bonus));
+        return clamp(current + rate * (clamp(cap) - current) + Math.max(0, bonus));
+    }
+
+    /**
+     * Rapidez con la que la información se acerca a su tope, según la distancia del observador activo más cercano:
+     * 45 % en la misma zona, 30 % a 1 zona y 20 % más lejos (o sin observadores).
+     */
+    public static double approachRate(int closestDistance) {
+        if (closestDistance == 0) {
+            return APPROACH_RATE_SAME_ZONE;
+        }
+        if (closestDistance == 1) {
+            return APPROACH_RATE_ADJACENT;
+        }
+        return APPROACH_RATE;
     }
 
     /** El objetivo retrocede 'zones' zonas hacia su lado: se pierde información según su tamaño. Avanzar no resta. */

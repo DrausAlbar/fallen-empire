@@ -24,6 +24,8 @@ import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.orders.OrderContext;
 import com.microgames.fallenempire.battle.orders.OrderRejection;
@@ -59,12 +61,14 @@ public class BattleOrderService {
     private final OrderTypeRepository orderTypes;
     private final OrderValidator validator;
     private final BattleVisibilityRepository visibilities;
+    private final OrderExecutionService executor;
     private final long lockSeconds;
 
     public BattleOrderService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
                               BattleOrderRepository orders, BattleCooldownRepository cooldowns,
                               OrderTypeRepository orderTypes, OrderValidator validator,
                               BattleVisibilityRepository visibilities,
+                              OrderExecutionService executor,
                               @Value("${fe.battle.order-lock-seconds:0}") long lockSeconds) {
         this.games = games;
         this.sides = sides;
@@ -74,6 +78,7 @@ public class BattleOrderService {
         this.orderTypes = orderTypes;
         this.validator = validator;
         this.visibilities = visibilities;
+        this.executor = executor;
         this.lockSeconds = Math.max(0, lockSeconds);
     }
 
@@ -170,6 +175,7 @@ public class BattleOrderService {
 
         BattleOrder existing = requested.stream()
                 .filter(o -> o.getStack().getId().equals(stack.getId())).findFirst().orElse(null);
+        boolean replacesHold = false;
         if (existing != null) {
             // Mantener posición es la orden por defecto y se puede cambiar por cualquier otra. Las demás, una vez
             // dadas, solo se sustituyen por el repliegue (en posición) o la retirada (en misión), que no se cambian.
@@ -179,6 +185,7 @@ public class BattleOrderService {
             if (!holdReplacement && !backReplacement) {
                 return List.of("Este grupo ya tiene orden para este turno; solo se puede cambiar ordenando el repliegue.");
             }
+            replacesHold = holdReplacement;
             requested.remove(existing);   // el contexto no debe contar la orden que se sustituye
         }
 
@@ -189,17 +196,30 @@ public class BattleOrderService {
             return List.of(rejection.get().getMessage());
         }
 
+        // Con una parte del grupo, esa parte se separa ya: el resto queda libre y puede recibir otra orden este turno
+        // (con la que tuviera, Mantener posición, si ya la tenía).
+        BattleStack ordered = stack;
+        if (effectivePercent < 100 && splitsOnOrder(type.getBehavior())
+                && stack.getStatus() == StackStatus.IN_POSITION && (existing == null || replacesHold)) {
+            BattleStack child = executor.detach(stack, effectivePercent);
+            if (child != stack) {
+                ordered = child;
+                effectivePercent = 100;
+                existing = null;
+            }
+        }
+
         BattleOrder order = existing != null ? existing : new BattleOrder();
-        order.setStack(stack);
+        order.setStack(ordered);
         order.setOrderType(type);
         order.setTurnNumber(turn);
         order.setCommitmentPercent(effectivePercent);
         boolean fallBack = type.getBehavior() == OrderBehavior.FALL_BACK;
         Integer zone = null;
         if (fallBack) {
-            zone = targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(stack);
+            zone = targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(ordered);
         } else if (StackManeuvers.hasDestinationChoice(type)) {
-            zone = StackManeuvers.missionDestination(stack, type, targetZone);
+            zone = StackManeuvers.missionDestination(ordered, type, targetZone);
         }
         order.setTargetZone(zone);
         boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE;
@@ -207,6 +227,11 @@ public class BattleOrderService {
         order.setOrderSource(OrderSource.PLAYER);
         orders.save(order);
         return List.of();
+    }
+
+    /** Órdenes que mueven solo una parte del grupo: todas menos mantener posición, reforzar y la retirada. */
+    private static boolean splitsOnOrder(OrderBehavior b) {
+        return b != OrderBehavior.HOLD && b != OrderBehavior.REINFORCE && b != OrderBehavior.WITHDRAW;
     }
 
     private static boolean isBackOrder(OrderBehavior b) {

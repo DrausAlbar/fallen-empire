@@ -21,7 +21,10 @@ import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleCooldown;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
+import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
+import com.microgames.fallenempire.battle.rules.GroupNames;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleStatus;
 import com.microgames.fallenempire.battle.entities.BattleTurnLog;
@@ -154,10 +157,10 @@ public class BattleTurnService {
         List<BattleStack> liveStacks = stacks.findBySideBattleId(battleId);
 
         // Datos mínimos de los grupos para redactar el resumen (se toman antes de borrar los destruidos).
-        Map<Long, TurnSummaryBuilder.StackInfo> stackInfo = new HashMap<>();
+        // Naves de cada grupo antes del combate (para el resumen: las que le quedan).
+        Map<Long, Integer> shipsBefore = new HashMap<>();
         for (BattleStack s : liveStacks) {
-            stackInfo.put(s.getId(),
-                    new TurnSummaryBuilder.StackInfo(s.getSide().getSideRole(), s.getShipClass().getName()));
+            shipsBefore.put(s.getId(), s.getShipCount());
         }
 
         // 4. Combate
@@ -168,6 +171,38 @@ public class BattleTurnService {
                 acquisitions.findByAttackerStackSideBattleId(battleId),
                 modifiers.findBySideBattleId(battleId));
         TurnReport report = engine.resolve(state, catalog, rng);
+
+        // Datos de cada grupo para el resumen: su nombre para su bando, el indicativo con el que lo ve el enemigo y lo
+        // que sabe de él el enemigo al terminar el combate (con la posición fijada se ve su clase).
+        Map<Long, Double> infoSeenByEnemy = new HashMap<>();
+        for (BattleVisibility v : state.visibilities()) {
+            infoSeenByEnemy.put(v.getTargetStack().getId(), v.getInfo());
+        }
+        List<ShipClassWeapon> allLoadouts = loadouts.findAll();
+        Map<Long, List<ShipClassWeapon>> loadoutByClass = new HashMap<>();
+        for (ShipClassWeapon w : allLoadouts) {
+            loadoutByClass.computeIfAbsent(w.getShipClass().getId(), k -> new ArrayList<>()).add(w);
+        }
+        Map<Long, TurnSummaryBuilder.StackInfo> stackInfo = new HashMap<>();
+        for (BattleStack s : liveStacks) {
+            long observerSideId = battleSides.stream().filter(sd -> !sd.getId().equals(s.getSide().getId()))
+                    .findFirst().map(BattleSide::getId).orElse(0L);
+            List<TurnSummaryBuilder.SlotInfo> slots = new ArrayList<>();
+            for (ShipClassWeapon w : loadoutByClass.getOrDefault(s.getShipClass().getId(), List.of())) {
+                boolean first = w.getSlot() == 1;
+                slots.add(new TurnSummaryBuilder.SlotInfo(w.getSlot(), w.getWeapon().getCode(), w.getMounts(),
+                        first ? s.getSlot1ReadyAtTurn() : s.getSlot2ReadyAtTurn(),
+                        first ? s.getSlot1FiredTurn() : s.getSlot2FiredTurn(),
+                        first ? s.getSlot1TargetId() : s.getSlot2TargetId()));
+            }
+            slots.sort(Comparator.comparingInt(TurnSummaryBuilder.SlotInfo::slot));
+            stackInfo.put(s.getId(), new TurnSummaryBuilder.StackInfo(s.getSide().getSideRole(),
+                    s.getShipClass().getName(), GroupNames.own(s),
+                    GroupNames.enemy(battle.getSeed(), observerSideId, s.getId()),
+                    shipsBefore.getOrDefault(s.getId(), s.getShipCount()),
+                    infoSeenByEnemy.getOrDefault(s.getId(), InfoFormulas.INFO_FLOOR),
+                    s.getMissionOrder() != null ? s.getMissionOrder().getName() : null, slots));
+        }
 
         // 5. Guardar y limpiar
         Set<Long> deadIds = persistCombat(state);
@@ -196,16 +231,24 @@ public class BattleTurnService {
         for (OrderType t : orderTypes.findAll()) {
             orderNames.put(t.getCode(), t.getName());
         }
+        Map<String, String> weaponNames = new HashMap<>();
+        Set<String> missileCodes = new HashSet<>();
+        for (ShipClassWeapon w : allLoadouts) {
+            weaponNames.put(w.getWeapon().getCode(), w.getWeapon().getName());
+            if (w.getWeapon().isInterceptable()) {
+                missileCodes.add(w.getWeapon().getCode());
+            }
+        }
 
         BattleTurnLog row = new BattleTurnLog();
         row.setBattle(battle);
         row.setTurnNumber(turn);
         row.setGameSeconds(turnGameSeconds);
         row.setSummary(SimpleJson.toJson(data));
-        row.setSummaryAttacker(String.join("\n",
-                TurnSummaryBuilder.build(SideRole.ATTACKER, stackInfo, orderNames, data)));
-        row.setSummaryDefender(String.join("\n",
-                TurnSummaryBuilder.build(SideRole.DEFENDER, stackInfo, orderNames, data)));
+        row.setSummaryAttacker(TurnReportJson.write(
+                TurnSummaryBuilder.build(SideRole.ATTACKER, stackInfo, orderNames, weaponNames, missileCodes, data)));
+        row.setSummaryDefender(TurnReportJson.write(
+                TurnSummaryBuilder.build(SideRole.DEFENDER, stackInfo, orderNames, weaponNames, missileCodes, data)));
         logs.save(row);
     }
 

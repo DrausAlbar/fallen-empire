@@ -2,6 +2,8 @@ package com.microgames.fallenempire.battle.dto;
 
 import java.util.List;
 
+import com.microgames.fallenempire.battle.services.TurnSummaryBuilder;
+
 /**
  * Datos de la pantalla de batalla, calculados en el servidor.
  * Solo contiene lo que el jugador puede saber: del enemigo no hay cifras de naves, solo contactos detectados,
@@ -94,13 +96,21 @@ public record BattleView(
 
     public record OrderOption(Long orderTypeId, String name, boolean available, String reason, String hint,
                               String targetKind, List<Integer> percents,
-                              boolean selected) {   // targetKind: null, "ALLY", "ENEMY" o "ZONE"; selected: marcada por defecto (Mantener posición)
+                              boolean selected,     // targetKind: null, "ALLY", "ENEMY" o "ZONE"; selected: marcada por defecto (Mantener posición)
+                              List<String> missionScale) {   // valor y riesgo por porcentaje (reconocimiento); vacío si no aplica
     }
 
-    public record TargetOption(Long id, String label, String kind) {
+    /** preferred: opción marcada por defecto en su selector (el reconocimiento, a la zona más lejana). */
+    public record TargetOption(Long id, String label, String kind, boolean preferred) {
+        public TargetOption(Long id, String label, String kind) {
+            this(id, label, kind, false);
+        }
     }
 
     /** Resumen de un turno ya resuelto (el más reciente primero). json solo para el personal; null para el resto. */
-    public record ReportLine(int turn, List<String> lines, String json) {
+    /**
+     * Resumen de un turno: report (por grupos) en los turnos nuevos; lines (texto) en los anteriores a ese formato.
+     */
+    public record ReportLine(int turn, TurnSummaryBuilder.SideTurnReport report, List<String> lines) {
     }
 }

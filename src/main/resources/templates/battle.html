@@ -46,6 +46,7 @@
     .st-returning { color:#C084FC; }
     .st-fallback { color:#FB923C; }
     .st-retreat { color:#F87171; }
+    .st-ordered { color:#2DD4BF; }      /* orden dada para el próximo turno: ya no espera órdenes */
     /* lo que el enemigo sabe de un grupo propio: de gris (solo contacto) a rojo (información completa) */
     .exposure { font-size:.62rem; display:flex; align-items:center; gap:3px; flex-wrap:wrap; }
     .exp-icon { width:1.1em; text-align:center; }
@@ -100,6 +101,34 @@
     .players-vs { color:#64748B; font-weight:bold; font-size:.85rem; }
     .legend span.sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
     .report-lines { padding-left:1.1rem; margin-bottom:.5rem; font-size:.85rem; }
+    /* resumen del turno por grupos */
+    .report-table { width:100%; font-size:.72rem; margin:.3rem 0 .6rem; border-collapse:collapse; }
+    .report-table th { color:#94A3B8; font-weight:normal; text-align:left; border-bottom:1px solid #334155;
+                       padding:2px 4px; white-space:nowrap; }
+    .report-table td { padding:3px 4px; border-bottom:1px solid rgba(51,65,85,.5); vertical-align:top; }
+    .report-table .rep-sub { color:#94A3B8; }
+    .rep-section { font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:#94A3B8; margin-top:.3rem; }
+    .rep-hit { color:#4ADE80; }
+    .rep-miss { color:#94A3B8; }
+    .rep-dmg { color:#FB923C; }
+    .rep-loss { color:#F87171; font-weight:bold; }
+    .rep-foot { font-size:.75rem; color:#CBD5E1; }
+    .rep-shield { color:#38BDF8; }
+    .rep-pen { color:#FACC15; }
+    .rep-table-wrap { overflow-x:auto; }
+    .rep-section-own { color:#38BDF8; }
+    .rep-section-enemy { color:#F87171; }
+    .rep-mirror { display:grid; grid-template-columns:1fr 1fr; gap:0; }
+    .rep-side { min-width:0; padding:0 .75rem; }
+    .rep-own { border-right:2px solid var(--mg-accent, #38BDF8); padding-left:0; }
+    .rep-enemy { padding-right:0; }
+    .rep-enemy .rep-section, .rep-enemy .report-table th, .rep-enemy .report-table td { text-align:right; }
+    .rep-line + .rep-line { margin-top:3px; padding-top:3px; border-top:1px dashed rgba(51,65,85,.7); }
+    .rep-reload { color:#FACC15; }
+    @media (max-width: 991.98px) { .rep-mirror { grid-template-columns:1fr; }
+        .rep-own { border-right:0; border-bottom:2px solid var(--mg-accent, #38BDF8); padding:0 0 .5rem; margin-bottom:.5rem; }
+        .rep-enemy { padding:0; } }
+    .rep-own .unit-name + .rep-sub, .rep-enemy .unit-name + .rep-sub { margin-left:2px; }
 </style>
 
 <main>
@@ -309,7 +338,7 @@
 
         <!-- ================= Parte baja: órdenes y resumen ================= -->
         <div class="row g-3">
-            <div class="col-12 col-lg-7">
+            <div class="col-12">
                 <div class="p-3 panel-fe h-100">
                     <h5>Órdenes</h5>
                     <p id="orders-hint" class="small mb-0">
@@ -368,6 +397,7 @@
                                     <input type="radio" name="orderTypeId" class="order-type"
                                            th:value="${o.orderTypeId()}"
                                            th:data-percents="${#strings.listJoin(o.percents(), ',')}"
+                                           th:data-scale="${#strings.listJoin(o.missionScale(), '|')}"
                                            th:data-target="${o.targetKind() != null ? o.targetKind() : ''}"
                                            th:disabled="${!o.available()}"
                                            th:checked="${o.selected()}">
@@ -385,9 +415,12 @@
                                     <label class="small d-block order-target-label">Objetivo</label>
                                     <select class="form-select form-select-sm order-target" disabled>
                                         <option th:each="t : ${s.targets()}" th:value="${t.id()}"
-                                                th:data-kind="${t.kind()}" th:text="${t.label()}"></option>
+                                                th:data-kind="${t.kind()}"
+                                                th:data-preferred="${t.preferred()}" th:selected="${t.preferred()}" th:text="${t.label()}"></option>
                                     </select>
                                 </div>
+                                <div class="col-12 order-scale small d-none"
+                                     title="Valor: cuánta información consigue. Riesgo: lo fácil que es detectarlo (y que la misión fracase)."></div>
                                 <div class="col-12 col-md-3 d-flex align-items-end">
                                     <button type="submit" class="btn btn-sm w-100 order-submit" disabled
                                             style="background-color:#38BDF8; color:#0F172A; font-weight:bold;">
@@ -400,27 +433,115 @@
                 </div>
             </div>
 
-            <div class="col-12 col-lg-5">
-                <div class="p-3 panel-fe h-100">
+            <!-- Resumen de los turnos: a lo ancho, tus grupos a la izquierda y los enemigos a la derecha -->
+            <div class="col-12">
+                <div class="p-3 panel-fe">
                     <h5>Resumen de lo ocurrido</h5>
                     <p th:if="${#lists.isEmpty(battle.reports())}" class="small mb-0">
                         Todavía no se ha resuelto ningún turno.
                     </p>
-                    <details th:each="r, st : ${battle.reports()}" th:open="${st.first}" class="mb-1">
+                    <details th:each="r, st : ${battle.reports()}" th:open="${st.first}" class="mb-2">
                         <summary th:text="'Turno ' + ${r.turn()}"></summary>
-                        <ul class="report-lines">
+                        <!-- turnos anteriores al resumen por grupos: texto -->
+                        <ul th:if="${r.report() == null}" class="report-lines">
                             <li th:each="l : ${r.lines()}" th:text="${l}"></li>
                         </ul>
-                        <details th:if="${r.json()}" class="ms-3">
-                            <summary class="small">Informe completo (personal)</summary>
-                            <pre class="small" style="white-space:pre-wrap;" th:text="${r.json()}"></pre>
-                        </details>
+                        <th:block th:if="${r.report() != null}" th:with="rep=${r.report()}">
+                            <p th:if="${#lists.isEmpty(rep.groups()) and #lists.isEmpty(rep.enemies())}"
+                               class="small mb-1 rep-sub">Turno sin combate ni órdenes.</p>
+                            <div class="rep-mirror" th:unless="${#lists.isEmpty(rep.groups()) and #lists.isEmpty(rep.enemies())}">
+                                <!-- Tus grupos, alineados a la izquierda -->
+                                <div class="rep-side rep-own">
+                                    <div class="rep-section rep-section-own">Tus grupos</div>
+                                    <p th:if="${#lists.isEmpty(rep.groups())}" class="small rep-sub mb-0">Sin grupos.</p>
+                                    <div class="table-responsive" th:unless="${#lists.isEmpty(rep.groups())}">
+                                    <table class="report-table">
+                                        <thead><tr><th>Grupo</th><th>Acción</th><th>Armas</th><th>Resultado</th><th>Otros</th></tr></thead>
+                                        <tbody>
+                                        <tr th:each="g : ${rep.groups()}">
+                                            <td th:replace="~{this :: repGroup(${g})}"></td>
+                                            <td th:text="${g.action()}"></td>
+                                            <td th:replace="~{this :: repWeapons(${g})}"></td>
+                                            <td th:replace="~{this :: repResults(${g})}"></td>
+                                            <td th:replace="~{this :: repOthers(${g})}"></td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                    </div>
+                                </div>
+                                <!-- El enemigo, en espejo y alineado a la derecha: su clase y naves solo si se conocen -->
+                                <div class="rep-side rep-enemy">
+                                    <div class="rep-section rep-section-enemy">Enemigo</div>
+                                    <p th:if="${#lists.isEmpty(rep.enemies())}" class="small rep-sub mb-0">Sin combate.</p>
+                                    <div class="table-responsive" th:unless="${#lists.isEmpty(rep.enemies())}">
+                                    <table class="report-table">
+                                        <thead><tr><th>Otros</th><th>Resultado</th><th>Armas</th><th>Acción</th><th>Grupo</th></tr></thead>
+                                        <tbody>
+                                        <tr th:each="g : ${rep.enemies()}">
+                                            <td th:replace="~{this :: repOthers(${g})}"></td>
+                                            <td th:replace="~{this :: repResults(${g})}"></td>
+                                            <td th:replace="~{this :: repWeapons(${g})}"></td>
+                                            <td class="rep-sub" title="Las órdenes del enemigo no se ven">—</td>
+                                            <td th:replace="~{this :: repGroup(${g})}"></td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                    </div>
+                                </div>
+                            </div>
+                            <div th:if="${rep.fleet()}" class="rep-foot mt-1" th:text="'Tu flota: ' + ${rep.fleet()}"></div>
+                            <div th:if="${rep.result()}" class="rep-foot fw-bold" th:text="${rep.result()}"></div>
+                        </th:block>
                     </details>
                 </div>
             </div>
         </div>
     </th:block>
 </main>
+
+<!-- Columnas del resumen del turno (las mismas para los grupos propios y los enemigos) -->
+<table th:if="${false}"><tr>
+    <td th:fragment="repGroup(g)">
+        <span class="unit-name" th:text="${g.name()}"></span>
+        <div class="rep-sub" th:text="${g.className() != null ? g.className() : 'Clase desconocida'}"></div>
+        <div th:if="${g.destroyed()}" class="rep-loss">Destruido</div>
+        <div th:if="${!g.destroyed() and g.ships() != null}" class="rep-sub" th:text="${g.ships()}"></div>
+    </td>
+    <td th:fragment="repWeapons(g)">
+        <span th:if="${#lists.isEmpty(g.weapons())}" class="rep-sub">—</span>
+        <div th:each="w : ${g.weapons()}" class="rep-line">
+            <span th:text="${w.weapon()} + ' ×' + ${w.count()}"></span>
+            <th:block th:if="${w.state() == 'FIRED'}">
+                → <span class="unit-name" th:text="${w.target()}"></span><span th:if="${w.targetClass()}" class="rep-sub"
+                     th:text="${w.targetClass()}"></span>
+                <span th:if="${w.turnsToReady() > 0}" class="rep-reload" th:text="'· recarga ' + ${w.turnsToReady()} + ' t'"></span>
+            </th:block>
+            <span th:if="${w.state() == 'RELOADING'}" class="rep-reload"
+                  th:text="'· recargando, lista en ' + ${w.turnsToReady()} + ' t'"></span>
+            <span th:if="${w.state() == 'NO_TARGET'}" class="rep-sub">· sin objetivo</span>
+        </div>
+    </td>
+    <td th:fragment="repResults(g)">
+        <span th:if="${#lists.isEmpty(g.results())}" class="rep-sub">—</span>
+        <div th:each="r : ${g.results()}" class="rep-line">
+            <div>
+                <span class="unit-name" th:text="${r.target()}"></span><span th:if="${r.targetClass()}" class="rep-sub"
+                     th:text="${r.targetClass()}"></span>
+                <span th:if="${r.destroyed()}" class="rep-loss">· destruido</span>
+            </div>
+            <div>
+                <span th:class="${r.hits() > 0 ? 'rep-hit' : 'rep-miss'}" th:text="${r.hits()} + '/' + ${r.shots()} + ' impactos'"></span>
+                <span th:if="${r.shield() > 0}" class="rep-shield" th:text="'· Escudo −' + ${r.shield()}"></span>
+                <span th:if="${r.penetrated() > 0}" class="rep-pen" th:text="'· Penetra ' + ${r.penetrated()}"></span>
+                <span th:if="${r.hull() > 0}" class="rep-dmg" th:text="'· Casco −' + ${r.hull()}"></span>
+            </div>
+        </div>
+    </td>
+    <td th:fragment="repOthers(g)">
+        <span th:if="${#lists.isEmpty(g.others())}" class="rep-sub">—</span>
+        <div th:each="o : ${g.others()}" class="rep-line" th:text="${o}"></div>
+    </td>
+</tr></table>
 
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
 
@@ -477,6 +598,21 @@
         const targetSel = wrap.querySelector('select');
         const targetLabel = wrap.querySelector('.order-target-label');
         const button = form.querySelector('.order-submit');
+        const scaleBox = form.querySelector('.order-scale');
+
+        // Valor y riesgo del reconocimiento según el porcentaje elegido.
+        function showScale() {
+            const opt = radios.find(function (r) { return r.checked; });
+            const scale = opt && !opt.disabled ? (opt.dataset.scale || '').split('|').filter(Boolean) : [];
+            const pcts = opt ? (opt.dataset.percents || '').split(',').filter(Boolean) : [];
+            const i = pcts.indexOf(pctSel.value);
+            if (!scale.length || i < 0 || !scale[i]) {
+                scaleBox.classList.add('d-none');
+                return;
+            }
+            scaleBox.textContent = scale[i];
+            scaleBox.classList.remove('d-none');
+        }
 
         function sync() {
             const opt = radios.find(function (r) { return r.checked; });
@@ -506,7 +642,7 @@
                 const match = kind !== '' && t.dataset.kind === kind;
                 t.hidden = !match;
                 t.disabled = !match;
-                if (match && first === null) { first = t; }
+                if (match && (first === null || t.dataset.preferred === 'true')) { first = t; }
             });
             const needsTarget = kind !== '';
             if (needsTarget && (targetSel.selectedIndex < 0 || targetSel.options[targetSel.selectedIndex].disabled)) {
@@ -523,10 +659,11 @@
             button.disabled = needsTarget && first === null;
         }
 
-        radios.forEach(function (r) { r.addEventListener('change', function () { dirty = true; sync(); }); });
-        pctSel.addEventListener('change', function () { dirty = true; });
+        radios.forEach(function (r) { r.addEventListener('change', function () { dirty = true; sync(); showScale(); }); });
+        pctSel.addEventListener('change', function () { dirty = true; showScale(); });
         targetSel.addEventListener('change', function () { dirty = true; });
         sync();
+        showScale();
     });
 
     // ---------- Cuenta atrás (segundos reales calculados con la velocidad actual) ----------
