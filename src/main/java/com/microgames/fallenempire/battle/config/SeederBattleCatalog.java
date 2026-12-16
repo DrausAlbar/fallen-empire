@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.annotation.Configuration;
 
 import com.microgames.fallenempire.battle.entities.BattleZone;
@@ -17,10 +18,14 @@ import com.microgames.fallenempire.battle.entities.SensorType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.ShipSize;
+import com.microgames.fallenempire.battle.entities.StrategyType;
+import com.microgames.fallenempire.battle.entities.StrategyTypeModifier;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.entities.WeaponRange;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository;
+import com.microgames.fallenempire.battle.repository.StrategyTypeModifierRepository;
+import com.microgames.fallenempire.battle.repository.StrategyTypeRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
@@ -136,10 +141,6 @@ public class SeederBattleCatalog {
             "BATTLESHIP", "MAIN_BATTERY",
             "CAPITAL", "HEAVY_BATTERY");
 
-    /** Incursión (provisional): muy expuesta en destino y durante el viaje. */
-    private static final double STRIKE_EXPOSURE_MULTIPLIER = 1.5;
-    private static final double STRIKE_SIGNATURE_MULTIPLIER = 1.3;
-
     @Bean
     CommandLineRunner initBattleCatalog(BattleZoneRepository zones,
                                         WeaponRepository weapons,
@@ -147,7 +148,9 @@ public class SeederBattleCatalog {
                                         ShipClassWeaponRepository loadouts,
                                         OrderTypeRepository orders,
                                         OrderTypeModifierRepository orderModifiers,
-                                        WeaponRangeRepository weaponRanges) {
+                                        WeaponRangeRepository weaponRanges,
+                                        StrategyTypeRepository strategyTypes,
+                                        StrategyTypeModifierRepository strategyModifiers) {
         return args -> {
             seedZones(zones);
             if (weapons.count() == 0) {
@@ -169,7 +172,6 @@ public class SeederBattleCatalog {
             ensureReconInfo(orders);
             ensureReconCovert(orders);
             ensureWeaponProfiles(weapons);
-            ensureStrikeOrder(orders, orderModifiers, classes);
             ensureWeaponRanges(weapons, weaponRanges);
             ensureLoadoutSlots(classes, weapons, loadouts);
             ensurePlayerOrders(orders);
@@ -181,7 +183,180 @@ public class SeederBattleCatalog {
             ensureBombardOrder(orders, orderModifiers, classes);
             ensureWeaponReveal(weapons);
             ensureReconAndFighterBoost(orders, classes);
+            ensureShieldNerf(classes);
+            ensureTacticalOrders(orders, orderModifiers, classes);
+            ensureBaseStrategy(strategyTypes, strategyModifiers);
+            ensureStrategies(strategyTypes, strategyModifiers);
+            ensureFreeStrategies(strategyTypes);
+            ensureBombardCooldownMatchesTorpedo(orders, weapons);
+            ensureBombardRange(orders);
+            ensureSupportShip(classes, weapons, loadouts);
+            ensureEnergyTransferOnSupportShip(orders, classes);
+            removeObsoleteOrders(orders, orderModifiers);
+            ensureSupportFire(orders, orderModifiers, classes);
+            ensureCovertMissionTuning(orders, orderModifiers);
+            ensureDestroyerOrders(orders, orderModifiers, classes);
         };
+    }
+
+    /** Órdenes que ya no se usan: las tres de las primeras pruebas y la Incursión, que nunca llegó al menú. */
+    private static final List<String> OBSOLETE_ORDERS = List.of("STRIKE", "ARTILLERY_MISSION", "ASSAULT", "COVER");
+
+    /**
+     * Borra las órdenes obsoletas con sus modificadores y sus clases permitidas. Si alguna batalla aún la usa (una
+     * orden, un enfriamiento o una misión), la deja: no se pierden datos de partidas en curso.
+     */
+    private void removeObsoleteOrders(OrderTypeRepository orders, OrderTypeModifierRepository modifiers) {
+        for (String code : OBSOLETE_ORDERS) {
+            orders.findWithClassesByCode(code).ifPresent(o -> {
+                try {
+                    modifiers.deleteAll(modifiers.findByOrderTypeId(o.getId()));
+                    o.getAllowedClasses().clear();
+                    orders.delete(orders.save(o));
+                } catch (DataIntegrityViolationException e) {
+                    // aún la usa alguna batalla: se intentará en el próximo arranque
+                }
+            });
+        }
+    }
+
+    /**
+     * Fuego de apoyo (caza pesado): viaja a la zona objetivo (la suya o la siguiente hacia el enemigo), combatiendo
+     * por el camino, y al llegar, solo ese turno, su cañón de asalto acierta mucho más a 1 zona, a cambio de evasión y
+     * delación. Después vuelve a su zona de origen. El enfriamiento empieza al volver.
+     */
+    private static final double SUPPORT_FIRE_NEIGHBOR_RANGE = 2.0;
+    private static final double SUPPORT_FIRE_EVASION = 0.8;
+    private static final double SUPPORT_FIRE_REVEAL = 1.5;
+
+    private void ensureSupportFire(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
+                                   ShipClassRepository classes) {
+        tacticalOrder(repo, modRepo, classes, "SUPPORT_FIRE", "Fuego de apoyo", OrderBehavior.STANDARD,
+                "HEAVY_FIGHTER", 1, 2, 0, false, new Object[][] {
+                        { ModifierStat.NEIGHBOR_RANGE, SUPPORT_FIRE_NEIGHBOR_RANGE },
+                        { ModifierStat.EVASION, SUPPORT_FIRE_EVASION },
+                        { ModifierStat.CANNON_REVEAL, SUPPORT_FIRE_REVEAL } });
+        // Misión de ataque: zona objetivo a elegir entre la suya (0) y la siguiente (1), bonificaciones solo en destino y
+        // vuelta al origen.
+        repo.findByCode("SUPPORT_FIRE").filter(o -> !o.isModifiersOnStation() || !o.isAutoReturn()).ifPresent(o -> {
+            o.setBehavior(OrderBehavior.STANDARD);
+            o.setMovementMode(MovementMode.ADVANCE);
+            o.setZoneOffset(0);
+            o.setMaxZoneOffset(1);
+            o.setDurationTurns(1);
+            o.setAutoReturn(true);
+            o.setModifiersOnStation(true);
+            repo.save(o);
+        });
+    }
+
+    // ---------- Órdenes del destructor ----------
+
+    /** Defensa rápida: blancos más cercanos, fija algo antes e intercepta algo más, a cambio de sensores. */
+    private static final double QUICK_DEFENSE_NEAREST = 2.0;   // > 1: activo
+    private static final double QUICK_DEFENSE_ACQUISITION = 1.25;
+    private static final double QUICK_DEFENSE_INTERCEPTION = 1.2;
+    private static final double QUICK_DEFENSE_SENSORS = 0.75;
+    /** Escaneo de alta potencia: sensores ×1,5 en su zona, ×1,25 a 1 zona y ×1,1 a 2; firma ×1,15. */
+    private static final double SCAN_SAME_ZONE = 1.5;
+    private static final double SCAN_NEXT_ZONE = 1.25;
+    private static final double SCAN_FAR_ZONE = 1.1;
+    private static final double SCAN_SIGNATURE = 1.15;
+
+    /**
+     * Órdenes del destructor, con efecto de 2 turnos: Defensa rápida (CD 4) y Escaneo de alta potencia (CD 3). Se crean
+     * una vez.
+     */
+    private void ensureDestroyerOrders(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
+                                       ShipClassRepository classes) {
+        tacticalOrder(repo, modRepo, classes, "QUICK_DEFENSE", "Defensa rápida", OrderBehavior.EFFECT,
+                "DESTROYER", 2, 4, 0, false, new Object[][] {
+                        { ModifierStat.NEAREST_TARGET, QUICK_DEFENSE_NEAREST },
+                        { ModifierStat.ACQUISITION, QUICK_DEFENSE_ACQUISITION },
+                        { ModifierStat.INTERCEPTION, QUICK_DEFENSE_INTERCEPTION },
+                        { ModifierStat.SENSORS, QUICK_DEFENSE_SENSORS } });
+        tacticalOrder(repo, modRepo, classes, "HIGH_POWER_SCAN", "Escaneo de alta potencia", OrderBehavior.EFFECT,
+                "DESTROYER", 2, 3, 0, false, new Object[][] {
+                        { ModifierStat.SENSORS_SAME_ZONE, SCAN_SAME_ZONE },
+                        { ModifierStat.SENSORS_NEXT_ZONE, SCAN_NEXT_ZONE },
+                        { ModifierStat.SENSORS_FAR_ZONE, SCAN_FAR_ZONE },
+                        { ModifierStat.SIGNATURE, SCAN_SIGNATURE } });
+    }
+
+    // ---------- Nave de apoyo ----------
+
+    /** Bahía de servicio: casco y escudo que repara cada montura por turno (no dispara). */
+    private static final double SERVICE_BAY_HULL = 50;
+    private static final double SERVICE_BAY_SHIELD = 50;
+
+    /**
+     * Nave de apoyo (mediana): repara con sus bahías de servicio al grupo propio más dañado de su zona y, más
+     * adelante, dará suministros. Más casco y escudo que las medianas, con un escudo duro, y peor en todo lo demás
+     * salvo la firma, muy baja. Armas: 2 antiaéreos y 4 bahías de servicio. Se crea una vez.
+     */
+    private void ensureSupportShip(ShipClassRepository classes, WeaponRepository weapons,
+                                   ShipClassWeaponRepository loadouts) {
+        if (weapons.findByCode("SERVICE_BAY").isEmpty()) {
+            Weapon w = new Weapon();
+            w.setCode("SERVICE_BAY");
+            w.setName("Bahía de servicio");
+            w.setDamage(0);
+            w.setPenetration(0);
+            w.setAccuracy(0);
+            w.setRangeZones(0);
+            w.setCooldownTurns(0);
+            w.setInterceptable(false);
+            w.setMinVisibility(1);
+            w.setInterceptCapacity(0);
+            w.setRepairHull(SERVICE_BAY_HULL);
+            w.setRepairShield(SERVICE_BAY_SHIELD);
+            weapons.save(w);
+        }
+        if (classes.findByCode("SUPPORT_SHIP").isPresent()) {
+            return;
+        }
+        // código, nombre, casco, escudo, regen, blindaje, evasión, firma, velocidad, sensores, adquisición
+        ship(classes, "SUPPORT_SHIP", "Nave de apoyo", 1560, 900, 140, 20, 8, 18, 50, 60, 0.3);
+        ShipClass c = classes.findByCode("SUPPORT_SHIP").orElseThrow();
+        c.setSize(ShipSize.MEDIUM);
+        c.setSensorType(SensorType.LONG_RANGE);
+        c.setMissileDefense(0.15);
+        c.setShieldHardness(65);
+        classes.save(c);
+        loadout(loadouts, classes, weapons, "SUPPORT_SHIP", "ANTI_AIR", 2, "SERVICE_BAY", 4);
+    }
+
+    /** Transferir energía pasa de la capital a la nave de apoyo. */
+    private void ensureEnergyTransferOnSupportShip(OrderTypeRepository orders, ShipClassRepository classes) {
+        ShipClass support = classes.findByCode("SUPPORT_SHIP").orElse(null);
+        OrderType o = orders.findWithClassesByCode("ENERGY_TRANSFER").orElse(null);
+        if (support == null || o == null
+                || o.getAllowedClasses().stream().anyMatch(c -> c.getId().equals(support.getId()))) {
+            return;
+        }
+        o.getAllowedClasses().removeIf(c -> "CAPITAL".equals(c.getCode()));
+        o.getAllowedClasses().add(support);
+        orders.save(o);
+    }
+
+    /** El bombardeo puede ir hasta 3 zonas adelante. */
+    private void ensureBombardRange(OrderTypeRepository orders) {
+        orders.findByCode("BOMBARD").ifPresent(bombard -> {
+            if (bombard.getMaxZoneOffset() != BOMBARD_MAX_ZONE_OFFSET) {
+                bombard.setMaxZoneOffset(BOMBARD_MAX_ZONE_OFFSET);
+                orders.save(bombard);
+            }
+        });
+    }
+
+    /** El enfriamiento del bombardeo es el de los torpedos: los dos empiezan al terminar la misión y acaban a la vez. */
+    private void ensureBombardCooldownMatchesTorpedo(OrderTypeRepository orders, WeaponRepository weapons) {
+        orders.findByCode("BOMBARD").ifPresent(bombard -> weapons.findByCode("TORPEDO").ifPresent(torpedo -> {
+            if (bombard.getCooldownTurns() != torpedo.getCooldownTurns()) {
+                bombard.setCooldownTurns(torpedo.getCooldownTurns());
+                orders.save(bombard);
+            }
+        }));
     }
 
     /**
@@ -237,12 +412,12 @@ public class SeederBattleCatalog {
      * blindaje, dureza.
      */
     private static final Map<String, int[]> CLASS_DEFENSE = Map.of(
-            "LIGHT_FIGHTER", new int[] { 120, 60, 15, 5, 10 },
-            "HEAVY_FIGHTER", new int[] { 240, 120, 24, 10, 15 },
-            "DESTROYER",     new int[] { 960, 600, 120, 30, 40 },
-            "CRUISER",       new int[] { 1560, 1000, 150, 50, 55 },
-            "BATTLESHIP",    new int[] { 4080, 1800, 180, 90, 70 },
-            "CAPITAL",       new int[] { 2520, 3600, 720, 60, 90 });
+            "LIGHT_FIGHTER", new int[] { 120, 40, 10, 5, 10 },
+            "HEAVY_FIGHTER", new int[] { 240, 80, 16, 10, 15 },
+            "DESTROYER",     new int[] { 960, 400, 80, 30, 40 },
+            "CRUISER",       new int[] { 1560, 700, 100, 50, 55 },
+            "BATTLESHIP",    new int[] { 4080, 1300, 120, 90, 70 },
+            "CAPITAL",       new int[] { 2520, 2500, 450, 60, 90 });
 
     /** Revalorización de las armas: daño por impacto (números de Fibonacci) y penetración. */
     private static final Map<String, int[]> WEAPON_DAMAGE = Map.ofEntries(
@@ -499,34 +674,6 @@ public class SeederBattleCatalog {
     }
 
     /**
-     * Incursión: los cazas van directos a la zona de un grupo enemigo localizado, cruzando las líneas enemigas
-     * (reciben fuego de paso), y lo atacan con prioridad y fijación más rápida. Alto riesgo, alta recompensa.
-     */
-    private void ensureStrikeOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
-                                   ShipClassRepository classes) {
-        if (repo.existsByCode("STRIKE")) {
-            return;
-        }
-        OrderType o = new OrderType();
-        o.setCode("STRIKE");
-        o.setName("Incursión");
-        o.setBehavior(OrderBehavior.STRIKE);
-        o.setMovementMode(MovementMode.TRANSIT);
-        o.setCommitmentPercent(100);
-        o.setDurationTurns(1);
-        o.setCooldownTurns(3);
-        o.setZoneOffset(1);          // no se usa: el destino es la zona del objetivo
-        o.setAutoReturn(true);
-        o.setInRandomPool(false);    // necesita un objetivo, nunca sale al azar
-        for (String c : new String[] { "LIGHT_FIGHTER", "HEAVY_FIGHTER" }) {
-            classes.findByCode(c).ifPresent(sc -> o.getAllowedClasses().add(sc));
-        }
-        OrderType saved = repo.save(o);
-        modifier(modRepo, saved, null, ModifierStat.EXPOSURE, ModifierOperation.MULTIPLY, STRIKE_EXPOSURE_MULTIPLIER);
-        modifier(modRepo, saved, null, ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, STRIKE_SIGNATURE_MULTIPLIER);
-    }
-
-    /**
      * Delación al disparar: información que gana el enemigo sobre el grupo por andanada y su tope. La ganancia sale
      * de la recarga: disparando sin parar, el exceso sobre lo que ya se ve se estabiliza en ganancia / (1 - 0,8^n),
      * con n = recarga + 1 (un 20 % de decaimiento por turno). Corta distancia: unos +10; cañón pesado +14; artillería
@@ -563,17 +710,21 @@ public class SeederBattleCatalog {
     }
 
     // Bombardeo: sigilo como el reconocimiento; fija el blanco tres veces más rápido para torpedear en su único turno.
-    private static final double BOMBARD_DETECTION_FACTOR = 0.8;
-    private static final double BOMBARD_SIGNATURE_MULTIPLIER = 0.5;
-    private static final double BOMBARD_ACQUISITION_MULTIPLIER = 3.0;
+    private static final double BOMBARD_DETECTION_FACTOR = 0.9;
+    private static final double BOMBARD_SIGNATURE_MULTIPLIER = 0.7;
+    /** Solo en destino: con la posición fijada torpedea un destructor en su único turno; un caza ligero, apenas. */
+    private static final double BOMBARD_ACQUISITION_MULTIPLIER = 2.5;
+    private static final int RECON_COOLDOWN_TURNS = 1;
+    private static final int BOMBARD_MAX_ZONE_OFFSET = 3;
 
     /**
-     * Bombardeo (caza pesado): va 1 o 2 zonas adelante sin dejarse ver (encubierto en la ida y la vuelta), pasa un
+     * Bombardeo (caza pesado): va de 1 a 3 zonas adelante sin dejarse ver (encubierto en la ida y la vuelta), pasa un
      * turno en destino atacando y vuelve. Si lo detectan de camino, devuelve el fuego y se retira.
      */
     private void ensureBombardOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
                                     ShipClassRepository classes) {
         if (repo.existsByCode("BOMBARD")) {
+            ensureCovertMissionTuning(repo, modRepo);
             return;
         }
         OrderType o = new OrderType();
@@ -585,7 +736,7 @@ public class SeederBattleCatalog {
         o.setDurationTurns(1);
         o.setCooldownTurns(3);
         o.setZoneOffset(1);
-        o.setMaxZoneOffset(2);
+        o.setMaxZoneOffset(BOMBARD_MAX_ZONE_OFFSET);
         o.setAutoReturn(true);
         o.setInRandomPool(false);
         o.setCovert(true);
@@ -596,7 +747,46 @@ public class SeederBattleCatalog {
         OrderType saved = repo.save(o);
         modifier(modRepo, saved, null, ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, BOMBARD_SIGNATURE_MULTIPLIER);
         modifier(modRepo, saved, null, ModifierStat.ACQUISITION, ModifierOperation.MULTIPLY,
-                BOMBARD_ACQUISITION_MULTIPLIER);
+                BOMBARD_ACQUISITION_MULTIPLIER).setOnStation(true);
+        ensureCovertMissionTuning(repo, modRepo);
+    }
+
+    /**
+     * Ajuste de las misiones encubiertas: el reconocimiento con enfriamiento 1 y sin la mitad de daño; el bombardeo
+     * con firma ×0,7, sigilo 0,9 y la adquisición ×2,5 solo en destino. Idempotente.
+     */
+    private void ensureCovertMissionTuning(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        repo.findByCode("RECON").ifPresent(recon -> {
+            if (recon.getCooldownTurns() != RECON_COOLDOWN_TURNS) {
+                recon.setCooldownTurns(RECON_COOLDOWN_TURNS);
+                repo.save(recon);
+            }
+            modRepo.findByOrderTypeId(recon.getId()).stream()
+                    .filter(m -> m.getStat() == ModifierStat.DAMAGE)
+                    .forEach(modRepo::delete);
+        });
+        repo.findByCode("BOMBARD").ifPresent(bombard -> {
+            if (bombard.getDetectionFactor() != BOMBARD_DETECTION_FACTOR) {
+                bombard.setDetectionFactor(BOMBARD_DETECTION_FACTOR);
+                repo.save(bombard);
+            }
+            for (OrderTypeModifier m : modRepo.findByOrderTypeId(bombard.getId())) {
+                boolean changed = false;
+                if (m.getStat() == ModifierStat.SIGNATURE && m.getAmount() != BOMBARD_SIGNATURE_MULTIPLIER) {
+                    m.setAmount(BOMBARD_SIGNATURE_MULTIPLIER);
+                    changed = true;
+                }
+                if (m.getStat() == ModifierStat.ACQUISITION
+                        && (m.getAmount() != BOMBARD_ACQUISITION_MULTIPLIER || !m.isOnStation())) {
+                    m.setAmount(BOMBARD_ACQUISITION_MULTIPLIER);
+                    m.setOnStation(true);
+                    changed = true;
+                }
+                if (changed) {
+                    modRepo.save(m);
+                }
+            }
+        });
     }
 
     /** Tamaño de cada clase (lo que se ve con poca información y cuánto se pierde de ella al retroceder). */
@@ -665,6 +855,181 @@ public class SeederBattleCatalog {
                 classRepo.save(c);
             }
         }));
+    }
+
+    /** Escudos más pequeños y con menos regeneración: { escudo anterior, nuevo, regeneración anterior, nueva }. */
+    private static final Map<String, int[]> SHIELD_NERF = Map.of(
+            "LIGHT_FIGHTER", new int[] { 60, 40, 15, 10 },
+            "HEAVY_FIGHTER", new int[] { 120, 80, 24, 16 },
+            "DESTROYER",     new int[] { 600, 400, 120, 80 },
+            "CRUISER",       new int[] { 1000, 700, 150, 100 },
+            "BATTLESHIP",    new int[] { 1800, 1300, 180, 120 },
+            "CAPITAL",       new int[] { 3600, 2500, 720, 450 });
+
+    /** Aplica SHIELD_NERF solo a los valores que siguen siendo los anteriores (no pisa ajustes hechos en la BD). */
+    private void ensureShieldNerf(ShipClassRepository repo) {
+        SHIELD_NERF.forEach((code, v) -> repo.findByCode(code).ifPresent(c -> {
+            boolean changed = false;
+            if (c.getShield() == v[0]) {
+                c.setShield(v[1]);
+                changed = true;
+            }
+            if (c.getShieldRegen() == v[2]) {
+                c.setShieldRegen(v[3]);
+                changed = true;
+            }
+            if (changed) {
+                repo.save(c);
+            }
+        }));
+    }
+
+    /** Órdenes de la capital (de ataque y de evasión): ×1,5 a todo el bando durante 3 turnos. */
+    private static final double CAPITAL_ORDER_BONUS = 1.5;
+    private static final int CAPITAL_ORDER_TURNS = 3;
+
+    /** Lleva las órdenes de la capital ya creadas a CAPITAL_ORDER_BONUS y CAPITAL_ORDER_TURNS. Idempotente. */
+    private void ensureCapitalOrders(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        for (String code : List.of("ATTACK_ORDER", "EVASION_ORDER")) {
+            repo.findByCode(code).ifPresent(o -> {
+                if (o.getDurationTurns() != CAPITAL_ORDER_TURNS) {
+                    o.setDurationTurns(CAPITAL_ORDER_TURNS);
+                    repo.save(o);
+                }
+                for (OrderTypeModifier m : modRepo.findByOrderTypeId(o.getId())) {
+                    if ((m.getStat() == ModifierStat.ACCURACY || m.getStat() == ModifierStat.EVASION)
+                            && m.getAmount() != CAPITAL_ORDER_BONUS) {
+                        m.setAmount(CAPITAL_ORDER_BONUS);
+                        modRepo.save(m);
+                    }
+                }
+            });
+        }
+    }
+
+    /**
+     * Órdenes tácticas sin movimiento: artillería (crucero), atraer el fuego (acorazado), orden de ataque, orden de
+     * evasión y transferir energía (capital). Se crean una vez cada una.
+     */
+    private void ensureTacticalOrders(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
+                                      ShipClassRepository classes) {
+        tacticalOrder(repo, modRepo, classes, "BARRAGE", "Artillería", OrderBehavior.BARRAGE, "CRUISER",
+                1, 3, 0, false, new Object[][] { { ModifierStat.REVEAL, 0.75 } });
+        tacticalOrder(repo, modRepo, classes, "DRAW_FIRE", "Atraer el fuego", OrderBehavior.EFFECT, "BATTLESHIP",
+                2, 4, 0, false, new Object[][] { { ModifierStat.REVEAL, 2.0 }, { ModifierStat.SHIELD_REGEN, 1.25 } });
+        tacticalOrder(repo, modRepo, classes, "ATTACK_ORDER", "Orden de ataque", OrderBehavior.EFFECT, "CAPITAL",
+                CAPITAL_ORDER_TURNS, 12, 2, true, new Object[][] { { ModifierStat.ACCURACY, CAPITAL_ORDER_BONUS } });
+        tacticalOrder(repo, modRepo, classes, "EVASION_ORDER", "Orden de evasión", OrderBehavior.EFFECT, "CAPITAL",
+                CAPITAL_ORDER_TURNS, 12, 2, true, new Object[][] { { ModifierStat.EVASION, CAPITAL_ORDER_BONUS } });
+        ensureCapitalOrders(repo, modRepo);
+        tacticalOrder(repo, modRepo, classes, "ENERGY_TRANSFER", "Transferir energía", OrderBehavior.ENERGY_TRANSFER,
+                "CAPITAL", 1, 0, 1, false, new Object[0][]);
+        // Superioridad aérea: ve antes a los enemigos de su zona y los fija más rápido, pero solo dispara allí.
+        tacticalOrder(repo, modRepo, classes, "AIR_SUPERIORITY", "Superioridad aérea", OrderBehavior.EFFECT,
+                "LIGHT_FIGHTER", 1, 2, 0, false, new Object[][] { { ModifierStat.CLOSE_DETECTION, 2.0 },
+                        { ModifierStat.REACH, 0.0 }, { ModifierStat.ACQUISITION, 1.5 } });
+    }
+
+    /** modifiers: pares { ModifierStat, multiplicador }. */
+    private void tacticalOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
+                               ShipClassRepository classes, String code, String name, OrderBehavior behavior,
+                               String classCode, int durationTurns, int cooldownTurns, int commandPoints,
+                               boolean sideWide, Object[][] modifiers) {
+        if (repo.existsByCode(code)) {
+            return;
+        }
+        OrderType o = new OrderType();
+        o.setCode(code);
+        o.setName(name);
+        o.setBehavior(behavior);
+        o.setCommitmentPercent(100);
+        o.setDurationTurns(durationTurns);
+        o.setCooldownTurns(cooldownTurns);
+        o.setZoneOffset(0);
+        o.setAutoReturn(false);
+        o.setInRandomPool(false);
+        o.setPlayerSelectable(true);
+        o.setCommandPointCost(commandPoints);
+        o.setSideWide(sideWide);
+        classes.findByCode(classCode).ifPresent(sc -> o.getAllowedClasses().add(sc));
+        OrderType saved = repo.save(o);
+        for (Object[] m : modifiers) {
+            modifier(modRepo, saved, null, (ModifierStat) m[0], ModifierOperation.MULTIPLY, (Double) m[1]);
+        }
+    }
+
+    /** Toma de posiciones: un poco más de evasión y de exposición. */
+    private static final double TAKE_POSITIONS_EVASION = 1.10;
+    private static final double TAKE_POSITIONS_EXPOSURE = 1.10;
+
+    /**
+     * Estrategia base (la de por defecto, gratis): Toma de posiciones. Se crea una vez.
+     */
+    private void ensureBaseStrategy(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
+        if (repo.existsByCode("TAKE_POSITIONS")) {
+            return;
+        }
+        StrategyType t = new StrategyType();
+        t.setCode("TAKE_POSITIONS");
+        t.setName("Toma de posiciones");
+        t.setDescription("Todos los grupos esquivan un poco más (evasión ×1,1), pero se exponen un poco más (×1,1).");
+        t.setCommandCost(0);
+        t.setDurationTurns(4);
+        t.setDefaultStrategy(true);
+        StrategyType saved = repo.save(t);
+        strategyModifier(modRepo, saved, ModifierStat.EVASION, TAKE_POSITIONS_EVASION);
+        strategyModifier(modRepo, saved, ModifierStat.EXPOSURE, TAKE_POSITIONS_EXPOSURE);
+    }
+
+    /** Resto de estrategias (gratis, como todas). Se crean una vez cada una. */
+    private void ensureStrategies(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
+        strategy(repo, modRepo, "TARGET_ELIMINATION", "Eliminación de objetivos",
+                "Precisión ×1,15 y velocidad ×1,2, a cambio de algo menos de evasión (×0,9).", 0,
+                new Object[][] { { ModifierStat.ACCURACY, 1.15 }, { ModifierStat.SPEED, 1.2 },
+                        { ModifierStat.EVASION, 0.9 } });
+        strategy(repo, modRepo, "EVASIVE_MANEUVERS", "Maniobras evasivas",
+                "Evasión ×1,2 y el enemigo pierde un 50 % más rápido la información que tiene de tus grupos.", 0,
+                new Object[][] { { ModifierStat.EVASION, 1.2 }, { ModifierStat.INFO_LOSS, 1.5 } });
+        strategy(repo, modRepo, "AIM_AND_FIRE", "Apuntar y disparar",
+                "Adquisición de objetivos ×1,25 y seguimiento de las armas ×1,25, a cambio de algo menos de evasión (×0,9).",
+                0, new Object[][] { { ModifierStat.ACQUISITION, 1.25 }, { ModifierStat.TRACKING, 1.25 },
+                        { ModifierStat.EVASION, 0.9 } });
+    }
+
+    /** Las estrategias no cuestan puntos de mando. */
+    private void ensureFreeStrategies(StrategyTypeRepository repo) {
+        repo.findAll().stream().filter(t -> t.getCommandCost() != 0).forEach(t -> {
+            t.setCommandCost(0);
+            repo.save(t);
+        });
+    }
+
+    /** modifiers: pares { ModifierStat, multiplicador }. */
+    private void strategy(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo, String code,
+                          String name, String description, int cost, Object[][] modifiers) {
+        if (repo.existsByCode(code)) {
+            return;
+        }
+        StrategyType t = new StrategyType();
+        t.setCode(code);
+        t.setName(name);
+        t.setDescription(description);
+        t.setCommandCost(cost);
+        t.setDurationTurns(4);
+        StrategyType saved = repo.save(t);
+        for (Object[] m : modifiers) {
+            strategyModifier(modRepo, saved, (ModifierStat) m[0], (Double) m[1]);
+        }
+    }
+
+    private void strategyModifier(StrategyTypeModifierRepository repo, StrategyType type, ModifierStat stat,
+                                  double amount) {
+        StrategyTypeModifier m = new StrategyTypeModifier();
+        m.setStrategyType(type);
+        m.setStat(stat);
+        m.setOperation(ModifierOperation.MULTIPLY);
+        m.setAmount(amount);
+        repo.save(m);
     }
 
     private void ensureStructuralOrders(OrderTypeRepository repo) {
@@ -866,32 +1231,10 @@ public class SeederBattleCatalog {
         // Mantener posición: orden predeterminada neutra, cualquier clase
         order(repo, "HOLD", "Mantener posición", 100, 1, 0, 0, true, true);
 
-        OrderType recon = order(repo, "RECON", "Reconocimiento", 100, 2, 2, 1, true, false);
+        OrderType recon = order(repo, "RECON", "Reconocimiento", 100, 2, RECON_COOLDOWN_TURNS, 1, true, false);
         recon.getAllowedClasses().add(byCode.get("LIGHT_FIGHTER"));
         repo.save(recon);
         modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 0.5);
-        modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.DAMAGE, ModifierOperation.MULTIPLY, 0.5);
-
-        OrderType artillery = order(repo, "ARTILLERY_MISSION", "Misión de artillería", 100, 2, 2, 0, true, false);
-        for (String c : new String[] { "CRUISER", "BATTLESHIP", "CAPITAL" }) {
-            artillery.getAllowedClasses().add(byCode.get(c));
-            modifier(modRepo, artillery, byCode.get(c), ModifierStat.DAMAGE, ModifierOperation.MULTIPLY, 1.3);
-            modifier(modRepo, artillery, byCode.get(c), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 1.4);
-        }
-        repo.save(artillery);
-
-        OrderType assault = order(repo, "ASSAULT", "Asalto a la zona siguiente", 100, 1, 0, 1, false, false);
-        for (String c : new String[] { "LIGHT_FIGHTER", "HEAVY_FIGHTER" }) {
-            assault.getAllowedClasses().add(byCode.get(c));
-            modifier(modRepo, assault, byCode.get(c), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 1.2);
-        }
-        repo.save(assault);
-
-        OrderType cover = order(repo, "COVER", "Cobertura antiaérea", 100, 2, 1, 0, true, false);
-        cover.getAllowedClasses().add(byCode.get("DESTROYER"));
-        repo.save(cover);
-        modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.INTERCEPTION, ModifierOperation.MULTIPLY, 1.5);
-        modifier(modRepo, cover, byCode.get("DESTROYER"), ModifierStat.SPEED, ModifierOperation.MULTIPLY, 0.5);
 
         order(repo, "FALL_BACK", "Repliegue", 100, 1, 0, -1, false, false);   // la Retirada se crea en ensureStructuralOrders
     }
@@ -910,14 +1253,14 @@ public class SeederBattleCatalog {
         return repo.save(o);
     }
 
-    private void modifier(OrderTypeModifierRepository repo, OrderType order, ShipClass shipClass,
-                          ModifierStat stat, ModifierOperation op, double amount) {
+    private OrderTypeModifier modifier(OrderTypeModifierRepository repo, OrderType order, ShipClass shipClass,
+                                       ModifierStat stat, ModifierOperation op, double amount) {
         OrderTypeModifier m = new OrderTypeModifier();
         m.setOrderType(order);
         m.setShipClass(shipClass);
         m.setStat(stat);
         m.setOperation(op);
         m.setAmount(amount);
-        repo.save(m);
+        return repo.save(m);
     }
 }

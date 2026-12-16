@@ -21,7 +21,8 @@ public final class GroupNames {
             "DESTROYER", "DE",
             "CRUISER", "CR",
             "BATTLESHIP", "AC",
-            "CAPITAL", "CA");
+            "CAPITAL", "CA",
+            "SUPPORT_SHIP", "AP");
 
     // Indicativos enemigos: letra + dos cifras (2600 combinaciones). La multiplicación por un primo que no divide a
     // 2600 es una biyección módulo 2600: dos grupos de la misma batalla no comparten indicativo.

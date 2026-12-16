@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
+import com.microgames.fallenempire.battle.entities.MovementMode;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
@@ -141,7 +142,7 @@ class StackManeuversTest {
         StackManeuvers.cancelMission(s, 9, geometry);
 
         assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
-        assertEquals(12, s.getArrivesAtTurn());                  // de la 4 a la 1: 450 unidades / 150 = 3 turnos
+        assertEquals(11, s.getArrivesAtTurn());                  // de la 4 a la 1: 450 unidades / (150 × 1,5) = 2 turnos
         assertNull(s.getMissionOrder());
 
         MissionOutcome end = StackManeuvers.advance(s, 12);
@@ -234,20 +235,20 @@ class StackManeuversTest {
     }
 
     @Test
-    void aControlledRetreatFightsMovesSlowerAndEndsInTheChosenZone() {
-        BattleStack s = stack(4, 10);                            // de la 4 a la 1: 450 unidades / (150 × 0,75) = 5 turnos
+    void aControlledRetreatFightsAtNormalSpeedAndEndsInTheChosenZone() {
+        BattleStack s = stack(4, 10);                            // de la 4 a la 1: 450 unidades / 150 = 3 turnos
         StackManeuvers.retreat(s, 1, 5, geometry);
 
         assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
         assertEquals(StackStatus.ON_MISSION, s.getStatus());     // sigue combatiendo, sin ventajas de tránsito
         assertNull(s.getMissionOrder());
-        assertEquals(10, s.getArrivesAtTurn());
+        assertEquals(8, s.getArrivesAtTurn());
         assertEquals(4, StackManeuvers.zoneAt(s, 5));
         assertEquals(3, StackManeuvers.zoneAt(s, 6));
-        assertEquals(2, StackManeuvers.zoneAt(s, 8));
+        assertEquals(2, StackManeuvers.zoneAt(s, 7));
         assertFalse(StackManeuvers.canCancelMission(s));
 
-        StackManeuvers.advance(s, 10);
+        StackManeuvers.advance(s, 8);
         assertEquals(1, s.getZoneIndex());
         assertEquals(StackStatus.IN_POSITION, s.getStatus());
     }
@@ -257,11 +258,11 @@ class StackManeuversTest {
         BattleStack s = stack(2, 10);
         launch(s, recon, 5);
         StackManeuvers.advance(s, 8);                            // en destino (zona 4)
-        StackManeuvers.cancelMission(s, 0, 9, geometry);         // de la 4 a la 0: 550 / 150 = 4 turnos, a toda velocidad
+        StackManeuvers.cancelMission(s, 0, 9, geometry);         // de la 4 a la 0: 550 / (150 × 1,5) = 3 turnos
 
         assertEquals(StackStatus.IN_TRANSIT, s.getStatus());     // la retirada no dispara y tiene las ventajas del tránsito
-        assertEquals(13, s.getArrivesAtTurn());
-        StackManeuvers.advance(s, 13);
+        assertEquals(12, s.getArrivesAtTurn());
+        StackManeuvers.advance(s, 12);
         assertEquals(0, s.getZoneIndex());
     }
 
@@ -291,6 +292,66 @@ class StackManeuversTest {
                 ? 0
                 : geometry.travelTurns(s.getZoneIndex(), destination, s.getShipClass().getSpeed());
         StackManeuvers.startMission(s, type, destination, travel, currentTurn);
+    }
+
+    @Test
+    void theSpeedModifierShortensTripsAndPassesToTheSplitPart() {
+        BattleStack s = stack(4, 10);                            // caza a 150
+        s.setSpeedFactor(1.2);
+        assertEquals(180, StackManeuvers.speed(s));
+        assertEquals(270, StackManeuvers.withdrawSpeed(s));     // la retirada, al 150 % de la velocidad modificada
+        BattleStack part = StackManeuvers.split(s, 5);
+        assertEquals(1.2, part.getSpeedFactor(), 1e-9);
+    }
+
+    @Test
+    void supportFireGoesToItsZoneOrTheNextAndComesBack() {
+        OrderType supportFire = order("SUPPORT_FIRE", 0, 1, 2, true);
+        supportFire.setMaxZoneOffset(1);
+        supportFire.setMovementMode(MovementMode.ADVANCE);
+        BattleStack s = stack(3, 10);
+        assertEquals(List.of(3, 4), StackManeuvers.missionDestinations(s, supportFire));
+
+        // En su zona: en destino ya este turno (5) y libre al terminarlo.
+        StackManeuvers.startMission(s, supportFire, 3, 0, 5);
+        assertEquals(MissionPhase.ON_STATION, s.getMissionPhase());
+        assertEquals(5, StackManeuvers.missionLastTurn(supportFire, 0, 5));
+        StackManeuvers.advance(s, 6);
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+        assertEquals(3, s.getZoneIndex());
+
+        // A la siguiente: viaja 1 turno, está en destino el 6 y vuelve a su origen.
+        BattleStack t = stack(3, 10);
+        StackManeuvers.startMission(t, supportFire, 4, 1, 5);
+        StackManeuvers.advance(t, 6);
+        assertEquals(MissionPhase.ON_STATION, t.getMissionPhase());
+        assertEquals(4, t.getZoneIndex());
+        assertEquals(7, StackManeuvers.missionLastTurn(supportFire, 1, 5));   // la misión, con la vuelta
+        assertEquals(6, StackManeuvers.stationLastTurn(supportFire, 1, 5));   // sus bonificaciones, solo en destino
+        StackManeuvers.advance(t, 7);
+        assertEquals(MissionPhase.RETURNING, t.getMissionPhase());
+        assertEquals(StackStatus.ON_MISSION, t.getStatus(), "vuelve combatiendo, como en la ida");
+        StackManeuvers.advance(t, 8);
+        assertEquals(StackStatus.IN_POSITION, t.getStatus());
+        assertEquals(3, t.getZoneIndex());
+    }
+
+    @Test
+    void theBombardReturnsAtWithdrawSpeedAndInTransit() {
+        OrderType bombard = order("BOMBARD", 1, 1, 3, true);
+        bombard.setCovert(true);
+        bombard.setCovertStrike(true);
+        BattleStack s = stack(3, 10);   // caza a 150: de la zona 3 a la 5 (400 unidades), 3 turnos de ida
+        StackManeuvers.startMission(s, bombard, 5, 3, 5);
+        StackManeuvers.advance(s, 8, geometry);
+        assertEquals(MissionPhase.ON_STATION, s.getMissionPhase());
+        StackManeuvers.advance(s, 9, geometry);
+        assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
+        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
+        assertEquals(11, s.getArrivesAtTurn(), "vuelve a 225 (×1,5): 2 turnos en vez de 3");
+        StackManeuvers.advance(s, 11, geometry);
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+        assertEquals(3, s.getZoneIndex());
     }
 
     private BattleStack stack(int zone, int ships) {

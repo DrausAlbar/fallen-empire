@@ -65,6 +65,13 @@ public class BattleActiveModifier {
     @Column(nullable = false)
     private int expiresAtTurn;
 
+    /** Primer turno en que el modificador vale (0 = desde que se crea). Fuego de apoyo: el de la llegada. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int startsAtTurn = 0;
+
+    public int getStartsAtTurn() { return startsAtTurn; }
+    public void setStartsAtTurn(int startsAtTurn) { this.startsAtTurn = startsAtTurn; }
+
     public Long getId() { return id; }
     public BattleSide getSide() { return side; }
     public void setSide(BattleSide side) { this.side = side; }

@@ -18,8 +18,9 @@ public final class CombatFormulas {
     public static final double TRANSIT_EVASION_MULTIPLIER = 2.0;
     public static final double TRANSIT_SIGNATURE_MULTIPLIER = 0.5;
 
-    // Información sobre el blanco: con el suelo se apunta al 60 %, con 100 al 100 %
-    public static final double MIN_INFO_ACCURACY = 0.6;
+    // Información sobre el blanco: con el suelo se apunta (y se fija) al 40 %, con 100 al 125 %
+    public static final double MIN_INFO_ACCURACY = 0.4;
+    public static final double MAX_INFO_ACCURACY = 1.25;   // con información completa se apunta y se fija mejor que la base
 
     // Adquisición: una incursión fija a su objetivo más rápido
     public static final double STRIKE_ACQUISITION_MULTIPLIER = 2.0;
@@ -138,7 +139,7 @@ public final class CombatFormulas {
     /** Cuanto más se sabe del blanco, mejor se apunta: lineal entre el suelo de información y 100. */
     public static double infoFactor(double info) {
         double t = (info - InfoFormulas.INFO_FLOOR) / (InfoFormulas.INFO_MAX - InfoFormulas.INFO_FLOOR);
-        return MIN_INFO_ACCURACY + (1 - MIN_INFO_ACCURACY) * clamp(t, 0, 1);
+        return MIN_INFO_ACCURACY + (MAX_INFO_ACCURACY - MIN_INFO_ACCURACY) * clamp(t, 0, 1);
     }
 
     /** Fracción del daño que pasa el blindaje: penetración / blindaje, entre el suelo y 1. */

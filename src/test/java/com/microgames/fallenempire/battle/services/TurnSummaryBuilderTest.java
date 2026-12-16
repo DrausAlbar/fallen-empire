@@ -47,7 +47,7 @@ class TurnSummaryBuilderTest {
                             new TurnReport.VolleyReport(11L, 2L, "HEAVY_CANNON", 5, 0, 1, 144, 0, 30.4, 0)),
                     List.of(new TurnReport.StackLoss(2L, 3, 410.4, 300.2),
                             new TurnReport.StackLoss(10L, 20, 2400, 1200)),
-                    List.of(10L), List.of(),
+                    List.of(10L), List.of(), List.of(),
                     List.of(new TurnReport.SideStatus(SideRole.ATTACKER, 87.4, 0, 0, 27)),
                     null, null));
 
@@ -132,5 +132,32 @@ class TurnSummaryBuilderTest {
                 Set.of("LIGHT_MISSILE"), DATA);
         assertEquals(r, TurnReportJson.read(TurnReportJson.write(r)));
         assertNull(TurnReportJson.read("Texto del formato antiguo."));
+    }
+
+    @Test
+    void repairsGoToOthersOnlyForTheirOwnSideAndTheServiceBayIsNotAWeapon() {
+        Map<Long, StackInfo> stacks = Map.of(
+                1L, new StackInfo(SideRole.ATTACKER, "Nave de apoyo", "AP-1", "K11", 2, 40, null, List.of(
+                        new SlotInfo(1, "ANTI_AIR", 2, TURN, null, null),
+                        new SlotInfo(2, "SERVICE_BAY", 4, TURN, null, null))),
+                2L, new StackInfo(SideRole.ATTACKER, "Crucero", "CR-2", "K22", 5, 40, null, List.of()),
+                10L, new StackInfo(SideRole.DEFENDER, "Destructor", "DE-1", "K07", 8, 40, null, List.of()));
+        BattleTurnLogData data = new BattleTurnLogData(TURN, 0, List.of(), List.of(),
+                new TurnReport(TURN, List.of(), List.of(), List.of(), List.of(),
+                        List.of(new TurnReport.RepairReport(1L, 2L, 400, 250),
+                                new TurnReport.RepairReport(1L, 1L, 0, 150)),
+                        List.of(), null, null));
+        Map<String, String> names = Map.of("ANTI_AIR", "Antiaéreo", "SERVICE_BAY", "Bahía de servicio");
+
+        SideTurnReport own = TurnSummaryBuilder.build(SideRole.ATTACKER, stacks, ORDERS, names, Set.of(),
+                Set.of("SERVICE_BAY"), data);
+        GroupRow support = own.groups().get(0);
+        assertEquals(List.of("Reparó a CR-2: +400 casco, +250 escudo", "Se reparó: +150 escudo"), support.others());
+        assertEquals(1, support.weapons().size());   // solo el antiaéreo
+        assertEquals(List.of("Reparado por AP-1: +400 casco, +250 escudo"), own.groups().get(1).others());
+
+        SideTurnReport enemy = TurnSummaryBuilder.build(SideRole.DEFENDER, stacks, ORDERS, names, Set.of(),
+                Set.of("SERVICE_BAY"), data);
+        assertTrue(enemy.enemies().isEmpty());   // el enemigo no ve las reparaciones
     }
 }

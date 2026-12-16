@@ -16,6 +16,11 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.entities.BattleStatus;
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.Battle;
+import com.microgames.fallenempire.battle.repository.BattleSideRepository;
+import com.microgames.fallenempire.battle.repository.BattleRepository;
 import com.microgames.fallenempire.game.dto.CreateGameDTO;
 import com.microgames.fallenempire.game.dto.GameSummary;
 import com.microgames.fallenempire.game.dto.GameView;
@@ -37,7 +42,7 @@ public class GameService {
 
     /** Pruebas de batalla: el único tipo de partida que ven los jugadores; el resto, solo el personal. */
     public static final String BATTLE_TEST_TYPE_CODE = "BATTLE_TEST";
-    public static final double BATTLE_TEST_SPEED = 15.0;
+    public static final double BATTLE_TEST_SPEED = 10.0;
     public static final int BATTLE_TEST_WINS_TO_WIN = 5;
 
     private final GameRepository gameRepository;
@@ -45,12 +50,18 @@ public class GameService {
     private final GamePlayerRepository gamePlayerRepository;
     private final PlayerAccountRepository playerAccounts;
     private final PlayerStatsService playerStats;
+    private final BattleRepository battleRepository;
+    private final BattleSideRepository battleSideRepository;
 
     public GameService(GameRepository gameRepository,
             GameTypeRepository gameTypeRepository,
             GamePlayerRepository gamePlayerRepository,
             PlayerAccountRepository playerAccounts,
-            PlayerStatsService playerStats) {
+            PlayerStatsService playerStats,
+            BattleRepository battleRepository,
+            BattleSideRepository battleSideRepository) {
+        this.battleRepository = battleRepository;
+        this.battleSideRepository = battleSideRepository;
         this.playerAccounts = playerAccounts;
         this.playerStats = playerStats;
         this.gameRepository = gameRepository;
@@ -259,8 +270,47 @@ public class GameService {
                     BATTLE_TEST_WINS_TO_WIN,
                     scores,
                     winner,
-                    !player);
+                    !player,
+                    battleResults(g.getId()));
         });
+    }
+
+    /**
+     * Batallas de la partida, de la primera a la última: los dos jugadores (en el orden en que se unieron) y el
+     * ganador, "Empate" o "En curso". El bot sale como "Bot".
+     */
+    private List<GameView.BattleResult> battleResults(Long gameId) {
+        List<Long> order = gamePlayerRepository.findByGameIdOrderById(gameId).stream()
+                .map(GamePlayer::getUserId).toList();
+        List<GameView.BattleResult> result = new ArrayList<>();
+        int number = 0;
+        for (Battle b : battleRepository.findByGameIdOrderByIdAsc(gameId)) {
+            number++;
+            List<BattleSide> sides = new ArrayList<>(battleSideRepository.findByBattleId(b.getId()));
+            // Primero el jugador que entró antes en la partida, para que cada uno quede siempre en su lado.
+            sides.sort(Comparator.comparingInt((BattleSide s) -> s.getUserId() == null ? Integer.MAX_VALUE
+                    : order.indexOf(s.getUserId()) < 0 ? Integer.MAX_VALUE - 1 : order.indexOf(s.getUserId()))
+                    .thenComparing(BattleSide::getId));
+            String left = sides.isEmpty() ? "—" : sideName(sides.get(0));
+            String right = sides.size() < 2 ? "—" : sideName(sides.get(1));
+            String winner;
+            boolean finished = b.getStatus() == BattleStatus.FINISHED;
+            if (!finished) {
+                winner = "En curso";
+            } else if (b.getWinnerRole() == null) {
+                winner = "Empate";
+            } else {
+                winner = sides.stream().filter(s -> s.getSideRole() == b.getWinnerRole()).findFirst()
+                        .map(this::sideName).orElse("—");
+            }
+            result.add(new GameView.BattleResult(number, left, right, winner, finished,
+                    finished && b.getWinnerRole() == null));
+        }
+        return result;
+    }
+
+    private String sideName(BattleSide side) {
+        return side.getUserId() == null ? "Bot" : playerName(side.getUserId());
     }
 
     private String playerName(Long userId) {

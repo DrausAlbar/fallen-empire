@@ -16,6 +16,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.battle.services.BattleOrderService;
 import com.microgames.fallenempire.battle.services.BattleService;
+import com.microgames.fallenempire.battle.services.BattleStrategyService;
 import com.microgames.fallenempire.battle.services.BattleViewService;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.game.dto.GameView;
@@ -29,9 +30,12 @@ public class BattleController {
     private final BattleService battleService;
     private final BattleViewService battleViewService;
     private final BattleOrderService battleOrderService;
+    private final BattleStrategyService battleStrategyService;
 
     public BattleController(GameService gameService, BattleService battleService,
-                            BattleViewService battleViewService, BattleOrderService battleOrderService) {
+                            BattleViewService battleViewService, BattleOrderService battleOrderService,
+                            BattleStrategyService battleStrategyService) {
+        this.battleStrategyService = battleStrategyService;
         this.gameService = gameService;
         this.battleService = battleService;
         this.battleViewService = battleViewService;
@@ -76,6 +80,20 @@ public class BattleController {
             redirectAttributes.addFlashAttribute("message", "Batalla iniciada.");
         } catch (IllegalStateException e) {
             redirectAttributes.addFlashAttribute("errors", List.of(e.getMessage()));
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    /** Estrategia del próximo ciclo de 4 turnos. */
+    @PostMapping("/games/{id}/battle/strategy")
+    public String strategy(@PathVariable Long id,
+                           @RequestParam(required = false) Long strategyId,
+                           @AuthenticationPrincipal GamePrincipal principal,
+                           RedirectAttributes redirectAttributes) {
+        List<String> errors = battleStrategyService.choose(id, principal.getUserId(), strategyId);
+        // Sin aviso al elegirla: la cabecera ya muestra la estrategia del próximo ciclo.
+        if (!errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", errors);
         }
         return "redirect:/games/" + id + "/battle";
     }

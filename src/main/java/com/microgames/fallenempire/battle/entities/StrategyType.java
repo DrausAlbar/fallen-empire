@@ -31,6 +31,14 @@ public class StrategyType {
     @Column(nullable = false)
     private int durationTurns = 4;
 
+    /** Qué hace, para el selector. */
+    @Column(length = 255)
+    private String description;
+
+    /** La que se aplica si el jugador no elige otra (y si no puede pagar la elegida). */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean defaultStrategy = false;
+
     public Long getId() { return id; }
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }
@@ -38,6 +46,10 @@ public class StrategyType {
     public void setName(String name) { this.name = name; }
     public int getCommandCost() { return commandCost; }
     public void setCommandCost(int commandCost) { this.commandCost = commandCost; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public boolean isDefaultStrategy() { return defaultStrategy; }
+    public void setDefaultStrategy(boolean defaultStrategy) { this.defaultStrategy = defaultStrategy; }
     public int getDurationTurns() { return durationTurns; }
     public void setDurationTurns(int durationTurns) { this.durationTurns = durationTurns; }
 }

@@ -130,7 +130,19 @@ public class BattleOrderService {
         OrderType hold = orderTypes.findByCode(HOLD_CODE)
                 .orElseThrow(() -> new IllegalStateException("Falta la orden " + HOLD_CODE + " en el catálogo"));
         return new OrderContext(turn, cooldownsByStack, reinforcing, ownStacks.size(), hold, List.of(),
-                enemyLevels(side.getId()), OrderContext.committed(requested), OrderContext.reinforced(requested));
+                enemyLevels(side.getId()), OrderContext.committed(requested), OrderContext.reinforced(requested),
+                exposureLevels(side));
+    }
+
+    /** Lo que el enemigo sabe de cada grupo de este bando (stackId propio -> 0, 1, 2). */
+    public Map<Long, Integer> exposureLevels(BattleSide side) {
+        Map<Long, Integer> levels = new HashMap<>();
+        for (BattleVisibility v : visibilities.findByObserverSideBattleId(side.getBattle().getId())) {
+            if (!v.getObserverSide().getId().equals(side.getId())) {
+                levels.put(v.getTargetStack().getId(), v.getVisibilityLevel());
+            }
+        }
+        return levels;
     }
 
     /** Devuelve los errores para el usuario; lista vacía = orden registrada. */
@@ -228,7 +240,8 @@ public class BattleOrderService {
             zone = StackManeuvers.missionDestination(ordered, type, targetZone);
         }
         order.setTargetZone(zone);
-        boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE;
+        boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE
+                || type.getBehavior() == OrderBehavior.ENERGY_TRANSFER;
         order.setTargetStack(needsTarget ? target : null);
         order.setOrderSource(OrderSource.PLAYER);
         orders.save(order);

@@ -65,11 +65,11 @@ class CombatFormulasTest {
     }
 
     @Test
-    void infoFactorGoesFromTheMinimumAtTheFloorToOne() {
+    void infoFactorGoesFromTheMinimumAtTheFloorToTheMaximum() {
         assertEquals(CombatFormulas.MIN_INFO_ACCURACY, CombatFormulas.infoFactor(InfoFormulas.INFO_FLOOR), 1e-9);
         assertEquals(CombatFormulas.MIN_INFO_ACCURACY, CombatFormulas.infoFactor(0), 1e-9);
-        assertEquals(1.0, CombatFormulas.infoFactor(100), 1e-9);
-        assertEquals(0.8, CombatFormulas.infoFactor(55), 1e-9);
+        assertEquals(CombatFormulas.MAX_INFO_ACCURACY, CombatFormulas.infoFactor(100), 1e-9);
+        assertEquals(0.825, CombatFormulas.infoFactor(55), 1e-9);
     }
 
     @Test

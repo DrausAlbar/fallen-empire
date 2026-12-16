@@ -12,6 +12,7 @@ public record ManeuverEvent(Type type, Long stackId, Long otherStackId) {
         MISSION_FAILED,     // misión encubierta detectada: se repliega tras el combate
         ARRIVED,
         RETURN_STARTED,
-        MISSION_ENDED
+        MISSION_ENDED,
+        EFFECT_APPLIED      // orden sin movimiento (efecto, artillería, transferencia); otherStackId = destino, si lo hay
     }
 }

@@ -41,11 +41,12 @@ public class BattleService {
     /** Flota prefijada y simétrica para los dos bandos; provisional, para probar y equilibrar. */
     private static final List<FleetEntry> SKIRMISH_FLEET = List.of(
             new FleetEntry("CAPITAL", 1),
-            new FleetEntry("BATTLESHIP", 1),
-            new FleetEntry("CRUISER", 2),
-            new FleetEntry("LIGHT_FIGHTER", 20),
-            new FleetEntry("HEAVY_FIGHTER", 6),
-            new FleetEntry("DESTROYER", 4));
+            new FleetEntry("BATTLESHIP", 3),
+            new FleetEntry("CRUISER", 5),
+            new FleetEntry("LIGHT_FIGHTER", 40),
+            new FleetEntry("HEAVY_FIGHTER", 10),
+            new FleetEntry("DESTROYER", 8),
+            new FleetEntry("SUPPORT_SHIP", 2));
 
     private final GameRepository games;
     private final GamePlayerRepository players;

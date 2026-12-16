@@ -111,6 +111,29 @@ public class BattleStack {
     @Column
     private Long missionTargetId;
 
+    /**
+     * Orden de artillería (BARRAGE): turno en que el grupo dispara todas sus armas a la vez. Hasta entonces no
+     * dispara; null si no tiene ninguna pendiente.
+     */
+    @Column
+    private Integer barrageTurn;
+
+    /**
+     * Orden con efecto en curso (atraer el fuego, superioridad aérea, órdenes de la capital): hasta effectUntilTurn
+     * (incluido) el grupo la está ejecutando y solo puede mantener posición; no se divide ni refuerza.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "effect_order_id")
+    private OrderType effectOrder;
+
+    @Column
+    private Integer effectUntilTurn;
+
+    public OrderType getEffectOrder() { return effectOrder; }
+    public void setEffectOrder(OrderType effectOrder) { this.effectOrder = effectOrder; }
+    public Integer getEffectUntilTurn() { return effectUntilTurn; }
+    public void setEffectUntilTurn(Integer effectUntilTurn) { this.effectUntilTurn = effectUntilTurn; }
+
     public Long getId() { return id; }
     public BattleSide getSide() { return side; }
     public void setSide(BattleSide side) { this.side = side; }
@@ -126,6 +149,16 @@ public class BattleStack {
     public void setHullPool(double hullPool) { this.hullPool = hullPool; }
     public double getShieldPool() { return shieldPool; }
     public void setShieldPool(double shieldPool) { this.shieldPool = shieldPool; }
+    /**
+     * Multiplicador de velocidad de sus modificadores activos (estrategias): no se guarda, lo fijan el turno y la vista
+     * antes de calcular viajes (StackManeuvers.speed).
+     */
+    @jakarta.persistence.Transient
+    private double speedFactor = 1.0;
+
+    public double getSpeedFactor() { return speedFactor; }
+    public void setSpeedFactor(double speedFactor) { this.speedFactor = speedFactor; }
+
     public int getSlot1ReadyAtTurn() { return slot1ReadyAtTurn; }
     public void setSlot1ReadyAtTurn(int slot1ReadyAtTurn) { this.slot1ReadyAtTurn = slot1ReadyAtTurn; }
     public int getSlot2ReadyAtTurn() { return slot2ReadyAtTurn; }
@@ -156,6 +189,8 @@ public class BattleStack {
     public void setArrivesAtTurn(Integer arrivesAtTurn) { this.arrivesAtTurn = arrivesAtTurn; }
     public Integer getReturnAtTurn() { return returnAtTurn; }
     public void setReturnAtTurn(Integer returnAtTurn) { this.returnAtTurn = returnAtTurn; }
+    public Integer getBarrageTurn() { return barrageTurn; }
+    public void setBarrageTurn(Integer barrageTurn) { this.barrageTurn = barrageTurn; }
     public Long getMissionTargetId() { return missionTargetId; }
     public void setMissionTargetId(Long missionTargetId) { this.missionTargetId = missionTargetId; }
 }

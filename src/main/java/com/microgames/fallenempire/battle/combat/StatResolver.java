@@ -26,7 +26,7 @@ public final class StatResolver {
         double add = 0;
         double multiply = 1;
         for (BattleActiveModifier m : modifiers) {
-            if (m.getStat() != stat || m.getExpiresAtTurn() < turn) {
+            if (m.getStat() != stat || m.getExpiresAtTurn() < turn || m.getStartsAtTurn() > turn) {
                 continue;
             }
             if (!m.getSide().getId().equals(stack.getSide().getId())) {

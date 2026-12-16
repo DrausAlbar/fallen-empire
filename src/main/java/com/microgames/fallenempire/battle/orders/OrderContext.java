@@ -23,6 +23,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
  * @param enemyLevels          stackId enemigo -> nivel de visibilidad que tiene este bando (0, 1, 2)
  * @param committedStackIds    grupos con una orden pedida este turno distinta de HOLD (no pueden recibir refuerzos)
  * @param reinforcedStackIds   grupos a los que otro pidió reforzar este turno (solo pueden mantener posición)
+ * @param exposureLevels       stackId propio -> nivel de visibilidad que tiene el ENEMIGO de él (0, 1, 2)
  */
 public record OrderContext(
         int currentTurn,
@@ -33,7 +34,15 @@ public record OrderContext(
         List<OrderType> randomPool,
         Map<Long, Integer> enemyLevels,
         Set<Long> committedStackIds,
-        Set<Long> reinforcedStackIds) {
+        Set<Long> reinforcedStackIds,
+        Map<Long, Integer> exposureLevels) {
+
+    public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
+                        int sideGroupCount, OrderType hold, List<OrderType> randomPool,
+                        Map<Long, Integer> enemyLevels, Set<Long> committedStackIds, Set<Long> reinforcedStackIds) {
+        this(currentTurn, cooldownsByStack, reinforcingStackIds, sideGroupCount, hold, randomPool, enemyLevels,
+                committedStackIds, reinforcedStackIds, Map.of());
+    }
 
     public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
                         int sideGroupCount, OrderType hold, List<OrderType> randomPool,
@@ -56,7 +65,9 @@ public record OrderContext(
     public static Set<Long> reinforced(Collection<BattleOrder> requested) {
         Set<Long> ids = new HashSet<>();
         for (BattleOrder o : requested) {
-            if (o.getOrderType().getBehavior() == OrderBehavior.REINFORCE && o.getTargetStack() != null) {
+            OrderBehavior b = o.getOrderType().getBehavior();
+            // El receptor de un refuerzo o de una transferencia de energía queda ocupado: solo mantiene posición.
+            if ((b == OrderBehavior.REINFORCE || b == OrderBehavior.ENERGY_TRANSFER) && o.getTargetStack() != null) {
                 ids.add(o.getTargetStack().getId());
             }
         }
@@ -69,5 +80,10 @@ public record OrderContext(
 
     public int enemyLevel(Long stackId) {
         return enemyLevels.getOrDefault(stackId, 0);
+    }
+
+    /** Lo que el enemigo sabe de un grupo propio: 1 o más = le tiene fijada la posición (detectado). */
+    public int exposureLevel(Long stackId) {
+        return exposureLevels.getOrDefault(stackId, 0);
     }
 }

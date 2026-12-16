@@ -51,6 +51,7 @@ public final class StackManeuvers {
         child.setShipCount(sent);
         child.setHullPool(hull);
         child.setShieldPool(shield);
+        child.setSpeedFactor(parent.getSpeedFactor());
         child.setSlot1ReadyAtTurn(parent.getSlot1ReadyAtTurn());
         child.setSlot2ReadyAtTurn(parent.getSlot2ReadyAtTurn());
         child.setSlot1TargetId(parent.getSlot1TargetId());
@@ -99,6 +100,11 @@ public final class StackManeuvers {
         }
     }
 
+    /** Último turno en destino (ida incluida, sin la vuelta): hasta él valen las bonificaciones de fuego de apoyo. */
+    public static int stationLastTurn(OrderType type, int travelTurns, int launchTurn) {
+        return launchTurn + travelTurns + Math.max(1, type.getDurationTurns()) - 1;
+    }
+
     /** Último turno en que la misión sigue activa: ida, estancia y, si vuelve sola, regreso. Sirve para caducar sus modificadores. */
     public static int missionLastTurn(OrderType type, int travelTurns, int launchTurn) {
         if (travelTurns == 0) {
@@ -108,15 +114,19 @@ public final class StackManeuvers {
         return launchTurn + travelTurns + type.getDurationTurns() + back - 1;
     }
 
-    /** Velocidad del repliegue controlado (FALL_BACK) respecto a la de la clase. */
-    public static final double CONTROLLED_RETREAT_SPEED = 0.75;
+    /** Velocidad del repliegue controlado (FALL_BACK) respecto a la de la clase: sin castigo. */
+    public static final double CONTROLLED_RETREAT_SPEED = 1.0;
+
+    /** Velocidad de la retirada (WITHDRAW o misión fracasada) respecto a la de la clase: huye más rápido. */
+    public static final double WITHDRAW_SPEED = 1.5;
 
     /**
      * Retirada (orden WITHDRAW o misión fallida): cancela la misión y el grupo se retira a la zona ANTERIOR a su
      * origen (una hacia su propio lado; si el origen es su reserva, al propio origen), a toda velocidad, en tránsito
      * (no dispara; evasión alta, firma baja y defensas contra misiles). El tiempo cuenta la distancia: en la ida, lo ya
      * viajado más el tramo del origen a la zona de retirada; en destino, el trayecto completo desde allí. Si ya está en
-     * esa zona, la misión termina en el sitio. Una misión cancelada NO genera cooldown (missionOrder pasa a null).
+     * esa zona, la misión termina en el sitio. El enfriamiento de la orden cancelada empieza al terminar de retirarse
+     * (OrderExecutionService.cooldownWhenStopped).
      * Si ya volvía, no hace nada.
      */
     public static void cancelMission(BattleStack s, int currentTurn, ZoneGeometry geometry) {
@@ -145,7 +155,7 @@ public final class StackManeuvers {
 
     /**
      * Repliegue controlado de un grupo en posición hacia una zona de su retaguardia: se aleja zona a zona (zoneAt)
-     * al 75 % de su velocidad y sigue combatiendo con normalidad (sin las ventajas del viaje). No se puede cancelar.
+     * a su velocidad normal y sigue combatiendo con normalidad (sin las ventajas del viaje). No se puede cancelar.
      */
     public static void retreat(BattleStack s, int destination, int currentTurn, ZoneGeometry geometry) {
         int back = controlledRetreatTurns(s, destination, geometry);
@@ -155,9 +165,9 @@ public final class StackManeuvers {
         beginRetreat(s, destination, back, currentTurn, true);
     }
 
-    /** Turnos del repliegue controlado desde la zona del grupo: al 75 % de su velocidad. */
+    /** Turnos del repliegue controlado desde la zona del grupo: a su velocidad normal (CONTROLLED_RETREAT_SPEED). */
     public static int controlledRetreatTurns(BattleStack s, int destination, ZoneGeometry geometry) {
-        int speed = Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * CONTROLLED_RETREAT_SPEED));
+        int speed = Math.max(1, (int) Math.floor(speed(s) * CONTROLLED_RETREAT_SPEED));
         return geometry.travelTurns(s.getZoneIndex(), destination, speed);
     }
 
@@ -166,7 +176,7 @@ public final class StackManeuvers {
      * ida de una misión, lo ya viajado más el tramo del origen a la zona.
      */
     public static int retreatTurns(BattleStack s, int destination, int currentTurn, ZoneGeometry geometry) {
-        int speed = s.getShipClass().getSpeed();
+        int speed = withdrawSpeed(s);
         if (s.getMissionPhase() == MissionPhase.OUTBOUND) {
             int origin = s.getOriginZone() != null ? s.getOriginZone() : s.getZoneIndex();
             int travelled = Math.max(0, s.getMissionTravelTurns() - (s.getArrivesAtTurn() - currentTurn));
@@ -179,6 +189,50 @@ public final class StackManeuvers {
         return geometry.travelTurns(s.getZoneIndex(), destination, speed);
     }
 
+    /** Velocidad de la retirada: la de la clase por WITHDRAW_SPEED. */
+    public static int withdrawSpeed(BattleStack s) {
+        return Math.max(1, (int) Math.floor(speed(s) * WITHDRAW_SPEED));
+    }
+
+    /** Velocidad del grupo: la de su clase por sus modificadores de velocidad (BattleStack.speedFactor). */
+    public static int speed(BattleStack s) {
+        return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor()));
+    }
+
+    /**
+     * Retirada de un grupo en posición (la artillería que espera su andanada): cancela la orden y se retira en
+     * tránsito, a la velocidad de la retirada, a la zona anterior a la suya. Ya en su reserva, solo cancela la orden.
+     */
+    public static void withdrawFromPosition(BattleStack s, int currentTurn, ZoneGeometry geometry) {
+        s.setBarrageTurn(null);
+        int destination = defaultRetreatZone(s);
+        int back = geometry.travelTurns(s.getZoneIndex(), destination, withdrawSpeed(s));
+        if (back <= 0 || destination == s.getZoneIndex()) {
+            return;
+        }
+        beginRetreat(s, destination, back, currentTurn, false);
+    }
+
+    /** Parte del escudo máximo del grupo que puede transferir de una vez. */
+    public static final double ENERGY_TRANSFER_FRACTION = 0.10;
+
+    /** Escudo que pasaría de giver a target: el 10 % de su escudo máximo, sin pasar del que le queda ni del que falta. */
+    public static double energyTransferAmount(BattleStack giver, BattleStack target) {
+        double offer = giver.getShipClass().getShield() * giver.getShipCount() * ENERGY_TRANSFER_FRACTION;
+        double missing = target.getShipClass().getShield() * target.getShipCount() - target.getShieldPool();
+        return Math.max(0, Math.min(offer, Math.min(giver.getShieldPool(), missing)));
+    }
+
+    /** La orden de artillería del grupo sigue pendiente en este turno (no ha disparado su andanada). */
+    public static boolean barragePending(BattleStack s, int turn) {
+        return s.getBarrageTurn() != null && s.getBarrageTurn() >= turn;
+    }
+
+    /** El grupo ejecuta una orden con efecto que aún no ha terminado (en ese turno). */
+    public static boolean effectActive(BattleStack s, int turn) {
+        return s.getEffectUntilTurn() != null && s.getEffectUntilTurn() >= turn;
+    }
+
     /** fighting: repliegue controlado (sigue combatiendo, ON_MISSION); si no, retirada en tránsito (IN_TRANSIT). */
     private static void beginRetreat(BattleStack s, int destination, int travelTurns, int currentTurn,
                                      boolean fighting) {
@@ -186,11 +240,44 @@ public final class StackManeuvers {
         s.setDestinationZone(null);
         s.setMissionTravelTurns(travelTurns);    // duración de este viaje: sirve para saber por dónde va
         s.setMissionTargetId(null);
-        s.setMissionOrder(null);                 // sin cooldown al llegar
+        s.setMissionOrder(null);                 // el enfriamiento de la orden cancelada lo lleva cooldownWhenStopped
         s.setMissionPhase(MissionPhase.RETURNING);
         s.setStatus(fighting ? StackStatus.ON_MISSION : StackStatus.IN_TRANSIT);
         s.setArrivesAtTurn(currentTurn + travelTurns);
         s.setReturnAtTurn(null);
+    }
+
+    /** Turnos de enfriamiento que suma la retirada de emergencia a todas las órdenes del grupo, salvo el repliegue. */
+    public static final int WITHDRAW_ORDER_PENALTY_TURNS = 1;
+    /** Enfriamiento pendiente: la orden se canceló y empieza a enfriarse cuando el grupo termina de retirarse. */
+    public static final int COOLDOWN_AFTER_MISSION = Integer.MAX_VALUE;
+
+    /**
+     * Retirada de emergencia en curso: la orden Retirada, una misión fracasada o la artillería que se retira. Vuelve
+     * en tránsito y sin orden (el repliegue controlado también va sin orden, pero combatiendo, ON_MISSION).
+     */
+    public static boolean inEmergencyWithdrawal(BattleStack s) {
+        return s.getMissionPhase() == MissionPhase.RETURNING && s.getMissionOrder() == null
+                && s.getStatus() == StackStatus.IN_TRANSIT;
+    }
+
+    /**
+     * Durante el bombardeo (misión que ataca en destino) la recarga de las armas está en pausa: el enfriamiento
+     * empieza cuando la misión termina. Se llama al final de cada turno en que la misión sigue; nextTurn es el turno
+     * siguiente. Un arma que recarga (lista después de nextTurn) se retrasa un turno; las de recarga 0 no cambian.
+     */
+    public static void holdWeaponReloads(BattleStack s, int nextTurn) {
+        OrderType order = s.getMissionOrder();
+        if (order == null || !order.isAutoReturn() || !order.isCovertStrike()
+                || s.getMissionPhase() == null || s.getMissionPhase() == MissionPhase.NONE) {
+            return;
+        }
+        if (s.getSlot1ReadyAtTurn() > nextTurn) {
+            s.setSlot1ReadyAtTurn(s.getSlot1ReadyAtTurn() + 1);
+        }
+        if (s.getSlot2ReadyAtTurn() > nextTurn) {
+            s.setSlot2ReadyAtTurn(s.getSlot2ReadyAtTurn() + 1);
+        }
     }
 
     /** Un grupo en la ida o en destino puede cancelar su misión replegándose; de vuelta o replegándose, no. */
@@ -290,6 +377,14 @@ public final class StackManeuvers {
 
     /** Avanza la misión al terminar un turno. nextTurn = primer turno del siguiente ciclo. */
     public static MissionOutcome advance(BattleStack s, int nextTurn) {
+        return advance(s, nextTurn, null);
+    }
+
+    /**
+     * Avanza la misión. geometry: con ella, el bombardeo (covertStrike) vuelve a la velocidad de la retirada
+     * (WITHDRAW_SPEED); sin ella, al ritmo de la ida.
+     */
+    public static MissionOutcome advance(BattleStack s, int nextTurn, ZoneGeometry geometry) {
         switch (s.getMissionPhase()) {
             case OUTBOUND:
                 if (nextTurn >= s.getArrivesAtTurn()) {
@@ -314,9 +409,17 @@ public final class StackManeuvers {
                             && s.getOriginZone() != null
                             && s.getOriginZone() != s.getZoneIndex();
                     if (mustReturn) {
+                        // El bombardeo vuelve deprisa (×1,5); las demás, al ritmo de la ida.
+                        int back = s.getMissionTravelTurns();
+                        if (order.isCovertStrike() && geometry != null) {
+                            back = geometry.travelTurns(s.getZoneIndex(), s.getOriginZone(), withdrawSpeed(s));
+                            s.setMissionTravelTurns(back);
+                        }
                         s.setMissionPhase(MissionPhase.RETURNING);
-                        s.setStatus(StackStatus.IN_TRANSIT);
-                        s.setArrivesAtTurn(nextTurn + s.getMissionTravelTurns());
+                        // La orden de ataque con movimiento (fuego de apoyo) vuelve combatiendo; las demás, en tránsito.
+                        s.setStatus(order.getMovementMode() == MovementMode.ADVANCE
+                                ? StackStatus.ON_MISSION : StackStatus.IN_TRANSIT);
+                        s.setArrivesAtTurn(nextTurn + back);
                         s.setReturnAtTurn(null);
                         return MissionOutcome.returnStarted();
                     }

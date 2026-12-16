@@ -54,6 +54,11 @@ public class BattleSide {
     @Column(nullable = false)
     private int strategyEndsAtTurn = 0;
 
+    /** Estrategia elegida para el próximo ciclo (null = seguir con la actual). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pending_strategy_id")
+    private StrategyType pendingStrategy;
+
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int groupCounter = 0;
 
@@ -75,6 +80,8 @@ public class BattleSide {
     /** Grupos creados en este bando (para numerar sus nombres). */
     public int getGroupCounter() { return groupCounter; }
     public void setGroupCounter(int groupCounter) { this.groupCounter = groupCounter; }
+    public StrategyType getPendingStrategy() { return pendingStrategy; }
+    public void setPendingStrategy(StrategyType pendingStrategy) { this.pendingStrategy = pendingStrategy; }
     public int getStrategyEndsAtTurn() { return strategyEndsAtTurn; }
     public void setStrategyEndsAtTurn(int strategyEndsAtTurn) { this.strategyEndsAtTurn = strategyEndsAtTurn; }
 }

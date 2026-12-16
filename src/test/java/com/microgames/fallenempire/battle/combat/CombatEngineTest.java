@@ -379,7 +379,7 @@ class CombatEngineTest {
     // ---------- Intercepción ----------
 
     @Test
-    void aDestroyerCoversTheGroupsBehindItButNotThoseAhead() {
+    void aDestroyerCoversItsZoneAndTheNextOneAheadButNotThoseBehind() {
         ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
         missile.setInterceptable(true);
@@ -389,23 +389,46 @@ class CombatEngineTest {
         ShipClass bare = shipClass(4L, "BARE", 100, 0, 0, 50, 1000, 1.0);
         CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(escort, 1, antiAir, 4)));
 
-        // el defensor avanza bajando el índice: con el destructor en la 4, la 5 queda detrás de él
-        BattleStack a = stack(10L, attacker, launcher, 4, 2);          // 4 misiles lanzados desde la zona del destructor
-        BattleStack guard = stack(20L, defender, escort, 4, 1);        // intercepta hasta 4: 60 % desde su zona
-        BattleStack covered = stack(21L, defender, bare, 5, 1);
-        TurnReport r = engine.resolve(state(1, a, guard, covered), cat, new FixedRandom());
+        // el defensor avanza bajando el índice: con el destructor en la 5, la 4 es la zona siguiente hacia el enemigo
+        assertEquals(4, interceptedBy(cat, launcher, escort, bare, 5, 4));   // 1 zona por delante: cubierta (75 %)
+        assertEquals(4, interceptedBy(cat, launcher, escort, bare, 4, 4));   // su propia zona: cubierta (60 %)
+        assertEquals(0, interceptedBy(cat, launcher, escort, bare, 6, 4));   // 2 zonas por delante: fuera de su alcance
+        assertEquals(0, interceptedBy(cat, launcher, escort, bare, 4, 5));   // detrás de él: ya no la cubre
+    }
+
+    /** Misiles que intercepta un destructor en guardZone contra 4 misiles lanzados desde la zona 4 a un blanco. */
+    private long interceptedBy(CombatCatalog cat, ShipClass launcher, ShipClass escort, ShipClass bare,
+                               int guardZone, int targetZone) {
+        BattleStack a = stack(10L, attacker, launcher, 4, 2);
+        BattleStack guard = stack(20L, defender, escort, guardZone, 1);
+        BattleStack target = stack(21L, defender, bare, targetZone, 1);
+        TurnReport r = engine.resolve(state(1, a, guard, target), cat, new FixedRandom());
         TurnReport.VolleyReport v = r.volleys().stream().filter(x -> x.shooterStackId() == 10L).findFirst().orElseThrow();
         assertEquals(21L, v.targetStackId());
-        assertEquals(4, v.intercepted());
+        return v.intercepted();
+    }
 
-        // con el destructor detrás del blanco (zona 6), el blanco de la 5 no está cubierto
-        BattleStack a2 = stack(11L, attacker, launcher, 4, 2);
-        BattleStack guard2 = stack(22L, defender, escort, 6, 1);
-        BattleStack exposed = stack(23L, defender, bare, 5, 1);
-        TurnReport r2 = engine.resolve(state(1, a2, guard2, exposed), cat, new FixedRandom());
-        TurnReport.VolleyReport v2 = r2.volleys().stream().filter(x -> x.shooterStackId() == 11L).findFirst().orElseThrow();
-        assertEquals(23L, v2.targetStackId());
-        assertEquals(0, v2.intercepted());
+    @Test
+    void eachInterceptionAttemptTakesAnAntiAirWeaponOutOfTheFight() {
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
+        Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
+        missile.setInterceptable(true);
+        ShipClass escort = shipClass(3L, "ESCORT", 100, 0, 200, 50, 1000, 1.0);
+        Weapon antiAir = weapon(3L, "AA", 1, 1, 0);
+        antiAir.setInterceptCapacity(1);
+        ShipClass bare = shipClass(4L, "BARE", 100, 0, 0, 50, 1000, 1.0);
+        CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(escort, 1, antiAir, 4)));
+
+        // 1 lanzador: 2 misiles, 2 intentos; de las 4 armas antiaéreas disparan 2 (contra el lanzador)
+        TurnReport r = engine.resolve(state(1, stack(10L, attacker, launcher, 4, 1), stack(20L, defender, escort, 4, 1),
+                stack(21L, defender, bare, 4, 1)), cat, new FixedRandom());
+        TurnReport.VolleyReport aa = r.volleys().stream().filter(x -> x.shooterStackId() == 20L).findFirst().orElseThrow();
+        assertEquals(2, aa.shots());
+
+        // 2 lanzadores: 4 misiles, 4 intentos; no le queda ninguna arma antiaérea para disparar
+        TurnReport r2 = engine.resolve(state(1, stack(11L, attacker, launcher, 4, 2), stack(22L, defender, escort, 4, 1),
+                stack(23L, defender, bare, 4, 1)), cat, new FixedRandom());
+        assertTrue(r2.volleys().stream().noneMatch(x -> x.shooterStackId() == 22L));
     }
 
     @Test

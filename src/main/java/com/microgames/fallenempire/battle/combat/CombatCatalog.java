@@ -60,7 +60,7 @@ public final class CombatCatalog {
      * 0 = fuera de alcance.
      */
     public double rangeFactor(Weapon w, int distance) {
-        if (distance < 0) {
+        if (distance < 0 || w.isService()) {   // la bahía de servicio no dispara
             return 0;
         }
         double[] row = ranges.get(w.getId());

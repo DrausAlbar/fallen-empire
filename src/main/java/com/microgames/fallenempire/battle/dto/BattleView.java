@@ -29,7 +29,20 @@ public record BattleView(
         List<StackView> stacks,
         List<ReportLine> reports,
         boolean spectator,           // personal viendo una batalla en la que no juega: lo ve todo, sin órdenes
-        String viewRole) {           // bando desde el que se ve (ATTACKER / DEFENDER)
+        String viewRole,             // bando desde el que se ve (ATTACKER / DEFENDER)
+        StrategyView strategy,       // estrategia del bando propio (y el selector del próximo ciclo)
+        StrategyView enemyStrategy) {   // la del enemigo: solo para el espectador (null para el jugador)
+
+    /**
+     * Estrategia de un bando: la actual (null antes del primer turno) y hasta qué turno dura, la elegida para el
+     * próximo ciclo (null = sigue la actual) y las que se pueden elegir.
+     */
+    public record StrategyView(String currentName, String currentDescription, int endsAtTurn, Long pendingId,
+                               String pendingName, List<StrategyOption> options, boolean canChoose) {
+    }
+
+    public record StrategyOption(Long id, String name, String description, int cost, boolean selected) {
+    }
 
     /** Nombre y avatar de un jugador (o del bot) y su papel en la batalla. */
     public record PlayerTag(String name, String icon, String role, String record) {   // record: "12 V · 5 D", null para el bot
@@ -95,7 +108,22 @@ public record BattleView(
      */
     public record Details(long hull, long hullMax, long shield, long shieldMax, long shieldRegen,
                           int armor, int evasion, int signature, int speed,
-                          String sensorType, String sensorDescription, int sensors) {
+                          String sensorType, String sensorDescription, int sensors,
+                          String size, String acquisition, int missileDefense, int shieldHardness,
+                          int sensorFalloff,                 // % de la potencia que se conserva por zona de distancia
+                          List<SensorRange> sensorRanges) {  // tope de información por distancia y tamaño del blanco
+    }
+
+    /** Tope de información que dan los sensores a una distancia (0 = misma zona), para blancos pequeño, mediano y grande. */
+    public record SensorRange(int distance, List<SensorCap> caps) {
+    }
+
+    /** kind: nivel que alcanza ese tope (contact, position, identified, status o full), para colorearlo. */
+    public record SensorCap(int value, String kind) {
+    }
+
+    /** Dato de la ficha de un componente o de una orden: nombre, valor y una explicación corta (puede ser null). */
+    public record Fact(String label, String value, String hint) {
     }
 
     /** Eficacia de un arma a una distancia (0 = misma zona); percent -1 si no llega. */
@@ -110,13 +138,17 @@ public record BattleView(
     public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady,
                              String state, String stateKind, String target, String ammo,
                              int damage, int penetration, boolean missile,
-                             List<RangeCell> ranges) {   // eficacia por distancia (0..4); vacío si no se muestra
+                             List<RangeCell> ranges,     // eficacia por distancia (0..4); vacío si no se muestra
+                             List<Fact> facts,           // ficha completa del arma; vacía en los enemigos
+                             boolean service) {          // bahía de servicio: repara, no dispara
     }
 
     public record OrderOption(Long orderTypeId, String name, boolean available, String reason, String hint,
                               String targetKind, List<Integer> percents,
                               boolean selected,     // targetKind: null, "ALLY", "ENEMY" o "ZONE"; selected: marcada por defecto (Mantener posición)
-                              List<String> missionScale) {   // valor y riesgo por porcentaje (reconocimiento); vacío si no aplica
+                              List<String> missionScale,     // valor y riesgo por porcentaje (reconocimiento); vacío si no aplica
+                              List<Fact> facts,              // datos de la orden: naves, destino, duración, enfriamiento...
+                              String group) {                // tipo de orden en el menú: Ataque, Acciones, Reconocimiento, Movimiento u Otras
     }
 
     /** preferred: opción marcada por defecto en su selector (el reconocimiento, a la zona más lejana). */

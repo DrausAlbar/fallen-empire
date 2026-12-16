@@ -17,9 +17,14 @@ public record TurnReport(
         List<StackLoss> losses,
         List<Long> destroyedStackIds,
         List<Long> failedMissionStackIds,   // misiones encubiertas detectadas: se repliegan tras el combate
+        List<RepairReport> repairs,         // reparaciones de las bahías de servicio, tras el combate
         List<SideStatus> sides,
         BattleEndReason endReason,
         SideRole winner) {
+
+    public TurnReport {
+        repairs = repairs == null ? List.of() : repairs;   // informes guardados antes de existir las reparaciones
+    }
 
     /**
      * Andanada de un arma: damage = daño bruto de los impactos; shieldDamage y hullDamage = lo que quitó de verdad al
@@ -29,6 +34,10 @@ public record TurnReport(
     public record VolleyReport(Long shooterStackId, Long targetStackId, String weaponCode,
                                long shots, long intercepted, double hits, double damage,
                                double shieldDamage, double hullDamage, double penetrated) {
+    }
+
+    /** Lo que una bahía de servicio reparó a un grupo propio: casco y escudo. */
+    public record RepairReport(Long supportStackId, Long targetStackId, double hull, double shield) {
     }
 
     public record StackLoss(Long stackId, int shipsLost, double hullLost, double shieldLost) {

@@ -42,13 +42,20 @@ public final class TurnSummaryBuilder {
     private TurnSummaryBuilder() {
     }
 
-    /**
-     * @param weaponNames  código de arma -> nombre
-     * @param missileCodes armas interceptables (misiles y torpedos): su defensa va a la columna Otros
-     */
     public static SideTurnReport build(SideRole viewer, Map<Long, StackInfo> stacks, Map<String, String> orderNames,
                                        Map<String, String> weaponNames, Set<String> missileCodes,
                                        BattleTurnLogData data) {
+        return build(viewer, stacks, orderNames, weaponNames, missileCodes, Set.of(), data);
+    }
+
+    /**
+     * @param weaponNames  código de arma -> nombre
+     * @param missileCodes armas interceptables (misiles y torpedos): su defensa va a la columna Otros
+     * @param serviceCodes armas de servicio (reparan): no salen en Armas; sus reparaciones van a la columna Otros
+     */
+    public static SideTurnReport build(SideRole viewer, Map<Long, StackInfo> stacks, Map<String, String> orderNames,
+                                       Map<String, String> weaponNames, Set<String> missileCodes,
+                                       Set<String> serviceCodes, BattleTurnLogData data) {
         TurnReport combat = data.combat();
         int turn = data.turn();
         Set<Long> destroyed = new HashSet<>(combat.destroyedStackIds());
@@ -150,10 +157,29 @@ public final class TurnSummaryBuilder {
             }
         }
 
+        // ---------- Reparaciones (solo las propias: el enemigo no las ve) ----------
+        for (TurnReport.RepairReport rp : combat.repairs()) {
+            Builder support = own.get(rp.supportStackId());
+            Builder target = own.get(rp.targetStackId());
+            if (support == null || target == null) {
+                continue;
+            }
+            String amounts = repairText(rp);
+            if (support == target) {
+                support.repairs.add("Se reparó: " + amounts);
+            } else {
+                support.repairs.add("Reparó a " + target.info.name() + ": " + amounts);
+                target.repairs.add("Reparado por " + support.info.name() + ": " + amounts);
+            }
+        }
+
         // ---------- Armas de los propios: cada ranura, a quién disparó, sin blanco o recargando ----------
         for (Builder g : own.values()) {
             int shipsNow = Math.max(0, g.info.ships() - shipsLost.getOrDefault(g.id, 0));
             for (SlotInfo slot : g.info.slots()) {
+                if (serviceCodes.contains(slot.weaponCode())) {
+                    continue;   // la bahía de servicio no dispara: lo que repara va a Otros
+                }
                 String weapon = weaponNames.getOrDefault(slot.weaponCode(), slot.weaponCode());
                 int count = slot.mounts() * g.info.ships();
                 // Turnos que faltan para poder disparar, contando el siguiente como 1 (0: podía disparar este turno).
@@ -258,6 +284,7 @@ public final class TurnSummaryBuilder {
         private long missilesStopped;
         private long missilesOut;
         private long missilesLost;
+        private final List<String> repairs = new ArrayList<>();
         private int shipsNow;
 
         private Builder(long id, StackInfo info, boolean enemy) {
@@ -288,9 +315,21 @@ public final class TurnSummaryBuilder {
             if (missilesOut > 0) {
                 others.add("Misiles lanzados: " + missilesLost + " de " + missilesOut + " interceptados");
             }
+            others.addAll(repairs);
             return new GroupRow(enemy ? info.callsign() : info.name(), cls, ships, dead, action, List.copyOf(weapons),
                     resultLines, others);
         }
+    }
+
+    private static String repairText(TurnReport.RepairReport rp) {
+        List<String> parts = new ArrayList<>();
+        if (Math.round(rp.hull()) > 0) {
+            parts.add("+" + Math.round(rp.hull()) + " casco");
+        }
+        if (Math.round(rp.shield()) > 0) {
+            parts.add("+" + Math.round(rp.shield()) + " escudo");
+        }
+        return parts.isEmpty() ? "nada" : String.join(", ", parts);
     }
 
     private static String capitalize(String s) {

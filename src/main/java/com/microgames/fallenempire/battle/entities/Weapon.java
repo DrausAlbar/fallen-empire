@@ -107,6 +107,23 @@ public class Weapon {
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double revealCap = 0;
 
+    /**
+     * Bahía de servicio: casco y escudo que repara cada montura por turno, tras el combate, al grupo propio más
+     * dañado de su zona (ver CombatEngine.repair). Un arma que repara no dispara.
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double repairHull = 0;
+
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double repairShield = 0;
+
+    public double getRepairHull() { return repairHull; }
+    public void setRepairHull(double repairHull) { this.repairHull = repairHull; }
+    public double getRepairShield() { return repairShield; }
+    public void setRepairShield(double repairShield) { this.repairShield = repairShield; }
+    /** Un arma de servicio (repara) nunca dispara. */
+    public boolean isService() { return repairHull > 0 || repairShield > 0; }
+
     public double getRevealGain() { return revealGain; }
     public void setRevealGain(double revealGain) { this.revealGain = revealGain; }
     public double getRevealCap() { return revealCap; }

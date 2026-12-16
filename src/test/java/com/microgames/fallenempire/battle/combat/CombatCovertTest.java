@@ -54,6 +54,8 @@ class CombatCovertTest {
         assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
         assertTrue(r.failedMissionStackIds().isEmpty());
         assertEquals(InfoFormulas.INFO_FLOOR, info(st, defender, recon), 1e-9);
+        // sin poder atacar, tampoco gana fijaciones
+        assertTrue(st.acquisitions().stream().noneMatch(a -> a.getAttackerStack() == recon && a.getProgress() > 0));
     }
 
     @Test
@@ -126,14 +128,40 @@ class CombatCovertTest {
     }
 
     @Test
-    void aBombardIsCovertOnItsWayBack() {
+    void aBombardOnItsWayBackDoesNotFireAndCannotFail() {
         BattleStack bomber = returning(covert(stack(10L, attacker, scout, 5, 2)));
         bomber.getMissionOrder().setCovertStrike(true);
-        BattleStack enemy = stack(20L, defender, blindShip, 5, 1);
+        BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
-        TurnReport r = engine.resolve(state(bomber, enemy), cat, new FixedRandom());
+        CombatState st = state(bomber, enemy, 80);          // identificado: el enemigo puede dispararle
+        st.acquisitions().add(lock(bomber, enemy));
+        st.acquisitions().add(lock(enemy, bomber));
+        TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
         assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
+        assertTrue(r.volleys().stream().anyMatch(v -> v.targetStackId() == 10L), "lo ven y le disparan");
+        assertTrue(r.failedMissionStackIds().isEmpty());
+    }
+
+    @Test
+    void aBombardOnItsWayOnlyFailsWhenItIsAttacked() {
+        BattleStack bomber = outbound(covert(stack(10L, attacker, scout, 5, 2)));
+        bomber.getMissionOrder().setCovertStrike(true);
+        BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
+        enemy.setSlot1ReadyAtTurn(99);                       // lo detecta, pero no le dispara
+
+        TurnReport r = engine.resolve(state(bomber, enemy, 25), cat, new FixedRandom());
+        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L), "detectado: devuelve el fuego");
+        assertTrue(r.failedMissionStackIds().isEmpty(), "sin ser atacado no fracasa");
+
+        BattleStack bomber2 = outbound(covert(stack(10L, attacker, scout, 5, 2)));
+        bomber2.getMissionOrder().setCovertStrike(true);
+        BattleStack shooter = stack(20L, defender, sharpShip, 5, 1);
+        CombatState st = state(bomber2, shooter, 80);
+        st.acquisitions().add(lock(shooter, bomber2));
+        TurnReport attacked = engine.resolve(st, cat, new FixedRandom());
+        assertTrue(attacked.volleys().stream().anyMatch(v -> v.targetStackId() == 10L));
+        assertEquals(List.of(10L), attacked.failedMissionStackIds());
     }
 
     @Test
@@ -177,6 +205,21 @@ class CombatCovertTest {
         s.setMissionOrder(recon);
         s.setMissionPhase(MissionPhase.ON_STATION);
         s.setStatus(StackStatus.ON_MISSION);
+        return s;
+    }
+
+    private static BattleAcquisition lock(BattleStack attacker, BattleStack target) {
+        BattleAcquisition a = new BattleAcquisition();
+        a.setAttackerStack(attacker);
+        a.setTargetStack(target);
+        a.setProgress(1.0);
+        return a;
+    }
+
+    /** De camino al destino, en tránsito. */
+    private static BattleStack outbound(BattleStack s) {
+        s.setMissionPhase(MissionPhase.OUTBOUND);
+        s.setStatus(StackStatus.IN_TRANSIT);
         return s;
     }
 

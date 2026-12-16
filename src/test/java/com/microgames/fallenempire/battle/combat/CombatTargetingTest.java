@@ -186,9 +186,10 @@ class CombatTargetingTest {
                 cat, new FixedRandom(0.6));
         assertEquals(10, volleyOf(near, 10L).hits(), 1e-9);
 
-        // Zona vecina: precisión 2 x 0,25 = 0,5. Con el mismo dado (0,6) fallan todos; con 0,4 impactan todos.
+        // Zona vecina: precisión 2 x 0,25 x 1,25 (información completa) = 0,625. Con un dado de 0,7 fallan todos;
+        // con 0,4 impactan todos.
         TurnReport next = engine.resolve(state(1, stack(11L, attacker, ship, 3, 5), stack(21L, defender, ship, 4, 5)),
-                cat, new FixedRandom(0.6));
+                cat, new FixedRandom(0.7));
         assertEquals(0, volleyOf(next, 11L).hits(), 1e-9);
         TurnReport nextLucky = engine.resolve(state(1, stack(13L, attacker, ship, 3, 5), stack(23L, defender, ship, 4, 5)),
                 cat, new FixedRandom(0.4));

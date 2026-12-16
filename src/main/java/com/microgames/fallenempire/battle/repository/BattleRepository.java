@@ -16,4 +16,6 @@ public interface BattleRepository extends JpaRepository<Battle, Long> {
 
     /** La última batalla de la partida (la que ve un espectador). */
     Optional<Battle> findFirstByGameIdOrderByIdDesc(Long gameId);
+
+    List<Battle> findByGameIdOrderByIdAsc(Long gameId);
 }

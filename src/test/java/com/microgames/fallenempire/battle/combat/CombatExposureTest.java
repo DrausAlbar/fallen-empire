@@ -34,7 +34,7 @@ class CombatExposureTest {
     private final BattleSide attacker = side(1L, SideRole.ATTACKER);
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
 
-    // adquisición 0,4 por turno: con un solo turno nadie llega a 1,0 y no hay disparos
+    // adquisición 0,4 por turno (x1,25 con información completa: 0,5): sin exposición nadie llega a 1,0
     private final ShipClass ship = shipClass(1L, "SHIP", 100, 50, 10, 50, 1000, 0.4);
     private final Weapon gun = weapon(1L, "GUN", 10, 10, 1);
     private final ShipClassWeapon gunSlot = slot(ship, 1, gun, 2);
@@ -49,8 +49,8 @@ class CombatExposureTest {
                 knownTo(List.of(a, d)), new ArrayList<>(), List.of(exposed));
         engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
 
-        assertEquals(0.8, progress(st, a, d), 1e-9);   // el atacante fija al grupo expuesto el doble de rápido
-        assertEquals(0.4, progress(st, d, a), 1e-9);   // el grupo expuesto fija a su ritmo normal
+        assertEquals(1.0, progress(st, a, d), 1e-9);   // el atacante fija al grupo expuesto el doble de rápido
+        assertEquals(0.5, progress(st, d, a), 1e-9);   // el grupo expuesto fija a su ritmo normal
     }
 
     @Test
@@ -62,8 +62,8 @@ class CombatExposureTest {
                 knownTo(List.of(a, d)), new ArrayList<>(), List.of());
         engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
 
-        assertEquals(0.4, progress(st, a, d), 1e-9);
-        assertEquals(0.4, progress(st, d, a), 1e-9);
+        assertEquals(0.5, progress(st, a, d), 1e-9);
+        assertEquals(0.5, progress(st, d, a), 1e-9);
     }
 
     private static double progress(CombatState st, BattleStack shooter, BattleStack target) {

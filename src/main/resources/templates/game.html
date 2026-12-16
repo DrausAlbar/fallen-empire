@@ -9,6 +9,16 @@
 <header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
 
 <main class="text-center">
+<style>
+    .fe-battles { display:inline-grid; grid-template-columns:auto auto auto auto auto auto auto; gap:3px 8px; align-items:baseline; }
+    .fe-battle-row { display:contents; }
+    .fe-b-sep { color:#475569; }
+    .fe-b-left { text-align:right; }
+    .fe-b-name { color:#94A3B8; }
+    .fe-b-win { color:#FACC15; font-weight:bold; }
+    .fe-b-draw { color:#94A3B8; }
+    .fe-b-live { color:#38BDF8; }
+</style>
     <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
     <h3 th:text="${game.name()}"></h3>
     <div th:if="${game.spectator()}" class="alert alert-secondary py-2">
@@ -41,6 +51,22 @@
         </div>
         <p th:if="${game.winnerName()}" class="mt-2" style="color:#FACC15; font-weight:bold;"
            th:text="'Ganador: ' + ${game.winnerName()}"></p>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(game.battles())}" class="mb-3">
+        <p class="mb-1">Batallas</p>
+        <div class="fe-battles">
+            <div th:each="b : ${game.battles()}" class="fe-battle-row">
+                <span class="fe-b-left" th:text="${b.left()}"></span>
+                <span class="fe-b-sep">|</span>
+                <span class="fe-b-name" th:text="'Batalla espacial ' + ${b.number()}"></span>
+                <span class="fe-b-sep">|</span>
+                <span class="fe-b-right" th:text="${b.right()}"></span>
+                <span class="fe-b-sep">|</span>
+                <span class="fe-b-result" th:classappend="${!b.finished()} ? 'fe-b-live' : (${b.draw()} ? 'fe-b-draw' : 'fe-b-win')"
+                      th:text="${b.finished() and !b.draw()} ? 'Ganador: ' + ${b.winner()} : ${b.winner()}"></span>
+            </div>
+        </div>
     </div>
 
     <p th:if="${game.status().name() == 'RUNNING'}">

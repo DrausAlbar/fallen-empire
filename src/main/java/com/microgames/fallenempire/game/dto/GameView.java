@@ -18,8 +18,14 @@ public record GameView(
         int winsToWin,               // victorias necesarias para ganar (pruebas de batalla)
         List<PlayerScore> scores,    // jugadores y victorias, por orden de llegada
         String winnerName,           // null mientras no haya ganador
-        boolean spectator) {         // personal que la ve sin jugar en ella
+        boolean spectator,           // personal que la ve sin jugar en ella
+        List<BattleResult> battles) { // batallas de la partida, de la primera a la última
 
     public record PlayerScore(String name, int wins, boolean you, PlayerRecord record) {
+    }
+
+    /** Una batalla de la partida: jugadores a cada lado y ganador ("Empate" o "En curso" si no lo hay). */
+    public record BattleResult(int number, String left, String right, String winner, boolean finished,
+                               boolean draw) {
     }
 }

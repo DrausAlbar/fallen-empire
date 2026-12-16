@@ -44,6 +44,18 @@ public class OrderValidator {
                     ? Optional.empty()
                     : Optional.of(OrderRejection.STACK_BUSY);
         }
+        // Artillería pendiente: el grupo espera su andanada y solo puede mantenerla o retirarse.
+        if (StackManeuvers.barragePending(stack, ctx.currentTurn())) {
+            return withdraw || behavior == OrderBehavior.HOLD
+                    ? Optional.empty()
+                    : Optional.of(OrderRejection.BARRAGE_PENDING);
+        }
+        // Orden con efecto en curso: el grupo la está ejecutando; solo puede mantenerla o cancelarla con la retirada.
+        if (StackManeuvers.effectActive(stack, ctx.currentTurn())) {
+            return withdraw || behavior == OrderBehavior.HOLD
+                    ? Optional.empty()
+                    : Optional.of(OrderRejection.EFFECT_ACTIVE);
+        }
         // En posición no hay misión que cancelar: para retroceder está el repliegue.
         if (withdraw) {
             return Optional.of(OrderRejection.NOTHING_TO_CANCEL);
@@ -75,11 +87,29 @@ public class OrderValidator {
             return Optional.of(OrderRejection.ON_COOLDOWN);
         }
 
-        // 6. Porcentaje: una de las opciones y sin superar el máximo de la orden.
+        // 5b. Puntos de mando del bando.
+        if (type.getCommandPointCost() > stack.getSide().getCommandPoints()) {
+            return Optional.of(OrderRejection.NOT_ENOUGH_COMMAND);
+        }
+
+        // 5c. Una misión encubierta (reconocimiento, bombardeo) no sale si el enemigo ya tiene fijada la posición del
+        //     grupo: fracasaría en el mismo turno, porque el sigilo no borra lo que el enemigo sabe.
+        if (type.isCovert() && ctx.exposureLevel(stack.getId()) >= 1) {
+            return Optional.of(OrderRejection.DETECTED);
+        }
+
+        // 5d. Las órdenes que atacan en destino (bombardeo) esperan a que el arma de distancia (torpedos) esté lista:
+        //     el enfriamiento de la orden es el de esa arma.
+        if (type.isCovertStrike() && stack.getSlot2ReadyAtTurn() > ctx.currentTurn()) {
+            return Optional.of(OrderRejection.WEAPON_RELOADING);
+        }
+
+        // 6. Porcentaje: una de las opciones y sin superar el máximo de la orden. Reforzar y las órdenes que no
+        //    mueven naves (efectos, artillería, transferencia) usan el grupo entero.
         boolean reinforce = behavior == OrderBehavior.REINFORCE;
         if (!BattleRules.isCommitmentOption(percent)
                 || percent > type.getCommitmentPercent()
-                || (reinforce && percent != 100)) {
+                || (wholeGroup(behavior) && percent != 100)) {
             return Optional.of(OrderRejection.PERCENT_INVALID);
         }
 
@@ -100,11 +130,12 @@ public class OrderValidator {
             if (!BattleRules.isValidZone(destination)) {
                 return Optional.of(OrderRejection.INVALID_DESTINATION);
             }
-            // Destino a elegir (reconocimiento: 1 o 2 zonas adelante); sin elección, el de su desplazamiento.
-            if (StackManeuvers.hasDestinationChoice(type) && targetZone != null
-                    && !StackManeuvers.missionDestinations(stack, type).contains(targetZone)) {
-                return Optional.of(OrderRejection.INVALID_DESTINATION);
-            }
+        }
+        // Destino o zona objetivo a elegir (reconocimiento: 1 o 2 zonas adelante; fuego de apoyo: su zona o la
+        // siguiente); sin elección, el de su desplazamiento.
+        if (!fallBack && StackManeuvers.hasDestinationChoice(type) && targetZone != null
+                && !StackManeuvers.missionDestinations(stack, type).contains(targetZone)) {
+            return Optional.of(OrderRejection.INVALID_DESTINATION);
         }
 
         // 9. Reforzar: el receptor debe ser un grupo propio, de la misma clase y zona, libre y sin más orden que HOLD.
@@ -117,7 +148,37 @@ public class OrderValidator {
             return Optional.of(OrderRejection.STRIKE_TARGET_INVALID);
         }
 
+        // 11. Transferir energía: a otro grupo propio de su zona, vivo y en posición.
+        if (behavior == OrderBehavior.ENERGY_TRANSFER
+                && !validTransferTarget(stack, targetStack, ctx)) {
+            return Optional.of(OrderRejection.TRANSFER_TARGET_INVALID);
+        }
+
         return Optional.empty();
+    }
+
+    /** Órdenes que siempre usan el grupo entero (100 %). */
+    public static boolean wholeGroup(OrderBehavior behavior) {
+        return behavior == OrderBehavior.REINFORCE || behavior == OrderBehavior.EFFECT
+                || behavior == OrderBehavior.BARRAGE || behavior == OrderBehavior.ENERGY_TRANSFER;
+    }
+
+    /**
+     * Destino válido de la transferencia de energía: otro grupo propio de su zona, vivo, en posición y sin orden en
+     * curso (como el receptor de un refuerzo): sin más orden que mantener posición, sin artillería ni efecto y sin
+     * estar reforzando a otro.
+     */
+    public static boolean validTransferTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
+        return target != null
+                && !StackManeuvers.barragePending(target, ctx.currentTurn())
+                && !StackManeuvers.effectActive(target, ctx.currentTurn())
+                && !ctx.reinforcingStackIds().contains(target.getId())
+                && !ctx.committedStackIds().contains(target.getId())
+                && !target.getId().equals(stack.getId())
+                && target.getShipCount() > 0
+                && target.getSide().getId().equals(stack.getSide().getId())
+                && target.getZoneIndex() == stack.getZoneIndex()
+                && target.getStatus() == StackStatus.IN_POSITION;
     }
 
     private boolean classAllowed(ShipClass shipClass, OrderType type) {
@@ -142,6 +203,8 @@ public class OrderValidator {
                 && target.getShipClass().getId().equals(stack.getShipClass().getId())
                 && target.getZoneIndex() == stack.getZoneIndex()
                 && target.getStatus() == StackStatus.IN_POSITION
+                && !StackManeuvers.barragePending(target, ctx.currentTurn())
+                && !StackManeuvers.effectActive(target, ctx.currentTurn())
                 && !ctx.reinforcingStackIds().contains(target.getId())
                 && !ctx.committedStackIds().contains(target.getId());
     }
