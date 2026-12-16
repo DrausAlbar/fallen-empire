@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.microgames</groupId>
 	<artifactId>fallen-empire</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.0.2-SNAPSHOT</version>
 	<name>fallen-empire</name>
 	<description>Fallen Empire - juego de navegador por partidas</description>
 	<packaging>war</packaging>

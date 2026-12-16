@@ -55,7 +55,8 @@ public record BattleView(
                            String statusLabel, String detail, boolean enemy, boolean identified, boolean hasOrder,
                            int info, String statusKind,   // statusKind: color del estado (null en enemigos)
                            List<WeaponView> weapons,
-                           Exposure exposure) {   // propios: lo que el enemigo sabe de él; enemigos: lo que sabes tú
+                           Exposure exposure,     // propios: lo que el enemigo sabe de él; enemigos: lo que sabes tú
+                           String icon) {         // insignia (/images/ships/<icon>.svg): la clase o, con solo contacto, el tamaño
     }
 
     /**
@@ -84,7 +85,8 @@ public record BattleView(
             String givenOrder,          // orden ya dada para este turno (null si no hay)
             List<OrderOption> options,   // vacío si no se pueden dar órdenes
             List<TargetOption> targets,
-            Details details) {           // datos ampliados para la ventana de órdenes
+            Details details,
+            String silhouette) {         // silueta de la clase (/images/ships/<silhouette>.svg) para la ventana de órdenes           // datos ampliados para la ventana de órdenes
     }
 
     /**

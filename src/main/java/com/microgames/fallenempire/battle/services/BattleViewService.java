@@ -282,7 +282,8 @@ public class BattleViewService {
                     givenOrderLabel(s, g, reinforcedBy, zoneNames),
                     options,
                     targets,
-                    details(s)));
+                    details(s),
+                    ShipIcons.silhouette(s.getShipClass())));
         }
 
         // ---------- Gráfico de zonas: rectángulos propios y contactos enemigos ----------
@@ -297,7 +298,8 @@ public class BattleViewService {
                             false, true, given.containsKey(s.getId()), -1,
                             shownStatusKind(s, given.get(s.getId()), reinforcedBy.get(s.getId())),
                             weaponsOf(s, turn, aimsByStack.getOrDefault(s.getId(), List.of()), enemyName),
-                            exposure(enemyInfoByStack.get(s.getId()))));
+                            exposure(enemyInfoByStack.get(s.getId())),
+                            ShipIcons.insignia(s.getShipClass())));
                 }
             }
             List<BattleView.UnitCard> enemyCards = new ArrayList<>();
@@ -623,7 +625,8 @@ public class BattleViewService {
         return new BattleView.UnitCard(null, name, title, 0,
                 status ? hullPercent(e) : -1, status ? shieldPercent(e) : -1,
                 knowledgeLabel(info), shipsLabel, true, level >= 1, false, (int) Math.round(info), null, weapons,
-                knowledge(info));
+                knowledge(info),
+                level >= 1 ? ShipIcons.insignia(e.getShipClass()) : ShipIcons.contact(e.getShipClass()));
     }
 
     /** Armas de un grupo enemigo con información completa: solo el tipo y los turnos que le faltan para disparar. */

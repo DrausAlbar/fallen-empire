@@ -28,6 +28,13 @@
     .unit { border-radius:6px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:1px solid;
             container-type:inline-size; min-width:0; }
     .unit-own { background:rgba(56,189,248,.10); border-color:#38BDF8; cursor:pointer; }
+    /* icono de la clase (SVG como máscara: toma el color del bando) */
+    .ship-ico { display:inline-block; width:15px; height:15px; margin-right:4px; vertical-align:-3px;
+                background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat;
+                mask:var(--icon) center / contain no-repeat; }
+    .unit-own .ship-ico { color:#38BDF8; }
+    .unit-enemy .ship-ico { color:#F87171; }
+    .ship-ico-lg { width:30px; height:30px; vertical-align:-9px; margin-right:6px; color:var(--mg-accent, #38BDF8); }
     .unit-own:hover, .unit-own:focus { background:rgba(56,189,248,.22); outline:none; }
     .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC; }
     .unit-enemy { background:rgba(248,113,113,.10); border-color:#F87171; }
@@ -84,6 +91,13 @@
     .order-reason { flex-basis:100%; font-size:.75rem; color:#FBBF24; padding-left:1.3rem; }
 
     .legend { font-size:.75rem; color:#94A3B8; }
+    .legend-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px 18px;
+                   padding-top:10px; border-top:1px solid rgba(51,65,85,.9); }
+    .lg-block { display:flex; flex-direction:column; gap:3px; }
+    .lg-title { font-size:.65rem; text-transform:uppercase; letter-spacing:.06em; color:#CBD5E1; font-weight:bold; }
+    .lg-icons { display:flex; flex-wrap:wrap; gap:2px 10px; }
+    .lg-icons > span { white-space:nowrap; }
+    .lg-ico { color:#CBD5E1; }
 
     /* ---------- Ventana de órdenes (vertical, junto al grupo) ---------- */
     .order-popup { position:absolute; z-index:1050; width:600px; max-width:calc(100vw - 16px);
@@ -375,7 +389,8 @@
                             <div th:each="u : ${z.enemy()}" class="unit unit-enemy"
                                  th:title="'Información: ' + ${u.info()} + ' / 100'">
                                 <div class="unit-title">
-                                    <span><span class="unit-name" th:text="${u.name()}"></span><span th:text="${u.title()}"></span></span>
+                                    <span><span th:if="${u.icon()}" class="ship-ico" aria-hidden="true"
+                                          th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${u.icon()})} + ')'"></span><span class="unit-name" th:text="${u.name()}"></span><span th:text="${u.title()}"></span></span>
                                     <span class="unit-sub" th:text="${u.info()} + '%'"></span>
                                 </div>
                                 <div th:if="${u.detail() != null}" th:text="${u.detail()}"></div>
@@ -400,7 +415,8 @@
                             <div th:each="u : ${z.own()}" class="unit unit-own" role="button" tabindex="0"
                                  th:data-stack="${u.stackId()}">
                                 <div class="unit-title">
-                                    <span><span class="unit-name" th:text="${u.name()}"></span><span th:text="${u.title()}"></span></span>
+                                    <span><span th:if="${u.icon()}" class="ship-ico" aria-hidden="true"
+                                          th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${u.icon()})} + ')'"></span><span class="unit-name" th:text="${u.name()}"></span><span th:text="${u.title()}"></span></span>
                                     <span><span th:text="'×' + ${u.ships()}"></span>
                                           <span th:if="${u.hasOrder()}" class="order-flag" title="Orden dada">●</span></span>
                                 </div>
@@ -444,11 +460,65 @@
                     </div>
                 </div>
             </div>
-            <div class="legend mt-2">
-                <span class="sw" style="background:#38BDF8"></span>Tus grupos (clic para ver sus datos y darles órdenes)
-                <span class="sw ms-3" style="background:#F87171"></span>Grupo enemigo (lo que se sabe depende de la información)
-                <span class="sw ms-3" style="background:#94A3B8"></span>Sin información todavía
-                · Barras: <span style="color:#4ADE80">casco</span> / <span style="color:#38BDF8">escudo</span>
+            <!-- leyenda del mapa -->
+            <div class="legend legend-grid mt-2">
+                <div class="lg-block">
+                    <div class="lg-title">Grupos</div>
+                    <div><span class="sw" style="background:#38BDF8"></span>Tuyos: clic para ver sus datos y darles órdenes</div>
+                    <div><span class="sw" style="background:#F87171"></span>Enemigos: lo que ves depende de la información</div>
+                    <div><span class="sw" style="background:#94A3B8"></span>Sin información todavía (antes del primer turno)</div>
+                    <div><span class="order-flag">●</span> Orden dada para este turno</div>
+                    <div>Barras: <span style="color:#4ADE80">casco</span> / <span style="color:#38BDF8">escudo</span></div>
+                </div>
+                <div class="lg-block">
+                    <div class="lg-title">Iconos</div>
+                    <div class="lg-icons">
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/contacto-small.svg} + ')'"></span>Pequeño</span>
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/contacto-medium.svg} + ')'"></span>Mediano</span>
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/contacto-large.svg} + ')'"></span>Grande</span>
+                    </div>
+                    <div>El marco es el tamaño; discontinuo: solo contacto.</div>
+                    <div class="lg-icons">
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/insignia-light-fighter.svg} + ')'"></span>Caza ligero</span>
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/insignia-heavy-fighter.svg} + ')'"></span>Caza pesado</span>
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/insignia-destroyer.svg} + ')'"></span>Destructor</span>
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/insignia-cruiser.svg} + ')'"></span>Crucero</span>
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/insignia-battleship.svg} + ')'"></span>Acorazado</span>
+                        <span><span class="ship-ico lg-ico" th:style="'--icon:url(' + @{/images/ships/insignia-capital.svg} + ')'"></span>Capital</span>
+                    </div>
+                </div>
+                <div class="lg-block">
+                    <div class="lg-title">Estado de tus grupos</div>
+                    <div class="lg-icons">
+                        <span class="st-position">En posición (espera órdenes)</span>
+                        <span class="st-ordered">Orden dada</span>
+                        <span class="st-mission">En misión</span>
+                        <span class="st-transit">En tránsito</span>
+                        <span class="st-returning">Volviendo</span>
+                        <span class="st-fallback">Replegándose</span>
+                        <span class="st-retreat">En retirada</span>
+                    </div>
+                </div>
+                <div class="lg-block">
+                    <div class="lg-title">Información y exposición</div>
+                    <div>Información: lo que sabes de un enemigo. Exposición: lo que el enemigo sabe de tu grupo.</div>
+                    <div class="lg-icons">
+                        <span class="exp-contact"><i class="fa-solid fa-eye-slash"></i> Solo contacto: tamaño</span>
+                        <span class="exp-position"><i class="fa-solid fa-location-crosshairs"></i> Posición fijada (30): clase</span>
+                        <span class="exp-identified"><i class="fa-solid fa-eye"></i> Identificado (60): naves aprox.</span>
+                        <span class="exp-status"><i class="fa-solid fa-magnifying-glass"></i> Estado (75): casco y escudo</span>
+                        <span class="exp-full"><i class="fa-solid fa-bullseye"></i> Completa (90): sus armas</span>
+                    </div>
+                </div>
+                <div class="lg-block">
+                    <div class="lg-title">Armas</div>
+                    <div class="lg-icons">
+                        <span class="wpn-fire">Disparando</span>
+                        <span class="wpn-reload">Recargando</span>
+                        <span class="wpn-aim">Apuntando (fijación en %)</span>
+                        <span class="wpn-idle">Sin blanco</span>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -459,6 +529,8 @@
                     </button>
                     <div th:each="s : ${battle.stacks()}" class="order-panel d-none" th:data-stack="${s.id()}">
                         <div class="op-head">
+                            <span th:if="${s.silhouette()}" class="ship-ico ship-ico-lg" aria-hidden="true"
+                                  th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${s.silhouette()})} + ')'"></span>
                             <span class="unit-name" th:text="${s.name()}"></span>
                             <span class="op-title" th:text="${s.className() + ' ×' + s.ships()}"></span>
                             <span class="op-zone" th:text="${s.zoneName()}"></span>
