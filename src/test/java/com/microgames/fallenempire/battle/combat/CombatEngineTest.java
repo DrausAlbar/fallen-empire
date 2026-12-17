@@ -164,7 +164,7 @@ class CombatEngineTest {
         ShipClass gunner = shipClass(7L, "GUNNER", 100, 30, 10, 50, 1000, 1.0);
         ShipClass target = shipClass(8L, "TARGET", 40, 20, 5, 50, 1000, 1.0);
         Weapon gun = weapon(7L, "GUN2", 12, 15, 1);
-        gun.setAccuracy(0.6);
+        gun.setResolution(87);   // firma 50: acierta en torno al 60 % con información completa
         BattleSide att = side(1L, SideRole.ATTACKER);
         BattleSide def = side(2L, SideRole.DEFENDER);
         BattleStack a = stack(10L, att, gunner, 3, 20);
@@ -315,13 +315,14 @@ class CombatEngineTest {
 
     @Test
     void aWeaponThatNeedsIdentificationCannotShootAtATargetOnlySeenAsAPosition() {
-        // información 40 (sube a 52 este turno): posición fijada, sin identificar
+        // información 40 y sensores flojos (baja a unos 36 este turno): posición fijada, sin identificar
+        ship.setSensors(20);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         assertTrue(engine.resolve(positionOnly(a, d), catalog(List.of(gunSlot)), new FixedRandom()).volleys().isEmpty());
 
         gun.setMinVisibility(1);                                  // un arma que solo necesita la posición sí dispara
-        gun.setLockThreshold(0.5);   // con info 52 la fijación avanza 0,79 por turno: un umbral bajo dispara ya
+        gun.setLockThreshold(0.5);   // con info 36 la fijación avanza 0,67 por turno: un umbral bajo dispara ya
         BattleStack a2 = stack(11L, attacker, ship, 3, 5);
         BattleStack d2 = stack(21L, defender, ship, 4, 5);
         assertEquals(2, engine.resolve(positionOnly(a2, d2), catalog(List.of(gunSlot)), new FixedRandom()).volleys().size());
@@ -401,6 +402,7 @@ class CombatEngineTest {
 
     /** Información del defensor sobre el atacante tras un turno en que el atacante dispara su arma. */
     private double defenderInfoAboutTheShooterAfterFiring(double gain, double cap) {
+        ship.setSensors(20);                // sensores flojos: lo que se sabe del que dispara no se satura
         Weapon w = weapon(9L, "REVEAL", 10, 10, 1);
         w.setRevealGain(gain);
         w.setRevealCap(cap);
@@ -445,7 +447,7 @@ class CombatEngineTest {
         BattleStack a = stack(10L, attacker, launcher, 4, 2);
         BattleStack guard = stack(20L, defender, escort, guardZone, 1);
         BattleStack target = stack(21L, defender, bare, targetZone, 1);
-        TurnReport r = engine.resolve(state(1, a, guard, target), cat, new FixedRandom());
+        TurnReport r = engine.resolve(state(1, a, guard, target), cat, new FixedRandom(0.3));
         TurnReport.VolleyReport v = r.volleys().stream().filter(x -> x.shooterStackId() == 10L).findFirst().orElseThrow();
         assertEquals(21L, v.targetStackId());
         return v.intercepted();
@@ -479,7 +481,7 @@ class CombatEngineTest {
         ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
         missile.setInterceptable(true);
-        missile.setAccuracy(0.1);                       // un cañón con esta precisión fallaría siempre con el dado de 0,5
+        missile.setResolution(1000);                    // un cañón con esta resolución fallaría siempre con el dado de 0,5
         ShipClass target = shipClass(4L, "TARGET", 100, 0, 0, 50, 1000, 1.0);
         CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2)));
 
@@ -523,7 +525,7 @@ class CombatEngineTest {
         BattleStack d = stack(20L, defender, defenderClass, 4, 1);       // 1 nave x 4 montajes = intercepta 4
         CombatCatalog cat = catalog(List.of(slot(attackerClass, 1, missile, 2), slot(defenderClass, 1, antiAir, 4)));
 
-        TurnReport r = engine.resolve(state(1, a, d), cat, new FixedRandom());
+        TurnReport r = engine.resolve(state(1, a, d), cat, new FixedRandom(0.3));
 
         TurnReport.VolleyReport volley = r.volleys().stream()
                 .filter(v -> v.shooterStackId() == 10L).findFirst().orElseThrow();

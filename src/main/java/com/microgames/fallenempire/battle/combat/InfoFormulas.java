@@ -7,31 +7,34 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
 /**
  * Información que un bando tiene de cada grupo enemigo (0-100). Funciones puras y constantes PROVISIONALES.
  *
- * Toda batalla empieza en el suelo. Cada turno: retroceso del objetivo (pierde según su tamaño) → se acerca una
- * fracción (APPROACH_RATE) a su tope, subiendo o bajando → suma del reconocimiento → revelado por disparar →
- * límites [suelo, 100]. El tope es lo que permite ver el mejor observador del bando (potencia de sus sensores,
- * caída por zona de su tipo de sensores, detectabilidad del objetivo y distancia); el reconocimiento lo sube a 100.
- * Cuanto más cerca, más alto el tope y más rápido se gana; lejos del tope por arriba, la información decae hacia él.
+ * Toda batalla empieza en el suelo. Cada turno la información gana y pierde a la vez, según
+ *   I' = I + G × (1 - (I / 100)^2) - P × I, entre el suelo y 100
+ * (nextInfo la aplica de forma estable: se acerca al equilibrio a la velocidad P + G / 100).
+ * G (ganancia) la dan los sensores del mejor observador activo del bando: potencia × factor de onda (firma del blanco
+ * frente al tipo de onda del sensor) × alcance^distancia × cercanía, más lo que sume el reconocimiento. P (pérdida)
+ * es el 20 % por turno, con sus modificadores (INFO_LOSS). El freno (1 - (I/100)^2) hace que nunca se llegue a 100:
+ * si nada cambia, la información se equilibra donde la ganancia iguala a la pérdida (equilibrium). Retroceder y
+ * disparar son pulsos aparte (afterRetreat, CombatEngine.reveal).
  */
 public final class InfoFormulas {
 
     public static final double INFO_FLOOR = 10.0;   // siempre se sabe al menos la zona y el tamaño del grupo
     public static final double INFO_MAX = 100.0;
-    public static final double APPROACH_RATE = 0.2; // fracción de la diferencia con el tope que se recorre cada turno
-    // De cerca la información cambia más rápido: fracción por turno según la distancia del observador más cercano.
-    public static final double APPROACH_RATE_SAME_ZONE = 0.45;
-    public static final double APPROACH_RATE_ADJACENT = 0.3;
+    // Ganancia y pérdida por turno
+    public static final double INFO_LOSS_RATE = 0.20;          // pérdida base: fracción de lo que se sabe
+    public static final double GAIN_SCALE = 0.2;               // ganancia por punto de potencia de los sensores
+    public static final double GAIN_BRAKE_EXPONENT = 2.0;      // freno: G × (1 - (I/100)^2)
+    // Cercanía: de cerca se gana más deprisa (como el antiguo ritmo de aproximación: 35 %, 22 % y 15 %).
+    public static final double PROXIMITY_GAIN_SAME_ZONE = 7.0 / 3.0;
+    public static final double PROXIMITY_GAIN_ADJACENT = 1.47;
 
+    // Bajo STEALTH_INFO el grupo es furtivo: no sale en el mapa (si ya se le vio, queda su último contacto).
+    public static final double STEALTH_INFO = 15.0;
     // Umbrales de lo que se sabe. Bajo POSITION_INFO, solo contacto: la zona y el tamaño del grupo.
     public static final double POSITION_INFO = 30.0;     // nivel 1: posición fijada y clase de nave
     public static final double IDENTIFIED_INFO = 60.0;   // nivel 2: identificado, número de naves (aproximado)
     public static final double STATUS_INFO = 75.0;       // estado: número exacto, casco y escudo
     public static final double FULL_INFO = 90.0;         // información completa: enfriamiento de sus armas
-
-    // Tope pasivo: potencia de sensores x detectabilidad x caída^distancia. La detectabilidad comprime la firma de la
-    // clase, (firma / 100)^EXPONENTE: un acorazado (100) se ve 1,4 veces mejor que un caza ligero (10), no 10 veces.
-    public static final double DETECTABILITY_EXPONENT = 0.15;
-    public static final double REFERENCE_SIGNATURE = 100.0;
 
     // Margen de error del número de naves: ±20 % al identificarlo (60), se estrecha hasta exacto en el estado (75)
     public static final double COUNT_ERROR_AT_IDENTIFIED = 0.2;
@@ -39,33 +42,55 @@ public final class InfoFormulas {
     private InfoFormulas() {
     }
 
-    /** Lo fácil que es detectar una clase según su firma: (firma / 100)^DETECTABILITY_EXPONENT. */
-    public static double detectability(double classSignature) {
-        if (classSignature <= 0) {
+    /**
+     * Factor de onda (0-1): lo bien que un tipo de onda ve una firma. 4/3 / (1 + onda / (3 × firma)), como mucho 1:
+     * con la firma igual a la onda, 1; con la mitad, 0,8; con un cuarto, 0,57. Una onda corta lo ve todo; una
+     * profunda, solo las naves grandes.
+     */
+    public static double waveFactor(double wavelength, double signature) {
+        if (signature <= 0) {
             return 0;
         }
-        return Math.pow(classSignature / REFERENCE_SIGNATURE, DETECTABILITY_EXPONENT);
+        if (wavelength <= 0) {
+            return 1;
+        }
+        return Math.min(1.0, (4.0 / 3.0) / (1.0 + wavelength / (3.0 * signature)));
+    }
+
+    /** Multiplicador de la ganancia por cercanía: misma zona ×7/3, a 1 zona ×1,47, más lejos ×1. */
+    public static double proximityGain(int distance) {
+        if (distance == 0) {
+            return PROXIMITY_GAIN_SAME_ZONE;
+        }
+        if (distance == 1) {
+            return PROXIMITY_GAIN_ADJACENT;
+        }
+        return 1.0;
     }
 
     /**
-     * Tope de información que un observador permite sobre un objetivo: potencia x detectabilidad x caída^distancia x
-     * multiplicador de firma (tránsito, reconocimiento, artillería...: firma efectiva / firma de la clase, sin
-     * comprimir), entre el suelo y 100.
+     * Ganancia por turno de un observador sobre un objetivo: 0,2 × potencia × factor de onda × alcance^distancia ×
+     * cercanía. signature es la firma efectiva del objetivo (con sus modificadores).
      */
-    public static double passiveCap(double sensors, double falloff, double classSignature, double signatureMultiplier,
-                                    int distance) {
-        if (sensors <= 0) {
-            return INFO_FLOOR;
+    public static double passiveGain(double power, double falloff, double wavelength, double signature, int distance) {
+        if (power <= 0) {
+            return 0;
         }
-        return clamp(sensors * detectability(classSignature) * Math.max(0, signatureMultiplier)
-                * Math.pow(Math.max(0, falloff), Math.max(0, distance)));
+        return GAIN_SCALE * power * waveFactor(wavelength, signature)
+                * Math.pow(Math.max(0, falloff), Math.max(0, distance)) * proximityGain(distance);
     }
 
     /** Eficacia del reconocimiento según cuántos cazas lo hacen: 1 - e^(-n / RECON_SHIPS_SCALE). */
     public static final double RECON_SHIPS_SCALE = 8.0;
-    /** Más cazas, más fáciles de ver: el sigilo de la orden se multiplica por (n / 10)^0,3. */
-    public static final double RECON_DETECTION_REFERENCE_SHIPS = 10.0;
-    public static final double RECON_DETECTION_EXPONENT = 0.3;
+    /**
+     * Firma del grupo para detectarlo: firma de la nave × (n / referencia)^GROUP_SIGNATURE_EXPONENT. Con el número de
+     * naves de referencia de su tamaño, la de una nave; con menos se esconde mejor y con más se le ve más (4 veces más
+     * naves, el doble de firma). Solo para la detección: para acertar cuenta la firma de la nave.
+     */
+    public static final double GROUP_SIGNATURE_EXPONENT = 0.5;
+    public static final int GROUP_REFERENCE_SMALL = 10;
+    public static final int GROUP_REFERENCE_MEDIUM = 5;
+    public static final int GROUP_REFERENCE_LARGE = 2;
 
     /**
      * Eficacia de un reconocimiento hecho por n naves (0 a 1): crece deprisa al principio y se aplana. Una nave sola
@@ -78,47 +103,67 @@ public final class InfoFormulas {
         return 1 - Math.exp(-ships / RECON_SHIPS_SCALE);
     }
 
-    /** Cuánto más se le ve a un grupo de reconocimiento por ser grande: 5 naves x0,81, 10 x1, 20 x1,23. */
-    public static double reconDetectionScale(int ships) {
+    /** Naves de referencia del tamaño: con ellas la firma del grupo es la de una nave. */
+    public static int groupReference(ShipSize size) {
+        if (size == null) {
+            return GROUP_REFERENCE_MEDIUM;
+        }
+        return switch (size) {
+            case SMALL -> GROUP_REFERENCE_SMALL;
+            case MEDIUM -> GROUP_REFERENCE_MEDIUM;
+            case LARGE -> GROUP_REFERENCE_LARGE;
+        };
+    }
+
+    /**
+     * Multiplicador de la firma por el número de naves del grupo: (n / referencia)^0,5. Cazas (referencia 10): 1 nave
+     * ×0,32, 5 ×0,71, 10 ×1, 20 ×1,41, 40 ×2.
+     */
+    public static double groupSignatureFactor(ShipSize size, int ships) {
         if (ships <= 0) {
             return 0;
         }
-        return Math.pow(ships / RECON_DETECTION_REFERENCE_SHIPS, RECON_DETECTION_EXPONENT);
+        return Math.pow((double) ships / groupReference(size), GROUP_SIGNATURE_EXPONENT);
     }
 
     /** Lo que suma el reconocimiento en la segunda zona por delante: esta fracción de lo de la siguiente. */
     public static final double RECON_FAR_ZONE_FACTOR = 0.5;
 
-    /** Reconocimiento sobre la zona siguiente: escala con la detectabilidad del objetivo. */
-    public static double reconNextZoneGain(double baseGain, double classSignature) {
+    /** Reconocimiento sobre la zona siguiente: escala con el factor de onda del grupo que lo hace. */
+    public static double reconNextZoneGain(double baseGain, double wavelength, double signature) {
         if (baseGain <= 0) {
             return 0;
         }
-        return baseGain * detectability(classSignature);
-    }
-
-    /** Un turno: se acerca una fracción a su tope (subiendo o bajando) y suma lo que aporte el reconocimiento. */
-    public static double nextInfo(double info, double cap, double bonus) {
-        return nextInfo(info, cap, bonus, APPROACH_RATE);
-    }
-
-    public static double nextInfo(double info, double cap, double bonus, double rate) {
-        double current = clamp(info);
-        return clamp(current + rate * (clamp(cap) - current) + Math.max(0, bonus));
+        return baseGain * waveFactor(wavelength, signature);
     }
 
     /**
-     * Rapidez con la que la información se acerca a su tope, según la distancia del observador activo más cercano:
-     * 45 % en la misma zona, 30 % a 1 zona y 20 % más lejos (o sin observadores).
+     * Un turno: la información se acerca a su equilibrio (equilibrium) a la velocidad pérdida + ganancia / 100 (como
+     * mucho, todo el camino). Es la forma estable de I' = I + G × (1 - (I/100)²) - P × I: mismo equilibrio y más
+     * deprisa cuanto más potentes los sensores, sin oscilar con ganancias grandes.
      */
-    public static double approachRate(int closestDistance) {
-        if (closestDistance == 0) {
-            return APPROACH_RATE_SAME_ZONE;
+    public static double nextInfo(double info, double gain, double lossRate) {
+        double current = clamp(info);
+        double target = equilibrium(gain, lossRate);
+        double speed = Math.min(1.0, Math.max(0, lossRate) + Math.max(0, gain) / INFO_MAX);
+        return clamp(current + speed * (target - current));
+    }
+
+    /**
+     * Información en la que se equilibra un objetivo con esa ganancia y esa pérdida si nada cambia: 100 × x, con
+     * r (1 - x²) = x y r = G / (100 × P). Relación r de cada nivel: 0,15 furtivo, 0,33 posición fijada, 0,94
+     * identificado, 1,7 estado, 4,7 información completa.
+     */
+    public static double equilibrium(double gain, double lossRate) {
+        if (gain <= 0) {
+            return INFO_FLOOR;
         }
-        if (closestDistance == 1) {
-            return APPROACH_RATE_ADJACENT;
+        if (lossRate <= 0) {
+            return INFO_MAX;
         }
-        return APPROACH_RATE;
+        double r = gain / (INFO_MAX * lossRate);
+        double x = (-1 + Math.sqrt(1 + 4 * r * r)) / (2 * r);
+        return clamp(INFO_MAX * x);
     }
 
     /** El objetivo retrocede 'zones' zonas hacia su lado: se pierde información según su tamaño. Avanzar no resta. */

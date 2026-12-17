@@ -17,7 +17,13 @@ public record ResolvedOrder(
         BattleStack targetStack,
         OrderSource source,
         OrderRejection rejected,
-        Integer targetZone) {
+        Integer targetZone,
+        Integer throttle) {            // marcha elegida para el viaje (null = la del grupo)
+
+    public ResolvedOrder(OrderType orderType, int percent, BattleStack targetStack, OrderSource source,
+                         OrderRejection rejected, Integer targetZone) {
+        this(orderType, percent, targetStack, source, rejected, targetZone, null);
+    }
 
     public ResolvedOrder(OrderType orderType, int percent, BattleStack targetStack, OrderSource source,
                          OrderRejection rejected) {

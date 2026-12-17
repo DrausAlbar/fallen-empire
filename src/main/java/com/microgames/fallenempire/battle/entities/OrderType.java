@@ -95,6 +95,7 @@ public class OrderType {
     @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
     private boolean modifiersOnStation = false;
 
+
     public boolean isModifiersOnStation() { return modifiersOnStation; }
     public void setModifiersOnStation(boolean modifiersOnStation) { this.modifiersOnStation = modifiersOnStation; }
     public boolean isCovertStrike() { return covertStrike; }
@@ -175,10 +176,23 @@ public class OrderType {
     public void setZoneOffset(int zoneOffset) { this.zoneOffset = zoneOffset; }
     public boolean isPlayerSelectable() { return playerSelectable; }
     public void setPlayerSelectable(boolean playerSelectable) { this.playerSelectable = playerSelectable; }
+    /** El jugador elige la marcha del viaje al dar la orden: 60, 80 o 100 % o los postquemadores (el avance). */
+    @Column(nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT 0")
+    private boolean speedChoice = false;
+
+    /** Marcha (% de la velocidad) durante la ida y la estancia de la misión; 0 = la del grupo. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int throttle = 0;
+
+    public int getThrottle() { return throttle; }
+    public void setThrottle(int throttle) { this.throttle = throttle; }
+
     public boolean isCovert() { return covert; }
     public void setCovert(boolean covert) { this.covert = covert; }
     public double getDetectionFactor() { return detectionFactor; }
     public void setDetectionFactor(double detectionFactor) { this.detectionFactor = detectionFactor; }
+    public boolean isSpeedChoice() { return speedChoice; }
+    public void setSpeedChoice(boolean speedChoice) { this.speedChoice = speedChoice; }
     public boolean isAutoReturn() { return autoReturn; }
     public void setAutoReturn(boolean autoReturn) { this.autoReturn = autoReturn; }
     public boolean isInRandomPool() { return inRandomPool; }

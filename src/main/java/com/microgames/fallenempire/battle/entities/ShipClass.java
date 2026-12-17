@@ -42,9 +42,9 @@ public class ShipClass {
     @Column(nullable = false)
     private int armor;
 
-    /** Evasión/agilidad (0-100). */
-    @Column(nullable = false)
-    private int evasion;
+    /** Maniobrabilidad: agilidad = velocidad / 100 × maniobrabilidad (lo que esquiva). 0 = sin valor todavía. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double maneuverability = 0;
 
     /** Firma (0-100). Sirve para detección y para la probabilidad de impacto. */
     @Column(nullable = false)
@@ -54,20 +54,24 @@ public class ShipClass {
     @Column(nullable = false)
     private int speed;
 
+    /** Velocidad con los postquemadores encendidos (vuelta de una misión); 0 = sin postquemadores. Sale de la propulsión. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int afterburnerSpeed = 0;
+
+    /** Multiplicador de la firma con los postquemadores encendidos. Sale de la propulsión. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
+    private double afterburnerSignature = 1;
+
     @Column(nullable = false)
     private int sensors;
-
-    /** Progreso de adquisición de objetivo que gana por turno (0-1). */
-    @Column(nullable = false)
-    private double acquisition;
 
     /** Zonas alrededor en las que da bufos (Capital). */
     @Column(nullable = false)
     private int commandRadius = 0;
 
-    /** Suministros que aporta por turno (naves de carga en Reserva). */
-    @Column(nullable = false)
-    private int supplyPerTurn = 0;
+    /** Munición por nave que reparte cada turno a los grupos propios en posición a su alcance (capital, apoyo). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int resupplyAmmo = 0;
 
     /** Lo que se ve del grupo con poca información; también decide cuánta información pierde el enemigo si retrocede. */
     @Enumerated(EnumType.STRING)
@@ -96,8 +100,45 @@ public class ShipClass {
     @Column(length = 20, columnDefinition = "VARCHAR(20)")
     private SensorType sensorType;
 
+    /** Tipo de onda de sus sensores (sale del sensor montado: ShipComponents). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20, columnDefinition = "VARCHAR(20) NULL")
+    private WaveType waveType;
+
     public SensorType getSensorType() { return sensorType; }
     public void setSensorType(SensorType sensorType) { this.sensorType = sensorType; }
+    public WaveType getWaveType() { return waveType; }
+    public void setWaveType(WaveType waveType) { this.waveType = waveType; }
+
+    /**
+     * Valor de la clase para el equilibrio (y, en el futuro, su coste): se sembró como firma^0,8 y se guarda para poder
+     * ajustarlo a mano. 0 = sin valor todavía. Su rol lo reparte en ataque, resistencia y utilidad (en %).
+     */
+    @Column(name = "ship_value", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double value = 0;
+
+    @Column(length = 80, columnDefinition = "VARCHAR(80) NULL")
+    private String role;
+
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int offenseShare = 0;
+
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int defenseShare = 0;
+
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int utilityShare = 0;
+
+    public double getValue() { return value; }
+    public void setValue(double value) { this.value = value; }
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
+    public int getOffenseShare() { return offenseShare; }
+    public void setOffenseShare(int offenseShare) { this.offenseShare = offenseShare; }
+    public int getDefenseShare() { return defenseShare; }
+    public void setDefenseShare(int defenseShare) { this.defenseShare = defenseShare; }
+    public int getUtilityShare() { return utilityShare; }
+    public void setUtilityShare(int utilityShare) { this.utilityShare = utilityShare; }
 
     public double getMissileDefense() { return missileDefense; }
     public void setMissileDefense(double missileDefense) { this.missileDefense = missileDefense; }
@@ -115,20 +156,22 @@ public class ShipClass {
     public void setShieldRegen(int shieldRegen) { this.shieldRegen = shieldRegen; }
     public int getArmor() { return armor; }
     public void setArmor(int armor) { this.armor = armor; }
-    public int getEvasion() { return evasion; }
-    public void setEvasion(int evasion) { this.evasion = evasion; }
+    public double getManeuverability() { return maneuverability; }
+    public void setManeuverability(double maneuverability) { this.maneuverability = maneuverability; }
     public int getSignature() { return signature; }
     public void setSignature(int signature) { this.signature = signature; }
     public int getSpeed() { return speed; }
     public void setSpeed(int speed) { this.speed = speed; }
+    public int getAfterburnerSpeed() { return afterburnerSpeed; }
+    public void setAfterburnerSpeed(int afterburnerSpeed) { this.afterburnerSpeed = afterburnerSpeed; }
+    public double getAfterburnerSignature() { return afterburnerSignature; }
+    public void setAfterburnerSignature(double afterburnerSignature) { this.afterburnerSignature = afterburnerSignature; }
     public int getSensors() { return sensors; }
     public void setSensors(int sensors) { this.sensors = sensors; }
-    public double getAcquisition() { return acquisition; }
-    public void setAcquisition(double acquisition) { this.acquisition = acquisition; }
     public int getCommandRadius() { return commandRadius; }
     public void setCommandRadius(int commandRadius) { this.commandRadius = commandRadius; }
-    public int getSupplyPerTurn() { return supplyPerTurn; }
-    public void setSupplyPerTurn(int supplyPerTurn) { this.supplyPerTurn = supplyPerTurn; }
+    public int getResupplyAmmo() { return resupplyAmmo; }
+    public void setResupplyAmmo(int resupplyAmmo) { this.resupplyAmmo = resupplyAmmo; }
     public ShipSize getSize() { return size; }
     public void setSize(ShipSize size) { this.size = size; }
 }

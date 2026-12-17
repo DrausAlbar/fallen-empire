@@ -1,0 +1,90 @@
+package com.microgames.fallenempire.admin;
+
+import java.util.List;
+
+/** Datos de las fichas de la herramienta de administración (solo lectura). */
+public final class AdminView {
+
+    private AdminView() {
+    }
+
+    /** Arma con todos sus valores guardados, los derivados (distancia ideal, paso mínimo del escudo) y quién la usa. */
+    public record WeaponRow(String code, String name, String value, String damage, String penetration, String minBleed,
+                            String resolution, String projectileSpeed, String tracking, String traverse,
+                            String idealDistance, int rangeZones, String lockThreshold, int cooldownTurns,
+                            boolean interceptable, int interceptCapacity, int minVisibility, String preferredSize,
+                            String revealGain, String revealCap, String repairHull, String repairShield,
+                            int ammoCapacity, int magazineSize, String cadence, String ammoCost, boolean service,
+                            List<String> usedBy) {
+    }
+
+    /** Pieza de equipamiento, con su tabla de tope de información si es un sensor. */
+    public record EquipmentRow(String code, String name, String type, boolean propulsion, String value, String thrust,
+                               String power, String sensorType,
+                               String falloff, String description, List<String> mountedOn,
+                               List<SensorCapRow> sensorCaps) {
+    }
+
+    /** Tope de información de un sensor contra una firma, de 0 a 4 zonas. */
+    public record SensorCapRow(String target, int signature, List<Integer> caps) {
+    }
+
+    /** Constante o regla de una mecánica: nombre, valor y explicación. */
+    public record Rule(String name, String value, String note) {
+    }
+
+    /** Sección de la ficha de mecánicas. */
+    public record Section(String title, String text, List<Rule> rules) {
+    }
+
+    /** Probabilidad de impacto de un arma contra una clase, por distancia (-1 fuera de alcance). */
+    public record HitRow(String target, int signature, String agility, String signatureFactor, List<Integer> byDistance) {
+    }
+
+    /** Daño de un impacto del arma contra una nave de la clase con el escudo lleno, e impactos para destruirla. */
+    public record DamageRow(String target, int shield, int hull, int hardness, int armor, String bleed,
+                            String toShield, String toHull, int hitsToKill) {
+    }
+
+    /**
+     * Valor de una clase (firma^0,8) repartido según su rol en ataque, resistencia y utilidad, y lo que tiene frente
+     * a lo que le correspondería. Los porcentajes son actual / objetivo.
+     */
+    public record ValueRow(String name, String role, String value, int offenseShare, int defenseShare, int utilityShare,
+                           String avgHit, int dps, int dpsTarget, int dpsPercent, int life, int effectiveLife,
+                           int effectiveTarget, int effectivePercent, boolean reference) {
+    }
+
+    /** Opción de un selector. */
+    public record Option(String value, String label, boolean selected) {
+    }
+
+    /** Campo editable de un formulario: kind es int, decimal, text, bool o choice. */
+    public record EditField(String key, String label, String hint, String kind, String value, String min, String max,
+                            String step, List<Option> choices) {
+    }
+
+    public record EditGroup(String name, List<EditField> fields) {
+    }
+
+    /** Ranura de armas de una clase en el formulario. */
+    public record SlotEdit(int slot, String role, int mounts, List<Option> weapons, List<Option> computers) {
+    }
+
+    /** Formulario de una clase de nave: sus campos por grupo, sus armas, su equipamiento y datos derivados. */
+    /** Equipamiento elegible en la ficha de la nave: la pieza y, en la propulsión, cuántas lleva. */
+    public record ComponentEdit(String type, String label, String mountLabel, boolean hasQuantity, int quantity,
+                                List<Option> options) {
+    }
+
+    public record ShipEdit(String code, String name, List<EditGroup> groups, List<SlotEdit> slots,
+                           List<ComponentEdit> components, List<String> otherEquipment, List<String> derived) {
+    }
+
+    public record WeaponEdit(String code, String name, List<EditGroup> groups) {
+    }
+
+    /** Formulario de una pieza de equipamiento y las clases que la llevan. */
+    public record EquipmentEdit(String code, String name, String type, List<EditGroup> groups, List<String> mountedOn) {
+    }
+}

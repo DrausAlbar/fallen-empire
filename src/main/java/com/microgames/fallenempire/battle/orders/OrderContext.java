@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -23,7 +24,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
  * @param enemyLevels          stackId enemigo -> nivel de visibilidad que tiene este bando (0, 1, 2)
  * @param committedStackIds    grupos con una orden pedida este turno distinta de HOLD (no pueden recibir refuerzos)
  * @param reinforcedStackIds   grupos a los que otro pidió reforzar este turno (solo pueden mantener posición)
- * @param exposureLevels       stackId propio -> nivel de visibilidad que tiene el ENEMIGO de él (0, 1, 2)
+ * @param exposureInfo         stackId propio -> información (0-100) que tiene el ENEMIGO de él
  */
 public record OrderContext(
         int currentTurn,
@@ -35,7 +36,7 @@ public record OrderContext(
         Map<Long, Integer> enemyLevels,
         Set<Long> committedStackIds,
         Set<Long> reinforcedStackIds,
-        Map<Long, Integer> exposureLevels) {
+        Map<Long, Double> exposureInfo) {
 
     public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
                         int sideGroupCount, OrderType hold, List<OrderType> randomPool,
@@ -66,8 +67,8 @@ public record OrderContext(
         Set<Long> ids = new HashSet<>();
         for (BattleOrder o : requested) {
             OrderBehavior b = o.getOrderType().getBehavior();
-            // El receptor de un refuerzo o de una transferencia de energía queda ocupado: solo mantiene posición.
-            if ((b == OrderBehavior.REINFORCE || b == OrderBehavior.ENERGY_TRANSFER) && o.getTargetStack() != null) {
+            // El receptor de un refuerzo queda ocupado: solo mantiene posición (el de una transferencia de energía, no).
+            if (b == OrderBehavior.REINFORCE && o.getTargetStack() != null) {
                 ids.add(o.getTargetStack().getId());
             }
         }
@@ -82,8 +83,8 @@ public record OrderContext(
         return enemyLevels.getOrDefault(stackId, 0);
     }
 
-    /** Lo que el enemigo sabe de un grupo propio: 1 o más = le tiene fijada la posición (detectado). */
-    public int exposureLevel(Long stackId) {
-        return exposureLevels.getOrDefault(stackId, 0);
+    /** Lo que el enemigo sabe de un grupo propio (0-100); sin dato, el suelo de la información (furtivo). */
+    public double exposureInfo(Long stackId) {
+        return exposureInfo.getOrDefault(stackId, InfoFormulas.INFO_FLOOR);
     }
 }

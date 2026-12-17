@@ -109,7 +109,8 @@ class TurnSummaryBuilderTest {
         SideTurnReport r = attackerView();
         assertEquals(2, r.enemies().size());
 
-        GroupRow fighters = r.enemies().get(0);
+        GroupRow fighters = r.enemies().stream()
+                .filter(g -> "Caza ligero".equals(g.className())).findFirst().orElseThrow();
         assertEquals("K07", fighters.name());
         assertEquals("Caza ligero", fighters.className());
         assertTrue(fighters.destroyed());
@@ -119,8 +120,9 @@ class TurnSummaryBuilderTest {
         assertEquals(300, fighters.results().get(0).shield());
         assertEquals(List.of("Misiles lanzados: 12 de 40 interceptados"), fighters.others());
 
-        GroupRow destroyer = r.enemies().get(1);
-        assertEquals("K41", destroyer.name());
+        GroupRow destroyer = r.enemies().stream()
+                .filter(g -> !"Caza ligero".equals(g.className())).findFirst().orElseThrow();
+        assertEquals("Desconocido", destroyer.name());          // furtivo: información 10
         assertNull(destroyer.className());                       // sin la posición fijada
         assertNull(destroyer.ships());                           // sin su estado
         assertFalse(destroyer.destroyed());

@@ -25,7 +25,7 @@ import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 
 /**
- * Información de cada bando sobre los grupos enemigos: nivel inicial, decaimiento, reconocimiento y retroceso.
+ * Información de cada bando sobre los grupos enemigos: nivel inicial, equilibrio entre ganancia y pérdida, reconocimiento y retroceso.
  * Sin armas: aquí solo cuenta el paso de visibilidad.
  */
 class CombatInfoTest {
@@ -45,26 +45,33 @@ class CombatInfoTest {
             ShipSize.LARGE), SensorType.LONG_RANGE);
     private final ShipClass blind = sized(shipClass(4L, "BLIND", 100, 0, 0, 50, 0, 0.5), ShipSize.MEDIUM);
 
+    // Las clases de prueba no tienen tipo de onda: se usa la larga (40).
+    private static final double WAVE = 40;
+    // Firma de detección de un grupo de 1 crucero de prueba (firma 50, mediano: referencia 5 naves).
+    private static final double LONE_CRUISER = 50 * Math.sqrt(1.0 / 5);
+
     @Test
-    void theInformationStartsAtTheFloorAndApproachesItsCap() {
+    void theInformationStartsAtTheFloorAndSettlesWhereGainMeetsLoss() {
         BattleStack observer = stack(10L, attacker, cruiser, 2, 1);
         BattleStack farBattleship = stack(21L, defender, battleship, 6, 1);   // línea a línea: 4 zonas
-        double cap = 85 * Math.pow(0.85, 4);                                   // ~44,4
+        double gain = InfoFormulas.passiveGain(85, 0.8, WAVE, 100, 4);
 
         CombatState st = state(1, List.of(observer, farBattleship), new ArrayList<>());
         engine.resolve(st, cat, new FixedRandom());
-        assertEquals(10 + 0.2 * (cap - 10), row(st, attacker, farBattleship).getInfo(), 1e-9);
+        assertEquals(InfoFormulas.nextInfo(InfoFormulas.INFO_FLOOR, gain, InfoFormulas.INFO_LOSS_RATE),
+                row(st, attacker, farBattleship).getInfo(), 1e-9);
         assertEquals(0, row(st, attacker, farBattleship).getVisibilityLevel());
 
-        for (int turn = 2; turn <= 60; turn++) {
+        for (int turn = 2; turn <= 100; turn++) {
             engine.resolve(state(turn, List.of(observer, farBattleship), st.visibilities()), cat, new FixedRandom());
         }
-        assertEquals(cap, row(st, attacker, farBattleship).getInfo(), 1e-3);
+        double settled = InfoFormulas.equilibrium(gain, InfoFormulas.INFO_LOSS_RATE);
+        assertEquals(settled, row(st, attacker, farBattleship).getInfo(), 1e-6);
         assertEquals(1, row(st, attacker, farBattleship).getVisibilityLevel());   // posición fijada: se le puede disparar
     }
 
     @Test
-    void reconOnStationAddsInformationEveryTurnOnItsZoneAndTheNextOne() {
+    void reconOnStationAddsItsGainOnItsZoneAndTheNextOne() {
         BattleStack recon = stack(10L, attacker, fighter, 5, 20);   // 20 cazas: eficacia 92 %
         onRecon(recon);
         BattleStack enemyFighter = stack(20L, defender, fighter, 5, 10);   // misma zona
@@ -76,16 +83,19 @@ class CombatInfoTest {
         CombatState t1 = state(1, List.of(recon, enemyFighter, enemyCruiser), rows);
         engine.resolve(t1, cat, new FixedRandom());
 
-        // el tope sube a 100 x eficacia y de cerca se acerca más rápido: caza (misma zona, tope pasivo 100)
-        // 10 + 0,45 x 90 + 40 x eficacia; crucero (a 1 zona) 10 + 0,3 x (100 x eficacia - 10) + 25 x detectab. x eficacia
         double e = InfoFormulas.reconEfficiency(20);
-        assertEquals(50.5 + 40 * e, row(t1, attacker, enemyFighter).getInfo(), 1e-9);
-        assertEquals(10 + 0.3 * (100 * e - 10) + 25 * InfoFormulas.detectability(50) * e,
-                row(t1, attacker, enemyCruiser).getInfo(), 1e-9);
+        double fighterGain = InfoFormulas.passiveGain(200, 0.35, WAVE, 10, 0) + 40 * e;
+        double cruiserGain = InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 1)
+                + InfoFormulas.reconNextZoneGain(25, WAVE, LONE_CRUISER) * e;
+        double loss = InfoFormulas.INFO_LOSS_RATE;
+        assertEquals(InfoFormulas.nextInfo(10, fighterGain, loss), row(t1, attacker, enemyFighter).getInfo(), 1e-9);
+        assertEquals(InfoFormulas.nextInfo(10, cruiserGain, loss), row(t1, attacker, enemyCruiser).getInfo(), 1e-9);
 
         CombatState t2 = state(2, List.of(recon, enemyFighter, enemyCruiser), t1.visibilities());
         engine.resolve(t2, cat, new FixedRandom());
-        assertEquals(100.0, row(t2, attacker, enemyFighter).getInfo(), 1e-9);   // dos turnos bastan para un caza
+        // dos turnos bastan para saberlo casi todo de los cazas de su zona, sin llegar a 100
+        assertTrue(row(t2, attacker, enemyFighter).getInfo() > InfoFormulas.STATUS_INFO);
+        assertTrue(row(t2, attacker, enemyFighter).getInfo() < InfoFormulas.INFO_MAX);
     }
 
     @Test
@@ -101,11 +111,14 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(recon, farCruiser, beyond), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        // tope 100 x eficacia, a 2 zonas se acerca un 20 %: 10 + 0,2 x (100e - 10) + 25 x detectab. x e x 0,5
         double e = InfoFormulas.reconEfficiency(20);
-        assertEquals(10 + 0.2 * (100 * e - 10) + 25 * InfoFormulas.detectability(50) * e * InfoFormulas.RECON_FAR_ZONE_FACTOR,
+        double gain = InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 2)
+                + InfoFormulas.reconNextZoneGain(25, WAVE, LONE_CRUISER) * e * InfoFormulas.RECON_FAR_ZONE_FACTOR;
+        assertEquals(InfoFormulas.nextInfo(10, gain, InfoFormulas.INFO_LOSS_RATE),
                 row(st, attacker, farCruiser).getInfo(), 1e-9);
-        assertTrue(row(st, attacker, beyond).getInfo() < 28);
+        assertEquals(InfoFormulas.nextInfo(10, InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 3),
+                InfoFormulas.INFO_LOSS_RATE), row(st, attacker, beyond).getInfo(), 1e-9);
+        assertTrue(row(st, attacker, beyond).getInfo() < row(st, attacker, farCruiser).getInfo());
     }
 
     @Test
@@ -118,32 +131,54 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(idle, enemyFighter), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        // los sensores de proximidad dan tope 100 en su zona; en la misma zona se acerca un 45 %: 10 + 0,45 x 90
-        assertEquals(50.5, row(st, attacker, enemyFighter).getInfo(), 1e-9);
+        assertEquals(InfoFormulas.nextInfo(10, InfoFormulas.passiveGain(200, 0.35, WAVE, 10, 0),
+                InfoFormulas.INFO_LOSS_RATE), row(st, attacker, enemyFighter).getInfo(), 1e-9);
     }
 
     @Test
-    void aSingleShipBarelyScoutsAndMoreShipsAreEasierToSpot() {
+    void aSingleShipBarelyScouts() {
         assertEquals(0.118, InfoFormulas.reconEfficiency(1), 1e-3);
         assertEquals(0.465, InfoFormulas.reconEfficiency(5), 1e-3);
         assertEquals(0.713, InfoFormulas.reconEfficiency(10), 1e-3);
         assertEquals(0.918, InfoFormulas.reconEfficiency(20), 1e-3);
-        assertEquals(0.812, InfoFormulas.reconDetectionScale(5), 1e-3);
-        assertEquals(1.0, InfoFormulas.reconDetectionScale(10), 1e-9);
-        assertEquals(1.231, InfoFormulas.reconDetectionScale(20), 1e-3);
     }
 
     @Test
-    void informationApproachesFasterTheCloserTheObserver() {
-        assertEquals(0.45, InfoFormulas.approachRate(0), 1e-9);
-        assertEquals(0.3, InfoFormulas.approachRate(1), 1e-9);
-        assertEquals(0.2, InfoFormulas.approachRate(2), 1e-9);
-        assertEquals(0.2, InfoFormulas.approachRate(Integer.MAX_VALUE), 1e-9);   // sin observadores activos
+    void theGroupSignatureGrowsWithTheSquareRootOfItsShips() {
+        assertEquals(Math.sqrt(0.1), InfoFormulas.groupSignatureFactor(ShipSize.SMALL, 1), 1e-9);
+        assertEquals(1.0, InfoFormulas.groupSignatureFactor(ShipSize.SMALL, 10), 1e-9);
+        assertEquals(2.0, InfoFormulas.groupSignatureFactor(ShipSize.SMALL, 40), 1e-9);
+        assertEquals(1.0, InfoFormulas.groupSignatureFactor(ShipSize.MEDIUM, 5), 1e-9);
+        assertEquals(Math.sqrt(0.5), InfoFormulas.groupSignatureFactor(ShipSize.LARGE, 1), 1e-9);
+    }
+
+    @Test
+    void aBiggerGroupIsSpottedSooner() {
+        BattleStack observer = stack(10L, attacker, cruiser, 4, 1);
+        BattleStack few = stack(20L, defender, fighter, 6, 2);
+        BattleStack many = stack(21L, defender, fighter, 6, 40);
+
+        CombatState st = state(1, List.of(observer, few, many), new ArrayList<>());
+        engine.resolve(st, cat, new FixedRandom());
+
+        // misma clase y distancia: el grupo de 40 cazas (firma ×2) se ve más que el de 2 (×0,45)
+        double gainMany = InfoFormulas.passiveGain(85, 0.8, WAVE, 10 * 2.0, 2);
+        assertEquals(InfoFormulas.nextInfo(10, gainMany, InfoFormulas.INFO_LOSS_RATE), row(st, attacker, many).getInfo(),
+                1e-9);
+        assertTrue(row(st, attacker, many).getInfo() > row(st, attacker, few).getInfo());
+    }
+
+    @Test
+    void informationIsGainedFasterTheCloserTheObserver() {
+        assertEquals(7.0 / 3.0, InfoFormulas.proximityGain(0), 1e-9);
+        assertEquals(1.47, InfoFormulas.proximityGain(1), 1e-9);
+        assertEquals(1.0, InfoFormulas.proximityGain(2), 1e-9);
+        assertEquals(1.0, InfoFormulas.proximityGain(6), 1e-9);
     }
 
     @Test
     void aRetreatingTargetLosesInformationBySize() {
-        BattleStack observer = stack(10L, attacker, blind, 2, 1);          // sin sensores: sin ganancia pasiva
+        BattleStack observer = stack(10L, attacker, blind, 2, 1);          // sin sensores: sin ganancia
         // el defensor retrocede subiendo el índice: de 5 a 6 es una zona hacia su lado
         BattleStack smallBack = stack(20L, defender, fighter, 6, 10);
         BattleStack largeBack = stack(21L, defender, battleship, 6, 1);
@@ -156,10 +191,11 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(observer, smallBack, largeBack, smallForward), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        // pierde según el tamaño y luego decae hacia el suelo (el observador no ve nada): x - 0,2 x (x - 10)
-        assertEquals(40 - 0.2 * 30, row(st, attacker, smallBack).getInfo(), 1e-9);
-        assertEquals(90 - 0.2 * 80, row(st, attacker, largeBack).getInfo(), 1e-9);
-        assertEquals(100 - 0.2 * 90, row(st, attacker, smallForward).getInfo(), 1e-9);   // avanzar no resta
+        // pierde según el tamaño y luego el 20 % del camino hacia el suelo (el observador no ve nada)
+        double loss = InfoFormulas.INFO_LOSS_RATE;
+        assertEquals(InfoFormulas.nextInfo(40, 0, loss), row(st, attacker, smallBack).getInfo(), 1e-9);
+        assertEquals(InfoFormulas.nextInfo(90, 0, loss), row(st, attacker, largeBack).getInfo(), 1e-9);
+        assertEquals(InfoFormulas.nextInfo(100, 0, loss), row(st, attacker, smallForward).getInfo(), 1e-9);   // avanzar no resta
         assertEquals(6, row(st, attacker, smallBack).getLastZone());
     }
 
@@ -173,7 +209,7 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(moving, enemy), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(50 - 0.2 * 40, row(st, attacker, enemy).getInfo(), 1e-9);   // solo decae hacia el suelo
+        assertEquals(42.0, row(st, attacker, enemy).getInfo(), 1e-9);   // solo pierde: 50 - 0,2 × (50 - 10)
     }
 
     // ---------- Ayudas ----------

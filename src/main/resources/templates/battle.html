@@ -38,6 +38,8 @@
     .unit-own:hover, .unit-own:focus { background:rgba(56,189,248,.22); outline:none; }
     .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC; }
     .unit-enemy { background:rgba(248,113,113,.10); border-color:#F87171; }
+    .unit-lost { background:rgba(100,116,139,.08); border-color:#64748B; border-style:dashed; opacity:.8; }
+    .unit-lost .ship-ico { color:#94A3B8; }
     .unit-unknown { background:rgba(148,163,184,.08); border:1px dashed #94A3B8; color:#CBD5E1; }
     .unit-title { font-weight:bold; display:flex; justify-content:space-between; gap:4px; }
     .unit-sub { color:#94A3B8; font-size:.68rem; }
@@ -61,6 +63,8 @@
     .exp-pips { display:inline-flex; gap:2px; }
     .exp-pips i { display:inline-block; width:6px; height:6px; border-radius:1px; background:#334155; }
     .exp-pips i.on { background:currentColor; }
+    .exp-stealth { color:#64748B; }
+    .exp-lost { color:#64748B; }
     .exp-contact { color:#94A3B8; }
     .exp-position { color:#FACC15; }
     .exp-identified { color:#FB923C; }
@@ -406,7 +410,7 @@
                     <span class="player-strategy" th:if="${battle.strategy()}" th:with="st=${battle.strategy()}">
                         <span class="ps-current" th:title="${st.currentDescription()}">
                             <i class="fa-solid fa-chess-knight"></i>
-                            <span th:text="${st.currentName() != null ? st.currentName() : 'Sin estrategia todavía'}">Toma de posiciones</span>
+                            <span th:text="${st.currentName() != null ? st.currentName() : 'Sin estrategia todavía'}">Patrullas de combate</span>
                         </span>
                         <span class="ps-meta">
                             <span class="ps-until" th:if="${st.currentName() != null}"
@@ -420,7 +424,7 @@
                             <select name="strategyId" aria-label="Estrategia del próximo ciclo">
                                 <option th:each="o : ${st.options()}" th:value="${o.id()}" th:selected="${o.selected()}"
                                         th:title="${o.description()}"
-                                        th:text="${o.cost() > 0} ? |${o.name()} (${o.cost()} PM)| : ${o.name()}">Toma de posiciones</option>
+                                        th:text="${o.cost() > 0} ? |${o.name()} (${o.cost()} PM)| : ${o.name()}">Patrullas de combate</option>
                             </select>
                             <button type="submit">Elegir</button>
                         </form>
@@ -435,7 +439,7 @@
                     <span class="player-strategy" th:if="${battle.enemyStrategy() != null && battle.enemyStrategy().currentName() != null}">
                         <span class="ps-current" th:title="${battle.enemyStrategy().currentDescription()}">
                             <i class="fa-solid fa-chess-knight"></i>
-                            <span th:text="${battle.enemyStrategy().currentName()}">Toma de posiciones</span>
+                            <span th:text="${battle.enemyStrategy().currentName()}">Patrullas de combate</span>
                         </span>
                     </span>
                     <span class="player-info">
@@ -487,11 +491,12 @@
 
                             <!-- grupos enemigos de esta zona, con lo que permite la información sobre cada uno -->
                             <div th:each="u : ${z.enemy()}" class="unit unit-enemy"
-                                 th:title="'Información: ' + ${u.info()} + ' / 100'">
+                                 th:classappend="${u.exposure().kind() == 'lost'} ? 'unit-lost'"
+                                 th:title="${u.info() >= 0 ? 'Información: ' + u.info() + ' / 100' : 'Contacto perdido: se volvió furtivo; es donde se le vio por última vez'}">
                                 <div class="unit-title">
                                     <span><span th:if="${u.icon()}" class="ship-ico" aria-hidden="true"
                                           th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${u.icon()})} + ')'"></span><span class="unit-name" th:text="${u.name()}"></span><span th:text="${u.title()}"></span></span>
-                                    <span class="unit-sub" th:text="${u.info()} + '%'"></span>
+                                    <span th:if="${u.info() >= 0}" class="unit-sub" th:text="${u.info()} + '%'"></span>
                                 </div>
                                 <div th:if="${u.detail() != null}" th:text="${u.detail()}"></div>
                                 <th:block th:if="${u.hullPercent() >= 0}">
@@ -604,7 +609,9 @@
                     <div class="lg-title">Información y exposición</div>
                     <div>Información: lo que sabes de un enemigo. Exposición: lo que el enemigo sabe de tu grupo.</div>
                     <div class="lg-icons">
-                        <span class="exp-contact"><i class="fa-solid fa-eye-slash"></i> Solo contacto: tamaño</span>
+                        <span class="exp-stealth"><i class="fa-solid fa-user-secret"></i> Furtivo (&lt;15): no sale en el mapa</span>
+                        <span class="exp-lost"><i class="fa-solid fa-ghost"></i> Contacto perdido: donde se le vio por última vez</span>
+                        <span class="exp-contact"><i class="fa-solid fa-eye-slash"></i> Solo contacto (15): tamaño</span>
                         <span class="exp-position"><i class="fa-solid fa-location-crosshairs"></i> Posición fijada (30): clase</span>
                         <span class="exp-identified"><i class="fa-solid fa-eye"></i> Identificado (60): naves aprox.</span>
                         <span class="exp-status"><i class="fa-solid fa-magnifying-glass"></i> Estado (75): casco y escudo</span>
@@ -690,6 +697,7 @@
                                                th:data-percents="${#strings.listJoin(o.percents(), ',')}"
                                                th:data-scale="${#strings.listJoin(o.missionScale(), '|')}"
                                                th:data-target="${o.targetKind() != null ? o.targetKind() : ''}"
+                                               th:data-speeds="${#strings.listJoin(o.speeds().![value() + ';' + label() + ';' + preferred()], '|')}"
                                                th:disabled="${!o.available()}"
                                                th:checked="${o.selected()}">
                                         <span class="order-name" th:text="${o.name()}"></span>
@@ -706,7 +714,7 @@
                                     <button type="button" class="op-comp" data-show="regen"><i class="fa-solid fa-rotate"></i> Regeneración <b th:text="'+' + ${#numbers.formatInteger(s.details().shieldRegen(), 1, 'POINT')} + '/t'"></b></button>
                                     <button type="button" class="op-comp" data-show="hardness"><i class="fa-solid fa-circle-half-stroke"></i> Dureza del escudo <b th:text="${s.details().shieldHardness()}"></b></button>
                                     <button type="button" class="op-comp" data-show="armor"><i class="fa-solid fa-shield-halved"></i> Blindaje <b th:text="${s.details().armor()}"></b></button>
-                                    <button type="button" class="op-comp" data-show="evasion"><i class="fa-solid fa-wind"></i> Evasión <b th:text="${s.details().evasion()}"></b></button>
+                                    <button type="button" class="op-comp" data-show="evasion"><i class="fa-solid fa-wind"></i> Agilidad <b th:text="${s.details().agility()}"></b></button>
                                     <button type="button" class="op-comp" data-show="signature"><i class="fa-solid fa-wave-square"></i> Firma <b th:text="${s.details().signature()}"></b></button>
                                     <button type="button" class="op-comp" data-show="speed"><i class="fa-solid fa-gauge-high"></i> Velocidad <b th:text="${s.details().speed()}"></b></button>
                                     <button type="button" class="op-comp" data-show="acquisition"><i class="fa-solid fa-crosshairs"></i> Adquisición <b th:text="${s.details().acquisition()}"></b></button>
@@ -714,7 +722,7 @@
                                 </div>
                                 <button type="button" class="op-comp op-comp-wide" data-show="sensor">
                                     <i class="fa-solid fa-satellite-dish"></i> <span th:text="${s.details().sensorType()}"></span>
-                                    <b th:text="'potencia ' + ${s.details().sensors()}"></b>
+                                    <b th:text="${s.details().wave() + ' · potencia ' + s.details().sensors()}"></b>
                                 </button>
                                 <button th:each="w : ${s.weapons()}" type="button" class="op-comp op-comp-wide"
                                         th:data-show="${'w' + w.slot()}">
@@ -765,6 +773,10 @@
                                             <label class="small d-block">Naves</label>
                                             <select name="percent" class="form-select form-select-sm order-percent" disabled></select>
                                         </div>
+                                        <div class="col-12 order-speed-wrap d-none">
+                                            <label class="small d-block">Marcha</label>
+                                            <select class="form-select form-select-sm order-speed" disabled></select>
+                                        </div>
                                         <div class="col-12 order-target-wrap d-none">
                                             <label class="small d-block order-target-label">Objetivo</label>
                                             <select class="form-select form-select-sm order-target" disabled>
@@ -801,12 +813,12 @@
                                     <div class="op-detail-text">Frena el daño que llega al casco de las armas con poca penetración: con penetración menor que el blindaje, el daño al casco baja en proporción.</div>
                                 </div>
                                 <div class="op-comp-detail d-none" data-key="evasion">
-                                    <div class="op-detail-title">Evasión</div>
-                                    <div class="op-detail-text">Frente al seguimiento de las armas enemigas: las armas lentas (artillería, baterías) fallan mucho contra naves ágiles, y más cuanto más cerca están. En tránsito se duplica.</div>
+                                    <div class="op-detail-title">Agilidad</div>
+                                    <div class="op-detail-text">Velocidad / 100 × maniobrabilidad: lo que la nave esquiva. De lejos se aparta mientras el proyectil vuela (lo corrige el seguimiento del arma); de cerca cruza el visor más deprisa de lo que gira la montura (lo corrige el giro). Cada arma tiene una distancia ideal, en medio. En tránsito se duplica.</div>
                                 </div>
                                 <div class="op-comp-detail d-none" data-key="signature">
                                     <div class="op-detail-title">Firma</div>
-                                    <div class="op-detail-text">Lo fácil que es ver y apuntar al grupo. Una firma alta sube el tope de información que el enemigo consigue sobre él, y frente a la resolución de un arma, una firma pequeña hace que falle más. En tránsito se reduce a la mitad.</div>
+                                    <div class="op-detail-text">Lo fácil que es ver y apuntar al grupo. Una firma alta hace que los sensores enemigos ganen más información sobre él (según su tipo de onda), y frente a la resolución de un arma, una firma pequeña hace que falle más. En tránsito se reduce a la mitad.</div>
                                 </div>
                                 <div class="op-comp-detail d-none" data-key="speed">
                                     <div class="op-detail-title">Velocidad</div>
@@ -814,7 +826,7 @@
                                 </div>
                                 <div class="op-comp-detail d-none" data-key="acquisition">
                                     <div class="op-detail-title">Adquisición</div>
-                                    <div class="op-detail-text">Rapidez con la que el grupo llena la barra de fijación sobre cada blanco (multiplicada por la exposición del blanco y la información que se tiene de él). Cada arma dispara cuando la barra llega a su umbral de fijación.</div>
+                                    <div class="op-detail-text">Lo que sube cada turno la barra de fijación de la computadora de tiro de cada arma (arma 1 / arma 2), multiplicado por la exposición del blanco y la información que se tiene de él. Cada computadora sigue 3 blancos con sus canales (Prioritario, Oportunidad y Sostenido) y solo sobre ellos sube la barra; el arma dispara cuando llega a su umbral. Pulsa un arma para ver a quién sigue cada canal.</div>
                                 </div>
                                 <div class="op-comp-detail d-none" data-key="missile">
                                     <div class="op-detail-title">Defensa antimisil</div>
@@ -824,10 +836,12 @@
                                     <div class="op-detail-title" th:text="${s.details().sensorType()}"></div>
                                     <div class="op-detail-text" th:if="${s.details().sensorDescription()}" th:text="${s.details().sensorDescription()}"></div>
                                     <dl class="op-facts">
-                                        <dt>Potencia</dt><dd th:text="${s.details().sensors()}"></dd>
-                                        <dt>Por zona</dt><dd th:text="${'conserva el ' + s.details().sensorFalloff() + ' %'}"></dd>
+                                        <dt>Potencia</dt><dd th:text="${s.details().sensors() + ' (velocidad de la información)'}"></dd>
+                                        <dt>Alcance</dt><dd th:text="${'conserva el ' + s.details().sensorFalloff() + ' % por zona'}"></dd>
+                                        <dt>Tipo de onda</dt><dd th:text="${s.details().wave()}"></dd>
                                     </dl>
-                                    <div class="op-col-title mt-2">Información máxima que consigue</div>
+                                    <div class="op-detail-text" th:if="${s.details().waveDescription()}" th:text="${s.details().waveDescription()}"></div>
+                                    <div class="op-col-title mt-2">Información en la que se equilibra</div>
                                     <table class="op-sensor-table">
                                         <thead><tr><th>Zonas</th><th>Pequeña</th><th>Mediana</th><th>Grande</th></tr></thead>
                                         <tbody>
@@ -837,7 +851,7 @@
                                             </tr>
                                         </tbody>
                                     </table>
-                                    <div class="op-sub mt-1">Firma de referencia 10, 30 y 80. Con 30 se fija la posición, con 60 se identifica, con 75 se ve su estado y con 90 todo. La información se acerca a ese tope poco a poco; el reconocimiento puede subirlo.</div>
+                                    <div class="op-sub mt-1">Firma de referencia 10, 30 y 80. Con 15 aparece en el mapa, con 30 se fija la posición, con 60 se identifica, con 75 se ve su estado y con 90 todo. Cada turno se gana según los sensores y se pierde el 20 % de lo que se sabe: la información se acerca poco a poco a este valor. Otros grupos y el reconocimiento pueden subirlo.</div>
                                 </div>
                                 <div th:each="w : ${s.weapons()}" class="op-comp-detail d-none" th:data-key="${'w' + w.slot()}">
                                     <div class="op-detail-title">
@@ -846,7 +860,7 @@
                                     </div>
                                     <div th:class="${'op-sub mb-1 wpn-' + w.stateKind()}"
                                          th:text="${w.state() + (w.target() != null ? ' → ' + w.target() : '')}"></div>
-                                    <div class="op-range" th:unless="${#lists.isEmpty(w.ranges())}" th:title="${w.missile() ? 'Alcance: zonas a las que llega' : 'Alcance: eficacia según la distancia en zonas'}">
+                                    <div class="op-range" th:unless="${#lists.isEmpty(w.ranges())}" th:title="${w.missile() ? 'Alcance: zonas a las que llega' : 'Esquive: lo que acierta contra un blanco de agilidad 1 según la distancia (antes de la firma y la información)'}">
                                         <span th:each="c : ${w.ranges()}" class="op-rc" th:classappend="${c.percent() < 0 ? 'off' : ''}"
                                               th:style="${c.percent() >= 0 and !w.missile() ? '--eff:' + c.percent() + '%' : null}">
                                             <small th:text="${c.distance() == 0 ? 'Misma' : c.distance() + ' z'}"></small>
@@ -1140,6 +1154,33 @@
         const targetLabel = wrap.querySelector('.order-target-label');
         const button = form.querySelector('.order-submit');
         const scaleBox = form.querySelector('.order-scale');
+        const speedWrap = form.querySelector('.order-speed-wrap');
+        const speedSel = form.querySelector('.order-speed');
+
+        // Marcha del viaje (el avance): 60, 80 o 100 % o los postquemadores.
+        function syncSpeeds(opt) {
+            const previous = speedSel.value;
+            speedSel.innerHTML = '';
+            const speeds = opt && !opt.disabled ? (opt.dataset.speeds || '').split('|').filter(Boolean) : [];
+            let chosen = null;
+            speeds.forEach(function (s) {
+                const parts = s.split(';');
+                const o = document.createElement('option');
+                o.value = parts[0];
+                o.textContent = parts[1];
+                speedSel.appendChild(o);
+                if (parts[2] === 'true' && chosen === null) { chosen = parts[0]; }
+            });
+            if (speeds.length) {
+                const values = Array.from(speedSel.options).map(function (o) { return o.value; });
+                speedSel.value = values.indexOf(previous) >= 0 ? previous : (chosen || values[0]);
+                speedSel.name = 'throttle';
+            } else {
+                speedSel.removeAttribute('name');
+            }
+            speedSel.disabled = !speeds.length;
+            speedWrap.classList.toggle('d-none', !speeds.length);
+        }
 
         // Valor y riesgo del reconocimiento según el porcentaje elegido.
         function showScale() {
@@ -1159,6 +1200,7 @@
             const opt = radios.find(function (r) { return r.checked; });
             radios.forEach(function (r) { r.closest('.order-option').classList.toggle('chosen', r === opt); });
             if (opt && panel && panel.showOrderInfo) { panel.showOrderInfo(opt.value); }
+            syncSpeeds(opt);
             const previous = pctSel.value;
             pctSel.innerHTML = '';
             if (!opt || opt.disabled) {
@@ -1204,6 +1246,7 @@
         radios.forEach(function (r) { r.addEventListener('change', function () { dirty = true; sync(); showScale(); }); });
         pctSel.addEventListener('change', function () { dirty = true; showScale(); });
         targetSel.addEventListener('change', function () { dirty = true; });
+        speedSel.addEventListener('change', function () { dirty = true; });
         sync();
         showScale();
     });

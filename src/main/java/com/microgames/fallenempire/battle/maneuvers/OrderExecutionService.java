@@ -14,6 +14,9 @@ import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleCooldown;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
+import com.microgames.fallenempire.battle.entities.BattleContact;
+import com.microgames.fallenempire.battle.combat.ContactMemory;
+import com.microgames.fallenempire.battle.repository.BattleContactRepository;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.ModifierSource;
@@ -46,6 +49,7 @@ public class OrderExecutionService {
     private final BattleStackRepository stacks;
     private final BattleCooldownRepository cooldowns;
     private final BattleVisibilityRepository visibilities;
+    private final BattleContactRepository contacts;
     private final OrderTypeModifierRepository orderModifiers;
     private final BattleActiveModifierRepository activeModifiers;
     private final BattleAcquisitionRepository acquisitions;
@@ -57,7 +61,9 @@ public class OrderExecutionService {
                                  OrderTypeModifierRepository orderModifiers,
                                  BattleActiveModifierRepository activeModifiers,
                                  BattleAcquisitionRepository acquisitions,
-                                 OrderTypeRepository orderTypes) {
+                                 OrderTypeRepository orderTypes,
+                                 BattleContactRepository contacts) {
+        this.contacts = contacts;
         this.acquisitions = acquisitions;
         this.orderTypes = orderTypes;
         this.stacks = stacks;
@@ -174,8 +180,8 @@ public class OrderExecutionService {
                         resolved.targetStack() != null ? resolved.targetStack().getId() : null));
                 continue;
             }
-            startMission(stack, type, resolved.percent(), resolved.targetStack(), resolved.targetZone(), currentTurn,
-                    geometry, events);
+            startMission(stack, type, resolved.percent(), resolved.targetStack(), resolved.targetZone(),
+                    resolved.throttle(), currentTurn, geometry, events);
         }
         return events;
     }
@@ -206,17 +212,19 @@ public class OrderExecutionService {
     }
 
     /**
-     * Artillería: el grupo no dispara hasta que sus dos armas estén listas y entonces dispara todas a la vez. Mientras
-     * espera, sus modificadores (delata menos al disparar) siguen activos. El enfriamiento empieza tras la andanada.
+     * Artillería móvil: espera a que su arma de distancia (arma 2) esté lista y dispara con ella ese turno; el arma 1
+     * no dispara mientras dure, salvo para devolver el fuego. Mientras espera va al 75 % de marcha y sus
+     * modificadores (delata menos, el enemigo pierde antes la información) siguen activos. El enfriamiento empieza
+     * tras la andanada.
      */
     private void startBarrage(BattleStack stack, OrderType type, int currentTurn) {
-        int fireTurn = Math.max(currentTurn, Math.max(stack.getSlot1ReadyAtTurn(), stack.getSlot2ReadyAtTurn()));
+        int fireTurn = Math.max(currentTurn, stack.getSlot2ReadyAtTurn());
         stack.setBarrageTurn(fireTurn);
         copyOrderModifiers(stack, type, fireTurn);
     }
 
     /**
-     * Transfiere escudo a un grupo propio de su zona: hasta el 10 % del escudo máximo del grupo que la da, sin pasar
+     * Transfiere escudo a un grupo propio a 1 zona o menos: hasta el 25 % del escudo máximo del grupo que la da, sin pasar
      * del escudo que le queda ni de lo que le falta al receptor (lo que no cabe se queda en el grupo que la da).
      */
     private static void transferEnergy(BattleStack giver, BattleStack target) {
@@ -281,7 +289,7 @@ public class OrderExecutionService {
     }
 
     private void startMission(BattleStack stack, OrderType type, int percent, BattleStack target, Integer chosenZone,
-                              int currentTurn, ZoneGeometry geometry, List<ManeuverEvent> events) {
+                              Integer chosenThrottle, int currentTurn, ZoneGeometry geometry, List<ManeuverEvent> events) {
         BattleStack mover = splitOff(stack, percent, events);   // el padre se queda en HOLD
 
         BattleStack strikeTarget = type.getBehavior() == OrderBehavior.STRIKE ? target : null;
@@ -291,9 +299,11 @@ public class OrderExecutionService {
                 : StackManeuvers.missionDestination(mover, type, chosenZone);
         int travel = destination == mover.getZoneIndex()
                 ? 0
-                : geometry.travelTurns(mover.getZoneIndex(), destination, StackManeuvers.speed(mover));
+                : geometry.travelTurns(mover.getZoneIndex(), destination,
+                        StackManeuvers.missionSpeed(mover, type, chosenThrottle));
 
         StackManeuvers.startMission(mover, type, destination, travel, currentTurn);
+        mover.setMissionThrottle(chosenThrottle);
         if (strikeTarget != null) {
             mover.setMissionTargetId(strikeTarget.getId());
         }
@@ -552,6 +562,14 @@ public class OrderExecutionService {
             copy.setRevealedUntilTurn(v.getRevealedUntilTurn());
             visibilities.save(copy);
         }
+        // y hereda lo que el enemigo recordaba del padre (herencia de información)
+        for (BattleContact c : contacts.findByTargetStackId(parent.getId())) {
+            BattleContact copy = new BattleContact();
+            copy.setObserverSide(c.getObserverSide());
+            copy.setTargetStackId(child.getId());
+            ContactMemory.copy(c, copy);
+            contacts.save(copy);
+        }
     }
 
     /**
@@ -581,33 +599,38 @@ public class OrderExecutionService {
     }
 
     /**
-     * Fijaciones de blanco: el grupo unido conserva la mejor de las dos sobre cada enemigo, y cada enemigo la mejor
-     * que tenía sobre cualquiera de los dos (fusionar no sirve para que el enemigo pierda la fijación).
+     * Fijaciones de blanco (por arma): el grupo unido conserva sus canales con la menor de las dos fijaciones sobre
+     * cada enemigo, y cada computadora enemiga que seguía a cualquiera de los dos sigue al grupo unido con la mejor
+     * (fusionar no sirve para que el enemigo pierda la fijación).
      */
     private void mergeAcquisitions(BattleStack contributor, BattleStack receptor) {
         // Fijaciones propias: el grupo unido se queda con la MENOR de las dos (si uno no tenía fijado el blanco, la
         // pierde), para no sumar fijaciones ya hechas reforzando.
-        Map<Long, Double> contributorByTarget = new HashMap<>();
+        Map<String, Double> contributorByTarget = new HashMap<>();
         for (BattleAcquisition c : acquisitions.findByAttackerStackId(contributor.getId())) {
-            contributorByTarget.put(c.getTargetStack().getId(), c.getProgress());
+            contributorByTarget.put(c.getSlot() + ":" + c.getTargetStack().getId(), c.getProgress());
         }
         for (BattleAcquisition r : acquisitions.findByAttackerStackId(receptor.getId())) {
-            double merged = mergedOwnLock(r.getProgress(), contributorByTarget.get(r.getTargetStack().getId()));
+            double merged = mergedOwnLock(r.getProgress(),
+                    contributorByTarget.get(r.getSlot() + ":" + r.getTargetStack().getId()));
             if (merged != r.getProgress()) {
                 r.setProgress(merged);
                 acquisitions.save(r);
             }
         }
 
-        Map<Long, BattleAcquisition> enemyByAttacker = new HashMap<>();
+        Map<String, BattleAcquisition> enemyByAttacker = new HashMap<>();
         for (BattleAcquisition a : acquisitions.findByTargetStackId(receptor.getId())) {
-            enemyByAttacker.put(a.getAttackerStack().getId(), a);
+            enemyByAttacker.put(a.getAttackerStack().getId() + ":" + a.getSlot(), a);
         }
         for (BattleAcquisition c : acquisitions.findByTargetStackId(contributor.getId())) {
-            BattleAcquisition r = enemyByAttacker.get(c.getAttackerStack().getId());
+            BattleAcquisition r = enemyByAttacker.get(c.getAttackerStack().getId() + ":" + c.getSlot());
             if (r == null) {
+                // el canal que seguía al que se une pasa a seguir al grupo unido
                 r = new BattleAcquisition();
                 r.setAttackerStack(c.getAttackerStack());
+                r.setSlot(c.getSlot());
+                r.setChannel(c.getChannel());
                 r.setTargetStack(receptor);
             }
             r.setProgress(Math.max(r.getProgress(), c.getProgress()));

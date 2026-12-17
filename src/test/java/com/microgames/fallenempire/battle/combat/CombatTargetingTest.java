@@ -96,16 +96,19 @@ class CombatTargetingTest {
     @Test
     void lightWeaponsPickSmallTargetsAndHeavyWeaponsPickBigOnes() {
         ShipClass fighter = shipClass(3L, "FIGHTER", 20, 0, 5, 10, 1000, 1.0);
-        fighter.setEvasion(40);
+        fighter.setSpeed(100);
+        fighter.setManeuverability(3);   // agilidad 3
         ShipClass hulk = shipClass(4L, "HULK", 800, 0, 80, 100, 1000, 1.0);
         Weapon autocannon = weapon(4L, "AUTO", 4, 4, 1);
         autocannon.setResolution(10);
-        autocannon.setTrackingSpeed(60);
-        autocannon.setAccuracy(0.9);
+        autocannon.setProjectileSpeed(10);
+        autocannon.setTrackingSpeed(2);
+        autocannon.setTraverse(20);
         Weapon bigGun = weapon(5L, "BIG", 80, 120, 1);
         bigGun.setResolution(80);
-        bigGun.setTrackingSpeed(5);
-        bigGun.setAccuracy(0.7);
+        bigGun.setProjectileSpeed(2);
+        bigGun.setTrackingSpeed(8);
+        bigGun.setTraverse(1);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, autocannon, 1), slot(ship, 2, bigGun, 1)));
 
         BattleStack a = stack(10L, attacker, ship, 3, 1);
@@ -140,21 +143,21 @@ class CombatTargetingTest {
     }
 
     @Test
-    void groupsDoNotWasteTheirFireOnAnAlreadyCoveredSmallTarget() {
+    void eachWeaponPicksItsBestTargetWithoutLookingAtTheOthers() {
         ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 1000, 1.0);
         ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 20, 50, 1000, 1.0);   // blindaje 20: factor 0,5
         Weapon gun = weapon(6L, "GUN", 10, 10, 2);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
 
-        // cada grupo hace ~95 de daño esperado. El caza suelto (100 de vida, sin blindaje) es el mejor blanco para el
-        // primero; con él ya cubierto (100 de 130 asignados), a los otros dos les rinde más el grupo blindado.
+        // cada grupo hace ~95 de daño esperado. El grupo sin blindaje es el mejor blanco para todos: ya no se reparte el
+        // fuego según lo que disparan los demás (el daño de sobra se pierde en el fuego concentrado y el disperso).
         TurnReport r = engine.resolve(state(1,
                 stack(10L, attacker, ship, 4, 5), stack(11L, attacker, ship, 4, 5), stack(12L, attacker, ship, 4, 5),
                 stack(20L, defender, bare, 4, 1), stack(21L, defender, armored, 4, 5)), cat, new FixedRandom());
 
         assertEquals(20L, targetOf(r, 10L, "GUN"));
-        assertEquals(21L, targetOf(r, 11L, "GUN"));
-        assertEquals(21L, targetOf(r, 12L, "GUN"));
+        assertEquals(20L, targetOf(r, 11L, "GUN"));
+        assertEquals(20L, targetOf(r, 12L, "GUN"));
     }
 
     @Test
@@ -173,29 +176,37 @@ class CombatTargetingTest {
         assertEquals(21L, targetOf(r, 11L, "GUN"));
     }
 
-    // ---------- Tabla de alcances ----------
+    // ---------- Esquive y alcance ----------
 
     @Test
-    void theRangeTableScalesTheHitChanceByDistance() {
+    void aSlowHeavyGunHitsAnAgileTargetBestAtItsIdealDistance() {
+        ShipClass agile = shipClass(9L, "AGILE", 100, 0, 10, 50, 1000, 1.0);
+        agile.setSpeed(100);
+        agile.setManeuverability(2);                       // agilidad 2
+        Weapon gun = weapon(7L, "HEAVY", 10, 10, 4);       // alcance 4, distancia ideal 3
+        gun.setProjectileSpeed(2);
+        gun.setTrackingSpeed(8);
+        gun.setTraverse(1);
+        CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
+
+        // Misma zona: el blanco cruza el visor más rápido de lo que gira la montura (0,2 x 0,985 x 1,2 = 0,24).
+        TurnReport near = engine.resolve(state(1, stack(10L, attacker, ship, 4, 5), stack(20L, defender, agile, 4, 5)),
+                cat, new FixedRandom(0.5));
+        assertEquals(0, volleyOf(near, 10L).hits(), 1e-9);
+
+        // A 3 zonas: 0,8 x 0,8 x 1,2 = 0,77; con el dado de 0,5 impactan los 10 disparos.
+        TurnReport ideal = engine.resolve(state(1, stack(11L, attacker, ship, 4, 5), stack(21L, defender, agile, 7, 5)),
+                cat, new FixedRandom(0.5));
+        assertEquals(10, volleyOf(ideal, 11L).hits(), 1e-9);
+    }
+
+    @Test
+    void aWeaponDoesNotFireBeyondItsMaximumRange() {
         Weapon autocannon = weapon(7L, "AUTO", 10, 10, 1);
-        CombatCatalog cat = catalog(List.of(slot(ship, 1, autocannon, 2)), CombatFixtures.ranges(autocannon, 1.0, 0.25));
-
-        // Cada disparo impacta si su dado (fijo en el test) sale por debajo de la probabilidad de impacto.
-        // Misma zona: probabilidad 0,95 (tope); con un dado de 0,6 impactan los 10 disparos.
-        TurnReport near = engine.resolve(state(1, stack(10L, attacker, ship, 4, 5), stack(20L, defender, ship, 4, 5)),
-                cat, new FixedRandom(0.6));
-        assertEquals(10, volleyOf(near, 10L).hits(), 1e-9);
-
-        // Zona vecina: precisión 2 x 0,25 x 1,25 (información completa) = 0,625. Con un dado de 0,7 fallan todos;
-        // con 0,4 impactan todos.
+        CombatCatalog cat = catalog(List.of(slot(ship, 1, autocannon, 2)));
         TurnReport next = engine.resolve(state(1, stack(11L, attacker, ship, 3, 5), stack(21L, defender, ship, 4, 5)),
-                cat, new FixedRandom(0.7));
-        assertEquals(0, volleyOf(next, 11L).hits(), 1e-9);
-        TurnReport nextLucky = engine.resolve(state(1, stack(13L, attacker, ship, 3, 5), stack(23L, defender, ship, 4, 5)),
-                cat, new FixedRandom(0.4));
-        assertEquals(10, volleyOf(nextLucky, 13L).hits(), 1e-9);
-
-        // a 2 zonas: fuera de la tabla, no dispara
+                cat, new FixedRandom());
+        assertEquals(10, volleyOf(next, 11L).hits(), 1e-9);
         TurnReport far = engine.resolve(state(1, stack(12L, attacker, ship, 2, 5), stack(22L, defender, ship, 4, 5)),
                 cat, new FixedRandom());
         assertTrue(far.volleys().stream().noneMatch(v -> v.shooterStackId() == 12L));

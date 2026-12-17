@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+    <!-- Grupo de campos editables (naves y armas), compacto: etiqueta y campo en una línea; la ayuda, al pasar el ratón -->
+    <div th:fragment="editGroup(g)" class="adm-card adm-compact h-100">
+        <h6 th:text="${g.name()}"></h6>
+        <div class="adm-row" th:each="f : ${g.fields()}" th:title="${f.hint()}">
+            <label th:for="${'f-' + f.key()}">
+                <span th:text="${f.label()}"></span><i th:if="${f.hint()}" class="fa-regular fa-circle-question ms-1"></i>
+            </label>
+            <th:block th:switch="${f.kind()}">
+                <input th:case="'bool'" class="form-check-input" type="checkbox" value="true" th:id="${'f-' + f.key()}"
+                       th:name="${f.key()}" th:checked="${f.value() == 'true'}">
+                <select th:case="'choice'" class="form-select adm-wide" th:id="${'f-' + f.key()}" th:name="${f.key()}">
+                    <option th:each="o : ${f.choices()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.selected()}"></option>
+                </select>
+                <input th:case="'text'" class="form-control adm-wide" type="text" maxlength="80" required
+                       th:id="${'f-' + f.key()}" th:name="${f.key()}" th:value="${f.value()}">
+                <input th:case="*" class="form-control" type="number" required th:id="${'f-' + f.key()}"
+                       th:name="${f.key()}" th:value="${f.value()}" th:min="${f.min()}" th:max="${f.max()}"
+                       th:step="${f.step()}">
+            </th:block>
+        </div>
+    </div>
+
+    <!-- Aviso tras guardar -->
+    <th:block th:fragment="saveNotice">
+        <div th:if="${saved}" class="alert alert-success py-2"><i class="fa-solid fa-check"></i> Cambios guardados.</div>
+        <div th:if="${errors}" class="alert alert-danger py-2">
+            <b>No se ha guardado nada:</b>
+            <ul class="mb-0"><li th:each="e : ${errors}" th:text="${e}"></li></ul>
+        </div>
+    </th:block>
+</body>
+</html>

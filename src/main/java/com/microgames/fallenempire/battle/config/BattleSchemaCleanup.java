@@ -29,7 +29,13 @@ public class BattleSchemaCleanup {
             new String[] { "fe_battle_side", "intelligence" },          // 0.0.1f: la inteligencia se rehará con las estrategias
             new String[] { "fe_battle_side", "intelligence_max" },
             new String[] { "fe_order_type", "intelligence_per_turn" },
-            new String[] { "fe_weapon", "tracking" });                  // 0.0.1g: sustituido por trackingSpeed
+            new String[] { "fe_weapon", "tracking" },                   // 0.0.1g: sustituido por trackingSpeed
+            new String[] { "fe_weapon", "accuracy" },                   // 0.0.2d: puntería nueva (firma, información y esquive)
+            new String[] { "fe_ship_class", "evasion" },                // 0.0.2d: sustituida por la maniobrabilidad
+            new String[] { "fe_ship_class", "acquisition" },            // 0.0.2d: pasa a la computadora de tiro de cada arma
+            new String[] { "fe_order_type", "fast_return" },            // 0.0.2d: la vuelta rápida pasa a los postquemadores
+            new String[] { "fe_weapon", "supply_per_shot" },            // 0.0.2d: munición (se paga al reponerla)
+            new String[] { "fe_ship_class", "supply_per_turn" });       // 0.0.2d: los suministros no se ganan
 
     /**
      * {tabla, columna, definición}: columnas creadas como ENUM nativo que necesitan valores nuevos. Hibernate no
@@ -51,6 +57,7 @@ public class BattleSchemaCleanup {
     @PostConstruct
     void cleanSchema() {
         dropRemovedColumns();
+        dropRemovedTables();
         convertEnumColumns();
     }
 
@@ -68,6 +75,19 @@ public class BattleSchemaCleanup {
             if (found != null && found > 0) {
                 jdbc.execute("ALTER TABLE " + table + " MODIFY COLUMN " + column + " " + tc[2]);
                 log.info("Columna ENUM pasada a VARCHAR: {}.{}", table, column);
+            }
+        }
+    }
+
+    /** Tablas fe_* que ya no tienen entidad (update nunca las borra). */
+    private static final List<String> REMOVED_TABLES = List.of(
+            "fe_weapon_range",                                          // 0.0.2d: la distancia ya no usa tabla de eficacia
+            "fe_battle_acquisition");                                   // 0.0.2d: fijaciones por arma y canal (fe_battle_lock)
+
+    private void dropRemovedTables() {
+        for (String table : REMOVED_TABLES) {
+            if (table.startsWith("fe_")) {
+                jdbc.execute("DROP TABLE IF EXISTS " + table);
             }
         }
     }

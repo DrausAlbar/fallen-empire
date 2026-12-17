@@ -17,6 +17,7 @@ import com.microgames.fallenempire.battle.entities.BattleEndReason;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
+import com.microgames.fallenempire.battle.entities.WaveType;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -25,7 +26,9 @@ import com.microgames.fallenempire.battle.entities.SensorType;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -48,10 +51,11 @@ public class CombatEngine {
     public TurnReport resolve(CombatState st, CombatCatalog cat, RandomGenerator rng) {
         StatResolver stats = new StatResolver(st.modifiers(), st.turn());
         Links links = new Links(st);
+        initAmmo(st, cat);
 
         updateVisibility(st, cat, stats, links);
         Set<Long> compromised = compromisedCovertStacks(st, links);
-        updateAcquisition(st, cat, stats, links, compromised);
+        updateTracking(st, cat, stats, links, compromised);
 
         Map<Long, Double> hullBefore = hullBySide(st);
         List<Volley> volleys = fire(st, cat, stats, links, compromised, rng);
@@ -60,7 +64,9 @@ public class CombatEngine {
         Map<Long, Double> hullAfter = hullBySide(st);
 
         postTurn(st, cat, stats, hullBefore, hullAfter);
-        List<TurnReport.RepairReport> repairs = repair(st, cat);
+        List<TurnReport.RepairReport> repairs = repair(st, cat, stats);
+        resupply(st, cat);
+        List<TurnReport.AmmoWarning> outOfAmmo = reloadAll(st, cat);
         Outcome outcome = checkEnd(st, cat);
 
         List<TurnReport.VolleyReport> volleyReports = new ArrayList<>();
@@ -80,20 +86,29 @@ public class CombatEngine {
                     side.getCommandPoints(), shipsOf(st, side)));
         }
         // Las misiones encubiertas detectadas fracasan; los grupos destruidos ya no cuentan.
-        // Fracasan: el reconocimiento al ser detectado; el bombardeo, al ser atacado (le disparan, no basta con verlo).
+        // Fracasan: el reconocimiento al ser detectado en la ida o en destino (en la vuelta no fracasa: enciende los
+        // postquemadores, afterburnerReturnStackIds); el bombardeo, al ser atacado (le disparan, no basta con verlo).
         Set<Long> attacked = new HashSet<>();
         for (Volley v : volleys) {
             attacked.add(v.target().getId());
+            v.target().setLastAttackedTurn(st.turn());
         }
         List<Long> failed = new ArrayList<>();
+        List<Long> afterburnerReturns = new ArrayList<>();
         for (BattleStack s : st.allStacks()) {
             boolean strike = s.getMissionOrder() != null && s.getMissionOrder().isCovertStrike();
+            if (compromised.contains(s.getId()) && s.getMissionPhase() == MissionPhase.RETURNING) {
+                if (s.getAfterburnerFromTurn() == null) {
+                    afterburnerReturns.add(s.getId());
+                }
+                continue;
+            }
             if (compromised.contains(s.getId()) && (!strike || attacked.contains(s.getId()))) {
                 failed.add(s.getId());
             }
         }
         return new TurnReport(st.turn(), volleyReports, losses, destroyedIds, failed, repairs, statuses,
-                outcome.reason(), outcome.winner());
+                outcome.reason(), outcome.winner(), outOfAmmo, afterburnerReturns);
     }
 
     // ---------- Misiones encubiertas ----------
@@ -133,64 +148,70 @@ public class CombatEngine {
             return 1.0;
         }
         double factor = Math.max(0, order.getDetectionFactor());
-        // En el reconocimiento, cuantas más naves, más se le ve.
-        return isRecon(order) ? factor * InfoFormulas.reconDetectionScale(s.getShipCount()) : factor;
+        return factor;
     }
 
-    private static boolean isRecon(OrderType order) {
-        return order.getReconZoneInfo() > 0 || order.getReconNextZoneInfo() > 0;
+    /**
+     * Artillería móvil pendiente: el arma 2 dispara en el turno de su andanada; el arma 1, solo si al grupo le
+     * dispararon el turno anterior (o antes en este).
+     */
+    static boolean mobileArtilleryFires(BattleStack s, int slot, int turn) {
+        if (slot == 2) {
+            return s.getBarrageTurn() <= turn;
+        }
+        return s.getLastAttackedTurn() != null && s.getLastAttackedTurn() >= turn - 1;
+    }
+
+    /** Vuelta de un bombardeo: los sensores van al mínimo hasta llegar al origen (el grupo no observa). */
+    static boolean silentReturn(BattleStack s) {
+        return s.getMissionPhase() == MissionPhase.RETURNING && s.getMissionOrder() != null
+                && s.getMissionOrder().isCovertStrike();
     }
 
     // ---------- 1. Visibilidad ----------
 
     /**
-     * Información de cada bando sobre cada grupo enemigo (ver InfoFormulas):
-     * tope = el que permite el mejor de sus grupos activos (potencia y tipo de sensores, detectabilidad y distancia);
-     * reconocimiento = sube el tope a 100 y suma lo de los grupos en destino con esa orden (su zona y la siguiente).
+     * Información de cada bando sobre cada grupo enemigo (ver InfoFormulas): gana lo que da el mejor de sus grupos
+     * activos (potencia, alcance y tipo de onda de sus sensores frente a la firma efectiva del objetivo, distancia) más
+     * el reconocimiento, y pierde el 20 % de lo que sabe (INFO_LOSS del objetivo). Retroceder resta aparte.
      */
     private void updateVisibility(CombatState st, CombatCatalog cat, StatResolver stats, Links links) {
         for (BattleSide observer : st.sides()) {
             List<BattleStack> observers = new ArrayList<>();
             for (BattleStack s : st.stacksOf(observer)) {
-                if (!isInactive(s)) {
+                // El bombardeo vuelve con los sensores al mínimo: no aporta información hasta llegar a su origen.
+                if (!isInactive(s) && !silentReturn(s)) {
                     observers.add(s);
                 }
             }
             for (BattleStack target : st.stacksOf(st.enemyOf(observer))) {
                 int targetZone = st.zoneOf(target);
-                double classSignature = target.getShipClass().getSignature();
-                double signatureMultiplier = classSignature > 0 ? effectiveSignature(stats, target) / classSignature : 0;
-                double cap = InfoFormulas.INFO_FLOOR;
+                // Se detecta la firma del grupo: más naves, más se le ve (la de una nave es para acertar).
+                double signature = effectiveSignature(stats, target)
+                        * InfoFormulas.groupSignatureFactor(target.getShipClass().getSize(), target.getShipCount());
+                double gain = 0;
                 double recon = 0;
-                boolean scouted = false;
-                double reconCap = 0;
-                int closest = Integer.MAX_VALUE;
-                double closeDetection = 1.0;
                 for (BattleStack o : observers) {
                     int distance = Math.abs(st.zoneOf(o) - targetZone);
-                    closest = Math.min(closest, distance);
-                    if (distance == 0) {
-                        closeDetection = Math.max(closeDetection, stats.apply(ModifierStat.CLOSE_DETECTION, o, 1.0));
-                    }
-                    double sensors = stats.apply(ModifierStat.SENSORS, o, o.getShipClass().getSensors())
+                    double power = stats.apply(ModifierStat.SENSORS, o, o.getShipClass().getSensors())
                             * scanFactor(stats, o, distance);
-                    cap = Math.max(cap, InfoFormulas.passiveCap(sensors, sensorFalloff(o.getShipClass()),
-                            classSignature, signatureMultiplier, distance));
+                    double falloff = Math.min(1.0, stats.apply(ModifierStat.SENSOR_RANGE, o,
+                            sensorFalloff(o.getShipClass())));
+                    double g = InfoFormulas.passiveGain(power, falloff,
+                            wavelength(o.getShipClass()), signature, distance);
+                    if (distance == 0) {
+                        // CLOSE_DETECTION del observador (superioridad aérea): gana antes en su zona
+                        g *= stats.apply(ModifierStat.CLOSE_DETECTION, o, 1.0);
+                    }
+                    gain = Math.max(gain, g);
                     if (scouts(st, o, targetZone)) {
-                        scouted = true;
-                        recon += reconGain(st, o, targetZone, classSignature);
-                        reconCap = Math.max(reconCap,
-                                InfoFormulas.INFO_MAX * InfoFormulas.reconEfficiency(o.getShipCount()));
+                        recon += reconGain(st, o, targetZone, signature);
                     }
                 }
                 double stealth = detectionFactor(target);
-                cap *= cat.detectionModifier(targetZone) * stealth;
-                if (scouted) {
-                    cap = Math.max(cap, reconCap);   // el reconocimiento sube el tope según cuántos cazas lo hacen
-                }
-                recon *= stealth;
+                gain = gain * cat.detectionModifier(targetZone) * stealth + recon * stealth;
 
-                // Empieza en el suelo y se acerca poco a poco a su tope; retroceder hace perder según el tamaño.
+                // Empieza en el suelo; retroceder hace perder según el tamaño.
                 BattleVisibility row = links.visibility(observer, target);
                 double info = row.getInfo() <= 0 ? InfoFormulas.INFO_FLOOR : row.getInfo();
                 if (row.getInfo() > 0 && row.getLastZone() != null) {
@@ -198,15 +219,9 @@ public class CombatEngine {
                     int retreated = BattleRules.depth(role, row.getLastZone()) - BattleRules.depth(role, targetZone);
                     info = InfoFormulas.afterRetreat(info, target.getShipClass().getSize(), retreated);
                 }
-                double rate = InfoFormulas.approachRate(closest);
-                if (cap < info) {
-                    // Bajando: INFO_LOSS del grupo observado (maniobras evasivas) hace que se pierda antes.
-                    rate = Math.min(1.0, rate * stats.apply(ModifierStat.INFO_LOSS, target, 1.0));
-                } else if (closest == 0) {
-                    // Subiendo en la misma zona: CLOSE_DETECTION del observador (superioridad aérea) la gana antes.
-                    rate = Math.min(1.0, rate * closeDetection);
-                }
-                info = InfoFormulas.nextInfo(info, cap, recon, rate);
+                // Pérdida: INFO_LOSS del grupo observado (maniobras evasivas) la hace perder antes.
+                double loss = InfoFormulas.INFO_LOSS_RATE * stats.apply(ModifierStat.INFO_LOSS, target, 1.0);
+                info = InfoFormulas.nextInfo(info, gain, loss);
                 row.setInfo(info);
                 row.setLastZone(targetZone);
                 row.setVisibilityLevel(InfoFormulas.level(info));
@@ -222,6 +237,12 @@ public class CombatEngine {
             case 2 -> stats.apply(ModifierStat.SENSORS_FAR_ZONE, observer, 1.0);
             default -> 1.0;
         };
+    }
+
+    /** Tipo de onda de los sensores de la clase; sin tipo asignado, onda larga. */
+    static double wavelength(ShipClass c) {
+        WaveType type = c.getWaveType() != null ? c.getWaveType() : WaveType.LONG;
+        return type.getWavelength();
     }
 
     /** Caída por zona de los sensores de la clase; sin tipo asignado, como los de largo alcance. */
@@ -256,53 +277,227 @@ public class CombatEngine {
     }
 
     /**
-     * Reconocimiento: en destino suma cada turno lo de su zona y, según la detectabilidad, lo de la siguiente y la
+     * Reconocimiento: en destino suma cada turno a la ganancia lo de su zona y, según el factor de onda de sus
+     * sensores, lo de la siguiente y la
      * mitad de eso en la de después (RECON_FAR_ZONE_FACTOR).
      */
-    private static double reconGain(CombatState st, BattleStack observer, int targetZone, double classSignature) {
+    private static double reconGain(CombatState st, BattleStack observer, int targetZone, double signature) {
         OrderType order = observer.getMissionOrder();
         double efficiency = InfoFormulas.reconEfficiency(observer.getShipCount());
         int ahead = reconZonesAhead(st, observer, targetZone);
         if (ahead == 0) {
             return Math.max(0, order.getReconZoneInfo()) * efficiency;
         }
-        double next = InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), classSignature) * efficiency;
+        double next = InfoFormulas.reconNextZoneGain(order.getReconNextZoneInfo(), wavelength(observer.getShipClass()),
+                signature) * efficiency;
         return ahead == 1 ? next : next * InfoFormulas.RECON_FAR_ZONE_FACTOR;
     }
 
-    // ---------- 2. Adquisición de objetivo ----------
+    // ---------- 2. Seguimiento y fijación (Computadora de tiro de cada arma) ----------
 
-    private void updateAcquisition(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
-                                   Set<Long> compromised) {
+    /** Un canal Prioritario u Oportunidad solo cambia de blanco si el nuevo es al menos este factor mejor. */
+    public static final double CHANNEL_SWITCH_MARGIN = 1.25;
+    /** Orden en el que eligen los canales cada turno; con menos canales se usan los primeros. */
+    private static final TrackingChannel[] CHANNEL_ORDER =
+            { TrackingChannel.PRIORITY, TrackingChannel.OPPORTUNITY, TrackingChannel.SUSTAINED };
+
+    /**
+     * Cada arma (ranura) de cada grupo tiene su Computadora de tiro, con sus canales (ShipClassWeapon.channels) y su
+     * adquisición. Cada canal sigue un blanco distinto y solo hay barra sobre los blancos seguidos: el blanco que deja
+     * de verse (posición fijada) o de estar a alcance se suelta y su barra se pierde. Cada turno eligen, en orden:
+     * - Prioritario: el de más daño esperado del arma;
+     * - Oportunidad: el que se fija más rápido (adquisición × exposición × información × onda del sensor frente a la
+     *   firma del grupo);
+     *   los dos solo cambian si el nuevo es un 25 % mejor (CHANNEL_SWITCH_MARGIN);
+     * - Sostenido: mantiene su blanco; libre, adopta el de más barra de los otros dos (que buscan otro) y, si ninguno
+     *   tiene barra, el mejor por daño esperado que quede.
+     * Luego sube la barra de cada blanco seguido: adquisición × EXPOSURE × F_info.
+     */
+    private void updateTracking(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
+                                Set<Long> compromised) {
         for (BattleStack shooter : st.allStacks()) {
-            // De viaje no se fija blanco, salvo el encubierto detectado, que va a devolver el fuego. En misión encubierta
-            // tampoco: no puede atacar, así que no gana fijaciones mientras no lo detecten.
+            // De viaje no se sigue ningún blanco, salvo el encubierto detectado, que va a devolver el fuego. En misión
+            // encubierta tampoco: no puede atacar, así que no gana fijaciones mientras no lo detecten.
             if ((isInactive(shooter) || onCovertMission(shooter)) && !compromised.contains(shooter.getId())) {
                 continue;
             }
-            List<ShipClassWeapon> loadout = cat.loadout(shooter.getShipClass().getId());
-            for (BattleStack target : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-                int level = links.level(shooter.getSide(), target);
-                BattleAcquisition row = links.acquisitionOrNull(shooter, target);
-                // Solo el contacto, o ningún arma llega: pierde la fijación.
-                if (level == 0 || !anyWeaponReaches(st, shooter, target, loadout, cat, level)) {
-                    if (row != null) {
-                        row.setProgress(0);
-                    }
-                    continue;
+            for (ShipClassWeapon slot : cat.loadout(shooter.getShipClass().getId())) {
+                if (!slot.getWeapon().isService()) {
+                    trackSlot(st, cat, stats, links, shooter, slot);
                 }
-                if (row == null) {
-                    row = links.newAcquisition(shooter, target);
-                }
-                double rate = stats.apply(ModifierStat.ACQUISITION, shooter, shooter.getShipClass().getAcquisition())
-                        * stats.apply(ModifierStat.EXPOSURE, target, 1.0)
-                        * CombatFormulas.infoFactor(links.info(shooter.getSide(), target));
-                if (isStrikeTarget(shooter, target)) {
-                    rate *= CombatFormulas.STRIKE_ACQUISITION_MULTIPLIER;
-                }
-                row.setProgress(Math.min(1.0, row.getProgress() + Math.max(0, rate)));
             }
         }
+    }
+
+    private void trackSlot(CombatState st, CombatCatalog cat, StatResolver stats, Links links, BattleStack shooter,
+                           ShipClassWeapon slot) {
+        Weapon w = slot.getWeapon();
+        int channels = Math.max(0, Math.min(CHANNEL_ORDER.length, slot.getChannels()));
+        List<BattleStack> candidates = new ArrayList<>();
+        for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
+            if (trackable(st, cat, stats, links, shooter, w, t)) {
+                candidates.add(t);
+            }
+        }
+        // Lo que ya seguía: se suelta lo que ya no se puede seguir (y los canales que ya no tiene).
+        Map<TrackingChannel, BattleAcquisition> held = new java.util.EnumMap<>(TrackingChannel.class);
+        for (BattleAcquisition a : links.rowsOf(shooter, slot.getSlot())) {
+            TrackingChannel ch = a.getChannel() == null ? TrackingChannel.SUSTAINED : a.getChannel();
+            if (candidates.contains(a.getTargetStack()) && channelIndex(ch) < channels && !held.containsKey(ch)) {
+                a.setChannel(ch);
+                held.put(ch, a);
+            } else {
+                links.drop(a);
+            }
+        }
+        // Defensa rápida: Prioritario y Oportunidad solo entre los más cercanos.
+        List<BattleStack> choosable = candidates;
+        if (stats.apply(ModifierStat.NEAREST_TARGET, shooter, 1.0) > 1.0 && !candidates.isEmpty()) {
+            int nearest = candidates.stream().mapToInt(t -> distance(st, cat, shooter, t)).min().orElse(0);
+            choosable = candidates.stream().filter(t -> distance(st, cat, shooter, t) == nearest).toList();
+        }
+        for (TrackingChannel ch : new TrackingChannel[] { TrackingChannel.PRIORITY, TrackingChannel.OPPORTUNITY }) {
+            if (channelIndex(ch) >= channels) {
+                continue;
+            }
+            BattleAcquisition current = held.get(ch);
+            BattleStack best = bestFor(st, cat, stats, links, shooter, slot, ch, choosable, held);
+            if (best == null) {
+                continue;
+            }
+            if (current != null) {
+                double currentScore = choosable.contains(current.getTargetStack())
+                        ? channelScore(st, cat, stats, links, shooter, slot, ch, current.getTargetStack()) : -1;
+                double bestScore = channelScore(st, cat, stats, links, shooter, slot, ch, best);
+                if (bestScore < currentScore * CHANNEL_SWITCH_MARGIN) {
+                    continue;   // no compensa: perdería la barra
+                }
+                links.drop(current);
+            }
+            held.put(ch, links.track(shooter, slot.getSlot(), best, ch));
+        }
+        if (channelIndex(TrackingChannel.SUSTAINED) < channels && !held.containsKey(TrackingChannel.SUSTAINED)) {
+            BattleAcquisition adopt = null;
+            for (TrackingChannel ch : new TrackingChannel[] { TrackingChannel.PRIORITY, TrackingChannel.OPPORTUNITY }) {
+                BattleAcquisition a = held.get(ch);
+                if (a != null && a.getProgress() > 0 && (adopt == null || a.getProgress() > adopt.getProgress())) {
+                    adopt = a;
+                }
+            }
+            if (adopt != null) {
+                TrackingChannel freed = adopt.getChannel();
+                held.remove(freed);
+                adopt.setChannel(TrackingChannel.SUSTAINED);
+                held.put(TrackingChannel.SUSTAINED, adopt);
+                BattleStack refill = bestFor(st, cat, stats, links, shooter, slot, freed, choosable, held);
+                if (refill != null) {
+                    held.put(freed, links.track(shooter, slot.getSlot(), refill, freed));
+                }
+            } else {
+                // como el Prioritario (daño esperado), entre lo que no siguen los otros canales
+                BattleStack pick = bestFor(st, cat, stats, links, shooter, slot, TrackingChannel.SUSTAINED, candidates,
+                        held);
+                if (pick != null) {
+                    held.put(TrackingChannel.SUSTAINED,
+                            links.track(shooter, slot.getSlot(), pick, TrackingChannel.SUSTAINED));
+                }
+            }
+        }
+        for (BattleAcquisition a : held.values()) {
+            double rate = lockRate(stats, links, shooter, slot, a.getTargetStack());
+            a.setProgress(Math.min(1.0, a.getProgress() + Math.max(0, rate)));
+        }
+    }
+
+    private static int channelIndex(TrackingChannel ch) {
+        for (int i = 0; i < CHANNEL_ORDER.length; i++) {
+            if (CHANNEL_ORDER[i] == ch) {
+                return i;
+            }
+        }
+        return CHANNEL_ORDER.length;
+    }
+
+    /** El mejor blanco para el canal entre los que no sigue ya otro canal de la misma computadora. */
+    private BattleStack bestFor(CombatState st, CombatCatalog cat, StatResolver stats, Links links, BattleStack shooter,
+                                ShipClassWeapon slot, TrackingChannel ch, List<BattleStack> options,
+                                Map<TrackingChannel, BattleAcquisition> held) {
+        BattleStack best = null;
+        double bestScore = -1;
+        int bestDistance = Integer.MAX_VALUE;
+        for (BattleStack t : options) {
+            boolean taken = held.entrySet().stream()
+                    .anyMatch(e -> e.getKey() != ch && e.getValue().getTargetStack() == t);
+            if (taken) {
+                continue;
+            }
+            double score = channelScore(st, cat, stats, links, shooter, slot, ch, t);
+            int distance = distance(st, cat, shooter, t);
+            if (score > bestScore + 1e-12 || (Math.abs(score - bestScore) <= 1e-12 && distance < bestDistance)) {
+                best = t;
+                bestScore = score;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /** Prioritario (y Sostenido al elegir): daño esperado. Oportunidad: lo rápido que se fija. */
+    private double channelScore(CombatState st, CombatCatalog cat, StatResolver stats, Links links, BattleStack shooter,
+                                ShipClassWeapon slot, TrackingChannel ch, BattleStack t) {
+        if (ch == TrackingChannel.OPPORTUNITY) {
+            double groupSignature = effectiveSignature(stats, t)
+                    * InfoFormulas.groupSignatureFactor(t.getShipClass().getSize(), t.getShipCount());
+            return lockRate(stats, links, shooter, slot, t)
+                    * InfoFormulas.waveFactor(wavelength(shooter.getShipClass()), groupSignature);
+        }
+        if (isStrikeTarget(shooter, t)) {
+            return Double.MAX_VALUE / 4;   // el objetivo de la incursión va primero
+        }
+        return expectedDamage(st, cat, stats, links, shooter, slot, t);
+    }
+
+    /** Lo que sube la barra por turno: adquisición de la computadora × EXPOSURE del blanco × F_info. */
+    private static double lockRate(StatResolver stats, Links links, BattleStack shooter, ShipClassWeapon slot,
+                                   BattleStack t) {
+        double rate = stats.apply(ModifierStat.ACQUISITION, shooter, slot.getAcquisition())
+                * stats.apply(ModifierStat.EXPOSURE, t, 1.0)
+                * CombatFormulas.infoFactor(links.info(shooter.getSide(), t));
+        if (isStrikeTarget(shooter, t)) {
+            rate *= CombatFormulas.STRIKE_ACQUISITION_MULTIPLIER;
+        }
+        return rate;
+    }
+
+    /**
+     * Daño esperado de una andanada del arma contra el blanco: disparos × impacto × daño, por el blindaje y por el
+     * peso del tamaño preferido del arma. No mira lo que disparan las demás armas: el daño de sobra lo reparten el
+     * fuego concentrado y el disperso.
+     */
+    private double expectedDamage(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
+                                  BattleStack shooter, ShipClassWeapon slot, BattleStack t) {
+        Weapon w = slot.getWeapon();
+        int distance = distance(st, cat, shooter, t);
+        double score = (double) slot.getMounts() * shooter.getShipCount()
+                * hitChance(cat, stats, links, shooter, w, t, distance) * baseDamage(cat, stats, shooter, w, t)
+                * armorFactor(stats, shooter, w, t);
+        if (w.getPreferredSize() != null && w.getPreferredSize() == t.getShipClass().getSize()) {
+            score *= CombatFormulas.PREFERRED_TARGET_WEIGHT;   // prioridad de objetivo del arma
+        }
+        return score;
+    }
+
+    /** El arma puede seguir al blanco: le tiene fijada al menos la posición (y lo que pida el arma) y le alcanza. */
+    private static boolean trackable(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
+                                     BattleStack shooter, Weapon w, BattleStack t) {
+        if (links.level(shooter.getSide(), t) < Math.max(1, w.getMinVisibility())) {
+            return false;
+        }
+        int distance = distance(st, cat, shooter, t);
+        if (distance > stats.apply(ModifierStat.REACH, shooter, NO_REACH_LIMIT) + 1e-9) {
+            return false;   // superioridad aérea: sus armas solo disparan a su propia zona
+        }
+        return cat.reaches(w, distance);
     }
 
     /** El grupo está en una incursión y este es su objetivo. */
@@ -317,18 +512,6 @@ public class CombatEngine {
                 cat.reachPenalty(targetZone));
     }
 
-    private boolean anyWeaponReaches(CombatState st, BattleStack shooter, BattleStack target,
-                                     List<ShipClassWeapon> loadout, CombatCatalog cat, int visibilityLevel) {
-        int distance = distance(st, cat, shooter, target);
-        for (ShipClassWeapon slot : loadout) {
-            Weapon w = slot.getWeapon();
-            if (w.getMinVisibility() <= visibilityLevel && cat.reaches(w, distance)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // ---------- 3. Disparo (se calcula todo con el estado de inicio de turno) ----------
 
     private List<Volley> fire(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
@@ -336,7 +519,6 @@ public class CombatEngine {
         List<Volley> volleys = new ArrayList<>();
         Map<Long, Double> interceptLeft = new HashMap<>();   // misiles que aún puede atacar cada grupo este turno
         Map<Long, Long> interceptsMade = new HashMap<>();    // intentos de intercepción: cada uno ocupa un arma antiaérea
-        Map<Long, Double> assigned = new HashMap<>();   // fracción de la vida de cada blanco ya asignada este turno
 
         // Las armas listas eligen blanco de una en una: primero las que tienen menos blancos posibles (un autocañón
         // que solo alcanza su zona), luego las más flexibles, que se adaptan a lo que dejan las otras.
@@ -350,18 +532,19 @@ public class CombatEngine {
             if (onCovertMission(shooter) && !compromised.contains(shooter.getId())) {
                 continue;
             }
-            // Artillería: no dispara hasta el turno de su andanada (con todas las armas listas).
-            if (shooter.getBarrageTurn() != null && shooter.getBarrageTurn() > st.turn()) {
-                continue;
-            }
             for (ShipClassWeapon slot : cat.loadout(shooter.getShipClass().getId())) {
+                // Artillería móvil: el arma 2 solo dispara en el turno de su andanada; el arma 1 no dispara mientras
+                // dure la orden, salvo para devolver el fuego si le atacaron el turno anterior.
+                if (shooter.getBarrageTurn() != null && !mobileArtilleryFires(shooter, slot.getSlot(), st.turn())) {
+                    continue;
+                }
                 int readyAt = slot.getSlot() == 1 ? shooter.getSlot1ReadyAtTurn() : shooter.getSlot2ReadyAtTurn();
-                if (readyAt > st.turn()) {
+                if (readyAt > st.turn() || !Ammo.loaded(shooter, slot.getSlot())) {
                     continue;
                 }
                 int options = 0;
                 for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-                    if (canAttack(st, cat, stats, links, shooter, slot.getWeapon(), t)) {
+                    if (canAttack(st, cat, stats, links, shooter, slot, t)) {
                         options++;
                     }
                 }
@@ -379,12 +562,15 @@ public class CombatEngine {
         for (FireTask task : tasks) {
             BattleStack shooter = task.shooter();
             ShipClassWeapon slot = task.slot();
-            BattleSide side = shooter.getSide();
             int slotNo = slot.getSlot();
             Weapon w = slot.getWeapon();
-            BattleStack target = pickTarget(st, cat, stats, links, shooter, slot, assigned);
+            // Cada disparo del arma gasta 1 munición por nave; con cadencia menor que 1 dispara varias veces por turno.
+            boolean firedAny = false;
+            double cadence = stats.apply(ModifierStat.CADENCE, shooter, w.getCadence());   // fuego de apoyo: más rápida
+            for (int round = 0; round < Ammo.shotsPerTurn(cadence) && Ammo.loaded(shooter, slotNo); round++) {
+            BattleStack target = pickTarget(st, cat, stats, links, shooter, slot);
             if (target == null) {
-                continue;
+                break;
             }
             int distance = distance(st, cat, shooter, target);
 
@@ -396,15 +582,8 @@ public class CombatEngine {
                 interceptsMade.put(shooter.getId(), busy - lost);
                 shots -= lost;
                 if (shots <= 0) {
-                    continue;   // todas sus armas antiaéreas están interceptando
+                    break;   // todas sus armas antiaéreas están interceptando
                 }
-            }
-            double supplyCost = w.getSupplyPerShot() * shots;
-            if (supplyCost > 0) {
-                if (side.getSupplies() < supplyCost) {
-                    continue;   // sin suministros para esta andanada
-                }
-                side.setSupplies(side.getSupplies() - supplyCost);
             }
 
             // Defensa contra misiles: primero los antiaéreos que cubren al blanco (los más avanzados primero), luego
@@ -423,11 +602,12 @@ public class CombatEngine {
             double armorFactor = armorFactor(stats, shooter, w, target);
             double penetration = stats.apply(ModifierStat.PENETRATION, shooter, w.getPenetration());
 
-            // Cada disparo tira su dado. Un tercio de las naves hace fuego focalizado (sus impactos forman el
+            // Cada disparo tira su dado. Una cuarta parte de las naves hace fuego focalizado (sus impactos forman el
             // paquete de esa nave); el resto, disperso. Un misil puede caer antes ante los antiaéreos o la defensa
             // propia del blanco.
             // Las armas ocupadas interceptando son las últimas (las del fuego disperso).
-            int focusShips = CombatFormulas.focusShips(shooter.getShipCount());
+            int focusShips = CombatFormulas.focusShips(shooter.getShipCount(),
+                    stats.apply(ModifierStat.FOCUS_FIRE, shooter, 1.0));
             int[] focusHits = new int[focusShips];
             int spreadHits = 0;
             long intercepted = 0;
@@ -458,16 +638,25 @@ public class CombatEngine {
 
             volleys.add(new Volley(shooter, target, w, shots, intercepted, hits, damagePerHit, armorFactor,
                     penetration, focusHits, spreadHits));
-            assigned.merge(target.getId(), hits * damagePerHit / rawLife(target, armorFactor), Double::sum);
 
+            Ammo.consume(shooter, slotNo, 1.0);
+            firedAny = true;
             if (slotNo == 1) {
-                shooter.setSlot1ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
                 shooter.setSlot1TargetId(target.getId());
                 shooter.setSlot1FiredTurn(st.turn());
             } else {
-                shooter.setSlot2ReadyAtTurn(st.turn() + w.getCooldownTurns() + 1);
                 shooter.setSlot2TargetId(target.getId());
                 shooter.setSlot2FiredTurn(st.turn());
+            }
+            }
+            // Con cargador, el siguiente disparo espera su cadencia; vacío, la recarga la fija Ammo.reload al final.
+            if (firedAny) {
+                int next = st.turn() + (Ammo.loaded(shooter, slotNo) ? Ammo.interval(cadence) : 1);
+                if (slotNo == 1) {
+                    shooter.setSlot1ReadyAtTurn(next);
+                } else {
+                    shooter.setSlot2ReadyAtTurn(next);
+                }
             }
         }
         reveal(volleys, links, stats);
@@ -504,20 +693,15 @@ public class CombatEngine {
     }
 
     /**
-     * Blanco del arma entre los que puede atacar (visibilidad mínima, fijación >= su umbral, dentro de alcance):
-     * - en una misión con objetivo (incursión), su objetivo si es atacable; si lo ha perdido (destruido, fuera de
-     *   alcance o sin fijar), el mejor blanco de la zona objetivo de la misión y, solo si allí no hay ninguno, el
-     *   mejor de cualquier zona;
-     * - si no, el de mayor daño útil: el daño esperado de la andanada (disparos x impacto x daño), pero sin pasar de
-     *   la vida que le queda al blanco por asignar este turno (su vida más OVERKILL_MARGIN, menos lo que ya le han
-     *   asignado otras armas del bando), y por el blindaje. Así las armas ligeras eligen blancos pequeños, las pesadas
-     *   grandes, y varios grupos no gastan su fuego en el mismo grupo pequeño. Si todos los blancos ya están
-     *   cubiertos, el arma dispara igualmente al de más daño esperado. Empate: el más cercano y luego el de menor id.
+     * Blanco del arma entre los que siguen sus canales y puede atacar (visibilidad mínima, barra >= su umbral, dentro
+     * de alcance):
+     * - en una misión con objetivo (incursión), su objetivo si es atacable; si no, el mejor de la zona objetivo de la
+     *   misión y, solo si allí no hay ninguno, el mejor de cualquier zona;
+     * - si no, el de más daño esperado (expectedDamage), sin mirar lo que disparan las demás armas. Empate: el más
+     *   cercano.
      */
     private BattleStack pickTarget(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
-                                   BattleStack shooter, ShipClassWeapon slot, Map<Long, Double> assigned) {
-        Weapon w = slot.getWeapon();
-        long shots = (long) slot.getMounts() * shooter.getShipCount();
+                                   BattleStack shooter, ShipClassWeapon slot) {
         BattleStack best = null;
         double bestScore = -1;
         int bestDistance = Integer.MAX_VALUE;
@@ -529,13 +713,13 @@ public class CombatEngine {
         int nearest = Integer.MAX_VALUE;
         if (stats.apply(ModifierStat.NEAREST_TARGET, shooter, 1.0) > 1.0) {
             for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-                if (canAttack(st, cat, stats, links, shooter, w, t)) {
+                if (canAttack(st, cat, stats, links, shooter, slot, t)) {
                     nearest = Math.min(nearest, distance(st, cat, shooter, t));
                 }
             }
         }
         for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-            if (!canAttack(st, cat, stats, links, shooter, w, t)) {
+            if (!canAttack(st, cat, stats, links, shooter, slot, t)) {
                 continue;
             }
             int distance = distance(st, cat, shooter, t);
@@ -545,16 +729,7 @@ public class CombatEngine {
             if (isStrikeTarget(shooter, t)) {
                 return t;
             }
-            double armorFactor = armorFactor(stats, shooter, w, t);
-            double expected = shots * hitChance(cat, stats, links, shooter, w, t, distance)
-                    * baseDamage(cat, stats, shooter, w, t);
-            double left = Math.max(0, 1 + CombatFormulas.OVERKILL_MARGIN - assigned.getOrDefault(t.getId(), 0.0));
-            double useful = Math.min(expected, left * rawLife(t, armorFactor));
-            // la pequeña parte del daño total desempata entre blancos ya cubiertos
-            double score = (useful + 1e-6 * expected) * armorFactor;
-            if (w.getPreferredSize() != null && w.getPreferredSize() == t.getShipClass().getSize()) {
-                score *= CombatFormulas.PREFERRED_TARGET_WEIGHT;   // prioridad de objetivo del arma
-            }
+            double score = expectedDamage(st, cat, stats, links, shooter, slot, t);
             boolean better = score > bestScore + 1e-12
                     || (Math.abs(score - bestScore) <= 1e-12 && distance < bestDistance);
             if (better) {
@@ -575,33 +750,19 @@ public class CombatEngine {
         return bestInMissionZone != null ? bestInMissionZone : best;
     }
 
-    /** El arma puede atacar al grupo: lo ve lo suficiente, lo tiene fijado por encima de su umbral y llega. */
     /** Distancia sin límite para REACH: multiplicada por 0 deja las armas solo para su propia zona. */
     private static final double NO_REACH_LIMIT = 99;
 
+    /** El arma puede atacar al grupo: un canal de su computadora lo sigue con la barra en su umbral y le alcanza. */
     private static boolean canAttack(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
-                                     BattleStack shooter, Weapon w, BattleStack t) {
-        if (links.level(shooter.getSide(), t) < w.getMinVisibility()) {
+                                     BattleStack shooter, ShipClassWeapon slot, BattleStack t) {
+        Weapon w = slot.getWeapon();
+        if (!trackable(st, cat, stats, links, shooter, w, t)) {
             return false;
         }
         double lock = Math.max(1e-6, Math.min(1.0, w.getLockThreshold()));
-        BattleAcquisition row = links.acquisitionOrNull(shooter, t);
-        if (row == null || row.getProgress() < lock - 1e-9) {
-            return false;
-        }
-        int distance = distance(st, cat, shooter, t);
-        if (distance > stats.apply(ModifierStat.REACH, shooter, NO_REACH_LIMIT) + 1e-9) {
-            return false;   // superioridad aérea: sus armas solo disparan a su propia zona
-        }
-        return cat.reaches(w, distance);
-    }
-
-    /**
-     * Vida del grupo en daño bruto de un arma: el escudo lo absorbe tal cual y el casco, tras el blindaje
-     * (aproximado: no tiene en cuenta lo que la penetración hace pasar del escudo al casco).
-     */
-    private static double rawLife(BattleStack t, double armorFactor) {
-        return Math.max(1e-6, t.getShieldPool() + t.getHullPool() / Math.max(1e-6, armorFactor));
+        BattleAcquisition row = links.acquisitionOrNull(shooter, slot.getSlot(), t);
+        return row != null && row.getProgress() >= lock - 1e-9;
     }
 
     private static double hitChance(CombatCatalog cat, StatResolver stats, Links links, BattleStack shooter, Weapon w,
@@ -611,26 +772,11 @@ public class CombatEngine {
             return CombatFormulas.MISSILE_HIT_CHANCE;
         }
         return CombatFormulas.hitChance(
-                stats.apply(ModifierStat.ACCURACY, shooter, w.getAccuracy()),
-                rangeFactor(cat, stats, shooter, w, distance),
-                CombatFormulas.sizeFactor(effectiveSignature(stats, target), w.getResolution()),
-                CombatFormulas.trackingFactor(stats.apply(ModifierStat.TRACKING, shooter, w.getTrackingSpeed()),
-                        effectiveEvasion(stats, target), distance),
-                CombatFormulas.infoFactor(links.info(shooter.getSide(), target)));
-    }
-
-    /**
-     * Eficacia del arma a esa distancia. NEIGHBOR_RANGE (fuego de apoyo) la multiplica a 1 zona en los cañones, sin
-     * pasar de su eficacia en la misma zona: no da alcance a un arma que no llega.
-     */
-    private static double rangeFactor(CombatCatalog cat, StatResolver stats, BattleStack shooter, Weapon w,
-                                      int distance) {
-        double base = cat.rangeFactor(w, distance);
-        if (distance != 1 || base <= 0 || w.isInterceptable()) {
-            return base;
-        }
-        double boosted = base * stats.apply(ModifierStat.NEIGHBOR_RANGE, shooter, 1.0);
-        return Math.min(Math.max(base, cat.rangeFactor(w, 0)), boosted);
+                CombatFormulas.signatureFactor(effectiveSignature(stats, target), w.getResolution()),
+                CombatFormulas.infoLevelFactor(links.info(shooter.getSide(), target)),
+                CombatFormulas.dodgeFactor(effectiveAgility(stats, target), distance, w.getProjectileSpeed(),
+                        stats.apply(ModifierStat.TRACKING, shooter, w.getTrackingSpeed()), w.getTraverse()),
+                stats.apply(ModifierStat.ACCURACY, shooter, 1.0));
     }
 
     /** Daño por impacto antes de la variación: daño del arma (con modificadores) x eficacia de clase contra clase. */
@@ -668,6 +814,16 @@ public class CombatEngine {
         return escorts;
     }
 
+    /** Ranura del antiaéreo del grupo (la primera con capacidad de intercepción), o null. */
+    private static ShipClassWeapon interceptSlot(CombatCatalog cat, BattleStack x) {
+        for (ShipClassWeapon slot : cat.loadout(x.getShipClass().getId())) {
+            if (slot.getWeapon().getInterceptCapacity() > 0) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
     /** Misiles por turno que puede atacar un grupo con su antiaéreo, sin modificadores. */
     private static double baseInterceptCapacity(CombatCatalog cat, BattleStack x) {
         double total = 0;
@@ -679,7 +835,7 @@ public class CombatEngine {
 
     /**
      * Un misil cae antes de llegar: cada grupo de escolta con capacidad libre lo ataca por turno (gasta 1 de su
-     * capacidad, ocupa un arma antiaérea que ya no dispara ese turno y lo derriba con INTERCEPT_MAX_CHANCE según la
+     * capacidad, ocupa un arma antiaérea que ya no dispara ese turno y lo derriba con INTERCEPT_MAX_CHANCE × INTERCEPTION según la
      * distancia desde la que se lanzó hasta su zona); si pasa, el blanco aún puede esquivarlo o derribarlo con su
      * defensa propia.
      */
@@ -687,15 +843,24 @@ public class CombatEngine {
                                    Map<Long, Double> interceptLeft, Map<Long, Long> interceptsMade, int shooterZone,
                                    double selfDefense, RandomGenerator rng) {
         for (BattleStack escort : escorts) {
+            ShipClassWeapon aa = interceptSlot(cat, escort);
+            if (aa == null || !Ammo.loaded(escort, aa.getSlot())) {
+                continue;   // su antiaéreo no tiene munición en el cargador
+            }
             double left = interceptLeft.computeIfAbsent(escort.getId(),
-                    k -> baseInterceptCapacity(cat, escort) * stats.apply(ModifierStat.INTERCEPTION, escort, 1.0));
+                    k -> baseInterceptCapacity(cat, escort));
             if (left < 1 - 1e-9) {
                 continue;
             }
             interceptLeft.put(escort.getId(), left - 1);
             interceptsMade.merge(escort.getId(), 1L, Long::sum);
-            double chance = CombatFormulas.INTERCEPT_MAX_CHANCE
-                    * CombatFormulas.missileDefenseFactor(Math.abs(shooterZone - st.zoneOf(escort)));
+            // Un intento es el disparo de una montura: todas las monturas de todas las naves gastan 1 por nave, como una
+            // andanada.
+            Ammo.consume(escort, aa.getSlot(), 1.0 / Math.max(1, (double) escort.getShipCount() * aa.getMounts()));
+            // INTERCEPTION multiplica la probabilidad del antiaéreo (defensa rápida), sin pasar del 100 %.
+            double chance = Math.min(1.0, stats.apply(ModifierStat.INTERCEPTION, escort,
+                    CombatFormulas.INTERCEPT_MAX_CHANCE)
+                    * CombatFormulas.missileDefenseFactor(Math.abs(shooterZone - st.zoneOf(escort))));
             if (rng.nextDouble() < chance) {
                 return true;
             }
@@ -853,8 +1018,6 @@ public class CombatEngine {
     private void postTurn(CombatState st, CombatCatalog cat, StatResolver stats,
                           Map<Long, Double> hullBefore, Map<Long, Double> hullAfter) {
         for (BattleSide side : st.sides()) {
-            double suppliesGain = 0;
-
             for (BattleStack s : st.stacksOf(side)) {
                 ShipClass c = s.getShipClass();
                 if (c.getShield() > 0 && c.getShieldRegen() > 0) {
@@ -862,13 +1025,7 @@ public class CombatEngine {
                     s.setShieldPool(Math.min((double) s.getShipCount() * c.getShield(),
                             s.getShieldPool() + Math.max(0, regen)));
                 }
-                // Las naves de carga en Reserva aportan suministros.
-                if (!isInactive(s) && cat.reachPenalty(s.getZoneIndex()) > 0) {
-                    suppliesGain += (double) c.getSupplyPerTurn() * s.getShipCount();
-                }
             }
-
-            side.setSupplies(side.getSupplies() + suppliesGain);
 
             double before = hullBefore.getOrDefault(side.getId(), 0.0);
             double after = hullAfter.getOrDefault(side.getId(), 0.0);
@@ -891,7 +1048,7 @@ public class CombatEngine {
      * casco y lo que sobre al siguiente; el escudo igual, por su porcentaje de escudo. No revive naves: el casco
      * llega como mucho al máximo de las naves que quedan.
      */
-    private List<TurnReport.RepairReport> repair(CombatState st, CombatCatalog cat) {
+    private List<TurnReport.RepairReport> repair(CombatState st, CombatCatalog cat, StatResolver stats) {
         List<TurnReport.RepairReport> reports = new ArrayList<>();
         for (BattleStack support : st.allStacks()) {
             if (support.getStatus() != StackStatus.IN_POSITION || support.getShipCount() <= 0) {
@@ -899,9 +1056,28 @@ public class CombatEngine {
             }
             double hull = 0;
             double shield = 0;
+            List<ShipClassWeapon> bays = new ArrayList<>();
+            Map<Integer, Integer> cycles = new HashMap<>();   // veces que repara cada bahía este turno (cadencia)
             for (ShipClassWeapon slot : cat.loadout(support.getShipClass().getId())) {
-                hull += slot.getWeapon().getRepairHull() * slot.getMounts() * support.getShipCount();
-                shield += slot.getWeapon().getRepairShield() * slot.getMounts() * support.getShipCount();
+                Weapon w = slot.getWeapon();
+                int readyAt = slot.getSlot() == 1 ? support.getSlot1ReadyAtTurn() : support.getSlot2ReadyAtTurn();
+                if ((w.getRepairHull() > 0 || w.getRepairShield() > 0)
+                        && (!Ammo.loaded(support, slot.getSlot()) || readyAt > st.turn())) {
+                    continue;   // bahía sin munición o recargando
+                }
+                int times = 1;
+                if (w.getRepairHull() > 0 || w.getRepairShield() > 0) {
+                    // Con cadencia < 1 (tácticas defensivas) repara varias veces, mientras le quede cargador.
+                    times = Ammo.shotsPerTurn(stats.apply(ModifierStat.SERVICE_CADENCE, support, w.getCadence()));
+                    double magazine = Ammo.magazine(support, slot.getSlot());
+                    if (magazine >= 0) {
+                        times = Math.max(1, Math.min(times, (int) Math.ceil(magazine - 1e-9)));
+                    }
+                    bays.add(slot);
+                    cycles.put(slot.getSlot(), times);
+                }
+                hull += w.getRepairHull() * slot.getMounts() * support.getShipCount() * times;
+                shield += w.getRepairShield() * slot.getMounts() * support.getShipCount() * times;
             }
             if (hull <= 0 && shield <= 0) {
                 continue;
@@ -917,6 +1093,20 @@ public class CombatEngine {
             spreadRepair(allies, hull, true, given);
             spreadRepair(allies, shield, false, given);
             given.forEach((id, v) -> reports.add(new TurnReport.RepairReport(support.getId(), id, v[0], v[1])));
+            if (!given.isEmpty()) {
+                for (ShipClassWeapon bay : bays) {
+                    // la bahía gasta 1 por nave cada vez que repara
+                    Ammo.consume(support, bay.getSlot(), cycles.getOrDefault(bay.getSlot(), 1));
+                    if (Ammo.loaded(support, bay.getSlot())) {
+                        int next = st.turn() + Ammo.interval(bay.getWeapon());
+                        if (bay.getSlot() == 1) {
+                            support.setSlot1ReadyAtTurn(next);
+                        } else {
+                            support.setSlot2ReadyAtTurn(next);
+                        }
+                    }
+                }
+            }
         }
         return reports;
     }
@@ -1003,22 +1193,98 @@ public class CombatEngine {
         if (side.getMorale() <= 0) {
             return BattleEndReason.MORALE;
         }
-        if (side.getSupplies() <= 0 && usesSupplies(own, cat)) {
-            return BattleEndReason.SUPPLIES;
-        }
         return null;
     }
 
-    /** Solo cuenta como "sin suministros" si el bando tiene armas que los consumen. */
-    private boolean usesSupplies(List<BattleStack> own, CombatCatalog cat) {
-        for (BattleStack s : own) {
+    // ---------- 6. Munición ----------
+
+    /** Grupos que aún no tienen la munición contada (nuevos): cargador lleno y reserva completa. */
+    private static void initAmmo(CombatState st, CombatCatalog cat) {
+        for (BattleStack s : st.allStacks()) {
             for (ShipClassWeapon slot : cat.loadout(s.getShipClass().getId())) {
-                if (slot.getWeapon().getSupplyPerShot() > 0) {
-                    return true;
+                Ammo.init(s, slot.getSlot(), slot.getWeapon());
+            }
+        }
+    }
+
+    /** Alcance del reabastecimiento: los grupos a esta distancia (en zonas) o menos de la nave que reparte. */
+    public static final int RESUPPLY_RANGE_ZONES = 1;
+
+    /**
+     * Reabastecimiento tras el combate: cada grupo propio en posición a RESUPPLY_RANGE_ZONES zonas o menos de una nave
+     * que reparte (capital, nave de apoyo: ShipClass.resupplyAmmo, en posición o en misión) recibe en cada arma esa
+     * munición por nave (la mayor si tiene varias a su alcance; no se suman), sin pasar de su reserva máxima. Cada
+     * munición cuesta Weapon.ammoCost suministros del bando; sin suministros, no se repone.
+     */
+    private static void resupply(CombatState st, CombatCatalog cat) {
+        for (BattleSide side : st.sides()) {
+            List<BattleStack> own = new ArrayList<>(st.stacksOf(side));
+            own.sort(Comparator.comparing(BattleStack::getId));
+            List<BattleStack> suppliers = own.stream()
+                    .filter(s -> s.getShipClass().getResupplyAmmo() > 0 && s.getShipCount() > 0 && !isInactive(s))
+                    .toList();
+            if (suppliers.isEmpty()) {
+                continue;
+            }
+            for (BattleStack r : own) {
+                if (side.getSupplies() <= Ammo.EPS) {
+                    break;
+                }
+                if (r.getStatus() != StackStatus.IN_POSITION || r.getShipCount() <= 0) {
+                    continue;
+                }
+                int amount = 0;
+                for (BattleStack s : suppliers) {
+                    if (Math.abs(st.zoneOf(s) - st.zoneOf(r)) <= RESUPPLY_RANGE_ZONES) {
+                        amount = Math.max(amount, s.getShipClass().getResupplyAmmo());
+                    }
+                }
+                if (amount <= 0) {
+                    continue;
+                }
+                for (ShipClassWeapon slot : cat.loadout(r.getShipClass().getId())) {
+                    Weapon w = slot.getWeapon();
+                    int n = slot.getSlot();
+                    double add = Math.min(amount, w.getAmmoCapacity() - Ammo.reserve(r, n));
+                    if (add <= Ammo.EPS) {
+                        continue;
+                    }
+                    double perUnit = w.getAmmoCost() * r.getShipCount();
+                    if (perUnit > 0) {
+                        add = Math.min(add, side.getSupplies() / perUnit);
+                        side.setSupplies(Math.max(0, side.getSupplies() - add * perUnit));
+                    }
+                    Ammo.setReserve(r, n, Ammo.reserve(r, n) + add);
                 }
             }
         }
-        return false;
+    }
+
+    /**
+     * Al final del turno, los cargadores vacíos se llenan desde la reserva y el arma recarga (Weapon.cooldownTurns).
+     * Devuelve las armas sin munición (ni cargador ni reserva), para avisar al jugador.
+     */
+    private static List<TurnReport.AmmoWarning> reloadAll(CombatState st, CombatCatalog cat) {
+        List<TurnReport.AmmoWarning> dry = new ArrayList<>();
+        for (BattleStack s : st.allStacks()) {
+            if (s.getShipCount() <= 0) {
+                continue;
+            }
+            for (ShipClassWeapon slot : cat.loadout(s.getShipClass().getId())) {
+                int n = slot.getSlot();
+                int readyAt = n == 1 ? s.getSlot1ReadyAtTurn() : s.getSlot2ReadyAtTurn();
+                int next = Ammo.reload(s, n, slot.getWeapon(), st.turn(), readyAt);
+                if (n == 1) {
+                    s.setSlot1ReadyAtTurn(next);
+                } else {
+                    s.setSlot2ReadyAtTurn(next);
+                }
+                if (Ammo.dry(s, n)) {
+                    dry.add(new TurnReport.AmmoWarning(s.getId(), slot.getWeapon().getCode()));
+                }
+            }
+        }
+        return dry;
     }
 
     // ---------- Ayudas ----------
@@ -1029,12 +1295,22 @@ public class CombatEngine {
 
     private static double effectiveSignature(StatResolver stats, BattleStack s) {
         double value = stats.apply(ModifierStat.SIGNATURE, s, s.getShipClass().getSignature());
+        value *= StackManeuvers.throttleFactor(s);   // la firma crece con la marcha
+        if (StackManeuvers.afterburnersOn(s)) {
+            value *= s.getShipClass().getAfterburnerSignature();   // postquemadores: más firma
+        }
         return s.getStatus() == StackStatus.IN_TRANSIT ? value * CombatFormulas.TRANSIT_SIGNATURE_MULTIPLIER : value;
     }
 
-    private static double effectiveEvasion(StatResolver stats, BattleStack s) {
-        double value = stats.apply(ModifierStat.EVASION, s, s.getShipClass().getEvasion());
-        return s.getStatus() == StackStatus.IN_TRANSIT ? value * CombatFormulas.TRANSIT_EVASION_MULTIPLIER : value;
+    /**
+     * Agilidad del grupo (lo que esquiva): velocidad / 100 × maniobrabilidad, con los modificadores de velocidad y de
+     * evasión; en tránsito, x2.
+     */
+    private static double effectiveAgility(StatResolver stats, BattleStack s) {
+        double speed = stats.apply(ModifierStat.SPEED, s, s.getShipClass().getSpeed())
+                * StackManeuvers.throttleFactor(s);
+        double value = stats.apply(ModifierStat.EVASION, s, speed / 100.0 * s.getShipClass().getManeuverability());
+        return s.getStatus() == StackStatus.IN_TRANSIT ? value * CombatFormulas.TRANSIT_AGILITY_MULTIPLIER : value;
     }
 
     private static int shipsOf(CombatState st, BattleSide side) {
@@ -1083,6 +1359,7 @@ public class CombatEngine {
         private final CombatState st;
         private final Map<String, BattleVisibility> visibility = new HashMap<>();
         private final Map<String, BattleAcquisition> acquisition = new HashMap<>();
+        private final Map<String, BattleAcquisition> released = new HashMap<>();   // soltadas este turno
 
         Links(CombatState st) {
             this.st = st;
@@ -1090,7 +1367,7 @@ public class CombatEngine {
                 visibility.put(key(v.getObserverSide().getId(), v.getTargetStack().getId()), v);
             }
             for (BattleAcquisition a : st.acquisitions()) {
-                acquisition.put(key(a.getAttackerStack().getId(), a.getTargetStack().getId()), a);
+                acquisition.put(lockKey(a.getAttackerStack().getId(), a.getSlot(), a.getTargetStack().getId()), a);
             }
         }
 
@@ -1119,17 +1396,51 @@ public class CombatEngine {
             return v == null ? 0 : v.getInfo();
         }
 
-        BattleAcquisition acquisitionOrNull(BattleStack shooter, BattleStack target) {
-            return acquisition.get(key(shooter.getId(), target.getId()));
+        private static String lockKey(Long shooter, int slot, Long target) {
+            return shooter + ":" + slot + ":" + target;
         }
 
-        BattleAcquisition newAcquisition(BattleStack shooter, BattleStack target) {
-            BattleAcquisition a = new BattleAcquisition();
-            a.setAttackerStack(shooter);
-            a.setTargetStack(target);
+        BattleAcquisition acquisitionOrNull(BattleStack shooter, int slot, BattleStack target) {
+            return acquisition.get(lockKey(shooter.getId(), slot, target.getId()));
+        }
+
+        /** Blancos que siguen los canales de la computadora del arma (ranura) del grupo. */
+        List<BattleAcquisition> rowsOf(BattleStack shooter, int slot) {
+            return st.acquisitions().stream()
+                    .filter(a -> a.getAttackerStack() == shooter && a.getSlot() == slot).toList();
+        }
+
+        /** Suelta el blanco: la fila se borra y su barra se pierde. */
+        void drop(BattleAcquisition a) {
+            String k = lockKey(a.getAttackerStack().getId(), a.getSlot(), a.getTargetStack().getId());
+            acquisition.remove(k);
+            released.put(k, a);
+            st.acquisitions().remove(a);
+            st.droppedAcquisitions().add(a);
+        }
+
+        /**
+         * Empieza a seguir el blanco con el canal, desde cero. Si esa misma fila se soltó este turno se reutiliza (con
+         * la barra a cero), para no borrar e insertar la misma fila.
+         */
+        BattleAcquisition track(BattleStack shooter, int slot, BattleStack target, TrackingChannel channel) {
+            String k = lockKey(shooter.getId(), slot, target.getId());
+            BattleAcquisition a = acquisition.get(k);
+            if (a == null) {
+                a = released.remove(k);
+                if (a != null) {
+                    st.droppedAcquisitions().remove(a);
+                } else {
+                    a = new BattleAcquisition();
+                    a.setAttackerStack(shooter);
+                    a.setSlot(slot);
+                    a.setTargetStack(target);
+                }
+                acquisition.put(k, a);
+                st.acquisitions().add(a);
+            }
+            a.setChannel(channel);
             a.setProgress(0);
-            acquisition.put(key(shooter.getId(), target.getId()), a);
-            st.acquisitions().add(a);
             return a;
         }
     }

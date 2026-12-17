@@ -66,8 +66,8 @@ class CombatCovertTest {
         CombatState st = state(recon, enemy, 25);    // el enemigo ya lo iba siguiendo
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        // tope 100 x 0,8 de sigilo = 80; en la misma zona se acerca un 45 %: 25 + 0,45 x 55 = 49,75 -> posición fijada
-        assertEquals(49.75, info(st, defender, recon), 1e-9);
+        // sensores muy potentes en su zona: aun con el sigilo le fija la posición
+        assertTrue(info(st, defender, recon) >= InfoFormulas.POSITION_INFO);
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
         assertEquals(List.of(10L), r.failedMissionStackIds());
     }
@@ -75,13 +75,13 @@ class CombatCovertTest {
     @Test
     void theDetectionFactorSlowsDownTheEnemyInformation() {
         BattleStack recon = covert(stack(10L, attacker, scout, 5, 2));
-        recon.getMissionOrder().setDetectionFactor(0.1);                    // tope 100 x 0,1: no pasa del suelo
+        recon.getMissionOrder().setDetectionFactor(0.01);                   // casi no gana nada sobre él
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
         CombatState st = state(recon, enemy, 25);
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(25 - 0.45 * 15, info(st, defender, recon), 1e-9);    // pierde la pista: baja hacia el suelo
+        assertTrue(info(st, defender, recon) < 25);                         // pierde la pista: baja hacia el suelo
         assertTrue(r.failedMissionStackIds().isEmpty());
     }
 
@@ -97,7 +97,7 @@ class CombatCovertTest {
     }
 
     @Test
-    void aGroupDetectedOnItsWayBackReturnsFireAndWithdraws() {
+    void aReconDetectedOnItsWayBackReturnsFireAndBurnsItsAfterburnersWithoutFailing() {
         BattleStack recon = returning(covert(stack(10L, attacker, scout, 5, 2)));
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
@@ -110,9 +110,10 @@ class CombatCovertTest {
         st.acquisitions().add(lock);
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        // aunque va de viaje, devuelve el fuego; tras el combate se retira (failMissions)
+        // aunque va de viaje, devuelve el fuego; en la vuelta no fracasa: enciende los postquemadores
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
-        assertEquals(List.of(10L), r.failedMissionStackIds());
+        assertTrue(r.failedMissionStackIds().isEmpty());
+        assertEquals(List.of(10L), r.afterburnerReturnStackIds());
     }
 
     @Test
@@ -150,7 +151,9 @@ class CombatCovertTest {
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
         enemy.setSlot1ReadyAtTurn(99);                       // lo detecta, pero no le dispara
 
-        TurnReport r = engine.resolve(state(bomber, enemy, 25), cat, new FixedRandom());
+        CombatState detected = state(bomber, enemy, 25);
+        detected.acquisitions().add(lock(bomber, enemy));   // ya lo tenía fijado: devuelve el fuego en cuanto lo ven
+        TurnReport r = engine.resolve(detected, cat, new FixedRandom());
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L), "detectado: devuelve el fuego");
         assertTrue(r.failedMissionStackIds().isEmpty(), "sin ser atacado no fracasa");
 

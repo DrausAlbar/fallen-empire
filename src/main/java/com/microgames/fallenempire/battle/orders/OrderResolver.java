@@ -12,6 +12,7 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -41,7 +42,8 @@ public class OrderResolver {
                     requested.getCommitmentPercent(), requested.getTargetStack(), requested.getTargetZone(), ctx);
             if (rejection.isEmpty()) {
                 return new ResolvedOrder(requested.getOrderType(), requested.getCommitmentPercent(),
-                        requested.getTargetStack(), requested.getOrderSource(), null, requested.getTargetZone());
+                        requested.getTargetStack(), requested.getOrderSource(), null, requested.getTargetZone(),
+                        StackManeuvers.chosenThrottle(requested.getOrderType(), requested.getThrottle()));
             }
             requestedRejection = rejection.get();
         }

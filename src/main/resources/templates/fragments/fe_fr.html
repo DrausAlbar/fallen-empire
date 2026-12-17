@@ -27,6 +27,10 @@
         <span class="mg-sep" aria-hidden="true">|</span>
         <a th:href="@{/games}"><i class="fa-solid fa-flag"></i> Partidas</a>
         <span class="mg-sep" aria-hidden="true">|</span>
+        <th:block th:if="${currentStaff}">
+            <a th:href="@{/admin}"><i class="fa-solid fa-screwdriver-wrench"></i> Administración</a>
+            <span class="mg-sep" aria-hidden="true">|</span>
+        </th:block>
         <a th:href="${webUrl} + '/home'"><i class="fa-solid fa-gamepad"></i> MicroGames</a>
         <th:block th:if="${currentUsername}">
             <span class="mg-sep" aria-hidden="true">|</span>

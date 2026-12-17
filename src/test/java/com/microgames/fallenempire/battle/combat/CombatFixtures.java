@@ -14,7 +14,6 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.entities.WeaponRange;
 
 /** Constructores de entidades para los tests del motor (sin BD: los ids se fijan por reflexión). */
 final class CombatFixtures {
@@ -66,16 +65,15 @@ final class CombatFixtures {
         c.setShield(shield);
         c.setShieldHardness(shield);   // dureza = escudo por nave: el escudo frena como el valor que tenía antes
         c.setArmor(armor);
-        c.setEvasion(0);
         c.setSignature(signature);
         c.setSensors(sensors);
-        c.setAcquisition(acquisition);
+        ACQUISITION.put(c, acquisition);   // la adquisición es de la computadora de tiro de cada arma (slot)
         return c;
     }
 
     /**
-     * Arma "perfecta": precisión 2 (con cualquier información el impacto queda en el tope de 0,95), eficacia 1 hasta su
-     * alcance (sin tabla), sin límite de resolución, seguimiento enorme, fijación completa, cada turno, visibilidad 2.
+     * Arma "perfecta": sin límite de resolución (y las naves de las fixtures no esquivan: maniobrabilidad 0), así que
+     * con información completa acierta el tope (0,95); alcance máximo range, fijación completa, cada turno, visibilidad 2.
      */
     static Weapon weapon(long id, String code, double damage, double penetration, int range) {
         Weapon w = new Weapon();
@@ -87,7 +85,6 @@ final class CombatFixtures {
         w.setResolution(0);
         w.setTrackingSpeed(10_000);
         w.setLockThreshold(1.0);
-        w.setAccuracy(2.0);
         w.setRangeZones(range);
         w.setCooldownTurns(0);
         w.setInterceptable(false);
@@ -96,8 +93,13 @@ final class CombatFixtures {
         return w;
     }
 
+    /** Adquisición de cada clase de prueba: la reciben las computadoras de tiro de sus armas. */
+    private static final java.util.Map<ShipClass, Double> ACQUISITION = new java.util.IdentityHashMap<>();
+
     static ShipClassWeapon slot(ShipClass shipClass, int slot, Weapon weapon, int mounts) {
         ShipClassWeapon s = new ShipClassWeapon();
+        s.setAcquisition(ACQUISITION.getOrDefault(shipClass, 0.0));
+        s.setChannels(3);
         s.setShipClass(shipClass);
         s.setSlot(slot);
         s.setWeapon(weapon);
@@ -125,13 +127,8 @@ final class CombatFixtures {
         return s;
     }
 
-    /** Las 9 zonas; las Reservas (0 y 8) suman 1 de penalización de alcance, como en el seeder. Sin tabla de alcances. */
+    /** Las 9 zonas; las Reservas (0 y 8) suman 1 de penalización de alcance, como en el seeder. */
     static CombatCatalog catalog(List<ShipClassWeapon> loadouts) {
-        return catalog(loadouts, List.of());
-    }
-
-    /** Igual, con tabla de alcances (eficacia por distancia). */
-    static CombatCatalog catalog(List<ShipClassWeapon> loadouts, List<WeaponRange> ranges) {
         List<BattleZone> zones = new ArrayList<>();
         for (int i = 0; i <= 8; i++) {
             BattleZone z = new BattleZone();
@@ -141,20 +138,7 @@ final class CombatFixtures {
             z.setReachPenalty(i == 0 || i == 8 ? 1 : 0);
             zones.add(z);
         }
-        return new CombatCatalog(loadouts, List.of(), zones, ranges);
-    }
-
-    /** Filas de la tabla de alcances de un arma: eficacia a distancia 0, 1, 2... */
-    static List<WeaponRange> ranges(Weapon w, double... efficiencyByDistance) {
-        List<WeaponRange> rows = new ArrayList<>();
-        for (int d = 0; d < efficiencyByDistance.length; d++) {
-            WeaponRange r = new WeaponRange();
-            r.setWeapon(w);
-            r.setDistance(d);
-            r.setEfficiency(efficiencyByDistance[d]);
-            rows.add(r);
-        }
-        return rows;
+        return new CombatCatalog(loadouts, List.of(), zones);
     }
 
     /**

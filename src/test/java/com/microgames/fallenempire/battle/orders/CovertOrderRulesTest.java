@@ -44,14 +44,26 @@ class CovertOrderRulesTest {
     }
 
     @Test
-    void aCovertOrderIsBlockedWhileTheEnemyHasTheGroupLocated() {
+    void theBombardOnlyLeavesWhileTheGroupIsHidden() {
         BattleStack s = stack(1L, 3);
-        assertEquals(Optional.of(OrderRejection.DETECTED),
-                validator.validate(s, bombard, 100, null, ctx(Map.of(1L, 1))));
-        assertEquals(Optional.of(OrderRejection.DETECTED),
-                validator.validate(s, bombard, 100, null, ctx(Map.of(1L, 2))));
-        assertEquals(Optional.empty(), validator.validate(s, bombard, 100, null, ctx(Map.of(1L, 0))));
+        assertEquals(Optional.of(OrderRejection.NOT_HIDDEN),
+                validator.validate(s, bombard, 100, null, ctx(Map.of(1L, 20.0))));   // solo contacto: ya lo ven
+        assertEquals(Optional.of(OrderRejection.NOT_HIDDEN),
+                validator.validate(s, bombard, 100, null, ctx(Map.of(1L, 40.0))));
+        assertEquals(Optional.empty(), validator.validate(s, bombard, 100, null, ctx(Map.of(1L, 14.0))));   // furtivo
         assertEquals(Optional.empty(), validator.validate(s, bombard, 100, null, ctx(Map.of())));
+    }
+
+    @Test
+    void aReconIsBlockedOnlyOnceTheEnemyHasTheGroupLocated() {
+        OrderType recon = orderType(12L, "RECON", OrderBehavior.STANDARD);
+        recon.setZoneOffset(1);
+        recon.setCovert(true);
+        recon.setAutoReturn(true);
+        BattleStack s = stack(1L, 3);
+        assertEquals(Optional.empty(), validator.validate(s, recon, 100, null, ctx(Map.of(1L, 20.0))));
+        assertEquals(Optional.of(OrderRejection.DETECTED),
+                validator.validate(s, recon, 100, null, ctx(Map.of(1L, 30.0))));
     }
 
     @Test
@@ -114,7 +126,7 @@ class CovertOrderRulesTest {
 
     // ---------- Ayudas ----------
 
-    private OrderContext ctx(Map<Long, Integer> exposure) {
+    private OrderContext ctx(Map<Long, Double> exposure) {
         return new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(), Set.of(), Set.of(),
                 exposure);
     }

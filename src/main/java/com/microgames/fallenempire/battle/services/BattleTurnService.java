@@ -30,6 +30,9 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleStatus;
 import com.microgames.fallenempire.battle.entities.BattleTurnLog;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
+import com.microgames.fallenempire.battle.entities.BattleContact;
+import com.microgames.fallenempire.battle.combat.ContactMemory;
+import com.microgames.fallenempire.battle.repository.BattleContactRepository;
 import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
@@ -54,7 +57,6 @@ import com.microgames.fallenempire.battle.repository.BattleTurnLogRepository;
 import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.DamageMultiplierRepository;
-import com.microgames.fallenempire.battle.repository.WeaponRangeRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.util.SimpleJson;
@@ -89,23 +91,24 @@ public class BattleTurnService {
     private final BattleZoneRepository zones;
     private final ShipClassWeaponRepository loadouts;
     private final DamageMultiplierRepository multipliers;
-    private final WeaponRangeRepository weaponRanges;
     private final OrderTypeRepository orderTypes;
     private final OrderResolver resolver;
     private final OrderExecutionService execution;
     private final CombatEngine engine;
     private final BattleStrategyService strategies;
+    private final BattleContactRepository contacts;
 
     public BattleTurnService(BattleRepository battles, BattleSideRepository sides, BattleStackRepository stacks,
                              BattleOrderRepository orders, BattleCooldownRepository cooldowns,
                              BattleVisibilityRepository visibilities, BattleAcquisitionRepository acquisitions,
                              BattleActiveModifierRepository modifiers, BattleTurnLogRepository logs,
                              BattleZoneRepository zones, ShipClassWeaponRepository loadouts,
-                             DamageMultiplierRepository multipliers, WeaponRangeRepository weaponRanges,
+                             DamageMultiplierRepository multipliers,
                              OrderTypeRepository orderTypes,
                              OrderResolver resolver, OrderExecutionService execution, CombatEngine engine,
-                             BattleStrategyService strategies) {
+                             BattleStrategyService strategies, BattleContactRepository contacts) {
         this.strategies = strategies;
+        this.contacts = contacts;
         this.battles = battles;
         this.sides = sides;
         this.stacks = stacks;
@@ -118,7 +121,6 @@ public class BattleTurnService {
         this.zones = zones;
         this.loadouts = loadouts;
         this.multipliers = multipliers;
-        this.weaponRanges = weaponRanges;
         this.orderTypes = orderTypes;
         this.resolver = resolver;
         this.execution = execution;
@@ -183,13 +185,13 @@ public class BattleTurnService {
         }
 
         // 4. Combate
-        CombatCatalog catalog = new CombatCatalog(loadouts.findAll(), multipliers.findAll(), zoneList,
-                weaponRanges.findAll());
+        CombatCatalog catalog = new CombatCatalog(loadouts.findAll(), multipliers.findAll(), zoneList);
         CombatState state = new CombatState(turn, battle.getStrategyEveryTurns(), battleSides, liveStacks,
                 visibilities.findByObserverSideBattleId(battleId),
                 acquisitions.findByAttackerStackSideBattleId(battleId),
                 modifiers.findBySideBattleId(battleId));
         TurnReport report = engine.resolve(state, catalog, rng);
+        recordContacts(battleId, state, turn);
 
         // Datos de cada grupo para el resumen: su nombre para su bando, el indicativo con el que lo ve el enemigo y lo
         // que sabe de él el enemigo al terminar el combate (con la posición fijada se ve su clase).
@@ -232,6 +234,10 @@ public class BattleTurnService {
         Set<Long> failedIds = new HashSet<>(report.failedMissionStackIds());
         maneuvers.addAll(execution.failMissions(
                 survivors.stream().filter(s -> failedIds.contains(s.getId())).toList(), turn, geometry));
+        // Reconocimientos detectados en la vuelta: no fracasan, encienden los postquemadores.
+        Set<Long> afterburnerIds = new HashSet<>(report.afterburnerReturnStackIds());
+        survivors.stream().filter(s -> afterburnerIds.contains(s.getId()))
+                .forEach(s -> StackManeuvers.igniteAfterburners(s, turn, geometry));
         maneuvers.addAll(execution.advanceMissions(survivors, turn + 1, geometry));
         execution.finishBarrages(survivors, turn + 1);
         for (BattleStack s : survivors) {
@@ -315,9 +321,12 @@ public class BattleTurnService {
 
         // Lo que cada bando sabe de los grupos enemigos (para las órdenes con objetivo enemigo).
         Map<Long, Map<Long, Integer>> levelsBySide = new HashMap<>();
+        Map<Long, Map<Long, Double>> infoBySide = new HashMap<>();
         for (BattleVisibility v : visibilities.findByObserverSideBattleId(battleId)) {
             levelsBySide.computeIfAbsent(v.getObserverSide().getId(), k -> new HashMap<>())
                     .put(v.getTargetStack().getId(), v.getVisibilityLevel());
+            infoBySide.computeIfAbsent(v.getObserverSide().getId(), k -> new HashMap<>())
+                    .put(v.getTargetStack().getId(), v.getInfo());
         }
 
         List<Assignment> result = new ArrayList<>();
@@ -325,9 +334,9 @@ public class BattleTurnService {
             List<BattleStack> own = allStacks.stream()
                     .filter(s -> s.getSide().getId().equals(side.getId()))
                     .sorted(Comparator.comparing(BattleStack::getId)).toList();
-            // Lo que el enemigo sabe de los grupos de este bando: las misiones encubiertas no salen si está detectado.
-            Map<Long, Integer> exposure = new HashMap<>();
-            levelsBySide.forEach((observer, levels) -> {
+            // Lo que el enemigo sabe de los grupos de este bando: las misiones encubiertas no salen si los ve.
+            Map<Long, Double> exposure = new HashMap<>();
+            infoBySide.forEach((observer, levels) -> {
                 if (!observer.equals(side.getId())) {
                     exposure.putAll(levels);
                 }
@@ -352,6 +361,39 @@ public class BattleTurnService {
 
     // ---------- Persistencia del combate ----------
 
+    /**
+     * Herencia de información: cada bando apunta lo que sabe ahora de cada grupo enemigo que no es furtivo
+     * (ContactMemory). Los grupos destruidos dejan de tener contacto: su destrucción se ve.
+     */
+    private void recordContacts(Long battleId, CombatState state, int turn) {
+        Set<Long> deadIds = new HashSet<>();
+        state.destroyedStacks().forEach(s -> deadIds.add(s.getId()));
+        Map<String, BattleContact> byKey = new HashMap<>();
+        List<BattleContact> all = contacts.findByObserverSideBattleId(battleId);
+        for (BattleContact c : all) {
+            byKey.put(c.getObserverSide().getId() + ":" + c.getTargetStackId(), c);
+        }
+        List<BattleContact> changed = new ArrayList<>();
+        for (BattleVisibility v : state.visibilities()) {
+            BattleStack target = v.getTargetStack();
+            if (deadIds.contains(target.getId()) || !ContactMemory.visible(v.getInfo())) {
+                continue;
+            }
+            BattleContact c = byKey.get(v.getObserverSide().getId() + ":" + target.getId());
+            if (c == null) {
+                c = new BattleContact();
+                c.setObserverSide(v.getObserverSide());
+                c.setTargetStackId(target.getId());
+            }
+            ContactMemory.record(c, target, v.getInfo(), StackManeuvers.zoneAt(target, turn), turn);
+            changed.add(c);
+        }
+        contacts.saveAll(changed);
+        if (!deadIds.isEmpty()) {
+            contacts.deleteAll(all.stream().filter(c -> deadIds.contains(c.getTargetStackId())).toList());
+        }
+    }
+
     /** Guarda filas nuevas, borra lo que cuelga de los grupos destruidos y elimina los grupos. Devuelve sus ids. */
     private Set<Long> persistCombat(CombatState state) {
         Set<Long> deadIds = new HashSet<>();
@@ -374,6 +416,8 @@ public class BattleTurnService {
             cooldowns.deleteAll(cooldowns.findByStackIdIn(deadIds));
         }
 
+        // blancos que han dejado de seguir los canales: su fijación se pierde
+        acquisitions.deleteAll(state.droppedAcquisitions().stream().filter(a -> a.getId() != null).toList());
         visibilities.saveAll(state.visibilities());
         acquisitions.saveAll(state.acquisitions());
         stacks.deleteAll(state.destroyedStacks());

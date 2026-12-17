@@ -8,6 +8,7 @@ import static com.microgames.fallenempire.battle.combat.CombatFixtures.slot;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.stack;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.weapon;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -37,18 +38,29 @@ class CombatTacticalOrdersTest {
     private final ShipClass ship = shipClass(1L, "SHIP", 100, 50, 10, 50, 1000, 1.0);
 
     @Test
-    void aBarrageHoldsFireUntilItsTurn() {
+    void aMobileArtilleryFiresItsLongWeaponOnItsTurn() {
         Weapon gun = weapon(1L, "GUN", 10, 10, 1);
         BattleStack a = stack(10L, attacker, ship, 4, 5);
         a.setBarrageTurn(3);
 
         TurnReport waiting = engine.resolve(state(2, List.of(a, stack(20L, defender, ship, 4, 5)), List.of()),
-                catalog(List.of(slot(ship, 1, gun, 2))), new FixedRandom());
+                catalog(List.of(slot(ship, 2, gun, 2))), new FixedRandom());
         assertTrue(waiting.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
 
         TurnReport firing = engine.resolve(state(3, List.of(a, stack(21L, defender, ship, 4, 5)), List.of()),
-                catalog(List.of(slot(ship, 1, gun, 2))), new FixedRandom());
+                catalog(List.of(slot(ship, 2, gun, 2))), new FixedRandom());
         assertTrue(firing.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+    }
+
+    @Test
+    void aMobileArtilleryOnlyUsesItsShortWeaponToReturnFire() {
+        BattleStack a = stack(10L, attacker, ship, 4, 5);
+        a.setBarrageTurn(5);
+        assertFalse(CombatEngine.mobileArtilleryFires(a, 1, 3));
+        assertFalse(CombatEngine.mobileArtilleryFires(a, 2, 3), "el arma 2 espera a su turno");
+        a.setLastAttackedTurn(2);
+        assertTrue(CombatEngine.mobileArtilleryFires(a, 1, 3), "le dispararon el turno anterior: devuelve el fuego");
+        assertTrue(CombatEngine.mobileArtilleryFires(a, 2, 5));
     }
 
     @Test
@@ -61,6 +73,7 @@ class CombatTacticalOrdersTest {
 
     /** Información del defensor sobre el atacante tras un turno en que el atacante dispara con REVEAL = factor. */
     private double infoAfterFiring(double gain, double cap, double factor) {
+        ship.setSensors(20);                // sensores flojos: lo que se sabe del que dispara no se satura
         Weapon w = weapon(9L, "REVEAL", 10, 10, 1);
         w.setRevealGain(gain);
         w.setRevealCap(cap);
@@ -129,30 +142,31 @@ class CombatTacticalOrdersTest {
     }
 
     @Test
-    void supportFireRaisesTheCannonEfficiencyOnlyAtOneZone() {
-        assertTrue(hitsAt(5, 2.0) > hitsAt(5, 1.0));                 // a 1 zona acierta más
-        assertEquals(0, hitsAt(5, 1.0));
-        assertEquals(hitsAt(4, 1.0), hitsAt(4, 2.0));               // en su zona no cambia
-        assertEquals(0, hitsAt(6, 2.0));                            // no da alcance a donde no llega
-        assertEquals(0, hitsAt(5, 2.0, 2));                         // antes de llegar (empieza el turno 2) no vale
+    void supportFireTracksAgileTargetsBetterOnlyAtItsDestination() {
+        assertEquals(0, supportHits(1.0, 0));                       // sin la orden, el blanco ágil lo esquiva
+        assertTrue(supportHits(2.0, 0) > 0);                       // con seguimiento x2 le acierta
+        assertEquals(0, supportHits(2.0, 2));                       // antes de llegar (empieza el turno 2) no vale
     }
 
-    private long hitsAt(int enemyZone, double factor) {
-        return hitsAt(enemyZone, factor, 0);
-    }
-
-    /** Impactos de un cañón (eficacia 100 % en su zona, 35 % a 1 zona, nada a 2) con NEIGHBOR_RANGE = factor. */
-    private long hitsAt(int enemyZone, double factor, int startsAt) {
+    /**
+     * Impactos de un cañón lento (proyectil 1, seguimiento 1, giro 10) a 1 zona contra un blanco de agilidad 2, con
+     * TRACKING = factor desde el turno startsAt. Sin la orden acierta el 7 %; con x2, el 24 % (dado fijo de 0,2).
+     */
+    private long supportHits(double factor, int startsAt) {
+        ShipClass agile = shipClass(7L, "AGILE", 100, 50, 10, 50, 1000, 1.0);
+        agile.setSpeed(100);
+        agile.setManeuverability(2);
         Weapon gun = weapon(1L, "GUN", 10, 10, 1);
-        gun.setAccuracy(0.5);
+        gun.setProjectileSpeed(1);
+        gun.setTrackingSpeed(1);
+        gun.setTraverse(10);
         BattleStack a = stack(10L, attacker, ship, 4, 5);
-        BattleStack d = stack(20L, defender, ship, enemyZone, 5);
+        BattleStack d = stack(20L, defender, agile, 5, 5);
         BattleActiveModifier m = reveal(a, factor);
-        m.setStat(ModifierStat.NEIGHBOR_RANGE);
+        m.setStat(ModifierStat.TRACKING);
         m.setStartsAtTurn(startsAt);
         TurnReport r = engine.resolve(state(1, List.of(a, d), factor == 1.0 ? List.of() : List.of(m)),
-                CombatFixtures.catalog(List.of(slot(ship, 1, gun, 2)), CombatFixtures.ranges(gun, 1.0, 0.35)),
-                new FixedRandom(0.3));
+                CombatFixtures.catalog(List.of(slot(ship, 1, gun, 2))), new FixedRandom(0.2));
         return r.volleys().stream().filter(v -> v.shooterStackId() == 10L).mapToLong(v -> Math.round(v.hits())).sum();
     }
 
@@ -163,6 +177,7 @@ class CombatTacticalOrdersTest {
     }
 
     private double infoAfter(boolean missile, double factor) {
+        ship.setSensors(20);                // sensores flojos: lo que se sabe del que dispara no se satura
         Weapon w = weapon(9L, "W", 10, 10, 1);
         w.setInterceptable(missile);
         w.setRevealGain(4);

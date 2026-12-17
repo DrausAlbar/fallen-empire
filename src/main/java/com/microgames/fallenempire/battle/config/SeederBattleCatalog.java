@@ -8,12 +8,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.annotation.Configuration;
 
+import com.microgames.fallenempire.battle.entities.BattleSettings;
 import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.ModifierOperation;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.MovementMode;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.Equipment;
+import com.microgames.fallenempire.battle.entities.EquipmentType;
+import com.microgames.fallenempire.battle.entities.WaveType;
 import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
+import com.microgames.fallenempire.battle.entities.ShipClassEquipment;
 import com.microgames.fallenempire.battle.entities.SensorType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
@@ -21,7 +26,7 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.StrategyType;
 import com.microgames.fallenempire.battle.entities.StrategyTypeModifier;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.entities.WeaponRange;
+import com.microgames.fallenempire.battle.repository.BattleSettingsRepository;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository;
 import com.microgames.fallenempire.battle.repository.StrategyTypeModifierRepository;
@@ -30,7 +35,8 @@ import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
-import com.microgames.fallenempire.battle.repository.WeaponRangeRepository;
+import com.microgames.fallenempire.battle.repository.EquipmentRepository;
+import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 
 /**
@@ -48,22 +54,19 @@ public class SeederBattleCatalog {
     /** Órdenes que aparecen en el menú del jugador (el resto, sin terminar, quedan ocultas). */
     private static final List<String> PLAYER_ORDER_CODES = List.of("HOLD", "ADVANCE", "RECON", "FALL_BACK", "REINFORCE");
 
-    /** Valores iniciales de Avance (provisionales). */
-    private static final double ADVANCE_ACCURACY_MULTIPLIER = 0.9;
-    private static final double ADVANCE_EXPOSURE_MULTIPLIER = 1.15;
 
     /**
      * Reconocimiento (provisional): en destino sube el tope a 100 y suma cada turno. Con 2 turnos lo de su zona pasa
      * del suelo a 100 y lo de la zona siguiente a ~85.
      */
-    private static final double RECON_ZONE_INFO = 60.0;
-    private static final double RECON_NEXT_ZONE_INFO = 40.0;
+    private static final double RECON_ZONE_INFO = 45.0;
+    private static final double RECON_NEXT_ZONE_INFO = 30.0;
+    // Valores de la subida anterior (60 y 40), que también se bajan a los actuales.
+    private static final double PREVIOUS_RECON_ZONE_INFO = 60.0;
+    private static final double PREVIOUS_RECON_NEXT_ZONE_INFO = 40.0;
     // Valores anteriores, para subirlos una sola vez en las BD ya sembradas (ensureReconAndFighterBoost).
     private static final double OLD_RECON_ZONE_INFO = 40.0;
     private static final double OLD_RECON_NEXT_ZONE_INFO = 25.0;
-    private static final Map<String, int[]> FIGHTER_EVASION = Map.of(   // clase -> { antes, ahora }
-            "LIGHT_FIGHTER", new int[] { 40, 60 },
-            "HEAVY_FIGHTER", new int[] { 30, 45 });
 
     /** Sensores de cada clase: tipo y potencia (provisional). */
     private static final Map<String, SensorType> SENSOR_TYPES = Map.of(
@@ -87,45 +90,46 @@ public class SeederBattleCatalog {
     private static final double RECON_DETECTION_FACTOR = 0.8;
 
     /**
-     * Perfil de disparo de cada arma (provisional): resolución, velocidad de seguimiento y umbral de fijación.
-     * Las ligeras: resolución baja (aciertan a blancos pequeños), seguimiento alto y fijan pronto. Las pesadas:
-     * resolución alta, seguimiento bajo y fijación lenta.
+     * Perfil de disparo de cada arma (valores de referencia del sistema de puntería): resolución (firma del blanco
+     * contra la que acierta el 75 %), velocidad del proyectil, seguimiento, giro, umbral de fijación y alcance máximo.
+     * La distancia ideal sale de los tres del medio: √(velocidad × seguimiento / giro) - 1 zonas. Las ligeras:
+     * resolución baja, proyectil rápido y mucho giro (mejores en su zona). Las pesadas: resolución alta, proyectil
+     * lento, seguimiento alto y poco giro (mejores a 2-3 zonas). Los misiles no usan la puntería (los para la defensa).
      */
     private static final Map<String, double[]> WEAPON_PROFILES = Map.ofEntries(
-            Map.entry("AUTOCANNON",        new double[] { 10, 60, 0.3 }),
-            Map.entry("LIGHT_MISSILE",     new double[] { 15, 40, 0.6 }),
-            Map.entry("ASSAULT_CANNON",    new double[] { 15, 45, 0.4 }),
-            Map.entry("TORPEDO",     new double[] { 40, 25, 0.8 }),
-            Map.entry("ANTI_AIR",          new double[] { 8, 80, 0.3 }),
-            Map.entry("HEAVY_CANNON",  new double[] { 30, 15, 0.8 }),
-            Map.entry("ARTILLERY",         new double[] { 60, 6, 1.0 }),
-            Map.entry("MEDIUM_CANNON",     new double[] { 30, 20, 0.7 }),
-            Map.entry("MAIN_BATTERY", new double[] { 80, 5, 1.0 }),
-            Map.entry("SECONDARY_BATTERY", new double[] { 20, 30, 0.5 }),
-            Map.entry("HEAVY_BATTERY",    new double[] { 60, 8, 1.0 }));
+            //                                          resolución, proyectil, seguimiento, giro, fijación, alcance
+            Map.entry("AUTOCANNON",        new double[] { 6,  10,  2,  20,  0.3, 1 }),
+            Map.entry("ANTI_AIR",          new double[] { 6,  12,  2,  24,  0.3, 1 }),
+            Map.entry("ASSAULT_CANNON",    new double[] { 12, 8,   2,  16,  0.4, 1 }),
+            Map.entry("LIGHT_MISSILE",     new double[] { 25, 5,   10, 5,   0.6, 2 }),
+            Map.entry("HEAVY_MISSILE",     new double[] { 32, 4.5, 10, 4.5, 0.7, 2 }),
+            Map.entry("TORPEDO",           new double[] { 40, 4,   10, 4,   0.8, 1 }),
+            Map.entry("HEAVY_CANNON",      new double[] { 25, 5,   2,  2.5, 0.8, 2 }),
+            Map.entry("MEDIUM_CANNON",     new double[] { 25, 6,   2,  3,   0.7, 2 }),
+            Map.entry("SECONDARY_BATTERY", new double[] { 15, 6,   2,  3,   0.5, 2 }),
+            Map.entry("ARTILLERY",         new double[] { 40, 2,   8,  1,   1.0, 4 }),
+            Map.entry("MAIN_BATTERY",      new double[] { 80, 2,   8,  1,   1.0, 4 }),
+            Map.entry("HEAVY_BATTERY",     new double[] { 60, 2,   4.5, 1,  1.0, 4 }));
 
     /**
-     * Tabla de alcances (provisional): eficacia a distancia efectiva 0, 1, 2, 3 y 4. Más allá del último valor, fuera
-     * de alcance. El arma 1 de cada clase es la de corta distancia y el arma 2 la de distancia.
+     * Maniobrabilidad de cada clase (valor de referencia). Agilidad = velocidad / 100 × maniobrabilidad: caza ligero 4,5,
+     * pesado 3,6, destructor 1,6, crucero 0,6, nave de apoyo 0,6, capital 0,4 y acorazado 0,3.
      */
-    private static final Map<String, double[]> WEAPON_RANGES = Map.ofEntries(
-            Map.entry("AUTOCANNON",        new double[] { 1.0, 0.25 }),
-            Map.entry("LIGHT_MISSILE",     new double[] { 0.4, 1.0, 0.7 }),
-            Map.entry("ASSAULT_CANNON",    new double[] { 1.0, 0.35 }),
-            Map.entry("TORPEDO",     new double[] { 0.35, 1.0 }),
-            Map.entry("ANTI_AIR",          new double[] { 1.0, 0.5 }),
-            Map.entry("HEAVY_CANNON",  new double[] { 0.6, 1.0, 0.45 }),
-            Map.entry("MEDIUM_CANNON",     new double[] { 1.0, 0.8, 0.4 }),
-            Map.entry("SECONDARY_BATTERY", new double[] { 1.0, 0.7, 0.3 }),
-            Map.entry("ARTILLERY",         new double[] { 0.2, 0.5, 0.9, 1.0, 0.7 }),
-            Map.entry("MAIN_BATTERY", new double[] { 0.2, 0.4, 0.8, 1.0, 0.8 }),
-            Map.entry("HEAVY_BATTERY",    new double[] { 0.3, 0.6, 1.0, 1.0, 0.7 }));
+    private static final Map<String, Double> CLASS_MANEUVERABILITY = Map.of(
+            "LIGHT_FIGHTER", 3.0,
+            "HEAVY_FIGHTER", 3.0,
+            "DESTROYER",     2.0,
+            "CRUISER",       1.0,
+            "BATTLESHIP",    0.75,
+            "CAPITAL",       0.8,
+            "SUPPORT_SHIP",  1.2);
 
     /** Prioridad de objetivo de cada arma: el tamaño de blanco que prefiere. */
     private static final Map<String, ShipSize> WEAPON_PREFERRED_SIZES = Map.ofEntries(
             Map.entry("AUTOCANNON", ShipSize.SMALL),
             Map.entry("LIGHT_MISSILE", ShipSize.MEDIUM),
             Map.entry("ASSAULT_CANNON", ShipSize.SMALL),
+            Map.entry("HEAVY_MISSILE", ShipSize.LARGE),
             Map.entry("TORPEDO", ShipSize.LARGE),
             Map.entry("ANTI_AIR", ShipSize.SMALL),
             Map.entry("HEAVY_CANNON", ShipSize.MEDIUM),
@@ -148,9 +152,11 @@ public class SeederBattleCatalog {
                                         ShipClassWeaponRepository loadouts,
                                         OrderTypeRepository orders,
                                         OrderTypeModifierRepository orderModifiers,
-                                        WeaponRangeRepository weaponRanges,
                                         StrategyTypeRepository strategyTypes,
-                                        StrategyTypeModifierRepository strategyModifiers) {
+                                        StrategyTypeModifierRepository strategyModifiers,
+                                        EquipmentRepository equipment,
+                                        ShipClassEquipmentRepository classEquipment,
+                                        BattleSettingsRepository battleSettings) {
         return args -> {
             seedZones(zones);
             if (weapons.count() == 0) {
@@ -172,20 +178,24 @@ public class SeederBattleCatalog {
             ensureReconInfo(orders);
             ensureReconCovert(orders);
             ensureWeaponProfiles(weapons);
-            ensureWeaponRanges(weapons, weaponRanges);
             ensureLoadoutSlots(classes, weapons, loadouts);
             ensurePlayerOrders(orders);
             ensureMissileDefense(classes);
-            ensureInformationModel(classes, weapons, weaponRanges, orders);
+            ensureInformationModel(classes, weapons, orders);
             ensureReconChoice(orders);
             ensureWeaponNamesAndCooldowns(weapons);
-            ensureRevaluation(classes, weapons, weaponRanges);
+            ensureRevaluation(classes, weapons);
             ensureBombardOrder(orders, orderModifiers, classes);
             ensureWeaponReveal(weapons);
             ensureReconAndFighterBoost(orders, classes);
+            ensureFighterEvasionAndSingleMissile(classes, loadouts, weapons);
             ensureShieldNerf(classes);
             ensureTacticalOrders(orders, orderModifiers, classes);
+            ensureCombatPatrols(strategyTypes, strategyModifiers);
             ensureBaseStrategy(strategyTypes, strategyModifiers);
+            ensureFocusedFire(strategyTypes, strategyModifiers);
+            ensureEvasiveManeuvers(strategyTypes, strategyModifiers);
+            ensureAimAndFire(strategyTypes, strategyModifiers);
             ensureStrategies(strategyTypes, strategyModifiers);
             ensureFreeStrategies(strategyTypes);
             ensureBombardCooldownMatchesTorpedo(orders, weapons);
@@ -196,7 +206,586 @@ public class SeederBattleCatalog {
             ensureSupportFire(orders, orderModifiers, classes);
             ensureCovertMissionTuning(orders, orderModifiers);
             ensureDestroyerOrders(orders, orderModifiers, classes);
+            ensureLowerShieldRegenAndFighterMissileDefense(classes);
+            ensureArtilleryCooldown(weapons);
+            ensureSignatures(classes);
+            ensureAimSystem(classes, weapons, orderModifiers);
+            ensureSensorEquipment(classes, equipment, classEquipment);
+            ensureBigShipsLife(classes);
+            ensureLightFighterValue(classes);
+            ensureShipValues(classes);
+            ensureWeaponDamageRebalance(weapons);
+            ensureLoadoutRebalance(classes, weapons, loadouts);
+            ensureLifeForNewDamage(classes);
+            ensurePropulsion(classes, equipment, classEquipment);
+            ensureAfterburners(equipment);
+            ensureBombardSensors(orders, orderModifiers);
+            ensureMobileArtillery(orders, orderModifiers);
+            ensureSupportFireRework(orders, orderModifiers);
+            ensureQuickDefenseRework(orders, orderModifiers);
+            ensureBattleSettings(battleSettings);
+            ensureAmmoCosts(weapons);
+            ensureResupplyShips(classes);
+            ensureSensorWaves(equipment);
+            ensureFireControl(classes, equipment, classEquipment, loadouts, weapons);
+            syncShipComponents(classes, equipment, classEquipment, loadouts);
         };
+    }
+
+    /**
+     * Armamento nuevo por clase: { arma 1 anterior, monturas, arma 2 anterior, monturas, arma 1 nueva, monturas,
+     * arma 2 nueva, monturas }. La ranura 1 sigue siendo la de corta distancia.
+     */
+    private static final Map<String, Object[]> LOADOUT_REBALANCE = Map.of(
+            "LIGHT_FIGHTER", new Object[] { "AUTOCANNON", 4, "LIGHT_MISSILE", 1, "AUTOCANNON", 2, "LIGHT_MISSILE", 1 },
+            "HEAVY_FIGHTER", new Object[] { "ASSAULT_CANNON", 4, "TORPEDO", 1, "ASSAULT_CANNON", 2, "TORPEDO", 1 },
+            "DESTROYER",     new Object[] { "ANTI_AIR", 6, "HEAVY_CANNON", 2, "ANTI_AIR", 4, "HEAVY_CANNON", 2 },
+            "CRUISER",       new Object[] { "MEDIUM_CANNON", 6, "ARTILLERY", 4, "MEDIUM_CANNON", 2, "ARTILLERY", 4 },
+            "BATTLESHIP",    new Object[] { "SECONDARY_BATTERY", 10, "MAIN_BATTERY", 4, "SECONDARY_BATTERY", 4, "MAIN_BATTERY", 3 },
+            "CAPITAL",       new Object[] { "MEDIUM_CANNON", 6, "HEAVY_BATTERY", 3, "SECONDARY_BATTERY", 4, "HEAVY_BATTERY", 2 },
+            "SUPPORT_SHIP",  new Object[] { "ANTI_AIR", 2, "SERVICE_BAY", 4, "ANTI_AIR", 2, "SERVICE_BAY", 2 });
+
+    /**
+     * Armamento nuevo: caza ligero 2 autocañones y 1 misil ligero, pesado 2 cañones de asalto y 1 torpedo, destructor
+     * 4 antiaéreos y 2 cañones pesados, crucero 2 cañones medios y 4 artillerías, acorazado 4 baterías secundarias y
+     * 3 principales, capital 4 baterías secundarias y 2 pesadas, nave de apoyo 2 antiaéreos y 2 bahías de servicio.
+     * Cada ranura solo cambia si sigue con el arma y las monturas anteriores.
+     */
+    private void ensureLoadoutRebalance(ShipClassRepository classes, WeaponRepository weapons,
+                                        ShipClassWeaponRepository repo) {
+        LOADOUT_REBALANCE.forEach((code, v) -> classes.findByCode(code).ifPresent(sc -> {
+            for (ShipClassWeapon s : repo.findByShipClassId(sc.getId())) {
+                int i = s.getSlot() == 1 ? 0 : s.getSlot() == 2 ? 2 : -1;
+                if (i < 0) {
+                    continue;
+                }
+                Weapon oldWeapon = weapons.findByCode((String) v[i]).orElse(null);
+                Weapon newWeapon = weapons.findByCode((String) v[i + 4]).orElse(null);
+                // por id: fuera de una transacción el arma de la ranura es un proxy lazy
+                if (oldWeapon == null || newWeapon == null || !s.getWeapon().getId().equals(oldWeapon.getId())
+                        || s.getMounts() != (int) v[i + 1]) {
+                    continue;
+                }
+                s.setWeapon(newWeapon);
+                s.setMounts((int) v[i + 5]);
+                repo.save(s);
+            }
+        }));
+    }
+
+    /**
+     * Vida con el daño nuevo: { casco, escudo, regeneración } anteriores y nuevos. Con menos monturas y el daño nuevo
+     * el crucero hace la mitad de daño por turno, así que la vida baja en proporción (casco, escudo y regeneración por
+     * igual) para que las naves tarden lo mismo en caer, y cada clase queda en su vida efectiva objetivo de la tabla de
+     * valor (el caza ligero, algo por encima). La nave de apoyo no cambia. Solo si siguen los valores anteriores.
+     */
+    private static final Map<String, int[]> LIFE_FOR_NEW_DAMAGE = Map.of(
+            "LIGHT_FIGHTER", new int[] { 120, 40, 8, 60, 20, 4 },
+            "HEAVY_FIGHTER", new int[] { 240, 80, 12, 110, 35, 5 },
+            "DESTROYER",     new int[] { 960, 400, 60, 430, 180, 25 },
+            "CRUISER",       new int[] { 1560, 700, 75, 800, 360, 40 },
+            "BATTLESHIP",    new int[] { 6800, 2600, 90, 3500, 1350, 45 },
+            "CAPITAL",       new int[] { 5000, 6000, 340, 2600, 3100, 175 });
+
+    private void ensureLifeForNewDamage(ShipClassRepository classes) {
+        LIFE_FOR_NEW_DAMAGE.forEach((code, v) -> classes.findByCode(code).ifPresent(c -> {
+            boolean changed = false;
+            if (c.getHull() == v[0]) {
+                c.setHull(v[3]);
+                changed = true;
+            }
+            if (c.getShield() == v[1]) {
+                c.setShield(v[4]);
+                changed = true;
+            }
+            if (c.getShieldRegen() == v[2]) {
+                c.setShieldRegen(v[5]);
+                changed = true;
+            }
+            if (changed) {
+                classes.save(c);
+            }
+        }));
+    }
+
+    /** Firma de cada clase: { anterior, nueva }. */
+    private static final Map<String, int[]> SIGNATURE_REBALANCE = Map.of(
+            "LIGHT_FIGHTER", new int[] { 10, 6 },
+            "HEAVY_FIGHTER", new int[] { 15, 12 },
+            "DESTROYER",     new int[] { 30, 25 },
+            "CRUISER",       new int[] { 50, 40 },
+            "CAPITAL",       new int[] { 80, 150 },
+            "SUPPORT_SHIP",  new int[] { 18, 80 });
+
+    /**
+     * Firmas nuevas (caza ligero 6, pesado 12, destructor 25, crucero 40, acorazado 100, capital 150 y nave de apoyo
+     * 80). Solo cambia los valores que siguen siendo los anteriores.
+     */
+    private void ensureSignatures(ShipClassRepository classes) {
+        SIGNATURE_REBALANCE.forEach((code, v) -> classes.findByCode(code).ifPresent(c -> {
+            if (c.getSignature() == v[0]) {
+                c.setSignature(v[1]);
+                classes.save(c);
+            }
+        }));
+    }
+
+    /** Vida de las naves grandes: { casco anterior, casco nuevo, escudo anterior, escudo nuevo } por nave. */
+    private static final Map<String, int[]> BIG_SHIPS_LIFE = Map.of(
+            "BATTLESHIP", new int[] { 4080, 6800, 1300, 2600 },
+            "CAPITAL",    new int[] { 2520, 5000, 2500, 6000 });
+
+    /**
+     * Más vida para el acorazado y la capital, que se quedaban cortos para su valor (firma^0,8 repartida por su rol,
+     * en la herramienta de administración): acorazado casco 6800 y escudo 2600, capital casco 5000 y escudo 6000.
+     * Solo cambia los valores que siguen siendo los anteriores.
+     */
+    private void ensureBigShipsLife(ShipClassRepository classes) {
+        BIG_SHIPS_LIFE.forEach((code, v) -> classes.findByCode(code).ifPresent(c -> {
+            boolean changed = false;
+            if (c.getHull() == v[0]) {
+                c.setHull(v[1]);
+                changed = true;
+            }
+            if (c.getShield() == v[2]) {
+                c.setShield(v[3]);
+                changed = true;
+            }
+            if (changed) {
+                classes.save(c);
+            }
+        }));
+    }
+
+    /**
+     * Caza ligero menos resistente para su valor (quedaba al 242 % de su vida efectiva objetivo): firma 6 -> 8 (le
+     * aciertan más las armas medianas y se le ve algo más) y maniobrabilidad 4 -> 3 (agilidad 4,5). Queda al 140 %.
+     * Solo cambia los valores que siguen siendo los anteriores.
+     */
+    private void ensureLightFighterValue(ShipClassRepository classes) {
+        classes.findByCode("LIGHT_FIGHTER").ifPresent(c -> {
+            boolean changed = false;
+            if (c.getSignature() == 6) {
+                c.setSignature(8);
+                changed = true;
+            }
+            if (Math.abs(c.getManeuverability() - 4.0) < 1e-9) {
+                c.setManeuverability(3.0);
+                changed = true;
+            }
+            if (changed) {
+                classes.save(c);
+            }
+        });
+    }
+
+    /** Daño y penetración anteriores de cada arma (los nuevos están en WEAPON_DAMAGE): { daño, penetración }. */
+    private static final Map<String, int[]> PREVIOUS_WEAPON_DAMAGE = Map.ofEntries(
+            Map.entry("AUTOCANNON",        new int[] { 21, 4 }),
+            Map.entry("ANTI_AIR",          new int[] { 21, 5 }),
+            Map.entry("ASSAULT_CANNON",    new int[] { 34, 10 }),
+            Map.entry("LIGHT_MISSILE",     new int[] { 89, 30 }),
+            Map.entry("MEDIUM_CANNON",     new int[] { 55, 25 }),
+            Map.entry("SECONDARY_BATTERY", new int[] { 55, 25 }),
+            Map.entry("HEAVY_CANNON",      new int[] { 144, 40 }),
+            Map.entry("ARTILLERY",         new int[] { 233, 70 }),
+            Map.entry("HEAVY_BATTERY",     new int[] { 233, 70 }),
+            Map.entry("TORPEDO",           new int[] { 377, 90 }),
+            Map.entry("MAIN_BATTERY",      new int[] { 610, 120 }));
+
+    /**
+     * Daño y penetración nuevos de las armas (WEAPON_DAMAGE), solo en las que siguen con los anteriores; y el misil
+     * pesado, un arma nueva que aún no lleva ninguna clase (recarga 2, alcance 2, interceptable).
+     */
+    private void ensureWeaponDamageRebalance(WeaponRepository repo) {
+        PREVIOUS_WEAPON_DAMAGE.forEach((code, old) -> repo.findByCode(code).ifPresent(w -> {
+            int[] v = WEAPON_DAMAGE.get(code);
+            if (v != null && Math.round(w.getDamage()) == old[0] && Math.round(w.getPenetration()) == old[1]) {
+                w.setDamage(v[0]);
+                w.setPenetration(v[1]);
+                repo.save(w);
+            }
+        }));
+        if (repo.findByCode("HEAVY_MISSILE").isEmpty()) {
+            int[] v = WEAPON_DAMAGE.get("HEAVY_MISSILE");
+            weapon(repo, "HEAVY_MISSILE", "Misil pesado", v[0], v[1], 2, 2, true, 1, 0);
+            repo.findByCode("HEAVY_MISSILE").ifPresent(w -> {
+                double[] reveal = WEAPON_REVEAL.get("HEAVY_MISSILE");
+                w.setRevealGain(reveal[0]);
+                w.setRevealCap(reveal[1]);
+                repo.save(w);
+            });
+        }
+    }
+
+    /** Exponente del valor sembrado: valor = firma^VALUE_EXPONENT (algo menos que proporcional al tamaño). */
+    private static final double VALUE_EXPONENT = 0.8;
+
+    /** Rol de cada clase y reparto de su valor: { ataque, resistencia, utilidad } en %. */
+    private record ShipRole(String label, int offense, int defense, int utility) {
+    }
+
+    private static final Map<String, ShipRole> SHIP_ROLES = Map.of(
+            "LIGHT_FIGHTER", new ShipRole("Explorador: sensores, agilidad y reconocimiento", 45, 20, 35),
+            "HEAVY_FIGHTER", new ShipRole("Ataque rápido", 60, 25, 15),
+            "DESTROYER",     new ShipRole("Escolta antimisil", 40, 35, 25),
+            "CRUISER",       new ShipRole("Línea: artillería", 55, 35, 10),
+            "SUPPORT_SHIP",  new ShipRole("Reparación", 5, 45, 50),
+            "BATTLESHIP",    new ShipRole("Aguante", 40, 55, 5),
+            "CAPITAL",       new ShipRole("Mando", 25, 50, 25));
+
+    /**
+     * Valor y rol de cada clase, guardados en la BD: valor = firma^0,8 (redondeado a 1 decimal) y el reparto de su rol.
+     * Solo en las clases sin valor todavía, así no pisa ajustes hechos a mano. Va después de los cambios de firma.
+     */
+    private void ensureShipValues(ShipClassRepository classes) {
+        for (ShipClass c : classes.findAll()) {
+            ShipRole r = SHIP_ROLES.get(c.getCode());
+            if (c.getValue() > 0 || r == null) {
+                continue;
+            }
+            c.setValue(Math.round(Math.pow(Math.max(1, c.getSignature()), VALUE_EXPONENT) * 10) / 10.0);
+            c.setRole(r.label());
+            c.setOffenseShare(r.offense());
+            c.setDefenseShare(r.defense());
+            c.setUtilityShare(r.utility());
+            classes.save(c);
+        }
+    }
+
+    /** Nombre del sensor de cada clase, como pieza de equipamiento. */
+    /** Propulsores estándar: { código, nombre, empuje }. Velocidad = 100 × √(empuje total / firma). */
+    private static final String[][] THRUSTERS = {
+            { "THRUSTER_LIGHT", "Propulsor ligero estándar", "9" },
+            { "THRUSTER_MEDIUM", "Propulsor medio estándar", "7.5" },
+            { "THRUSTER_HEAVY", "Propulsor pesado estándar", "17" } };
+
+    /**
+     * Postquemadores de los propulsores estándar: empuje ×2,25 (velocidad ×1,5, como la antigua vuelta rápida) y
+     * firma ×1,5. Se encienden al volver de una misión cumplida.
+     */
+    private static final double AFTERBURNER_THRUST = 2.25;
+    private static final double AFTERBURNER_SIGNATURE = 1.5;
+
+    /** Pone los postquemadores a los propulsores estándar que aún no los tienen (valores por defecto 1 y 1). */
+    private void ensureAfterburners(EquipmentRepository equipment) {
+        for (String[] t : THRUSTERS) {
+            equipment.findByCode(t[0])
+                    .filter(e -> e.getAfterburnerThrust() == 1.0 && e.getAfterburnerSignature() == 1.0)
+                    .ifPresent(e -> {
+                        e.setAfterburnerThrust(AFTERBURNER_THRUST);
+                        e.setAfterburnerSignature(AFTERBURNER_SIGNATURE);
+                        equipment.save(e);
+                    });
+        }
+    }
+
+    /** Ajustes generales de las batallas: una sola fila, con los suministros iniciales por defecto (1000). */
+    private void ensureBattleSettings(BattleSettingsRepository repo) {
+        if (repo.count() == 0) {
+            repo.save(new BattleSettings());
+        }
+    }
+
+    /** Coste de reponer 1 munición, por arma: ligeras 1, medianas 2, pesadas 4, misiles y torpedos 5, bahía 2. */
+    private static final Map<String, Double> AMMO_COSTS = Map.ofEntries(
+            Map.entry("AUTOCANNON", 1.0), Map.entry("ASSAULT_CANNON", 1.0), Map.entry("ANTI_AIR", 1.0),
+            Map.entry("MEDIUM_CANNON", 2.0), Map.entry("SECONDARY_BATTERY", 2.0), Map.entry("HEAVY_CANNON", 2.0),
+            Map.entry("ARTILLERY", 4.0), Map.entry("MAIN_BATTERY", 4.0), Map.entry("HEAVY_BATTERY", 4.0),
+            Map.entry("LIGHT_MISSILE", 5.0), Map.entry("HEAVY_MISSILE", 5.0), Map.entry("TORPEDO", 5.0),
+            Map.entry("SERVICE_BAY", 2.0));
+
+    /** Pone el coste de la munición a las armas que siguen con el valor por defecto (1). */
+    private void ensureAmmoCosts(WeaponRepository repo) {
+        AMMO_COSTS.forEach((code, cost) -> repo.findByCode(code)
+                .filter(w -> w.getAmmoCost() == 1.0 && cost != 1.0)
+                .ifPresent(w -> {
+                    w.setAmmoCost(cost);
+                    repo.save(w);
+                }));
+    }
+
+    /** Munición por nave que reparten cada turno la capital y la nave de apoyo. */
+    private static final int RESUPPLY_AMMO = 10;
+
+    private void ensureResupplyShips(ShipClassRepository repo) {
+        for (String code : List.of("CAPITAL", "SUPPORT_SHIP")) {
+            repo.findByCode(code).filter(c -> c.getResupplyAmmo() == 0).ifPresent(c -> {
+                c.setResupplyAmmo(RESUPPLY_AMMO);
+                repo.save(c);
+            });
+        }
+    }
+
+    /** Artillería móvil (antes Artillería): el enemigo pierde un 20 % más rápido la información mientras espera. */
+    private static final String MOBILE_ARTILLERY_NAME = "Artillería móvil";
+    private static final double MOBILE_ARTILLERY_INFO_LOSS = 1.2;
+
+    private void ensureMobileArtillery(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        repo.findByCode("BARRAGE").filter(o -> !MOBILE_ARTILLERY_NAME.equals(o.getName())).ifPresent(o -> {
+            o.setName(MOBILE_ARTILLERY_NAME);
+            repo.save(o);
+            boolean present = modRepo.findByOrderTypeId(o.getId()).stream()
+                    .anyMatch(m -> m.getStat() == ModifierStat.INFO_LOSS);
+            if (!present) {
+                modifier(modRepo, o, null, ModifierStat.INFO_LOSS, ModifierOperation.MULTIPLY,
+                        MOBILE_ARTILLERY_INFO_LOSS);
+            }
+        });
+    }
+
+    /** Sensores del bombardeo en destino: potencia ×2 frente a los enemigos de su zona, solo el turno en destino. */
+    private static final double BOMBARD_STATION_SENSORS = 2.0;
+
+    private void ensureBombardSensors(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        repo.findByCode("BOMBARD").ifPresent(bombard -> {
+            boolean present = modRepo.findByOrderTypeId(bombard.getId()).stream()
+                    .anyMatch(m -> m.getStat() == ModifierStat.SENSORS_SAME_ZONE);
+            if (!present) {
+                OrderTypeModifier m = modifier(modRepo, bombard, null, ModifierStat.SENSORS_SAME_ZONE,
+                        ModifierOperation.MULTIPLY, BOMBARD_STATION_SENSORS);
+                m.setOnStation(true);
+                modRepo.save(m);
+            }
+        });
+    }
+
+    /** Propulsión de cada clase: propulsor y número de propulsores. */
+    private static final Map<String, Object[]> CLASS_PROPULSION = Map.of(
+            "LIGHT_FIGHTER", new Object[] { "THRUSTER_LIGHT", 2 },
+            "HEAVY_FIGHTER", new Object[] { "THRUSTER_LIGHT", 2 },
+            "DESTROYER",     new Object[] { "THRUSTER_MEDIUM", 2 },
+            "CRUISER",       new Object[] { "THRUSTER_MEDIUM", 2 },
+            "SUPPORT_SHIP",  new Object[] { "THRUSTER_MEDIUM", 3 },
+            "BATTLESHIP",    new Object[] { "THRUSTER_HEAVY", 1 },
+            "CAPITAL",       new Object[] { "THRUSTER_HEAVY", 2 });
+
+    /**
+     * La velocidad sale de la propulsión: crea los propulsores estándar si faltan y monta en cada clase sin
+     * propulsión la suya (CLASS_PROPULSION). Lo ya montado (también lo cambiado en la herramienta) no se toca.
+     */
+    private void ensurePropulsion(ShipClassRepository classes, EquipmentRepository equipment,
+                                  ShipClassEquipmentRepository classEquipment) {
+        for (String[] t : THRUSTERS) {
+            if (equipment.findByCode(t[0]).isEmpty()) {
+                Equipment e = new Equipment();
+                e.setCode(t[0]);
+                e.setName(t[1]);
+                e.setType(EquipmentType.PROPULSION);
+                e.setThrust(Double.parseDouble(t[2]));
+                e.setDescription("Empuje " + t[2].replace('.', ',') + " por propulsor.");
+                equipment.save(e);
+            }
+        }
+        Map<Long, EquipmentType> typeById = new java.util.HashMap<>();
+        equipment.findAll().forEach(e -> typeById.put(e.getId(), e.getType()));
+        for (ShipClass c : classes.findAll()) {
+            Object[] p = CLASS_PROPULSION.get(c.getCode());
+            if (p == null) {
+                continue;
+            }
+            // por id: la pieza montada es perezosa y aquí no hay sesión abierta
+            boolean mounted = classEquipment.findByShipClassId(c.getId()).stream()
+                    .anyMatch(m -> typeById.get(m.getEquipment().getId()) == EquipmentType.PROPULSION);
+            if (mounted) {
+                continue;
+            }
+            ShipClassEquipment m = new ShipClassEquipment();
+            m.setShipClass(c);
+            m.setEquipment(equipment.findByCode((String) p[0]).orElseThrow());
+            m.setQuantity((Integer) p[1]);
+            classEquipment.save(m);
+        }
+    }
+
+    /** Tipo de onda del sensor de cada clase: los cazas, onda corta; el destructor, media; la capital, profunda. */
+    private static final Map<String, WaveType> SENSOR_WAVES = Map.of(
+            "LIGHT_FIGHTER", WaveType.SHORT,
+            "HEAVY_FIGHTER", WaveType.SHORT,
+            "DESTROYER",     WaveType.MEDIUM,
+            "CRUISER",       WaveType.LONG,
+            "BATTLESHIP",    WaveType.LONG,
+            "SUPPORT_SHIP",  WaveType.LONG,
+            "CAPITAL",       WaveType.DEEP);
+
+    /** Los sensores sin tipo de onda reciben el de su clase (SENSOR_<clase>); los demás, onda larga. */
+    private void ensureSensorWaves(EquipmentRepository equipment) {
+        for (Equipment e : equipment.findAll()) {
+            if (e.getType() != EquipmentType.SENSOR || e.getWaveType() != null) {
+                continue;
+            }
+            String classCode = e.getCode().startsWith("SENSOR_") ? e.getCode().substring("SENSOR_".length()) : "";
+            e.setWaveType(SENSOR_WAVES.getOrDefault(classCode, WaveType.LONG));
+            equipment.save(e);
+        }
+    }
+
+    /** Vuelve a calcular en cada clase la velocidad y los sensores a partir de su equipamiento (ShipComponents). */
+    private void syncShipComponents(ShipClassRepository classes, EquipmentRepository equipment,
+                                    ShipClassEquipmentRepository classEquipment, ShipClassWeaponRepository loadouts) {
+        Map<Long, Equipment> byId = new java.util.HashMap<>();
+        equipment.findAll().forEach(e -> byId.put(e.getId(), e));
+        for (ShipClass c : classes.findAll()) {
+            List<ShipComponents.Mount> mounts = classEquipment.findByShipClassId(c.getId()).stream()
+                    .map(m -> new ShipComponents.Mount(byId.get(m.getEquipment().getId()), m.getQuantity(), m.getSlot()))
+                    .toList();
+            if (mounts.isEmpty()) {
+                continue;
+            }
+            loadouts.saveAll(ShipComponents.applyFireControl(loadouts.findByShipClassId(c.getId()), mounts));
+            int speed = c.getSpeed();
+            int sensors = c.getSensors();
+            var sensorType = c.getSensorType();
+            var waveType = c.getWaveType();
+            ShipComponents.apply(c, mounts);
+            if (speed != c.getSpeed() || sensors != c.getSensors() || sensorType != c.getSensorType()
+                    || waveType != c.getWaveType()) {
+                classes.save(c);
+            }
+        }
+    }
+
+    /** Adquisición que tenía cada clase antes de las computadoras de tiro: la reciben las dos de la clase. */
+    private static final Map<String, Double> CLASS_ACQUISITION = Map.of(
+            "LIGHT_FIGHTER", 0.6,
+            "HEAVY_FIGHTER", 0.5,
+            "DESTROYER",     0.5,
+            "CRUISER",       0.4,
+            "BATTLESHIP",    0.25,
+            "CAPITAL",       0.4,
+            "SUPPORT_SHIP",  0.3);
+    private static final int DEFAULT_CHANNELS = 3;
+
+    /**
+     * Una computadora de tiro por clase y ranura de armas (FIRE_CONTROL_<clase>_<ranura>), con 3 canales y la
+     * adquisición que tenía la clase, montada en esa ranura. Solo para las ranuras que aún no tienen computadora; las
+     * bahías de servicio no la necesitan.
+     */
+    private void ensureFireControl(ShipClassRepository classes, EquipmentRepository equipment,
+                                   ShipClassEquipmentRepository classEquipment, ShipClassWeaponRepository loadouts,
+                                   WeaponRepository weapons) {
+        java.util.Set<Long> serviceWeapons = new java.util.HashSet<>();
+        weapons.findAll().stream().filter(Weapon::isService).forEach(w -> serviceWeapons.add(w.getId()));
+        Map<Long, EquipmentType> typeById = new java.util.HashMap<>();
+        equipment.findAll().forEach(e -> typeById.put(e.getId(), e.getType()));
+        for (ShipClass c : classes.findAll()) {
+            List<ShipClassEquipment> mounted = classEquipment.findByShipClassId(c.getId());
+            for (ShipClassWeapon slot : loadouts.findByShipClassId(c.getId())) {
+                if (serviceWeapons.contains(slot.getWeapon().getId())) {
+                    continue;
+                }
+                // por id: la pieza montada es perezosa y aquí no hay sesión abierta
+                boolean has = mounted.stream().anyMatch(m -> m.getSlot() != null && m.getSlot() == slot.getSlot()
+                        && typeById.get(m.getEquipment().getId()) == EquipmentType.FIRE_CONTROL);
+                if (has) {
+                    continue;
+                }
+                String code = "FIRE_CONTROL_" + c.getCode() + "_" + slot.getSlot();
+                Equipment e = equipment.findByCode(code).orElseGet(() -> {
+                    Equipment n = new Equipment();
+                    n.setCode(code);
+                    n.setName("Computadora de tiro " + (slot.getSlot() == 1 ? "de corta distancia" : "de distancia")
+                            + " (" + c.getName() + ")");
+                    n.setType(EquipmentType.FIRE_CONTROL);
+                    n.setChannels(DEFAULT_CHANNELS);
+                    n.setAcquisition(CLASS_ACQUISITION.getOrDefault(c.getCode(), 0.4));
+                    n.setDescription("Sigue hasta " + DEFAULT_CHANNELS + " blancos a la vez (Prioritario, Oportunidad y "
+                            + "Sostenido) y gana fijación sobre ellos cada turno.");
+                    return equipment.save(n);
+                });
+                ShipClassEquipment m = new ShipClassEquipment();
+                m.setShipClass(c);
+                m.setEquipment(e);
+                m.setSlot(slot.getSlot());
+                classEquipment.save(m);
+            }
+        }
+    }
+
+    private static final Map<String, String> SENSOR_EQUIPMENT_NAMES = Map.of(
+            "LIGHT_FIGHTER", "Radar de barrido ligero",
+            "HEAVY_FIGHTER", "Radar de barrido pesado",
+            "DESTROYER",     "Matriz de destructor",
+            "CRUISER",       "Matriz de crucero",
+            "BATTLESHIP",    "Matriz de acorazado",
+            "CAPITAL",       "Red de mando de la capital",
+            "SUPPORT_SHIP",  "Matriz de apoyo");
+
+    /**
+     * Los sensores como equipamiento: una pieza por clase (SENSOR_<clase>) con el tipo y la potencia que tiene la clase,
+     * montada en ella. Solo se crea para las clases que aún no tienen sensor montado. Por ahora es un catálogo: el
+     * combate sigue leyendo ShipClass.sensors y sensorType.
+     */
+    private void ensureSensorEquipment(ShipClassRepository classes, EquipmentRepository equipment,
+                                       ShipClassEquipmentRepository classEquipment) {
+        Map<Long, EquipmentType> typeById = new java.util.HashMap<>();
+        equipment.findAll().forEach(e -> typeById.put(e.getId(), e.getType()));
+        for (ShipClass c : classes.findAll()) {
+            if (c.getSensorType() == null) {
+                continue;
+            }
+            // por id: la pieza montada es perezosa y aquí no hay sesión abierta
+            boolean mounted = classEquipment.findByShipClassId(c.getId()).stream()
+                    .anyMatch(m -> typeById.get(m.getEquipment().getId()) == EquipmentType.SENSOR);
+            if (mounted) {
+                continue;
+            }
+            String code = "SENSOR_" + c.getCode();
+            Equipment e = equipment.findByCode(code).orElseGet(() -> {
+                Equipment n = new Equipment();
+                n.setCode(code);
+                n.setName(SENSOR_EQUIPMENT_NAMES.getOrDefault(c.getCode(), "Sensores de " + c.getName()));
+                n.setType(EquipmentType.SENSOR);
+                n.setSensorType(c.getSensorType());
+                n.setPower(c.getSensors());
+                n.setWaveType(SENSOR_WAVES.getOrDefault(c.getCode(), WaveType.LONG));
+                n.setDescription(c.getSensorType().getDescription());
+                return equipment.save(n);
+            });
+            ShipClassEquipment m = new ShipClassEquipment();
+            m.setShipClass(c);
+            m.setEquipment(e);
+            classEquipment.save(m);
+        }
+    }
+
+    /** La artillería del crucero recarga 2 turnos (antes 3): dispara cada 3. Solo si sigue con el valor anterior. */
+    private void ensureArtilleryCooldown(WeaponRepository repo) {
+        repo.findByCode("ARTILLERY").filter(w -> w.getCooldownTurns() == 3).ifPresent(w -> {
+            w.setCooldownTurns(2);
+            repo.save(w);
+        });
+    }
+
+    /** Regeneración de escudo por nave: { anterior, nueva } (un 25 % menos, redondeado). */
+    private static final Map<String, int[]> SHIELD_REGEN_CUT = Map.of(
+            "LIGHT_FIGHTER", new int[] { 10, 8 },
+            "HEAVY_FIGHTER", new int[] { 16, 12 },
+            "DESTROYER",     new int[] { 80, 60 },
+            "CRUISER",       new int[] { 100, 75 },
+            "BATTLESHIP",    new int[] { 120, 90 },
+            "CAPITAL",       new int[] { 450, 340 },
+            "SUPPORT_SHIP",  new int[] { 140, 105 });
+    /** Defensa antimisil del caza ligero: { anterior, nueva }. */
+    private static final double[] LIGHT_FIGHTER_MISSILE_DEFENSE = { 0.60, 0.70 };
+
+    /**
+     * Menos regeneración de escudo en todas las clases (SHIELD_REGEN_CUT) y más defensa antimisil para el caza ligero
+     * (60 % -> 70 %). Solo cambia los valores que siguen siendo los anteriores.
+     */
+    private void ensureLowerShieldRegenAndFighterMissileDefense(ShipClassRepository repo) {
+        SHIELD_REGEN_CUT.forEach((code, v) -> repo.findByCode(code).ifPresent(c -> {
+            if (c.getShieldRegen() == v[0]) {
+                c.setShieldRegen(v[1]);
+                repo.save(c);
+            }
+        }));
+        repo.findByCode("LIGHT_FIGHTER").ifPresent(c -> {
+            if (Math.abs(c.getMissileDefense() - LIGHT_FIGHTER_MISSILE_DEFENSE[0]) < 1e-9) {
+                c.setMissileDefense(LIGHT_FIGHTER_MISSILE_DEFENSE[1]);
+                repo.save(c);
+            }
+        });
     }
 
     /** Órdenes que ya no se usan: las tres de las primeras pruebas y la Incursión, que nunca llegó al menú. */
@@ -222,10 +811,10 @@ public class SeederBattleCatalog {
 
     /**
      * Fuego de apoyo (caza pesado): viaja a la zona objetivo (la suya o la siguiente hacia el enemigo), combatiendo
-     * por el camino, y al llegar, solo ese turno, su cañón de asalto acierta mucho más a 1 zona, a cambio de evasión y
-     * delación. Después vuelve a su zona de origen. El enfriamiento empieza al volver.
+     * por el camino, y al llegar, solo ese turno, sus armas siguen mejor al blanco (seguimiento ×2), a cambio de
+     * evasión y delación. Después vuelve a su zona de origen. El enfriamiento empieza al volver.
      */
-    private static final double SUPPORT_FIRE_NEIGHBOR_RANGE = 2.0;
+    private static final double SUPPORT_FIRE_TRACKING = 2.0;
     private static final double SUPPORT_FIRE_EVASION = 0.8;
     private static final double SUPPORT_FIRE_REVEAL = 1.5;
 
@@ -233,12 +822,12 @@ public class SeederBattleCatalog {
                                    ShipClassRepository classes) {
         tacticalOrder(repo, modRepo, classes, "SUPPORT_FIRE", "Fuego de apoyo", OrderBehavior.STANDARD,
                 "HEAVY_FIGHTER", 1, 2, 0, false, new Object[][] {
-                        { ModifierStat.NEIGHBOR_RANGE, SUPPORT_FIRE_NEIGHBOR_RANGE },
+                        { ModifierStat.TRACKING, SUPPORT_FIRE_TRACKING },
                         { ModifierStat.EVASION, SUPPORT_FIRE_EVASION },
                         { ModifierStat.CANNON_REVEAL, SUPPORT_FIRE_REVEAL } });
         // Misión de ataque: zona objetivo a elegir entre la suya (0) y la siguiente (1), bonificaciones solo en destino y
         // vuelta al origen.
-        repo.findByCode("SUPPORT_FIRE").filter(o -> !o.isModifiersOnStation() || !o.isAutoReturn()).ifPresent(o -> {
+        repo.findByCode("SUPPORT_FIRE").filter(o -> !o.isAutoReturn()).ifPresent(o -> {
             o.setBehavior(OrderBehavior.STANDARD);
             o.setMovementMode(MovementMode.ADVANCE);
             o.setZoneOffset(0);
@@ -250,17 +839,61 @@ public class SeederBattleCatalog {
         });
     }
 
+    /** Fuego de apoyo nuevo: marcha al 100 % y cadencia ×0,5 (el doble de rápida) en la ida y en destino. */
+    private static final int SUPPORT_FIRE_THROTTLE = 100;
+    private static final double SUPPORT_FIRE_CADENCE = 0.5;
+    /** Superioridad aérea: marcha 100 % en la ida y en destino; allí, potencia de los sensores y adquisición ×1,5. */
+    /** Atraer el fuego: marcha 100 % (más agilidad y más firma) y cadencia de sus armas ×0,5. */
+    private static final int DRAW_FIRE_THROTTLE = 100;
+    private static final double DRAW_FIRE_CADENCE = 0.5;
+    private static final int AIR_SUPERIORITY_THROTTLE = 100;
+    private static final double AIR_SUPERIORITY_SENSORS = 1.5;
+    private static final double AIR_SUPERIORITY_ACQUISITION = 1.5;
+
+    /**
+     * El fuego de apoyo tenía, solo en destino, seguimiento ×2, evasión ×0,8 y delación de los cañones ×1,5. Ahora va
+     * al 100 % de marcha, con la cadencia de sus armas ×0,5 durante la misión, se queda 1 turno en la zona elegida y
+     * vuelve con los postquemadores. Se convierte la fila antigua, reconocible por su modificador TRACKING.
+     */
+    private void ensureSupportFireRework(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        repo.findByCode("SUPPORT_FIRE").ifPresent(o -> {
+            List<OrderTypeModifier> mods = modRepo.findByOrderTypeId(o.getId());
+            if (mods.stream().noneMatch(m -> m.getStat() == ModifierStat.TRACKING)) {
+                return;
+            }
+            modRepo.deleteAll(mods);
+            modifier(modRepo, o, null, ModifierStat.CADENCE, ModifierOperation.MULTIPLY, SUPPORT_FIRE_CADENCE);
+            o.setModifiersOnStation(false);
+            o.setThrottle(SUPPORT_FIRE_THROTTLE);
+            repo.save(o);
+        });
+    }
+
+    /** Defensa rápida: sensores ×1,25 y adquisición ×1,5 (antes, sensores ×0,75 y adquisición ×1,25). */
+    private void ensureQuickDefenseRework(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        repo.findByCode("QUICK_DEFENSE").ifPresent(o -> {
+            for (OrderTypeModifier m : modRepo.findByOrderTypeId(o.getId())) {
+                if (m.getStat() == ModifierStat.SENSORS && m.getAmount() < 1) {
+                    m.setAmount(QUICK_DEFENSE_SENSORS);
+                    modRepo.save(m);
+                } else if (m.getStat() == ModifierStat.ACQUISITION && m.getAmount() == 1.25) {
+                    m.setAmount(QUICK_DEFENSE_ACQUISITION);
+                    modRepo.save(m);
+                }
+            }
+        });
+    }
+
     // ---------- Órdenes del destructor ----------
 
-    /** Defensa rápida: blancos más cercanos, fija algo antes e intercepta algo más, a cambio de sensores. */
+    /** Defensa rápida: blancos más cercanos, fija antes, ve más e intercepta con más probabilidad. */
     private static final double QUICK_DEFENSE_NEAREST = 2.0;   // > 1: activo
-    private static final double QUICK_DEFENSE_ACQUISITION = 1.25;
+    private static final double QUICK_DEFENSE_ACQUISITION = 1.5;
     private static final double QUICK_DEFENSE_INTERCEPTION = 1.2;
-    private static final double QUICK_DEFENSE_SENSORS = 0.75;
-    /** Escaneo de alta potencia: sensores ×1,5 en su zona, ×1,25 a 1 zona y ×1,1 a 2; firma ×1,15. */
-    private static final double SCAN_SAME_ZONE = 1.5;
-    private static final double SCAN_NEXT_ZONE = 1.25;
-    private static final double SCAN_FAR_ZONE = 1.1;
+    private static final double QUICK_DEFENSE_SENSORS = 1.25;
+    /** Escaneo de alta potencia: potencia de los sensores ×1,5, su alcance ×1,3 y firma ×1,15. */
+    private static final double SCAN_SENSORS = 1.5;
+    private static final double SCAN_SENSOR_RANGE = 1.3;
     private static final double SCAN_SIGNATURE = 1.15;
 
     /**
@@ -277,10 +910,20 @@ public class SeederBattleCatalog {
                         { ModifierStat.SENSORS, QUICK_DEFENSE_SENSORS } });
         tacticalOrder(repo, modRepo, classes, "HIGH_POWER_SCAN", "Escaneo de alta potencia", OrderBehavior.EFFECT,
                 "DESTROYER", 2, 3, 0, false, new Object[][] {
-                        { ModifierStat.SENSORS_SAME_ZONE, SCAN_SAME_ZONE },
-                        { ModifierStat.SENSORS_NEXT_ZONE, SCAN_NEXT_ZONE },
-                        { ModifierStat.SENSORS_FAR_ZONE, SCAN_FAR_ZONE },
+                        { ModifierStat.SENSORS, SCAN_SENSORS },
+                        { ModifierStat.SENSOR_RANGE, SCAN_SENSOR_RANGE },
                         { ModifierStat.SIGNATURE, SCAN_SIGNATURE } });
+        // Escaneo de largo alcance: potencia ×1,5 a todas las distancias y alcance ×1,3 (antes, ×1,5 / ×1,25 / ×1,1 por
+        // zona).
+        repo.findByCode("HIGH_POWER_SCAN").ifPresent(o -> {
+            List<OrderTypeModifier> mods = modRepo.findByOrderTypeId(o.getId());
+            if (mods.stream().noneMatch(m -> m.getStat() == ModifierStat.SENSORS_SAME_ZONE)) {
+                return;
+            }
+            modRepo.deleteAll(mods.stream().filter(m -> m.getStat() != ModifierStat.SIGNATURE).toList());
+            modifier(modRepo, o, null, ModifierStat.SENSORS, ModifierOperation.MULTIPLY, SCAN_SENSORS);
+            modifier(modRepo, o, null, ModifierStat.SENSOR_RANGE, ModifierOperation.MULTIPLY, SCAN_SENSOR_RANGE);
+        });
     }
 
     // ---------- Nave de apoyo ----------
@@ -302,7 +945,6 @@ public class SeederBattleCatalog {
             w.setName("Bahía de servicio");
             w.setDamage(0);
             w.setPenetration(0);
-            w.setAccuracy(0);
             w.setRangeZones(0);
             w.setCooldownTurns(0);
             w.setInterceptable(false);
@@ -315,19 +957,27 @@ public class SeederBattleCatalog {
         if (classes.findByCode("SUPPORT_SHIP").isPresent()) {
             return;
         }
-        // código, nombre, casco, escudo, regen, blindaje, evasión, firma, velocidad, sensores, adquisición
-        ship(classes, "SUPPORT_SHIP", "Nave de apoyo", 1560, 900, 140, 20, 8, 18, 50, 60, 0.3);
+        // código, nombre, casco, escudo, regen, blindaje, firma, velocidad, sensores, adquisición
+        ship(classes, "SUPPORT_SHIP", "Nave de apoyo", 1560, 900, 140, 20, 18, 50, 60, 0.3);
         ShipClass c = classes.findByCode("SUPPORT_SHIP").orElseThrow();
         c.setSize(ShipSize.MEDIUM);
         c.setSensorType(SensorType.LONG_RANGE);
         c.setMissileDefense(0.15);
         c.setShieldHardness(65);
         classes.save(c);
-        loadout(loadouts, classes, weapons, "SUPPORT_SHIP", "ANTI_AIR", 2, "SERVICE_BAY", 4);
+        loadout(loadouts, classes, weapons, "SUPPORT_SHIP", "ANTI_AIR", 2, "SERVICE_BAY", 2);
     }
+
+    private static final int ENERGY_TRANSFER_COOLDOWN = 2;
 
     /** Transferir energía pasa de la capital a la nave de apoyo. */
     private void ensureEnergyTransferOnSupportShip(OrderTypeRepository orders, ShipClassRepository classes) {
+        // Sin coste de mando y con 2 turnos de enfriamiento (antes, 1 punto de mando y sin enfriamiento).
+        orders.findByCode("ENERGY_TRANSFER").filter(t -> t.getCommandPointCost() > 0).ifPresent(t -> {
+            t.setCommandPointCost(0);
+            t.setCooldownTurns(ENERGY_TRANSFER_COOLDOWN);
+            orders.save(t);
+        });
         ShipClass support = classes.findByCode("SUPPORT_SHIP").orElse(null);
         OrderType o = orders.findWithClassesByCode("ENERGY_TRANSFER").orElse(null);
         if (support == null || o == null
@@ -365,7 +1015,7 @@ public class SeederBattleCatalog {
      * suma 40 en su zona y 25 en la siguiente. Se aplica una vez, mientras alguna clase no tenga tipo de sensores.
      */
     private void ensureInformationModel(ShipClassRepository classes, WeaponRepository weapons,
-                                        WeaponRangeRepository ranges, OrderTypeRepository orders) {
+                                        OrderTypeRepository orders) {
         if (classes.findAll().stream().noneMatch(c -> c.getSensorType() == null)) {
             return;
         }
@@ -382,21 +1032,6 @@ public class SeederBattleCatalog {
             if (w.getMinVisibility() > 1) {
                 w.setMinVisibility(1);
                 weapons.save(w);
-            }
-        }
-        double[] destroyer = WEAPON_RANGES.get("HEAVY_CANNON");
-        Long destroyerCannonId = weapons.findAll().stream().filter(w -> "HEAVY_CANNON".equals(w.getCode()))
-                .map(Weapon::getId).findFirst().orElse(null);
-        for (WeaponRange r : ranges.findAll()) {
-            // el id del arma se lee sin cargarla (la relación es lazy y aquí no hay transacción)
-            if (destroyerCannonId == null || !destroyerCannonId.equals(r.getWeapon().getId())) {
-                continue;
-            }
-            if (r.getDistance() >= destroyer.length) {
-                ranges.delete(r);
-            } else {
-                r.setEfficiency(destroyer[r.getDistance()]);
-                ranges.save(r);
             }
         }
         orders.findByCode("RECON").ifPresent(o -> {
@@ -419,26 +1054,26 @@ public class SeederBattleCatalog {
             "BATTLESHIP",    new int[] { 4080, 1300, 120, 90, 70 },
             "CAPITAL",       new int[] { 2520, 2500, 450, 60, 90 });
 
-    /** Revalorización de las armas: daño por impacto (números de Fibonacci) y penetración. */
+    /** Daño por impacto y penetración de las armas (al principio números de Fibonacci; ajustados a mano después). */
     private static final Map<String, int[]> WEAPON_DAMAGE = Map.ofEntries(
-            Map.entry("AUTOCANNON",        new int[] { 21, 4 }),
-            Map.entry("ANTI_AIR",          new int[] { 21, 5 }),
-            Map.entry("ASSAULT_CANNON",    new int[] { 34, 10 }),
-            Map.entry("LIGHT_MISSILE",     new int[] { 89, 30 }),
-            Map.entry("MEDIUM_CANNON",     new int[] { 55, 25 }),
-            Map.entry("SECONDARY_BATTERY", new int[] { 55, 25 }),
-            Map.entry("HEAVY_CANNON",      new int[] { 144, 40 }),
-            Map.entry("ARTILLERY",         new int[] { 233, 70 }),
-            Map.entry("HEAVY_BATTERY",     new int[] { 233, 70 }),
-            Map.entry("TORPEDO",           new int[] { 377, 90 }),
-            Map.entry("MAIN_BATTERY",      new int[] { 610, 120 }));
+            Map.entry("AUTOCANNON",        new int[] { 22, 6 }),
+            Map.entry("ANTI_AIR",          new int[] { 18, 6 }),
+            Map.entry("ASSAULT_CANNON",    new int[] { 33, 10 }),
+            Map.entry("LIGHT_MISSILE",     new int[] { 80, 40 }),
+            Map.entry("HEAVY_MISSILE",     new int[] { 90, 60 }),
+            Map.entry("MEDIUM_CANNON",     new int[] { 45, 25 }),
+            Map.entry("SECONDARY_BATTERY", new int[] { 80, 50 }),
+            Map.entry("HEAVY_CANNON",      new int[] { 120, 40 }),
+            Map.entry("ARTILLERY",         new int[] { 150, 70 }),
+            Map.entry("HEAVY_BATTERY",     new int[] { 300, 120 }),
+            Map.entry("TORPEDO",           new int[] { 150, 90 }),
+            Map.entry("MAIN_BATTERY",      new int[] { 200, 90 }));
 
     /**
      * Aplica CLASS_DEFENSE y WEAPON_DAMAGE. Se aplica una vez: mientras alguna clase no tenga dureza de escudo (la
      * columna nueva nace a 0), así no pisa ajustes posteriores hechos en la BD.
      */
-    private void ensureRevaluation(ShipClassRepository classes, WeaponRepository weapons,
-                                   WeaponRangeRepository ranges) {
+    private void ensureRevaluation(ShipClassRepository classes, WeaponRepository weapons) {
         List<ShipClass> all = classes.findAll();
         if (all.stream().noneMatch(c -> c.getShieldHardness() <= 0)) {
             return;
@@ -464,18 +1099,8 @@ public class SeederBattleCatalog {
             w.setPenetration(v[1]);
             weapons.save(w);
         }
-        // Alcances recortados en WEAPON_RANGES (el torpedo, a 0-1 zonas): se borran las filas que sobran. El arma de
-        // la fila es perezosa y aquí no hay transacción: se compara por id (el id del proxy no lo inicializa).
-        Map<Long, String> codeById = new java.util.HashMap<>();
-        weapons.findAll().forEach(w -> codeById.put(w.getId(), w.getCode()));
-        for (WeaponRange r : ranges.findAll()) {
-            double[] row = WEAPON_RANGES.get(codeById.get(r.getWeapon().getId()));
-            if (row != null && r.getDistance() >= row.length) {
-                ranges.delete(r);
-            }
-        }
         weapons.findByCode("TORPEDO").ifPresent(w -> {
-            w.setRangeZones(WEAPON_RANGES.get("TORPEDO").length - 1);
+            w.setRangeZones(1);
             weapons.save(w);
         });
     }
@@ -525,7 +1150,7 @@ public class SeederBattleCatalog {
             Map.entry("LIGHT_MISSILE",     new Object[] { "Misil ligero", 2 }),
             Map.entry("TORPEDO",     new Object[] { "Torpedo", 3 }),
             Map.entry("HEAVY_CANNON",  new Object[] { "Cañón pesado", 1 }),
-            Map.entry("ARTILLERY",         new Object[] { "Artillería", 3 }),
+            Map.entry("ARTILLERY",         new Object[] { "Artillería", 2 }),
             Map.entry("MAIN_BATTERY", new Object[] { "Batería principal", 3 }),
             Map.entry("HEAVY_BATTERY",    new Object[] { "Batería pesada", 1 }));
 
@@ -602,26 +1227,6 @@ public class SeederBattleCatalog {
         }
     }
 
-    /** Tabla de alcances. Solo si está vacía, así no pisa ajustes posteriores hechos en la BD. */
-    private void ensureWeaponRanges(WeaponRepository weapons, WeaponRangeRepository repo) {
-        if (repo.count() > 0) {
-            return;
-        }
-        for (Weapon w : weapons.findAll()) {
-            double[] row = WEAPON_RANGES.get(w.getCode());
-            if (row == null) {
-                continue;
-            }
-            for (int d = 0; d < row.length; d++) {
-                WeaponRange r = new WeaponRange();
-                r.setWeapon(w);
-                r.setDistance(d);
-                r.setEfficiency(row[d]);
-                repo.save(r);
-            }
-        }
-    }
-
     /**
      * El arma 1 de cada clase es la de corta distancia y la 2 la de distancia. En las clases que lo tenían al revés
      * se intercambian arma y cantidad entre las ranuras (solo mientras la ranura 1 tenga aún el arma de distancia).
@@ -664,12 +1269,39 @@ public class SeederBattleCatalog {
             return;
         }
         w.setResolution(p[0]);
-        w.setTrackingSpeed(p[1]);
-        w.setLockThreshold(p[2]);
+        w.setProjectileSpeed(p[1]);
+        w.setTrackingSpeed(p[2]);
+        w.setTraverse(p[3]);
+        w.setLockThreshold(p[4]);
+        w.setRangeZones((int) p[5]);
         w.setPreferredSize(WEAPON_PREFERRED_SIZES.get(w.getCode()));
-        double[] range = WEAPON_RANGES.get(w.getCode());
-        if (range != null) {
-            w.setRangeZones(range.length - 1);   // alcance máximo = última distancia de la tabla
+    }
+
+    /**
+     * Sistema de puntería nuevo: perfil de disparo de cada arma (WEAPON_PROFILES) y maniobrabilidad de cada clase
+     * (CLASS_MANEUVERABILITY). Se aplica una vez, a las armas sin giro y a las clases sin maniobrabilidad (las columnas
+     * nacen a 0). El fuego de apoyo pasa de mejorar la eficacia a 1 zona a mejorar el seguimiento.
+     */
+    private void ensureAimSystem(ShipClassRepository classes, WeaponRepository weapons,
+                                 OrderTypeModifierRepository orderModifiers) {
+        for (Weapon w : weapons.findAll()) {
+            if (w.getTraverse() <= 0 && WEAPON_PROFILES.containsKey(w.getCode())) {
+                applyProfile(w);
+                weapons.save(w);
+            }
+        }
+        for (ShipClass c : classes.findAll()) {
+            Double m = CLASS_MANEUVERABILITY.get(c.getCode());
+            if (c.getManeuverability() <= 0 && m != null) {
+                c.setManeuverability(m);
+                classes.save(c);
+            }
+        }
+        for (OrderTypeModifier m : orderModifiers.findAll()) {
+            if (m.getStat() == ModifierStat.NEIGHBOR_RANGE) {
+                m.setStat(ModifierStat.TRACKING);
+                orderModifiers.save(m);
+            }
         }
     }
 
@@ -691,6 +1323,7 @@ public class SeederBattleCatalog {
             Map.entry("ARTILLERY",         new double[] { 15, 60 }),
             Map.entry("MAIN_BATTERY",      new double[] { 18, 60 }),
             Map.entry("LIGHT_MISSILE",     new double[] { 5, 45 }),
+            Map.entry("HEAVY_MISSILE",     new double[] { 5, 45 }),
             Map.entry("TORPEDO",           new double[] { 6, 45 }));
 
     /** Aplica WEAPON_REVEAL una vez: mientras ningún arma tenga tope de delación. */
@@ -715,6 +1348,9 @@ public class SeederBattleCatalog {
     /** Solo en destino: con la posición fijada torpedea un destructor en su único turno; un caza ligero, apenas. */
     private static final double BOMBARD_ACQUISITION_MULTIPLIER = 2.5;
     private static final int RECON_COOLDOWN_TURNS = 1;
+    /** Reconocimiento en destino: potencia y alcance de los sensores ×1,5. */
+    private static final double RECON_SENSORS = 1.5;
+    private static final double RECON_SENSOR_RANGE = 1.5;
     private static final int BOMBARD_MAX_ZONE_OFFSET = 3;
 
     /**
@@ -764,6 +1400,17 @@ public class SeederBattleCatalog {
             modRepo.findByOrderTypeId(recon.getId()).stream()
                     .filter(m -> m.getStat() == ModifierStat.DAMAGE)
                     .forEach(modRepo::delete);
+            // En destino, sensores más potentes y de más alcance.
+            if (modRepo.findByOrderTypeId(recon.getId()).stream()
+                    .noneMatch(m -> m.getStat() == ModifierStat.SENSOR_RANGE)) {
+                for (OrderTypeModifier m : List.of(
+                        modifier(modRepo, recon, null, ModifierStat.SENSORS, ModifierOperation.MULTIPLY, RECON_SENSORS),
+                        modifier(modRepo, recon, null, ModifierStat.SENSOR_RANGE, ModifierOperation.MULTIPLY,
+                                RECON_SENSOR_RANGE))) {
+                    m.setOnStation(true);
+                    modRepo.save(m);
+                }
+            }
         });
         repo.findByCode("BOMBARD").ifPresent(bombard -> {
             if (bombard.getDetectionFactor() != BOMBARD_DETECTION_FACTOR) {
@@ -843,18 +1490,33 @@ public class SeederBattleCatalog {
      */
     private void ensureReconAndFighterBoost(OrderTypeRepository orderRepo, ShipClassRepository classRepo) {
         orderRepo.findByCode("RECON").ifPresent(o -> {
-            if (o.getReconZoneInfo() == OLD_RECON_ZONE_INFO && o.getReconNextZoneInfo() == OLD_RECON_NEXT_ZONE_INFO) {
+            boolean old = o.getReconZoneInfo() == OLD_RECON_ZONE_INFO && o.getReconNextZoneInfo() == OLD_RECON_NEXT_ZONE_INFO;
+            boolean previous = o.getReconZoneInfo() == PREVIOUS_RECON_ZONE_INFO
+                    && o.getReconNextZoneInfo() == PREVIOUS_RECON_NEXT_ZONE_INFO;
+            if (old || previous) {
                 o.setReconZoneInfo(RECON_ZONE_INFO);
                 o.setReconNextZoneInfo(RECON_NEXT_ZONE_INFO);
                 orderRepo.save(o);
             }
         });
-        FIGHTER_EVASION.forEach((code, v) -> classRepo.findByCode(code).ifPresent(c -> {
-            if (c.getEvasion() == v[0]) {
-                c.setEvasion(v[1]);
-                classRepo.save(c);
+    }
+
+    /**
+     * Cazas más evasivos (ligero 60 -> 70, pesado 45 -> 55) y un solo misil ligero por caza ligero (antes 2; el torpedo
+     * del caza pesado ya era 1). Solo cambia los valores que siguen siendo los anteriores.
+     */
+    private void ensureFighterEvasionAndSingleMissile(ShipClassRepository classRepo, ShipClassWeaponRepository loadoutRepo,
+                                                      WeaponRepository weaponRepo) {
+        Long missileId = weaponRepo.findByCode("LIGHT_MISSILE").map(Weapon::getId).orElse(null);
+        classRepo.findByCode("LIGHT_FIGHTER").ifPresent(c -> {
+            for (ShipClassWeapon scw : loadoutRepo.findByShipClassId(c.getId())) {
+                // por id: el arma es perezosa y aquí no hay sesión abierta
+                if (scw.getWeapon().getId().equals(missileId) && scw.getMounts() == 2) {
+                    scw.setMounts(1);
+                    loadoutRepo.save(scw);
+                }
             }
-        }));
+        });
     }
 
     /** Escudos más pequeños y con menos regeneración: { escudo anterior, nuevo, regeneración anterior, nueva }. */
@@ -889,7 +1551,27 @@ public class SeederBattleCatalog {
     private static final int CAPITAL_ORDER_TURNS = 3;
 
     /** Lleva las órdenes de la capital ya creadas a CAPITAL_ORDER_BONUS y CAPITAL_ORDER_TURNS. Idempotente. */
+    private static final String ATTACK_TACTICS_NAME = "Tácticas de ataque";
+    private static final String DEFENSE_TACTICS_NAME = "Tácticas defensivas";
+    /** Tácticas defensivas: las bahías de servicio reparan el doble de veces por turno (cadencia ×0,5). */
+    private static final double DEFENSE_TACTICS_SERVICE_CADENCE = 0.5;
+
     private void ensureCapitalOrders(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
+        // La Orden de evasión pasa a llamarse Tácticas defensivas y además acelera las bahías de servicio.
+        repo.findByCode("EVASION_ORDER").filter(o -> "Orden de evasión".equals(o.getName())).ifPresent(o -> {
+            o.setName(DEFENSE_TACTICS_NAME);
+            repo.save(o);
+            if (modRepo.findByOrderTypeId(o.getId()).stream()
+                    .noneMatch(m -> m.getStat() == ModifierStat.SERVICE_CADENCE)) {
+                modifier(modRepo, o, null, ModifierStat.SERVICE_CADENCE, ModifierOperation.MULTIPLY,
+                        DEFENSE_TACTICS_SERVICE_CADENCE);
+            }
+        });
+        // La Orden de ataque pasa a llamarse Tácticas de ataque.
+        repo.findByCode("ATTACK_ORDER").filter(o -> "Orden de ataque".equals(o.getName())).ifPresent(o -> {
+            o.setName(ATTACK_TACTICS_NAME);
+            repo.save(o);
+        });
         for (String code : List.of("ATTACK_ORDER", "EVASION_ORDER")) {
             repo.findByCode(code).ifPresent(o -> {
                 if (o.getDurationTurns() != CAPITAL_ORDER_TURNS) {
@@ -913,21 +1595,52 @@ public class SeederBattleCatalog {
      */
     private void ensureTacticalOrders(OrderTypeRepository repo, OrderTypeModifierRepository modRepo,
                                       ShipClassRepository classes) {
-        tacticalOrder(repo, modRepo, classes, "BARRAGE", "Artillería", OrderBehavior.BARRAGE, "CRUISER",
-                1, 3, 0, false, new Object[][] { { ModifierStat.REVEAL, 0.75 } });
+        tacticalOrder(repo, modRepo, classes, "BARRAGE", MOBILE_ARTILLERY_NAME, OrderBehavior.BARRAGE, "CRUISER",
+                1, 3, 0, false, new Object[][] { { ModifierStat.REVEAL, 0.75 },
+                        { ModifierStat.INFO_LOSS, MOBILE_ARTILLERY_INFO_LOSS } });
         tacticalOrder(repo, modRepo, classes, "DRAW_FIRE", "Atraer el fuego", OrderBehavior.EFFECT, "BATTLESHIP",
-                2, 4, 0, false, new Object[][] { { ModifierStat.REVEAL, 2.0 }, { ModifierStat.SHIELD_REGEN, 1.25 } });
-        tacticalOrder(repo, modRepo, classes, "ATTACK_ORDER", "Orden de ataque", OrderBehavior.EFFECT, "CAPITAL",
+                2, 4, 0, false, new Object[][] { { ModifierStat.CADENCE, DRAW_FIRE_CADENCE } });
+        // Atraer el fuego: marcha 100 % y cadencia ×0,5 (antes: delación ×2 y regeneración de escudo ×1,25).
+        repo.findByCode("DRAW_FIRE").filter(o -> o.getThrottle() == 0).ifPresent(o -> {
+            modRepo.deleteAll(modRepo.findByOrderTypeId(o.getId()));
+            modifier(modRepo, o, null, ModifierStat.CADENCE, ModifierOperation.MULTIPLY, DRAW_FIRE_CADENCE);
+            o.setThrottle(DRAW_FIRE_THROTTLE);
+            repo.save(o);
+        });
+        tacticalOrder(repo, modRepo, classes, "ATTACK_ORDER", ATTACK_TACTICS_NAME, OrderBehavior.EFFECT, "CAPITAL",
                 CAPITAL_ORDER_TURNS, 12, 2, true, new Object[][] { { ModifierStat.ACCURACY, CAPITAL_ORDER_BONUS } });
-        tacticalOrder(repo, modRepo, classes, "EVASION_ORDER", "Orden de evasión", OrderBehavior.EFFECT, "CAPITAL",
-                CAPITAL_ORDER_TURNS, 12, 2, true, new Object[][] { { ModifierStat.EVASION, CAPITAL_ORDER_BONUS } });
+        tacticalOrder(repo, modRepo, classes, "EVASION_ORDER", DEFENSE_TACTICS_NAME, OrderBehavior.EFFECT, "CAPITAL",
+                CAPITAL_ORDER_TURNS, 12, 2, true, new Object[][] { { ModifierStat.EVASION, CAPITAL_ORDER_BONUS },
+                        { ModifierStat.SERVICE_CADENCE, DEFENSE_TACTICS_SERVICE_CADENCE } });
         ensureCapitalOrders(repo, modRepo);
         tacticalOrder(repo, modRepo, classes, "ENERGY_TRANSFER", "Transferir energía", OrderBehavior.ENERGY_TRANSFER,
-                "CAPITAL", 1, 0, 1, false, new Object[0][]);
-        // Superioridad aérea: ve antes a los enemigos de su zona y los fija más rápido, pero solo dispara allí.
+                "CAPITAL", 1, ENERGY_TRANSFER_COOLDOWN, 0, false, new Object[0][]);
+        // Superioridad aérea: en destino, sensores y adquisición ×1,5.
         tacticalOrder(repo, modRepo, classes, "AIR_SUPERIORITY", "Superioridad aérea", OrderBehavior.EFFECT,
-                "LIGHT_FIGHTER", 1, 2, 0, false, new Object[][] { { ModifierStat.CLOSE_DETECTION, 2.0 },
-                        { ModifierStat.REACH, 0.0 }, { ModifierStat.ACQUISITION, 1.5 } });
+                "LIGHT_FIGHTER", 1, 2, 0, false, new Object[][] { { ModifierStat.SENSORS, AIR_SUPERIORITY_SENSORS },
+                        { ModifierStat.ACQUISITION, AIR_SUPERIORITY_ACQUISITION } });
+        // Misión: zona objetivo de la suya a 2 adelante, combate normal en el viaje, 1 turno allí con las bonificaciones y
+        // vuelta con los postquemadores, combatiendo.
+        repo.findByCode("AIR_SUPERIORITY").filter(o -> !o.isModifiersOnStation()).ifPresent(o -> {
+            o.setBehavior(OrderBehavior.STANDARD);
+            o.setMovementMode(MovementMode.ADVANCE);
+            o.setZoneOffset(0);
+            o.setMaxZoneOffset(2);
+            o.setDurationTurns(1);
+            o.setAutoReturn(true);
+            o.setModifiersOnStation(true);
+            repo.save(o);
+        });
+        // Viaja al 100 % de marcha y en destino solo gana sensores y adquisición (antes: detección cercana ×2 y solo
+        // disparaba a su zona).
+        repo.findByCode("AIR_SUPERIORITY").filter(o -> o.getThrottle() == 0).ifPresent(o -> {
+            modRepo.deleteAll(modRepo.findByOrderTypeId(o.getId()));
+            modifier(modRepo, o, null, ModifierStat.SENSORS, ModifierOperation.MULTIPLY, AIR_SUPERIORITY_SENSORS);
+            modifier(modRepo, o, null, ModifierStat.ACQUISITION, ModifierOperation.MULTIPLY,
+                    AIR_SUPERIORITY_ACQUISITION);
+            o.setThrottle(AIR_SUPERIORITY_THROTTLE);
+            repo.save(o);
+        });
     }
 
     /** modifiers: pares { ModifierStat, multiplicador }. */
@@ -958,42 +1671,134 @@ public class SeederBattleCatalog {
         }
     }
 
-    /** Toma de posiciones: un poco más de evasión y de exposición. */
-    private static final double TAKE_POSITIONS_EVASION = 1.10;
-    private static final double TAKE_POSITIONS_EXPOSURE = 1.10;
+    /** Patrullas de combate: velocidad (propulsores) moderada y potencia de los sensores leve. */
+    private static final double COMBAT_PATROLS_SPEED = 1.15;
+    private static final double COMBAT_PATROLS_SENSORS = 1.10;
+    private static final String COMBAT_PATROLS_NAME = "Patrullas de combate";
+    private static final String COMBAT_PATROLS_DESCRIPTION =
+            "Todos los grupos van más rápido (velocidad ×1,15, que también les hace algo más ágiles) "
+                    + "y sus sensores ganan algo de potencia (×1,1).";
 
     /**
-     * Estrategia base (la de por defecto, gratis): Toma de posiciones. Se crea una vez.
+     * Estrategia base (la de por defecto, gratis): Patrullas de combate. Se crea una vez.
      */
     private void ensureBaseStrategy(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
-        if (repo.existsByCode("TAKE_POSITIONS")) {
+        if (repo.existsByCode("COMBAT_PATROLS")) {
             return;
         }
         StrategyType t = new StrategyType();
-        t.setCode("TAKE_POSITIONS");
-        t.setName("Toma de posiciones");
-        t.setDescription("Todos los grupos esquivan un poco más (evasión ×1,1), pero se exponen un poco más (×1,1).");
+        t.setCode("COMBAT_PATROLS");
+        t.setName(COMBAT_PATROLS_NAME);
+        t.setDescription(COMBAT_PATROLS_DESCRIPTION);
         t.setCommandCost(0);
         t.setDurationTurns(4);
         t.setDefaultStrategy(true);
         StrategyType saved = repo.save(t);
-        strategyModifier(modRepo, saved, ModifierStat.EVASION, TAKE_POSITIONS_EVASION);
-        strategyModifier(modRepo, saved, ModifierStat.EXPOSURE, TAKE_POSITIONS_EXPOSURE);
+        combatPatrolsModifiers(modRepo, saved);
+    }
+
+    /**
+     * La antigua estrategia base, Toma de posiciones (evasión y exposición ×1,1), pasa a ser Patrullas de combate:
+     * se conserva la fila (los bandos que la tienen elegida la siguen teniendo) y se cambian su código, su nombre,
+     * su descripción y sus modificadores.
+     */
+    private void ensureCombatPatrols(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
+        repo.findByCode("TAKE_POSITIONS").ifPresent(t -> {
+            t.setCode("COMBAT_PATROLS");
+            t.setName(COMBAT_PATROLS_NAME);
+            t.setDescription(COMBAT_PATROLS_DESCRIPTION);
+            StrategyType saved = repo.save(t);
+            modRepo.deleteAll(modRepo.findByStrategyTypeId(saved.getId()));
+            combatPatrolsModifiers(modRepo, saved);
+        });
+    }
+
+    private void combatPatrolsModifiers(StrategyTypeModifierRepository modRepo, StrategyType type) {
+        strategyModifier(modRepo, type, ModifierStat.SPEED, COMBAT_PATROLS_SPEED);
+        strategyModifier(modRepo, type, ModifierStat.SENSORS, COMBAT_PATROLS_SENSORS);
+    }
+
+    /** Disparos concentrados: el doble de naves hace fuego focalizado (la mitad del grupo en vez de una cuarta parte). */
+    private static final double FOCUSED_FIRE_FACTOR = 2.0;
+    private static final String FOCUSED_FIRE_NAME = "Disparos concentrados";
+    private static final String FOCUSED_FIRE_DESCRIPTION =
+            "El doble de naves de cada grupo concentra su fuego (la mitad del grupo en vez de una cuarta parte): "
+                    + "más naves enemigas destruidas, a cambio de más daño perdido al sobrar.";
+
+    /**
+     * Disparos concentrados (antes Eliminación de objetivos, con precisión ×1,15, velocidad ×1,2 y evasión ×0,9):
+     * se conserva la fila y se cambian su código, nombre, descripción y modificadores; si no existe, se crea.
+     */
+    private void ensureFocusedFire(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
+        StrategyType t = repo.findByCode("TARGET_ELIMINATION").orElse(null);
+        if (t == null) {
+            if (repo.existsByCode("FOCUSED_FIRE")) {
+                return;
+            }
+            t = new StrategyType();
+            t.setCommandCost(0);
+            t.setDurationTurns(4);
+        }
+        t.setCode("FOCUSED_FIRE");
+        t.setName(FOCUSED_FIRE_NAME);
+        t.setDescription(FOCUSED_FIRE_DESCRIPTION);
+        StrategyType saved = repo.save(t);
+        if (saved.getId() != null) {
+            modRepo.deleteAll(modRepo.findByStrategyTypeId(saved.getId()));
+        }
+        strategyModifier(modRepo, saved, ModifierStat.FOCUS_FIRE, FOCUSED_FIRE_FACTOR);
+    }
+
+    /** Maniobras evasivas: más maniobrabilidad (la evasión multiplica la agilidad = velocidad × maniobrabilidad). */
+    private static final double EVASIVE_MANEUVERS_EVASION = 1.3;
+    private static final String EVASIVE_MANEUVERS_DESCRIPTION =
+            "Todos los grupos maniobran mejor (maniobrabilidad ×1,3): esquivan más los disparos.";
+
+    /**
+     * Maniobras evasivas tenía evasión ×1,2 y pérdida de información enemiga ×1,5; ahora solo aumenta la evasión
+     * (maniobrabilidad ×1,3). Se convierte la fila antigua, reconocible por su modificador INFO_LOSS.
+     */
+    private void ensureEvasiveManeuvers(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
+        repo.findByCode("EVASIVE_MANEUVERS").ifPresent(t -> {
+            List<StrategyTypeModifier> mods = modRepo.findByStrategyTypeId(t.getId());
+            if (mods.stream().noneMatch(m -> m.getStat() == ModifierStat.INFO_LOSS)) {
+                return;
+            }
+            t.setDescription(EVASIVE_MANEUVERS_DESCRIPTION);
+            repo.save(t);
+            modRepo.deleteAll(mods);
+            strategyModifier(modRepo, t, ModifierStat.EVASION, EVASIVE_MANEUVERS_EVASION);
+        });
+    }
+
+    /** Apuntar y disparar: las computadoras de tiro fijan sus blancos más rápido. */
+    private static final double AIM_AND_FIRE_ACQUISITION = 1.5;
+    private static final String AIM_AND_FIRE_DESCRIPTION =
+            "Todos los grupos apuntan más rápido (adquisición ×1,5): sus armas fijan los blancos antes y disparan antes.";
+
+    /**
+     * Apuntar y disparar tenía adquisición ×1,25, seguimiento ×1,25 y evasión ×0,9; ahora solo aumenta la adquisición
+     * (×1,5). Se convierte la fila antigua, reconocible por su modificador TRACKING.
+     */
+    private void ensureAimAndFire(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
+        repo.findByCode("AIM_AND_FIRE").ifPresent(t -> {
+            List<StrategyTypeModifier> mods = modRepo.findByStrategyTypeId(t.getId());
+            if (mods.stream().noneMatch(m -> m.getStat() == ModifierStat.TRACKING)) {
+                return;
+            }
+            t.setDescription(AIM_AND_FIRE_DESCRIPTION);
+            repo.save(t);
+            modRepo.deleteAll(mods);
+            strategyModifier(modRepo, t, ModifierStat.ACQUISITION, AIM_AND_FIRE_ACQUISITION);
+        });
     }
 
     /** Resto de estrategias (gratis, como todas). Se crean una vez cada una. */
     private void ensureStrategies(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
-        strategy(repo, modRepo, "TARGET_ELIMINATION", "Eliminación de objetivos",
-                "Precisión ×1,15 y velocidad ×1,2, a cambio de algo menos de evasión (×0,9).", 0,
-                new Object[][] { { ModifierStat.ACCURACY, 1.15 }, { ModifierStat.SPEED, 1.2 },
-                        { ModifierStat.EVASION, 0.9 } });
-        strategy(repo, modRepo, "EVASIVE_MANEUVERS", "Maniobras evasivas",
-                "Evasión ×1,2 y el enemigo pierde un 50 % más rápido la información que tiene de tus grupos.", 0,
-                new Object[][] { { ModifierStat.EVASION, 1.2 }, { ModifierStat.INFO_LOSS, 1.5 } });
-        strategy(repo, modRepo, "AIM_AND_FIRE", "Apuntar y disparar",
-                "Adquisición de objetivos ×1,25 y seguimiento de las armas ×1,25, a cambio de algo menos de evasión (×0,9).",
-                0, new Object[][] { { ModifierStat.ACQUISITION, 1.25 }, { ModifierStat.TRACKING, 1.25 },
-                        { ModifierStat.EVASION, 0.9 } });
+        strategy(repo, modRepo, "EVASIVE_MANEUVERS", "Maniobras evasivas", EVASIVE_MANEUVERS_DESCRIPTION, 0,
+                new Object[][] { { ModifierStat.EVASION, EVASIVE_MANEUVERS_EVASION } });
+        strategy(repo, modRepo, "AIM_AND_FIRE", "Apuntar y disparar", AIM_AND_FIRE_DESCRIPTION, 0,
+                new Object[][] { { ModifierStat.ACQUISITION, AIM_AND_FIRE_ACQUISITION } });
     }
 
     /** Las estrategias no cuestan puntos de mando. */
@@ -1073,11 +1878,16 @@ public class SeederBattleCatalog {
 
     /**
      * Avance: cambia la posición del grupo una zona hacia el enemigo (hasta la reserva enemiga). Cualquier clase,
-     * sin cooldown, sin estancia (queda libre al llegar). Velocidad normal; durante el avance el grupo sigue
-     * combatiendo con precisión reducida y es adquirido por el enemigo algo más rápido (EXPOSURE).
+     * sin cooldown, sin estancia (queda libre al llegar). Viaja con la marcha que elige el jugador al dar la orden (60,
+     * 80 o 100 % o los postquemadores: speedChoice) y combate con normalidad (antes, precisión ×0,9 y EXPOSURE ×1,15).
      */
     private void ensureAdvanceOrder(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
         if (repo.existsByCode("ADVANCE")) {
+            repo.findByCode("ADVANCE").filter(a -> !a.isSpeedChoice()).ifPresent(a -> {
+                a.setSpeedChoice(true);
+                repo.save(a);
+                modRepo.deleteAll(modRepo.findByOrderTypeId(a.getId()));
+            });
             return;
         }
         OrderType o = new OrderType();
@@ -1091,10 +1901,8 @@ public class SeederBattleCatalog {
         o.setZoneOffset(1);
         o.setAutoReturn(false);
         o.setInRandomPool(false);   // el bot no lo usa hasta que se diseñe su IA
-        o = repo.save(o);
-        // shipClass null = afecta a todas las clases del grupo
-        modifier(modRepo, o, null, ModifierStat.ACCURACY, ModifierOperation.MULTIPLY, ADVANCE_ACCURACY_MULTIPLIER);
-        modifier(modRepo, o, null, ModifierStat.EXPOSURE, ModifierOperation.MULTIPLY, ADVANCE_EXPOSURE_MULTIPLIER);
+        o.setSpeedChoice(true);
+        repo.save(o);
     }
 
     // ---------- Zonas ----------
@@ -1132,28 +1940,27 @@ public class SeederBattleCatalog {
         // (resolución, seguimiento, umbral de fijación, tamaño preferido y alcances: WEAPON_PROFILES y siguientes)
         // Cooldown por arma y en turnos: el arma de corta distancia (ranura 1) dispara cada turno (0) y la de
         // distancia (ranura 2) recarga 1-2 turnos. Cada ranura del grupo lleva su propio turno de recarga.
-        weapon(repo, "AUTOCANNON", "Autocañón", 21, 4, 0.9, 0, 0, false, 2, 0);
-        weapon(repo, "LIGHT_MISSILE", "Misil ligero", 89, 30, 0.8, 1, 2, true, 2, 0);
-        weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 34, 10, 0.85, 1, 0, false, 2, 0);
-        weapon(repo, "TORPEDO", "Torpedo", 377, 90, 0.8, 1, 3, true, 2, 0);
-        weapon(repo, "ANTI_AIR", "Antiaéreo", 21, 5, 0.9, 0, 0, false, 2, 1);
-        weapon(repo, "HEAVY_CANNON", "Cañón pesado", 144, 40, 0.8, 2, 1, false, 2, 0);
-        weapon(repo, "ARTILLERY", "Artillería", 233, 70, 0.75, 4, 3, false, 1, 0);
-        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 55, 25, 0.85, 1, 1, false, 2, 0);
-        weapon(repo, "MAIN_BATTERY", "Batería principal", 610, 120, 0.7, 4, 3, false, 1, 0);
-        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 55, 25, 0.85, 1, 1, false, 2, 0);
-        weapon(repo, "HEAVY_BATTERY", "Batería pesada", 233, 70, 0.75, 4, 1, false, 1, 0);
+        weapon(repo, "AUTOCANNON", "Autocañón", 21, 4, 0, 0, false, 2, 0);
+        weapon(repo, "LIGHT_MISSILE", "Misil ligero", 89, 30, 1, 2, true, 2, 0);
+        weapon(repo, "ASSAULT_CANNON", "Cañón de asalto", 34, 10, 1, 0, false, 2, 0);
+        weapon(repo, "TORPEDO", "Torpedo", 377, 90, 1, 3, true, 2, 0);
+        weapon(repo, "ANTI_AIR", "Antiaéreo", 21, 5, 0, 0, false, 2, 1);
+        weapon(repo, "HEAVY_CANNON", "Cañón pesado", 144, 40, 2, 1, false, 2, 0);
+        weapon(repo, "ARTILLERY", "Artillería", 233, 70, 4, 2, false, 1, 0);
+        weapon(repo, "MEDIUM_CANNON", "Cañón medio", 55, 25, 1, 1, false, 2, 0);
+        weapon(repo, "MAIN_BATTERY", "Batería principal", 610, 120, 4, 3, false, 1, 0);
+        weapon(repo, "SECONDARY_BATTERY", "Batería secundaria", 55, 25, 1, 1, false, 2, 0);
+        weapon(repo, "HEAVY_BATTERY", "Batería pesada", 233, 70, 4, 1, false, 1, 0);
     }
 
     private void weapon(WeaponRepository repo, String code, String name, double damage, double penetration,
-                        double accuracy, int range, int cooldown, boolean interceptable,
+                        int range, int cooldown, boolean interceptable,
                         int minVisibility, int interceptCapacity) {
         Weapon w = new Weapon();
         w.setCode(code);
         w.setName(name);
         w.setDamage(damage);
         w.setPenetration(penetration);
-        w.setAccuracy(accuracy);
         w.setRangeZones(range);
         w.setCooldownTurns(cooldown);
         w.setInterceptable(interceptable);
@@ -1167,16 +1974,16 @@ public class SeederBattleCatalog {
 
     private void seedClasses(ShipClassRepository repo) {
         // código, nombre, casco, escudo, regen, blindaje, evasión, firma, velocidad, sensores, adquisición
-        ship(repo, "LIGHT_FIGHTER", "Caza ligero", 120, 60, 15, 5, 60, 10, 150, 20, 0.6);
-        ship(repo, "HEAVY_FIGHTER", "Caza pesado", 240, 120, 24, 10, 45, 15, 120, 20, 0.5);
-        ship(repo, "DESTROYER", "Destructor", 960, 600, 120, 30, 20, 30, 80, 40, 0.5);
-        ship(repo, "CRUISER", "Crucero", 1560, 1000, 150, 50, 10, 50, 60, 50, 0.4);
-        ship(repo, "BATTLESHIP", "Acorazado", 4080, 1800, 180, 90, 5, 100, 40, 40, 0.25);
-        ship(repo, "CAPITAL", "Capital", 2520, 3600, 720, 60, 8, 80, 50, 80, 0.4);
+        ship(repo, "LIGHT_FIGHTER", "Caza ligero", 120, 60, 15, 5, 10, 150, 20, 0.6);
+        ship(repo, "HEAVY_FIGHTER", "Caza pesado", 240, 120, 24, 10, 15, 120, 20, 0.5);
+        ship(repo, "DESTROYER", "Destructor", 960, 600, 120, 30, 30, 80, 40, 0.5);
+        ship(repo, "CRUISER", "Crucero", 1560, 1000, 150, 50, 50, 60, 50, 0.4);
+        ship(repo, "BATTLESHIP", "Acorazado", 4080, 1800, 180, 90, 100, 40, 40, 0.25);
+        ship(repo, "CAPITAL", "Capital", 2520, 3600, 720, 60, 80, 50, 80, 0.4);
     }
 
     private void ship(ShipClassRepository repo, String code, String name, int hull, int shield, int shieldRegen,
-                      int armor, int evasion, int signature, int speed, int sensors, double acquisition) {
+                      int armor, int signature, int speed, int sensors, double acquisition) {
         ShipClass s = new ShipClass();
         s.setCode(code);
         s.setName(name);
@@ -1184,11 +1991,9 @@ public class SeederBattleCatalog {
         s.setShield(shield);
         s.setShieldRegen(shieldRegen);
         s.setArmor(armor);
-        s.setEvasion(evasion);
         s.setSignature(signature);
         s.setSpeed(speed);
         s.setSensors(sensors);
-        s.setAcquisition(acquisition);
         if ("CAPITAL".equals(code)) {
             s.setCommandRadius(2);
         }
@@ -1198,12 +2003,12 @@ public class SeederBattleCatalog {
     // ---------- Armas por clase ----------
 
     private void seedLoadouts(ShipClassWeaponRepository repo, ShipClassRepository classes, WeaponRepository weapons) {
-        loadout(repo, classes, weapons, "LIGHT_FIGHTER", "AUTOCANNON", 4, "LIGHT_MISSILE", 2);
-        loadout(repo, classes, weapons, "HEAVY_FIGHTER", "ASSAULT_CANNON", 4, "TORPEDO", 1);
-        loadout(repo, classes, weapons, "DESTROYER", "ANTI_AIR", 6, "HEAVY_CANNON", 2);
-        loadout(repo, classes, weapons, "CRUISER", "MEDIUM_CANNON", 6, "ARTILLERY", 4);
-        loadout(repo, classes, weapons, "BATTLESHIP", "SECONDARY_BATTERY", 10, "MAIN_BATTERY", 4);
-        loadout(repo, classes, weapons, "CAPITAL", "MEDIUM_CANNON", 6, "HEAVY_BATTERY", 3);
+        loadout(repo, classes, weapons, "LIGHT_FIGHTER", "AUTOCANNON", 2, "LIGHT_MISSILE", 1);
+        loadout(repo, classes, weapons, "HEAVY_FIGHTER", "ASSAULT_CANNON", 2, "TORPEDO", 1);
+        loadout(repo, classes, weapons, "DESTROYER", "ANTI_AIR", 4, "HEAVY_CANNON", 2);
+        loadout(repo, classes, weapons, "CRUISER", "MEDIUM_CANNON", 2, "ARTILLERY", 4);
+        loadout(repo, classes, weapons, "BATTLESHIP", "SECONDARY_BATTERY", 4, "MAIN_BATTERY", 3);
+        loadout(repo, classes, weapons, "CAPITAL", "SECONDARY_BATTERY", 4, "HEAVY_BATTERY", 2);
     }
 
     private void loadout(ShipClassWeaponRepository repo, ShipClassRepository classes, WeaponRepository weapons,

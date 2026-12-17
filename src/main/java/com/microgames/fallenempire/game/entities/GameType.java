@@ -61,5 +61,6 @@ public class GameType {
     public int getMinPlayers() { return minPlayers; }
     public int getMaxPlayersLimit() { return maxPlayersLimit; }
     public double getMaxSpeedFactor() { return maxSpeedFactor; }
+    public void setMaxSpeedFactor(double maxSpeedFactor) { this.maxSpeedFactor = maxSpeedFactor; }
     public VictoryType getVictoryType() { return victoryType; }
 }

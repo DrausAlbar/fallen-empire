@@ -173,6 +173,14 @@ public final class TurnSummaryBuilder {
             }
         }
 
+        // ---------- Armas propias sin munición (aviso; el enemigo no lo ve) ----------
+        for (TurnReport.AmmoWarning a : combat.outOfAmmo()) {
+            Builder g = own.get(a.stackId());
+            if (g != null) {
+                g.repairs.add("Sin munición: " + weaponNames.getOrDefault(a.weaponCode(), a.weaponCode()));
+            }
+        }
+
         // ---------- Armas de los propios: cada ranura, a quién disparó, sin blanco o recargando ----------
         for (Builder g : own.values()) {
             int shipsNow = Math.max(0, g.info.ships() - shipsLost.getOrDefault(g.id, 0));
@@ -220,6 +228,11 @@ public final class TurnSummaryBuilder {
             result = "La batalla ha terminado (" + endReasonText(combat.endReason()) + "): " + outcome + ".";
         }
         return new SideTurnReport(ownRows, enemyRows, fleet, result);
+    }
+
+    /** Un grupo enemigo por su indicativo o, si sigue furtivo (no se le ve), "Desconocido". */
+    private static String enemyLabel(StackInfo s) {
+        return s.enemyInfo() < InfoFormulas.STEALTH_INFO ? "Desconocido" : s.callsign();
     }
 
     /** La clase de un grupo si su bando contrario le ha fijado la posición; si no, null. */
@@ -316,7 +329,7 @@ public final class TurnSummaryBuilder {
                 others.add("Misiles lanzados: " + missilesLost + " de " + missilesOut + " interceptados");
             }
             others.addAll(repairs);
-            return new GroupRow(enemy ? info.callsign() : info.name(), cls, ships, dead, action, List.copyOf(weapons),
+            return new GroupRow(enemy ? enemyLabel(info) : info.name(), cls, ships, dead, action, List.copyOf(weapons),
                     resultLines, others);
         }
     }

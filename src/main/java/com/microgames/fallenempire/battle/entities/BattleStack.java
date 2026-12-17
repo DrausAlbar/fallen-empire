@@ -57,6 +57,38 @@ public class BattleStack {
     @Column(nullable = false)
     private int slot2ReadyAtTurn = 0;
 
+    /**
+     * Marcha del grupo, en % de su velocidad: 80 es la de crucero (la velocidad de la clase, sin cambiar la firma);
+     * más rápido, más firma y más agilidad; más lento, menos de las dos (StackManeuvers.throttleFactor).
+     */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 80")
+    private int throttle = 80;
+
+    /**
+     * Munición de cada arma, por nave (media del grupo): lo que queda en el cargador y en la reserva. -1 = aún sin
+     * contar (se llena al empezar el primer turno: combat.Ammo.init).
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
+    private double slot1Magazine = -1;
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
+    private double slot1Ammo = -1;
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
+    private double slot2Magazine = -1;
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
+    private double slot2Ammo = -1;
+
+    /** Marcha elegida para el viaje de la misión en curso (60, 80, 100 o -1: postquemadores). Null = la del grupo. */
+    @Column
+    private Integer missionThrottle;
+
+    /** Turno en que encendió los postquemadores en la vuelta de un reconocimiento detectado (null: apagados). */
+    @Column
+    private Integer afterburnerFromTurn;
+
+    /** Último turno en que le disparó alguna arma enemiga (la artillería móvil devuelve el fuego con su arma 1). */
+    @Column
+    private Integer lastAttackedTurn;
+
     /** Último blanco de cada arma y turno en que disparó (para mostrar qué hace cada arma). */
     @Column
     private Long slot1TargetId;
@@ -164,6 +196,22 @@ public class BattleStack {
     public int getSlot2ReadyAtTurn() { return slot2ReadyAtTurn; }
     public Long getSlot1TargetId() { return slot1TargetId; }
     public void setSlot1TargetId(Long slot1TargetId) { this.slot1TargetId = slot1TargetId; }
+    public double getSlot1Magazine() { return slot1Magazine; }
+    public void setSlot1Magazine(double slot1Magazine) { this.slot1Magazine = slot1Magazine; }
+    public double getSlot1Ammo() { return slot1Ammo; }
+    public void setSlot1Ammo(double slot1Ammo) { this.slot1Ammo = slot1Ammo; }
+    public double getSlot2Magazine() { return slot2Magazine; }
+    public void setSlot2Magazine(double slot2Magazine) { this.slot2Magazine = slot2Magazine; }
+    public double getSlot2Ammo() { return slot2Ammo; }
+    public void setSlot2Ammo(double slot2Ammo) { this.slot2Ammo = slot2Ammo; }
+    public int getThrottle() { return throttle; }
+    public void setThrottle(int throttle) { this.throttle = throttle; }
+    public Integer getMissionThrottle() { return missionThrottle; }
+    public void setMissionThrottle(Integer missionThrottle) { this.missionThrottle = missionThrottle; }
+    public Integer getAfterburnerFromTurn() { return afterburnerFromTurn; }
+    public void setAfterburnerFromTurn(Integer afterburnerFromTurn) { this.afterburnerFromTurn = afterburnerFromTurn; }
+    public Integer getLastAttackedTurn() { return lastAttackedTurn; }
+    public void setLastAttackedTurn(Integer lastAttackedTurn) { this.lastAttackedTurn = lastAttackedTurn; }
     public Integer getSlot1FiredTurn() { return slot1FiredTurn; }
     public void setSlot1FiredTurn(Integer slot1FiredTurn) { this.slot1FiredTurn = slot1FiredTurn; }
     public Long getSlot2TargetId() { return slot2TargetId; }

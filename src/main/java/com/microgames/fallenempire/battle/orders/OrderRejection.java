@@ -20,6 +20,7 @@ public enum OrderRejection {
     NOT_ENOUGH_COMMAND("No hay puntos de mando suficientes."),
     TRANSFER_TARGET_INVALID("El destino debe ser otro grupo propio de la misma zona y en posición."),
     DETECTED("El enemigo tiene fijada la posición de este grupo: una misión encubierta fracasaría al salir."),
+    NOT_HIDDEN("El enemigo ve este grupo: el bombardeo solo sale con el grupo furtivo."),
     WEAPON_RELOADING("El arma de distancia del grupo está recargando.");
 
     private final String message;

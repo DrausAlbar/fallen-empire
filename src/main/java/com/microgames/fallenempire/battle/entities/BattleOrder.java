@@ -44,6 +44,10 @@ public class BattleOrder {
     @Column(nullable = false)
     private int commitmentPercent;
 
+    /** Marcha elegida para el viaje (órdenes con speedChoice): 60, 80, 100 o -1 (postquemadores). Null = 80. */
+    @Column
+    private Integer throttle;
+
     /** Zona de destino elegida (órdenes con movimiento). Null = la que dicta la orden. */
     @Column
     private Integer targetZone;
@@ -67,6 +71,8 @@ public class BattleOrder {
     public void setTurnNumber(int turnNumber) { this.turnNumber = turnNumber; }
     public int getCommitmentPercent() { return commitmentPercent; }
     public void setCommitmentPercent(int commitmentPercent) { this.commitmentPercent = commitmentPercent; }
+    public Integer getThrottle() { return throttle; }
+    public void setThrottle(Integer throttle) { this.throttle = throttle; }
     public Integer getTargetZone() { return targetZone; }
     public void setTargetZone(Integer targetZone) { this.targetZone = targetZone; }
     public BattleStack getTargetStack() { return targetStack; }

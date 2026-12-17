@@ -11,6 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
@@ -34,7 +35,7 @@ class TacticalOrderValidationTest {
     private final OrderType withdraw = orderType(3L, "WITHDRAW", OrderBehavior.WITHDRAW, 0);
     private final OrderType barrage = orderType(4L, "BARRAGE", OrderBehavior.BARRAGE, 0);
     private final OrderType attackOrder = orderType(5L, "ATTACK_ORDER", OrderBehavior.EFFECT, 2);
-    private final OrderType transfer = orderType(6L, "ENERGY_TRANSFER", OrderBehavior.ENERGY_TRANSFER, 1);
+    private final OrderType transfer = orderType(6L, "ENERGY_TRANSFER", OrderBehavior.ENERGY_TRANSFER, 0);
 
     {
         advance.setZoneOffset(1);
@@ -86,11 +87,11 @@ class TacticalOrderValidationTest {
     }
 
     @Test
-    void energyGoesToAnotherOwnGroupInTheSameZone() {
-        side.setCommandPoints(1);
+    void energyGoesToAnotherOwnGroupInRange() {
+        side.setCommandPoints(0);                        // ya no cuesta puntos de mando
         BattleStack c = stack(2L, capital, 3, 1);
         BattleStack near = stack(3L, cruiser, 3, 2);
-        BattleStack far = stack(4L, cruiser, 4, 2);
+        BattleStack far = stack(4L, cruiser, 5, 2);
         assertEquals(Optional.empty(), validator.validate(c, transfer, 100, near, ctx()));
         assertEquals(Optional.of(OrderRejection.TRANSFER_TARGET_INVALID),
                 validator.validate(c, transfer, 100, far, ctx()));
@@ -99,36 +100,41 @@ class TacticalOrderValidationTest {
     }
 
     @Test
-    void energyOnlyGoesToAFreeGroupAndThenThatGroupCanOnlyHold() {
-        side.setCommandPoints(1);
+    void energyGoesToAnyOwnGroupWithinOneZoneAndTheReceiverStaysFree() {
         BattleStack giver = stack(2L, capital, 3, 1);
         BattleStack target = stack(3L, cruiser, 3, 2);
-        // Con otra orden dada (o reforzando a otro grupo), no puede recibir energía.
+        // Aunque el receptor ya tenga otra orden este turno, puede recibir energía.
         OrderContext busy = new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(),
                 Set.of(3L), Set.of());
+        assertEquals(Optional.empty(), validator.validate(giver, transfer, 100, target, busy));
+        // A 1 zona, sí; a 2, no.
+        target.setZoneIndex(4);
+        assertEquals(Optional.empty(), validator.validate(giver, transfer, 100, target, ctx()));
+        target.setZoneIndex(5);
         assertEquals(Optional.of(OrderRejection.TRANSFER_TARGET_INVALID),
-                validator.validate(giver, transfer, 100, target, busy));
+                validator.validate(giver, transfer, 100, target, ctx()));
+        // No a un grupo que se está uniendo a otro.
+        target.setZoneIndex(3);
         OrderContext reinforcing = new OrderContext(5, Map.of(), Set.of(3L), 2, hold, List.of(hold), Map.of());
         assertEquals(Optional.of(OrderRejection.TRANSFER_TARGET_INVALID),
                 validator.validate(giver, transfer, 100, target, reinforcing));
-
-        // Una vez elegido como destino, solo puede mantener posición: ni reforzar ni otra orden.
-        OrderContext receiving = new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(),
-                Set.of(2L), Set.of(3L));
-        assertEquals(Optional.of(OrderRejection.RECEIVING_REINFORCEMENT),
-                validator.validate(target, transfer, 100, giver, receiving));
-        assertEquals(Optional.empty(), validator.validate(target, hold, 100, null, receiving));
+        // El receptor no queda ocupado.
+        BattleOrder given = new BattleOrder();
+        given.setStack(giver);
+        given.setOrderType(transfer);
+        given.setTargetStack(target);
+        assertTrue(OrderContext.reinforced(List.of(given)).isEmpty());
     }
 
     @Test
-    void theTransferGivesUpToTenPercentAndNeverMoreThanTheTargetMisses() {
-        BattleStack c = stack(2L, capital, 3, 1);       // escudo máximo 2500: ofrece 250
+    void theTransferGivesUpToAQuarterAndNeverMoreThanTheTargetMisses() {
+        BattleStack c = stack(2L, capital, 3, 1);       // escudo máximo 2500: ofrece 625
         c.setShieldPool(2500);
-        BattleStack hurt = stack(3L, cruiser, 3, 2);     // máximo 1400, tiene 1000: le faltan 400
-        hurt.setShieldPool(1000);
-        assertEquals(250, StackManeuvers.energyTransferAmount(c, hurt), 1e-9);
+        BattleStack hurt = stack(3L, cruiser, 3, 2);     // máximo 1400
+        hurt.setShieldPool(0);
+        assertEquals(625, StackManeuvers.energyTransferAmount(c, hurt), 1e-9);
 
-        hurt.setShieldPool(1300);                        // le faltan 100: el resto se queda en la capital
+        hurt.setShieldPool(1300);                        // le faltan 100: el resto se queda en quien la da
         assertEquals(100, StackManeuvers.energyTransferAmount(c, hurt), 1e-9);
 
         c.setShieldPool(60);                             // no da más del escudo que le queda

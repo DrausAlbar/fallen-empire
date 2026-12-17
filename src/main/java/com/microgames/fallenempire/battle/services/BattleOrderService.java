@@ -131,15 +131,15 @@ public class BattleOrderService {
                 .orElseThrow(() -> new IllegalStateException("Falta la orden " + HOLD_CODE + " en el catálogo"));
         return new OrderContext(turn, cooldownsByStack, reinforcing, ownStacks.size(), hold, List.of(),
                 enemyLevels(side.getId()), OrderContext.committed(requested), OrderContext.reinforced(requested),
-                exposureLevels(side));
+                exposureInfo(side));
     }
 
-    /** Lo que el enemigo sabe de cada grupo de este bando (stackId propio -> 0, 1, 2). */
-    public Map<Long, Integer> exposureLevels(BattleSide side) {
-        Map<Long, Integer> levels = new HashMap<>();
+    /** Lo que el enemigo sabe de cada grupo de este bando (stackId propio -> información 0-100). */
+    public Map<Long, Double> exposureInfo(BattleSide side) {
+        Map<Long, Double> levels = new HashMap<>();
         for (BattleVisibility v : visibilities.findByObserverSideBattleId(side.getBattle().getId())) {
             if (!v.getObserverSide().getId().equals(side.getId())) {
-                levels.put(v.getTargetStack().getId(), v.getVisibilityLevel());
+                levels.put(v.getTargetStack().getId(), v.getInfo());
             }
         }
         return levels;
@@ -149,6 +149,13 @@ public class BattleOrderService {
     @Transactional
     public List<String> submit(Long gameId, Long userId, Long stackId, Long orderTypeId,
                                Integer percent, Long targetStackId, Integer targetZone) {
+        return submit(gameId, userId, stackId, orderTypeId, percent, targetStackId, targetZone, null);
+    }
+
+    /** throttle: marcha elegida para el viaje (60, 80, 100 o -1, postquemadores) en las órdenes que la admiten. */
+    @Transactional
+    public List<String> submit(Long gameId, Long userId, Long stackId, Long orderTypeId,
+                               Integer percent, Long targetStackId, Integer targetZone, Integer throttle) {
         // Se bloquea la partida igual que hace el tic: así una orden no se cuela mientras se resuelve el turno.
         Game game = games.findByIdForUpdate(gameId).orElse(null);
         if (game == null) {
@@ -243,6 +250,7 @@ public class BattleOrderService {
             zone = StackManeuvers.missionDestination(ordered, type, targetZone);
         }
         order.setTargetZone(zone);
+        order.setThrottle(StackManeuvers.chosenThrottle(type, throttle));
         boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE
                 || type.getBehavior() == OrderBehavior.ENERGY_TRANSFER;
         order.setTargetStack(needsTarget ? target : null);

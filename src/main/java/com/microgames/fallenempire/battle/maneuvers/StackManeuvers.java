@@ -58,6 +58,11 @@ public final class StackManeuvers {
         child.setSlot1FiredTurn(parent.getSlot1FiredTurn());
         child.setSlot2TargetId(parent.getSlot2TargetId());
         child.setSlot2FiredTurn(parent.getSlot2FiredTurn());
+        // La munición es por nave: la parte que se separa lleva la misma.
+        child.setSlot1Magazine(parent.getSlot1Magazine());
+        child.setSlot1Ammo(parent.getSlot1Ammo());
+        child.setSlot2Magazine(parent.getSlot2Magazine());
+        child.setSlot2Ammo(parent.getSlot2Ammo());
         GroupNames.assign(child);   // la parte que se separa recibe un nombre nuevo
         child.setDefaultOrder(parent.getDefaultOrder());
 
@@ -69,11 +74,26 @@ public final class StackManeuvers {
 
     /** Suma el aportante al receptor (el borrado del aportante lo hace el servicio). */
     public static void merge(BattleStack receptor, BattleStack contributor) {
+        // Munición por nave: la media ponderada por las naves de cada uno (antes de sumarlas).
+        int a = receptor.getShipCount();
+        int b = contributor.getShipCount();
+        receptor.setSlot1Magazine(mergedAmmo(receptor.getSlot1Magazine(), a, contributor.getSlot1Magazine(), b));
+        receptor.setSlot1Ammo(mergedAmmo(receptor.getSlot1Ammo(), a, contributor.getSlot1Ammo(), b));
+        receptor.setSlot2Magazine(mergedAmmo(receptor.getSlot2Magazine(), a, contributor.getSlot2Magazine(), b));
+        receptor.setSlot2Ammo(mergedAmmo(receptor.getSlot2Ammo(), a, contributor.getSlot2Ammo(), b));
         receptor.setShipCount(receptor.getShipCount() + contributor.getShipCount());
         receptor.setHullPool(receptor.getHullPool() + contributor.getHullPool());
         receptor.setShieldPool(receptor.getShieldPool() + contributor.getShieldPool());
         receptor.setSlot1ReadyAtTurn(Math.max(receptor.getSlot1ReadyAtTurn(), contributor.getSlot1ReadyAtTurn()));
         receptor.setSlot2ReadyAtTurn(Math.max(receptor.getSlot2ReadyAtTurn(), contributor.getSlot2ReadyAtTurn()));
+    }
+
+    /** Media de munición por nave; -1 (sin contar todavía) cuenta como lleno: se queda el valor del otro. */
+    static double mergedAmmo(double x, int a, double y, int b) {
+        if (x < 0 || y < 0) {
+            return x < 0 ? y : x;
+        }
+        return a + b <= 0 ? x : (x * a + y * b) / (a + b);
     }
 
     // ---------- Misiones ----------
@@ -82,6 +102,8 @@ public final class StackManeuvers {
                                     int currentTurn) {
         s.setMissionOrder(type);
         s.setOriginZone(s.getZoneIndex());
+        s.setAfterburnerFromTurn(null);
+        s.setMissionThrottle(null);
         s.setDestinationZone(destinationZone);
         s.setMissionTravelTurns(travelTurns);
         if (travelTurns == 0) {
@@ -116,9 +138,6 @@ public final class StackManeuvers {
 
     /** Velocidad del repliegue controlado (FALL_BACK) respecto a la de la clase: sin castigo. */
     public static final double CONTROLLED_RETREAT_SPEED = 1.0;
-
-    /** Velocidad de la retirada (WITHDRAW o misión fracasada) respecto a la de la clase: huye más rápido. */
-    public static final double WITHDRAW_SPEED = 1.5;
 
     /**
      * Retirada (orden WITHDRAW o misión fallida): cancela la misión y el grupo se retira a la zona ANTERIOR a su
@@ -189,14 +208,135 @@ public final class StackManeuvers {
         return geometry.travelTurns(s.getZoneIndex(), destination, speed);
     }
 
-    /** Velocidad de la retirada: la de la clase por WITHDRAW_SPEED. */
+    /** Velocidad de la retirada de emergencia: con los postquemadores encendidos (la de sus propulsores). */
     public static int withdrawSpeed(BattleStack s) {
-        return Math.max(1, (int) Math.floor(speed(s) * WITHDRAW_SPEED));
+        return afterburnerSpeed(s);
     }
 
-    /** Velocidad del grupo: la de su clase por sus modificadores de velocidad (BattleStack.speedFactor). */
+    /**
+     * Velocidad con los postquemadores (vuelta de una misión cumplida): la de la clase con ellos encendidos, por sus
+     * modificadores de velocidad; nunca menos que la normal.
+     */
+    public static int afterburnerSpeed(BattleStack s) {
+        int boosted = (int) Math.floor(s.getShipClass().getAfterburnerSpeed() * s.getSpeedFactor());
+        int normal = Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor()));
+        return Math.max(normal, boosted);
+    }
+
+    /**
+     * Postquemadores encendidos: vuelve de una misión cumplida o escapa en una retirada de emergencia. El reconocimiento
+     * vuelve sigiloso a su marcha y solo los enciende si lo detectan en la vuelta (afterburnerFromTurn).
+     */
+    public static boolean afterburnersOn(BattleStack s) {
+        if (inEmergencyWithdrawal(s)) {
+            return true;   // la retirada de emergencia escapa con los postquemadores
+        }
+        if (s.getMissionPhase() == MissionPhase.OUTBOUND && s.getMissionOrder() != null
+                && Integer.valueOf(AFTERBURNER_CHOICE).equals(s.getMissionThrottle())) {
+            return true;   // avance con los postquemadores elegidos
+        }
+        return s.getMissionPhase() == MissionPhase.RETURNING && s.getMissionOrder() != null
+                && (!stealthyReturn(s.getMissionOrder()) || s.getAfterburnerFromTurn() != null);
+    }
+
+    /** Orden encubierta que vuelve sigilosa (el reconocimiento; el bombardeo vuelve a la vista, con postquemadores). */
+    public static boolean stealthyReturn(OrderType order) {
+        return order != null && order.isCovert() && !order.isCovertStrike();
+    }
+
+    /**
+     * Reconocimiento detectado en la vuelta: enciende los postquemadores y recorre lo que le queda a su velocidad; no
+     * fracasa. Solo la primera vez.
+     */
+    public static void igniteAfterburners(BattleStack s, int currentTurn, ZoneGeometry geometry) {
+        if (s.getMissionPhase() != MissionPhase.RETURNING || s.getAfterburnerFromTurn() != null) {
+            return;
+        }
+        s.setAfterburnerFromTurn(currentTurn);
+        if (geometry != null && s.getOriginZone() != null && s.getArrivesAtTurn() != null) {
+            int left = geometry.travelTurns(zoneAt(s, currentTurn), s.getOriginZone(), afterburnerSpeed(s));
+            s.setArrivesAtTurn(Math.min(s.getArrivesAtTurn(), currentTurn + 1 + left));
+        }
+    }
+
+    /** Marchas que se pueden elegir al dar una orden con speedChoice; -1 = postquemadores. */
+    public static final int AFTERBURNER_CHOICE = -1;
+    public static final java.util.List<Integer> SPEED_CHOICES = java.util.List.of(60, 80, 100, AFTERBURNER_CHOICE);
+
+    /** Marcha elegida válida para la orden: la pedida si la orden la admite y está en la lista; si no, null. */
+    public static Integer chosenThrottle(OrderType type, Integer requested) {
+        if (type == null || !type.isSpeedChoice() || requested == null || !SPEED_CHOICES.contains(requested)) {
+            return null;
+        }
+        return requested;
+    }
+
+    /** Marcha de crucero: la velocidad de la clase, sin cambiar la firma. */
+    public static final int CRUISE_THROTTLE = 80;
+    /** Marcha de la artillería móvil mientras espera su andanada. */
+    public static final int MOBILE_ARTILLERY_THROTTLE = 75;
+
+    /**
+     * Marcha efectiva: la artillería móvil pendiente va al 75 %; una misión con marcha propia (OrderType.throttle, el
+     * fuego de apoyo al 100 %) la usa en la ida y en destino; si no, la que tenga el grupo.
+     */
+    public static int throttle(BattleStack s) {
+        if (s.getBarrageTurn() != null) {
+            return MOBILE_ARTILLERY_THROTTLE;
+        }
+        if (s.getMissionThrottle() != null && s.getMissionThrottle() > 0
+                && (s.getMissionPhase() == MissionPhase.OUTBOUND || s.getMissionPhase() == MissionPhase.ON_STATION)) {
+            return s.getMissionThrottle();   // la marcha elegida al dar la orden
+        }
+        OrderType order = s.getMissionOrder();
+        if (order != null && order.getThrottle() > 0
+                && (s.getMissionPhase() == MissionPhase.OUTBOUND || s.getMissionPhase() == MissionPhase.ON_STATION)) {
+            return order.getThrottle();
+        }
+        // Orden con efecto en curso que fija la marcha (atraer el fuego).
+        OrderType effect = s.getEffectOrder();
+        if (effect != null && effect.getThrottle() > 0) {
+            return effect.getThrottle();
+        }
+        return s.getThrottle();
+    }
+
+    /** Velocidad de viaje con la marcha elegida al dar la orden (choice: 60, 80, 100 o -1, postquemadores). */
+    public static int missionSpeed(BattleStack s, OrderType type, Integer choice) {
+        if (choice == null) {
+            return missionSpeed(s, type);
+        }
+        if (choice == AFTERBURNER_CHOICE) {
+            return afterburnerSpeed(s);
+        }
+        return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor()
+                * choice / (double) CRUISE_THROTTLE));
+    }
+
+    /** Velocidad de viaje de una misión que aún no ha empezado: con la marcha de la orden, si la tiene. */
+    public static int missionSpeed(BattleStack s, OrderType type) {
+        if (type == null || type.getThrottle() <= 0) {
+            return speed(s);
+        }
+        double factor = type.getThrottle() / (double) CRUISE_THROTTLE;
+        return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor() * factor));
+    }
+
+    /**
+     * Multiplicador de la marcha sobre la velocidad, la agilidad y la firma: marcha / 80 (al 100 %, ×1,25; al 60 %,
+     * ×0,75). La firma crece en proporción a la velocidad, igual que con los postquemadores (empuje ×2,25 = velocidad
+     * ×1,5 = firma ×1,5). Con los postquemadores encendidos la marcha no cuenta.
+     */
+    public static double throttleFactor(BattleStack s) {
+        if (afterburnersOn(s)) {
+            return 1.0;
+        }
+        return Math.max(1, throttle(s)) / (double) CRUISE_THROTTLE;
+    }
+
+    /** Velocidad del grupo: la de su clase por sus modificadores de velocidad (BattleStack.speedFactor) y su marcha. */
     public static int speed(BattleStack s) {
-        return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor()));
+        return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor() * throttleFactor(s)));
     }
 
     /**
@@ -214,7 +354,7 @@ public final class StackManeuvers {
     }
 
     /** Parte del escudo máximo del grupo que puede transferir de una vez. */
-    public static final double ENERGY_TRANSFER_FRACTION = 0.10;
+    public static final double ENERGY_TRANSFER_FRACTION = 0.25;
 
     /** Escudo que pasaría de giver a target: el 10 % de su escudo máximo, sin pasar del que le queda ni del que falta. */
     public static double energyTransferAmount(BattleStack giver, BattleStack target) {
@@ -381,8 +521,8 @@ public final class StackManeuvers {
     }
 
     /**
-     * Avanza la misión. geometry: con ella, el bombardeo (covertStrike) vuelve a la velocidad de la retirada
-     * (WITHDRAW_SPEED); sin ella, al ritmo de la ida.
+     * Avanza la misión. geometry: con ella, el bombardeo (covertStrike) vuelve con los postquemadores; sin
+     * ella, al ritmo de la ida.
      */
     public static MissionOutcome advance(BattleStack s, int nextTurn, ZoneGeometry geometry) {
         switch (s.getMissionPhase()) {
@@ -409,10 +549,12 @@ public final class StackManeuvers {
                             && s.getOriginZone() != null
                             && s.getOriginZone() != s.getZoneIndex();
                     if (mustReturn) {
-                        // El bombardeo vuelve deprisa (×1,5); las demás, al ritmo de la ida.
+                        // Misión cumplida: vuelve con los postquemadores encendidos (más velocidad y más firma), salvo
+                        // el reconocimiento, que vuelve sigiloso a su marcha.
                         int back = s.getMissionTravelTurns();
-                        if (order.isCovertStrike() && geometry != null) {
-                            back = geometry.travelTurns(s.getZoneIndex(), s.getOriginZone(), withdrawSpeed(s));
+                        if (geometry != null) {
+                            back = geometry.travelTurns(s.getZoneIndex(), s.getOriginZone(),
+                                    stealthyReturn(order) ? speed(s) : afterburnerSpeed(s));
                             s.setMissionTravelTurns(back);
                         }
                         s.setMissionPhase(MissionPhase.RETURNING);
@@ -447,6 +589,8 @@ public final class StackManeuvers {
 
     private static void clearMission(BattleStack s) {
         s.setMissionPhase(MissionPhase.NONE);
+        s.setAfterburnerFromTurn(null);
+        s.setMissionThrottle(null);
         s.setStatus(StackStatus.IN_POSITION);
         s.setMissionOrder(null);
         s.setMissionTravelTurns(0);

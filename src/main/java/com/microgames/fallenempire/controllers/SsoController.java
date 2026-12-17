@@ -24,7 +24,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Punto de entrada desde la web: canjea el token de un solo uso y crea la sesión del juego. Con join (una invitación
- * del chat de la web), además intenta unir al jugador a esa partida: GameService.join lo comprueba todo.
+ * del chat de la web), además intenta unir al jugador a esa partida: GameService.join lo comprueba todo. Con next (la
+ * página que se pidió sin sesión, desde /play/resume de la web), vuelve a ella.
  */
 @Controller
 public class SsoController {
@@ -41,6 +42,7 @@ public class SsoController {
     @GetMapping("/sso")
     public String sso(@RequestParam(name = "token", required = false) String token,
                       @RequestParam(name = "join", required = false) Long join,
+                      @RequestParam(name = "next", required = false) String next,
                       HttpServletRequest request,
                       HttpServletResponse response,
                       RedirectAttributes redirectAttributes) {
@@ -81,6 +83,19 @@ public class SsoController {
             redirectAttributes.addFlashAttribute("errors", errors);
             return "redirect:/games";
         }
-        return "redirect:/";
+        String target = safeNext(next);
+        return "redirect:" + (target == null ? "/" : target);
+    }
+
+    /**
+     * Página del juego a la que volver tras el login (la que se pidió sin sesión). Solo rutas propias del juego: empieza
+     * por una barra, sin una segunda (otro host), sin barras invertidas ni saltos de línea y sin volver a /sso.
+     */
+    static String safeNext(String next) {
+        if (next == null || next.length() > 500 || !next.startsWith("/") || next.startsWith("//")
+                || next.contains("\\") || next.contains("\r") || next.contains("\n") || next.startsWith("/sso")) {
+            return null;
+        }
+        return next;
     }
 }

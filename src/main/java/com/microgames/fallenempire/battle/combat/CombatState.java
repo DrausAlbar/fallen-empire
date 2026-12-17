@@ -25,6 +25,7 @@ public final class CombatState {
     private final List<BattleStack> stacks;
     private final List<BattleVisibility> visibilities;
     private final List<BattleAcquisition> acquisitions;
+    private final List<BattleAcquisition> droppedAcquisitions = new ArrayList<>();
     private final List<BattleActiveModifier> modifiers;
     private final List<BattleStack> destroyed = new ArrayList<>();
 
@@ -55,6 +56,8 @@ public final class CombatState {
     /** Listas vivas: el motor añade filas nuevas y el servicio las guarda. */
     public List<BattleVisibility> visibilities() { return visibilities; }
     public List<BattleAcquisition> acquisitions() { return acquisitions; }
+    /** Fijaciones soltadas este turno (el blanco dejó de seguirse): hay que borrarlas. */
+    public List<BattleAcquisition> droppedAcquisitions() { return droppedAcquisitions; }
 
     public List<BattleStack> destroyedStacks() { return destroyed; }
 

@@ -22,7 +22,7 @@ import com.microgames.fallenempire.game.repository.GameRepository;
 /**
  * Estrategias de cada bando: bufos para todos sus grupos que duran un ciclo de strategyEveryTurns turnos (4).
  * El jugador elige en cualquier momento la del próximo ciclo (BattleSide.pendingStrategy); al empezar el ciclo se
- * aplica la elegida, o sigue la actual, y la primera vez la estrategia por defecto (Toma de posiciones).
+ * aplica la elegida, o sigue la actual, y la primera vez la estrategia por defecto (Patrullas de combate).
  */
 @Service
 public class BattleStrategyService {

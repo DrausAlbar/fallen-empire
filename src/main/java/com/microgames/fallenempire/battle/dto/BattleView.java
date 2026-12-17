@@ -110,14 +110,15 @@ public record BattleView(
 
     /**
      * Datos ampliados de un grupo propio: casco y escudo en números (actual y máximo del grupo), regeneración del
-     * escudo, blindaje, evasión, firma, velocidad y sus sensores (tipo, descripción y potencia).
+     * escudo, blindaje, agilidad, firma, velocidad y sus sensores (tipo, descripción y potencia).
      */
     public record Details(long hull, long hullMax, long shield, long shieldMax, long shieldRegen,
-                          int armor, int evasion, int signature, int speed,
+                          int armor, String agility, int signature, int speed,
                           String sensorType, String sensorDescription, int sensors,
                           String size, String acquisition, int missileDefense, int shieldHardness,
                           int sensorFalloff,                 // % de la potencia que se conserva por zona de distancia
-                          List<SensorRange> sensorRanges) {  // tope de información por distancia y tamaño del blanco
+                          List<SensorRange> sensorRanges,    // equilibrio de información por distancia y tamaño del blanco
+                          String wave, String waveDescription) {   // tipo de onda de los sensores
     }
 
     /** Tope de información que dan los sensores a una distancia (0 = misma zona), para blancos pequeño, mediano y grande. */
@@ -144,7 +145,7 @@ public record BattleView(
     public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady,
                              String state, String stateKind, String target, String ammo,
                              int damage, int penetration, boolean missile,
-                             List<RangeCell> ranges,     // eficacia por distancia (0..4); vacío si no se muestra
+                             List<RangeCell> ranges,     // esquive por distancia (0..4) contra un blanco de agilidad 1; vacío si no se muestra
                              List<Fact> facts,           // ficha completa del arma; vacía en los enemigos
                              boolean service) {          // bahía de servicio: repara, no dispara
     }
@@ -154,7 +155,12 @@ public record BattleView(
                               boolean selected,     // targetKind: null, "ALLY", "ENEMY" o "ZONE"; selected: marcada por defecto (Mantener posición)
                               List<String> missionScale,     // valor y riesgo por porcentaje (reconocimiento); vacío si no aplica
                               List<Fact> facts,              // datos de la orden: naves, destino, duración, enfriamiento...
-                              String group) {                // tipo de orden en el menú: Ataque, Acciones, Reconocimiento, Movimiento u Otras
+                              String group,                  // tipo de orden en el menú: Ataque, Acciones, Reconocimiento, Movimiento u Otras
+                              List<SpeedOption> speeds) {    // marchas que se pueden elegir (el avance); vacío si no aplica
+    }
+
+    /** Marcha que se puede elegir al dar la orden: value 60, 80, 100 o -1 (postquemadores). */
+    public record SpeedOption(int value, String label, boolean preferred) {
     }
 
     /** preferred: opción marcada por defecto en su selector (el reconocimiento, a la zona más lejana). */

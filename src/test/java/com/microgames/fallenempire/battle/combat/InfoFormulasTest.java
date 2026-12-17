@@ -12,60 +12,79 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
 class InfoFormulasTest {
 
     @Test
-    void detectabilityCompressesTheSignature() {
-        assertEquals(1.0, InfoFormulas.detectability(100), 1e-9);
-        assertEquals(Math.pow(0.1, 0.15), InfoFormulas.detectability(10), 1e-9);   // caza ligero: ~0,71
-        assertEquals(0, InfoFormulas.detectability(0), 1e-9);
+    void theWaveSeesSignaturesFromItsValueUp() {
+        assertEquals(1.0, InfoFormulas.waveFactor(40, 40), 1e-9);          // firma igual a la onda
+        assertEquals(1.0, InfoFormulas.waveFactor(40, 100), 1e-9);         // como mucho 1
+        assertEquals(0.8, InfoFormulas.waveFactor(40, 20), 1e-9);          // la mitad
+        assertEquals(0.5, InfoFormulas.waveFactor(40, 8), 1e-9);           // un caza ligero ante onda larga
+        assertEquals(1.0, InfoFormulas.waveFactor(8, 8), 1e-9);            // la onda corta lo ve
+        assertEquals(0, InfoFormulas.waveFactor(40, 0), 1e-9);
     }
 
     @Test
-    void theCapDependsOnSensorsTypeDetectabilityAndDistance() {
-        // crucero (85, largo alcance 0,85) contra un acorazado (firma 100) a 4 zonas: 85 x 0,85^4
-        assertEquals(85 * Math.pow(0.85, 4), InfoFormulas.passiveCap(85, 0.85, 100, 1, 4), 1e-9);
-        // la firma efectiva reducida (en tránsito, x0,5) baja el tope en proporción
-        assertEquals(85 * Math.pow(0.85, 4) * 0.5, InfoFormulas.passiveCap(85, 0.85, 100, 0.5, 4), 1e-9);
-        // los sensores de proximidad no ven nada de lejos, pero lo ven todo de cerca
-        assertEquals(InfoFormulas.INFO_FLOOR, InfoFormulas.passiveCap(200, 0.5, 10, 1, 5), 1e-9);
-        assertEquals(InfoFormulas.INFO_MAX, InfoFormulas.passiveCap(200, 0.5, 10, 1, 0), 1e-9);
-        assertEquals(InfoFormulas.INFO_FLOOR, InfoFormulas.passiveCap(0, 0.85, 100, 1, 0), 1e-9);
+    void theGainDependsOnPowerWaveRangeAndCloseness() {
+        // crucero (potencia 85, onda larga, alcance 0,8) contra un acorazado a 4 zonas: 0,2 x 85 x 0,8^4
+        assertEquals(0.2 * 85 * Math.pow(0.8, 4), InfoFormulas.passiveGain(85, 0.8, 40, 100, 4), 1e-9);
+        // en la misma zona gana 7/3 veces más deprisa y a 1 zona, 1,47
+        assertEquals(0.2 * 85 * 7.0 / 3.0, InfoFormulas.passiveGain(85, 0.8, 40, 100, 0), 1e-9);
+        assertEquals(0.2 * 85 * 0.8 * 1.47, InfoFormulas.passiveGain(85, 0.8, 40, 100, 1), 1e-9);
+        assertEquals(0, InfoFormulas.passiveGain(0, 0.8, 40, 100, 0), 1e-9);
     }
 
     @Test
-    void aCruiserFixesTheLineFromTheLineButCannotIdentifyMediumOrSmallTargetsUpClose() {
-        double small = InfoFormulas.detectability(10);
-        double medium = InfoFormulas.detectability(50);
-        assertTrue(85 * small * Math.pow(0.85, 4) >= InfoFormulas.POSITION_INFO);      // a 4 zonas, posición fijada
-        assertTrue(85 * medium * Math.pow(0.85, 2) < InfoFormulas.IDENTIFIED_INFO);    // a 2 zonas, sin identificar
-        assertTrue(85 * small * Math.pow(0.85, 2) < InfoFormulas.IDENTIFIED_INFO);
+    void theInformationSettlesWhereGainMeetsLoss() {
+        // relación ganancia / pérdida de cada nivel
+        assertEquals(30, InfoFormulas.equilibrium(100 * 0.2 * 0.3 / 0.91, 0.2), 1e-6);
+        assertEquals(60, InfoFormulas.equilibrium(100 * 0.2 * 0.6 / 0.64, 0.2), 1e-6);
+        assertEquals(90, InfoFormulas.equilibrium(100 * 0.2 * 0.9 / 0.19, 0.2), 1e-6);
+        assertTrue(InfoFormulas.equilibrium(1e6, 0.2) < 100.0);              // nunca llega a 100
+        assertEquals(InfoFormulas.INFO_FLOOR, InfoFormulas.equilibrium(0, 0.2), 1e-9);
     }
 
     @Test
-    void theInformationApproachesItsCapGradually() {
-        // empieza en el suelo y recorre el 20 % de la diferencia cada turno
-        assertEquals(10 + 0.2 * 40, InfoFormulas.nextInfo(InfoFormulas.INFO_FLOOR, 50, 0), 1e-9);
+    void theInformationApproachesItsEquilibriumGradually() {
+        double gain = 100 * 0.2 * 0.6 / 0.64;   // equilibrio 60
+        double first = InfoFormulas.nextInfo(InfoFormulas.INFO_FLOOR, gain, 0.2);
+        assertTrue(first > InfoFormulas.INFO_FLOOR && first < 60);
         double info = InfoFormulas.INFO_FLOOR;
-        for (int i = 0; i < 80; i++) {
-            info = InfoFormulas.nextInfo(info, 50, 0);
+        for (int i = 0; i < 40; i++) {
+            info = InfoFormulas.nextInfo(info, gain, 0.2);
         }
-        assertEquals(50.0, info, 1e-5);
-        // por encima del tope decae hacia él
-        assertEquals(100 - 0.2 * 50, InfoFormulas.nextInfo(100, 50, 0), 1e-9);
-        assertEquals(100 - 0.2 * 90, InfoFormulas.nextInfo(100, InfoFormulas.INFO_FLOOR, 0), 1e-9);
+        assertEquals(60.0, info, 1e-6);
+        // sin ganancia baja el 20 % del camino hasta el suelo: 100 - 0,2 × 90
+        assertEquals(82.0, InfoFormulas.nextInfo(100, 0, 0.2), 1e-9);
+        // con más potencia se llega antes: la velocidad es pérdida + ganancia / 100
+        assertTrue(InfoFormulas.nextInfo(10, 4 * gain, 0.2) - 10 > first - 10);
     }
 
     @Test
-    void twoReconTurnsRevealTheirZoneFromTheFloor() {
-        // el reconocimiento sube el tope a 100 y suma 40 por turno
-        double info = InfoFormulas.nextInfo(InfoFormulas.INFO_FLOOR, 100, 40);   // 10 + 18 + 40 = 68
-        assertEquals(68.0, info, 1e-9);
-        info = InfoFormulas.nextInfo(info, 100, 40);
-        assertEquals(InfoFormulas.INFO_MAX, info, 1e-9);
+    void aCruiserFixesTheLineFromTheLineButCannotIdentifyMediumOrSmallTargetsAtTwoZones() {
+        double loss = InfoFormulas.INFO_LOSS_RATE;
+        // a 4 zonas: posición fijada de un crucero, no de un destructor
+        assertTrue(InfoFormulas.equilibrium(InfoFormulas.passiveGain(85, 0.8, 40, 40, 4), loss)
+                >= InfoFormulas.POSITION_INFO);
+        assertTrue(InfoFormulas.equilibrium(InfoFormulas.passiveGain(85, 0.8, 40, 25, 4), loss)
+                < InfoFormulas.POSITION_INFO);
+        // a 2 zonas no identifica destructores ni cazas
+        assertTrue(InfoFormulas.equilibrium(InfoFormulas.passiveGain(85, 0.8, 40, 25, 2), loss)
+                < InfoFormulas.IDENTIFIED_INFO);
+        assertTrue(InfoFormulas.equilibrium(InfoFormulas.passiveGain(85, 0.8, 40, 8, 2), loss)
+                < InfoFormulas.IDENTIFIED_INFO);
     }
 
     @Test
-    void reconOnTheNextZoneScalesWithDetectability() {
-        assertEquals(25.0, InfoFormulas.reconNextZoneGain(25, 100), 1e-9);
-        assertEquals(25 * Math.pow(0.1, 0.15), InfoFormulas.reconNextZoneGain(25, 10), 1e-9);
+    void fightersSeeEverythingInTheirZoneAndLittleFarAway() {
+        double loss = InfoFormulas.INFO_LOSS_RATE;
+        assertTrue(InfoFormulas.equilibrium(InfoFormulas.passiveGain(200, 0.35, 8, 8, 0), loss)
+                > 85);
+        assertTrue(InfoFormulas.equilibrium(InfoFormulas.passiveGain(200, 0.35, 8, 100, 2), loss)
+                < InfoFormulas.POSITION_INFO);
+    }
+
+    @Test
+    void reconOnTheNextZoneScalesWithTheWave() {
+        assertEquals(25.0, InfoFormulas.reconNextZoneGain(25, 8, 100), 1e-9);
+        assertEquals(25 * 0.5, InfoFormulas.reconNextZoneGain(25, 40, 8), 1e-9);
     }
 
     @Test

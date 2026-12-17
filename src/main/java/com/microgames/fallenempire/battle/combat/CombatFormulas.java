@@ -9,18 +9,27 @@ public final class CombatFormulas {
     // La visibilidad (información sobre cada grupo enemigo) está en InfoFormulas.
 
     // Disparo
-    public static final double MIN_HIT_CHANCE = 0.05;
     public static final double MAX_HIT_CHANCE = 0.95;
     public static final double MIN_PENETRATION_FACTOR = 0.1;    // el suelo: el blindaje nunca anula el daño del todo
     public static final double DAMAGE_VARIANCE = 0.10;          // ±10 % por andanada
 
-    // Grupos en tránsito: esquivan más y se ven menos (no disparan salvo en modo Avance)
-    public static final double TRANSIT_EVASION_MULTIPLIER = 2.0;
+    // Grupos en tránsito: esquivan más (agilidad x2) y se ven menos
+    public static final double TRANSIT_AGILITY_MULTIPLIER = 2.0;
     public static final double TRANSIT_SIGNATURE_MULTIPLIER = 0.5;
 
-    // Información sobre el blanco: con el suelo se apunta (y se fija) al 40 %, con 100 al 125 %
+    // Información sobre el blanco en la fijación: con el suelo se fija al 40 %, con 100 al 125 %
     public static final double MIN_INFO_ACCURACY = 0.4;
-    public static final double MAX_INFO_ACCURACY = 1.25;   // con información completa se apunta y se fija mejor que la base
+    public static final double MAX_INFO_ACCURACY = 1.25;
+
+    // Puntería: contra una firma igual a la resolución del arma acierta el 75 % (1 / (1 + SIGNATURE_SCALE)); la
+    // pendiente es SIGNATURE_EXPONENT (con 2, la mitad de firma deja el 43 % y el doble, el 92 %)
+    public static final double SIGNATURE_SCALE = 1.0 / 3.0;
+    public static final double SIGNATURE_EXPONENT = 2.0;
+    // Puntería según el nivel de información (en saltos): posición fijada, identificado, estado e información completa
+    public static final double INFO_HIT_POSITION = 0.5;
+    public static final double INFO_HIT_IDENTIFIED = 0.8;
+    public static final double INFO_HIT_STATUS = 1.0;
+    public static final double INFO_HIT_FULL = 1.2;
 
     // Adquisición: una incursión fija a su objetivo más rápido
     public static final double STRIKE_ACQUISITION_MULTIPLIER = 2.0;
@@ -30,14 +39,11 @@ public final class CombatFormulas {
     public static final int MISSILE_DEFENSE_FULL_DISTANCE = 2;
     public static final double MISSILE_DEFENSE_CLOSE_FACTOR = 2.0 / 3.0;
     // Probabilidad máxima del antiaéreo de un destructor de derribar un misil (60 % lanzado desde su misma zona)
-    public static final double INTERCEPT_MAX_CHANCE = 0.9;
+    public static final double INTERCEPT_MAX_CHANCE = 0.6;
     // Un misil (arma interceptable) que pasa las defensas impacta con esta probabilidad: su riesgo es la intercepción
     public static final double MISSILE_HIT_CHANCE = 1.0;
 
-    // Elección de blanco: a un blanco se le asigna en el turno, como mucho, su vida más este margen (por los dados);
-    // el daño que pasaría de ahí no cuenta para elegirlo, así el fuego se reparte entre los grupos
-    public static final double OVERKILL_MARGIN = 0.3;
-    // ... y el tamaño que prefiere el arma (su prioridad de objetivo) vale más
+    // Elección de blanco: el tamaño que prefiere el arma (su prioridad de objetivo) vale más
     public static final double PREFERRED_TARGET_WEIGHT = 1.5;
 
     // Escudo: fracción máxima del daño que la penetración hace atravesar
@@ -49,7 +55,7 @@ public final class CombatFormulas {
 
     // Fuego focalizado y disperso: esta fracción de las naves que disparan (redondeando hacia arriba) concentra sus
     // armas en una nave cada vez; el resto dispara cada impacto contra una nave al azar del grupo blanco.
-    public static final double FOCUS_FRACTION = 1.0 / 3.0;
+    public static final double FOCUS_FRACTION = 1.0 / 4.0;
 
     // Recursos del bando
     public static final double MORALE_LOSS_FACTOR = 50.0;       // perder todo el casco en un turno = -50 de moral
@@ -59,13 +65,11 @@ public final class CombatFormulas {
     }
 
     /**
-     * Probabilidad de impacto por disparo:
-     * precisión x F_alcance (tabla de alcances) x F_tamaño x F_seguimiento x F_info, entre MIN y MAX.
+     * Probabilidad de impacto por disparo: puntería (firma contra resolución × nivel de información) × esquive ×
+     * modificador de precisión (órdenes y estrategias), entre 0 y MAX_HIT_CHANCE.
      */
-    public static double hitChance(double accuracy, double rangeFactor, double sizeFactor, double trackingFactor,
-                                   double infoFactor) {
-        return clamp(accuracy * rangeFactor * sizeFactor * trackingFactor * infoFactor,
-                MIN_HIT_CHANCE, MAX_HIT_CHANCE);
+    public static double hitChance(double signatureFactor, double infoFactor, double dodgeFactor, double accuracyModifier) {
+        return clamp(signatureFactor * infoFactor * dodgeFactor * accuracyModifier, 0, MAX_HIT_CHANCE);
     }
 
     /**
@@ -96,10 +100,19 @@ public final class CombatFormulas {
 
     /** Naves de un grupo que hacen fuego focalizado: FOCUS_FRACTION de ellas, redondeando hacia arriba. */
     public static int focusShips(int ships) {
+        return focusShips(ships, 1.0);
+    }
+
+    /**
+     * Naves de un grupo que hacen fuego focalizado con el modificador FOCUS_FIRE: FOCUS_FRACTION × factor de ellas
+     * (como mucho todas), redondeando hacia arriba.
+     */
+    public static int focusShips(int ships, double factor) {
         if (ships <= 0) {
             return 0;
         }
-        return Math.min(ships, (int) Math.ceil(ships * FOCUS_FRACTION - 1e-9));
+        double fraction = clamp(FOCUS_FRACTION * factor, 0, 1);
+        return Math.min(ships, (int) Math.ceil(ships * fraction - 1e-9));
     }
 
     /**
@@ -113,32 +126,92 @@ public final class CombatFormulas {
     }
 
 
-    /** Firma del blanco frente a la resolución del arma: las armas grandes apuntan mal a blancos pequeños. */
-    public static double sizeFactor(double signature, double resolution) {
+    /**
+     * Firma del blanco frente a la resolución del arma: 1 / (1 + SIGNATURE_SCALE × (resolución / firma)^k). Vale el
+     * 75 % con firma = resolución, se acerca a 1 con blancos más grandes y a 0 con los más pequeños. Sin resolución, 1.
+     */
+    public static double signatureFactor(double signature, double resolution) {
         if (resolution <= 0) {
             return 1.0;
         }
-        return clamp(Math.max(0, signature) / resolution, 0, 1);
+        if (signature <= 0) {
+            return 0.0;
+        }
+        return 1.0 / (1.0 + SIGNATURE_SCALE * Math.pow(resolution / signature, SIGNATURE_EXPONENT));
     }
 
     /**
-     * Movimiento aparente del blanco: su evasión, mayor cuanto más cerca (x2 en la misma zona, x1 a 1 zona, x0,5 a 3).
-     * El arma lo sigue según su velocidad de seguimiento: T / (T + movimiento).
+     * Puntería según el nivel de información, en saltos: solo contacto 0 (no se dispara), posición fijada ×0,5,
+     * identificado ×0,8, estado ×1,0 e información completa ×1,2.
      */
-    public static double trackingFactor(double trackingSpeed, double evasion, int distance) {
-        double angular = Math.max(0, evasion) * 2.0 / (1 + Math.max(0, distance));
-        if (angular <= 0) {
-            return 1.0;
+    public static double infoLevelFactor(double info) {
+        if (info >= InfoFormulas.FULL_INFO) {
+            return INFO_HIT_FULL;
         }
-        if (trackingSpeed <= 0) {
-            return 0.0;
+        if (info >= InfoFormulas.STATUS_INFO) {
+            return INFO_HIT_STATUS;
         }
-        return trackingSpeed / (trackingSpeed + angular);
+        if (info >= InfoFormulas.IDENTIFIED_INFO) {
+            return INFO_HIT_IDENTIFIED;
+        }
+        if (info >= InfoFormulas.POSITION_INFO) {
+            return INFO_HIT_POSITION;
+        }
+        return 0.0;
     }
 
-    /** Cuanto más se sabe del blanco, mejor se apunta: lineal entre el suelo de información y 100. */
+    /**
+     * Esquive: lo que el blanco no consigue apartarse. Dos efectos de la distancia d (zonas) contra la agilidad G del
+     * blanco (velocidad / 100 × maniobrabilidad):
+     *  - de lejos, el tiempo de vuelo: 1 / (1 + (G × (d + 1) / (velocidad del proyectil × seguimiento))²);
+     *  - de cerca, el giro de la montura: 1 / (1 + (G / ((d + 1) × giro))²).
+     * El producto es máximo a √(velocidad × seguimiento / giro) - 1 zonas (idealDistance): la distancia media es la
+     * más peligrosa. Sin agilidad, 1; sin proyectil, seguimiento o giro contra un blanco ágil, 0.
+     */
+    public static double dodgeFactor(double agility, int distance, double projectileSpeed, double tracking,
+                                     double traverse) {
+        if (agility <= 0) {
+            return 1.0;
+        }
+        double vt = projectileSpeed * tracking;
+        if (vt <= 0 || traverse <= 0) {
+            return 0.0;
+        }
+        double span = 1 + Math.max(0, distance);
+        double flight = agility * span / vt;
+        double turn = agility / (span * traverse);
+        return 1.0 / (1.0 + flight * flight) / (1.0 + turn * turn);
+    }
+
+    /** Escala de la velocidad: con empuje igual a la firma, la nave va a 100. */
+    public static final double SPEED_SCALE = 100.0;
+
+    /**
+     * Velocidad que da la propulsión: 100 × √(empuje total / firma), redondeada y como mínimo 1. A más firma, más
+     * empuje para la misma velocidad, y apilar propulsores rinde cada vez menos (el doble de velocidad pide 4 veces el
+     * empuje).
+     */
+    public static int speedFromThrust(double thrust, int signature) {
+        if (thrust <= 0) {
+            return 1;
+        }
+        return Math.max(1, (int) Math.round(SPEED_SCALE * Math.sqrt(thrust / Math.max(1, signature))));
+    }
+
+    /** Distancia (zonas) a la que el arma esquiva menos: √(velocidad × seguimiento / giro) - 1, como mínimo 0. */
+    public static double idealDistance(double projectileSpeed, double tracking, double traverse) {
+        if (traverse <= 0 || projectileSpeed * tracking <= 0) {
+            return 0.0;
+        }
+        return Math.max(0, Math.sqrt(projectileSpeed * tracking / traverse) - 1);
+    }
+
+    /**
+     * Cuanto más se sabe del blanco, antes se fija (velocidad de fijación): lineal entre el suelo de información y la
+     * información completa (90; 100 no se alcanza nunca).
+     */
     public static double infoFactor(double info) {
-        double t = (info - InfoFormulas.INFO_FLOOR) / (InfoFormulas.INFO_MAX - InfoFormulas.INFO_FLOOR);
+        double t = (info - InfoFormulas.INFO_FLOOR) / (InfoFormulas.FULL_INFO - InfoFormulas.INFO_FLOOR);
         return MIN_INFO_ACCURACY + (MAX_INFO_ACCURACY - MIN_INFO_ACCURACY) * clamp(t, 0, 1);
     }
 

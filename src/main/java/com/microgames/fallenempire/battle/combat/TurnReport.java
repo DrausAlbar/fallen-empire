@@ -20,10 +20,32 @@ public record TurnReport(
         List<RepairReport> repairs,         // reparaciones de las bahías de servicio, tras el combate
         List<SideStatus> sides,
         BattleEndReason endReason,
-        SideRole winner) {
+        SideRole winner,
+        List<AmmoWarning> outOfAmmo,        // armas sin munición (ni cargador ni reserva), para avisar al jugador
+        List<Long> afterburnerReturnStackIds) { // reconocimientos detectados en la vuelta: encienden los postquemadores
 
     public TurnReport {
+        afterburnerReturnStackIds = afterburnerReturnStackIds == null ? List.of() : afterburnerReturnStackIds;
         repairs = repairs == null ? List.of() : repairs;   // informes guardados antes de existir las reparaciones
+        outOfAmmo = outOfAmmo == null ? List.of() : outOfAmmo;
+    }
+
+    public TurnReport(int turn, List<VolleyReport> volleys, List<StackLoss> losses, List<Long> destroyedStackIds,
+                      List<Long> failedMissionStackIds, List<RepairReport> repairs, List<SideStatus> sides,
+                      BattleEndReason endReason, SideRole winner, List<AmmoWarning> outOfAmmo) {
+        this(turn, volleys, losses, destroyedStackIds, failedMissionStackIds, repairs, sides, endReason, winner,
+                outOfAmmo, List.of());
+    }
+
+    public TurnReport(int turn, List<VolleyReport> volleys, List<StackLoss> losses, List<Long> destroyedStackIds,
+                      List<Long> failedMissionStackIds, List<RepairReport> repairs, List<SideStatus> sides,
+                      BattleEndReason endReason, SideRole winner) {
+        this(turn, volleys, losses, destroyedStackIds, failedMissionStackIds, repairs, sides, endReason, winner,
+                List.of());
+    }
+
+    /** Un arma de un grupo se ha quedado sin munición. */
+    public record AmmoWarning(Long stackId, String weaponCode) {
     }
 
     /**

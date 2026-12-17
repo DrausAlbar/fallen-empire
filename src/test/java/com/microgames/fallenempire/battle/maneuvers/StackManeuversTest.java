@@ -299,7 +299,7 @@ class StackManeuversTest {
         BattleStack s = stack(4, 10);                            // caza a 150
         s.setSpeedFactor(1.2);
         assertEquals(180, StackManeuvers.speed(s));
-        assertEquals(270, StackManeuvers.withdrawSpeed(s));     // la retirada, al 150 % de la velocidad modificada
+        assertEquals(270, StackManeuvers.withdrawSpeed(s));     // la retirada, con los postquemadores (225 × 1,2)
         BattleStack part = StackManeuvers.split(s, 5);
         assertEquals(1.2, part.getSpeedFactor(), 1e-9);
     }
@@ -354,6 +354,26 @@ class StackManeuversTest {
         assertEquals(3, s.getZoneIndex());
     }
 
+    @Test
+    void airSuperiorityReturnsFastAndStillFighting() {
+        OrderType air = order("AIR_SUPERIORITY", 0, 1, 2, true);
+        air.setMaxZoneOffset(2);
+        air.setMovementMode(MovementMode.ADVANCE);
+        air.setModifiersOnStation(true);
+        BattleStack s = stack(3, 10);   // caza a 150: de la zona 3 a la 5 (400 unidades), 3 turnos de ida
+        StackManeuvers.startMission(s, air, 5, 3, 5);
+        assertEquals(StackStatus.ON_MISSION, s.getStatus(), "va combatiendo");
+        StackManeuvers.advance(s, 8, geometry);
+        assertEquals(MissionPhase.ON_STATION, s.getMissionPhase());
+        StackManeuvers.advance(s, 9, geometry);
+        assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
+        assertEquals(StackStatus.ON_MISSION, s.getStatus(), "vuelve combatiendo");
+        assertEquals(11, s.getArrivesAtTurn(), "vuelve a 225 (×1,5): 2 turnos en vez de 3");
+        StackManeuvers.advance(s, 11, geometry);
+        assertEquals(StackStatus.IN_POSITION, s.getStatus());
+        assertEquals(3, s.getZoneIndex());
+    }
+
     private BattleStack stack(int zone, int ships) {
         BattleSide side = new BattleSide();
         side.setSideRole(SideRole.ATTACKER);
@@ -372,6 +392,7 @@ class StackManeuversTest {
         ShipClass c = new ShipClass();
         c.setCode("LIGHT_FIGHTER");
         c.setSpeed(150);
+        c.setAfterburnerSpeed(225);   // postquemadores: ×1,5
         return c;
     }
 

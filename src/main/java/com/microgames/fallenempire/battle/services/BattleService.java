@@ -9,6 +9,7 @@ import com.microgames.fallenempire.game.names.PlaceNames;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.entities.BattleSettings;
 import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
@@ -16,6 +17,7 @@ import com.microgames.fallenempire.battle.entities.BattleStatus;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.repository.BattleSettingsRepository;
 import com.microgames.fallenempire.battle.repository.BattleRepository;
 import com.microgames.fallenempire.battle.repository.BattleSideRepository;
 import com.microgames.fallenempire.battle.repository.BattleStackRepository;
@@ -57,10 +59,12 @@ public class BattleService {
     private final BattleStackRepository stacks;
     private final ShipClassRepository classes;
     private final OrderTypeRepository orderTypes;
+    private final BattleSettingsRepository settings;
 
     public BattleService(GameRepository games, GamePlayerRepository players, BattleRepository battles,
                          BattleSideRepository sides, BattleStackRepository stacks, ShipClassRepository classes,
-                         OrderTypeRepository orderTypes) {
+                         OrderTypeRepository orderTypes, BattleSettingsRepository settings) {
+        this.settings = settings;
         this.games = games;
         this.players = players;
         this.battles = battles;
@@ -166,6 +170,7 @@ public class BattleService {
         side.setSideRole(role);
         side.setUserId(userId);
         side.setReady(userId == null);   // el jugador pulsa "Empezar"; el bot ya está listo
+        side.setSupplies(settings.findFirstByOrderByIdAsc().map(BattleSettings::getInitialSupplies).orElse(1000.0));
         return sides.save(side);
     }
 

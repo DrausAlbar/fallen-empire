@@ -1,0 +1,192 @@
+package com.microgames.fallenempire.admin;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+import java.util.Map;
+
+import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.security.GamePrincipal;
+
+/**
+ * Herramienta de administración (solo personal: moderadores y masters). Fichas para evaluar el
+ * equilibrio (naves, armas, equipamiento y mecánicas); las naves, las armas y el equipamiento se pueden editar. SecurityConfig ya deniega /admin a los demás; aquí
+ * se comprueba de nuevo y se responde 404.
+ */
+@Controller
+@RequestMapping("/admin")
+public class AdminController {
+
+    private final AdminCatalogService catalog;
+    private final AdminEditService edit;
+
+    public AdminController(AdminCatalogService catalog, AdminEditService edit) {
+        this.catalog = catalog;
+        this.edit = edit;
+    }
+
+    @GetMapping({ "", "/" })
+    public String index(@AuthenticationPrincipal GamePrincipal principal) {
+        requireStaff(principal);
+        return "redirect:/admin/ships";
+    }
+
+    @GetMapping("/ships")
+    public String ships(@AuthenticationPrincipal GamePrincipal principal) {
+        requireStaff(principal);
+        List<AdminView.Option> nav = edit.shipNav(null);
+        return nav.isEmpty() ? "redirect:/admin/balance" : "redirect:/admin/ships/" + nav.get(0).value();
+    }
+
+    @GetMapping("/ships/{code}")
+    public String ship(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code, Model model) {
+        requireStaff(principal);
+        AdminView.ShipEdit ship = edit.ship(code);
+        if (ship == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        model.addAttribute("tab", "ships");
+        model.addAttribute("shipNav", edit.shipNav(code));
+        model.addAttribute("ship", ship);
+        model.addAttribute("shipValue", catalog.values().stream()
+                .filter(v -> v.name().equals(ship.name())).findFirst().orElse(null));
+        return "admin";
+    }
+
+    @PostMapping("/ships/{code}")
+    public String saveShip(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code,
+                           @RequestParam Map<String, String> form, RedirectAttributes flash) {
+        requireStaff(principal);
+        report(flash, edit.saveShip(code, form));
+        return "redirect:/admin/ships/" + code;
+    }
+
+    @GetMapping("/balance")
+    public String balance(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+        requireStaff(principal);
+        model.addAttribute("tab", "balance");
+        model.addAttribute("values", catalog.values());
+        return "admin";
+    }
+
+    @GetMapping("/weapons")
+    public String weapons(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+        requireStaff(principal);
+        model.addAttribute("tab", "weapons");
+        model.addAttribute("weapons", catalog.weapons());
+        model.addAttribute("weaponNav", edit.weaponNav(null));
+        return "admin";
+    }
+
+    @GetMapping("/weapons/{code}")
+    public String weapon(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code, Model model) {
+        requireStaff(principal);
+        AdminView.WeaponEdit weapon = edit.weapon(code);
+        if (weapon == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        model.addAttribute("tab", "weapons");
+        model.addAttribute("weapons", catalog.weapons());
+        model.addAttribute("weaponNav", edit.weaponNav(code));
+        model.addAttribute("weaponEdit", weapon);
+        return "admin";
+    }
+
+    @PostMapping("/weapons/{code}")
+    public String saveWeapon(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code,
+                             @RequestParam Map<String, String> form, RedirectAttributes flash) {
+        requireStaff(principal);
+        report(flash, edit.saveWeapon(code, form));
+        return "redirect:/admin/weapons/" + code;
+    }
+
+    private static void report(RedirectAttributes flash, List<String> errors) {
+        if (errors.isEmpty()) {
+            flash.addFlashAttribute("saved", true);
+        } else {
+            flash.addFlashAttribute("errors", errors);
+        }
+    }
+
+    @GetMapping("/equipment")
+    public String equipment(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+        requireStaff(principal);
+        model.addAttribute("tab", "equipment");
+        model.addAttribute("equipment", catalog.equipment());
+        model.addAttribute("equipmentNav", edit.equipmentNav(null));
+        return "admin";
+    }
+
+    @GetMapping("/equipment/{code}")
+    public String equipmentPiece(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code,
+                                 Model model) {
+        requireStaff(principal);
+        AdminView.EquipmentEdit piece = edit.equipmentPiece(code);
+        if (piece == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        model.addAttribute("tab", "equipment");
+        model.addAttribute("equipment", catalog.equipment());
+        model.addAttribute("equipmentNav", edit.equipmentNav(code));
+        model.addAttribute("equipmentEdit", piece);
+        return "admin";
+    }
+
+    @PostMapping("/equipment/{code}")
+    public String saveEquipment(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code,
+                                @RequestParam Map<String, String> form, RedirectAttributes flash) {
+        requireStaff(principal);
+        report(flash, edit.saveEquipment(code, form));
+        return "redirect:/admin/equipment/" + code;
+    }
+
+    @GetMapping("/mechanics")
+    public String mechanics(@AuthenticationPrincipal GamePrincipal principal,
+                            @RequestParam(name = "weapon", required = false) String weaponCode,
+                            @RequestParam(name = "info", required = false) String info, Model model) {
+        requireStaff(principal);
+        AdminCatalogService.InfoLevel level = parseLevel(info);
+        Weapon w = catalog.weapon(weaponCode == null ? "ARTILLERY" : weaponCode);
+        model.addAttribute("tab", "mechanics");
+        model.addAttribute("sections", catalog.mechanics());
+        model.addAttribute("initialSupplies", AdminCatalogService.num(edit.initialSupplies()));
+        model.addAttribute("weaponOptions", catalog.weaponOptions(w == null ? null : w.getCode()));
+        model.addAttribute("infoOptions", catalog.infoOptions(level));
+        model.addAttribute("weapon", w);
+        model.addAttribute("hitRows", catalog.hitTable(w, level));
+        model.addAttribute("damageRows", catalog.damageTable(w));
+        return "admin";
+    }
+
+    @PostMapping("/settings")
+    public String saveSettings(@AuthenticationPrincipal GamePrincipal principal,
+                               @RequestParam Map<String, String> form, RedirectAttributes flash) {
+        requireStaff(principal);
+        report(flash, edit.saveSettings(form));
+        return "redirect:/admin/mechanics";
+    }
+
+    private static AdminCatalogService.InfoLevel parseLevel(String info) {
+        try {
+            return info == null ? AdminCatalogService.InfoLevel.STATUS : AdminCatalogService.InfoLevel.valueOf(info);
+        } catch (IllegalArgumentException e) {
+            return AdminCatalogService.InfoLevel.STATUS;
+        }
+    }
+
+    private static void requireStaff(GamePrincipal principal) {
+        if (principal == null || !principal.isStaff()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+}

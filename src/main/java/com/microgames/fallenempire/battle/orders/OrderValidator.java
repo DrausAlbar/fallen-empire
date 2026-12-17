@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
+import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -92,9 +93,13 @@ public class OrderValidator {
             return Optional.of(OrderRejection.NOT_ENOUGH_COMMAND);
         }
 
-        // 5c. Una misión encubierta (reconocimiento, bombardeo) no sale si el enemigo ya tiene fijada la posición del
-        //     grupo: fracasaría en el mismo turno, porque el sigilo no borra lo que el enemigo sabe.
-        if (type.isCovert() && ctx.exposureLevel(stack.getId()) >= 1) {
+        // 5c. El bombardeo solo sale con el grupo furtivo (el enemigo no lo ve). El reconocimiento, mientras el enemigo
+        //     no le tenga fijada la posición: fracasaría en el mismo turno, porque el sigilo no borra lo que sabe.
+        double exposure = ctx.exposureInfo(stack.getId());
+        if (type.isCovertStrike() && exposure >= InfoFormulas.STEALTH_INFO) {
+            return Optional.of(OrderRejection.NOT_HIDDEN);
+        }
+        if (type.isCovert() && exposure >= InfoFormulas.POSITION_INFO) {
             return Optional.of(OrderRejection.DETECTED);
         }
 
@@ -148,7 +153,7 @@ public class OrderValidator {
             return Optional.of(OrderRejection.STRIKE_TARGET_INVALID);
         }
 
-        // 11. Transferir energía: a otro grupo propio de su zona, vivo y en posición.
+        // 11. Transferir energía: a otro grupo propio vivo, en su zona o a 1 zona.
         if (behavior == OrderBehavior.ENERGY_TRANSFER
                 && !validTransferTarget(stack, targetStack, ctx)) {
             return Optional.of(OrderRejection.TRANSFER_TARGET_INVALID);
@@ -164,22 +169,21 @@ public class OrderValidator {
     }
 
     /**
-     * Destino válido de la transferencia de energía: otro grupo propio de su zona, vivo, en posición y sin orden en
-     * curso (como el receptor de un refuerzo): sin más orden que mantener posición, sin artillería ni efecto y sin
-     * estar reforzando a otro.
+     * Destino válido de la transferencia de energía: otro grupo propio vivo, en su zona o a 1 zona (donde esté de paso,
+     * si viaja), con o sin orden; no uno que se esté uniendo a otro grupo. El receptor no queda ocupado.
      */
     public static boolean validTransferTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
         return target != null
-                && !StackManeuvers.barragePending(target, ctx.currentTurn())
-                && !StackManeuvers.effectActive(target, ctx.currentTurn())
                 && !ctx.reinforcingStackIds().contains(target.getId())
-                && !ctx.committedStackIds().contains(target.getId())
                 && !target.getId().equals(stack.getId())
                 && target.getShipCount() > 0
                 && target.getSide().getId().equals(stack.getSide().getId())
-                && target.getZoneIndex() == stack.getZoneIndex()
-                && target.getStatus() == StackStatus.IN_POSITION;
+                && Math.abs(StackManeuvers.zoneAt(target, ctx.currentTurn()) - stack.getZoneIndex())
+                        <= ENERGY_TRANSFER_RANGE_ZONES;
     }
+
+    /** Alcance de la transferencia de energía, en zonas. */
+    public static final int ENERGY_TRANSFER_RANGE_ZONES = 1;
 
     private boolean classAllowed(ShipClass shipClass, OrderType type) {
         if (type.getAllowedClasses().isEmpty()) {

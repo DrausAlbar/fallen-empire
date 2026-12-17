@@ -41,6 +41,12 @@ public class GlobalModelAdvice {
         return PublicUrls.forRequest(webUrl, request, webPublicPort);
     }
 
+    /** Personal (moderadores y masters): ve el enlace a la herramienta de administración. */
+    @ModelAttribute("currentStaff")
+    public boolean currentStaff(@AuthenticationPrincipal GamePrincipal principal) {
+        return principal != null && principal.isStaff();
+    }
+
     @ModelAttribute("currentUsername")
     public String currentUsername(@AuthenticationPrincipal GamePrincipal principal) {
         return principal != null ? principal.getUsername() : null;
