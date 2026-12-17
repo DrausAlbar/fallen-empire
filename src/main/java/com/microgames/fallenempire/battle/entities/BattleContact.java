@@ -55,7 +55,7 @@ public class BattleContact {
     @Column(nullable = false)
     private int lastSeenZone;
 
-    /** Se conserva como último dato: el número de naves visto (identificado) y la información con la que se vio. */
+    /** Se conserva como último dato: el número de naves visto (posición fijada) y la información con la que se vio. */
     @Column
     private Integer countSeen;
 

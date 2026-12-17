@@ -47,6 +47,19 @@ class StackManeuversTest {
     }
 
     @Test
+    void theSplitPartKeepsTheChosenThrottleAndAMergeKeepsTheReceivers() {
+        BattleStack parent = stack(2, 10);
+        parent.setThrottle(50);
+        BattleStack child = StackManeuvers.split(parent, 4);
+        assertEquals(50, child.getThrottle());
+
+        BattleStack receptor = stack(2, 5);
+        receptor.setThrottle(100);
+        StackManeuvers.merge(receptor, child);
+        assertEquals(100, receptor.getThrottle());
+    }
+
+    @Test
     void mergeAddsShipsAndKeepsTheLatestSlotReadyTurn() {
         BattleStack receptor = stack(2, 5);
         receptor.setSlot1ReadyAtTurn(3);
@@ -237,6 +250,7 @@ class StackManeuversTest {
     @Test
     void aControlledRetreatFightsAtNormalSpeedAndEndsInTheChosenZone() {
         BattleStack s = stack(4, 10);                            // de la 4 a la 1: 450 unidades / 150 = 3 turnos
+        s.setThrottle(100);                                      // al 100 %, la velocidad de la clase
         StackManeuvers.retreat(s, 1, 5, geometry);
 
         assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
@@ -296,9 +310,9 @@ class StackManeuversTest {
 
     @Test
     void theSpeedModifierShortensTripsAndPassesToTheSplitPart() {
-        BattleStack s = stack(4, 10);                            // caza a 150
+        BattleStack s = stack(4, 10);                            // caza a 150 (a crucero, el 75 %: 112)
         s.setSpeedFactor(1.2);
-        assertEquals(180, StackManeuvers.speed(s));
+        assertEquals(135, StackManeuvers.speed(s));
         assertEquals(270, StackManeuvers.withdrawSpeed(s));     // la retirada, con los postquemadores (225 × 1,2)
         BattleStack part = StackManeuvers.split(s, 5);
         assertEquals(1.2, part.getSpeedFactor(), 1e-9);

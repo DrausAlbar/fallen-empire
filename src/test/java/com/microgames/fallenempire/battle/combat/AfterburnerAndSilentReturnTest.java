@@ -31,12 +31,15 @@ class AfterburnerAndSilentReturnTest {
     @Test
     void theThrottleScalesSpeedAndIsIgnoredWithAfterburners() {
         BattleStack s = stack(attack());
-        assertEquals(150, StackManeuvers.speed(s), "al 80 %, la velocidad de la clase");
+        assertEquals(112, StackManeuvers.speed(s), "a crucero (75 %), el 75 % de la velocidad de la clase");
+        assertEquals(1.0, StackManeuvers.throttleSignatureFactor(s), 1e-9, "a crucero la firma no cambia");
+        assertEquals(1.0, StackManeuvers.throttleAgilityFactor(s), 1e-9, "a crucero, la agilidad de la clase");
         s.setThrottle(100);
-        assertEquals(1.25, StackManeuvers.throttleFactor(s), 1e-9);
-        assertEquals(187, StackManeuvers.speed(s));
-        s.setThrottle(60);
-        assertEquals(0.75, StackManeuvers.throttleFactor(s), 1e-9);
+        assertEquals(1.0, StackManeuvers.throttleFactor(s), 1e-9);
+        assertEquals(150, StackManeuvers.speed(s), "al 100 %, la velocidad de la clase");
+        s.setThrottle(50);
+        assertEquals(0.5, StackManeuvers.throttleFactor(s), 1e-9);
+        assertEquals(50 / 75.0, StackManeuvers.throttleSignatureFactor(s), 1e-9);
         s.setBarrageTurn(4);
         assertEquals(75, StackManeuvers.throttle(s), "la artillería móvil va al 75 %");
         s.setBarrageTurn(null);
@@ -49,13 +52,13 @@ class AfterburnerAndSilentReturnTest {
         OrderType support = attack();
         support.setThrottle(100);
         BattleStack s = stack(support);
-        assertEquals(187, StackManeuvers.missionSpeed(s, support), "al 100 %: 150 × 1,25");
+        assertEquals(150, StackManeuvers.missionSpeed(s, support), "al 100 %: la velocidad de la clase");
         s.setMissionPhase(MissionPhase.OUTBOUND);
         assertEquals(100, StackManeuvers.throttle(s));
         s.setMissionPhase(MissionPhase.ON_STATION);
         assertEquals(100, StackManeuvers.throttle(s));
         s.setMissionPhase(MissionPhase.RETURNING);
-        assertEquals(80, StackManeuvers.throttle(s), "a la vuelta, los postquemadores");
+        assertEquals(75, StackManeuvers.throttle(s), "a la vuelta, los postquemadores");
         assertEquals(2, Ammo.shotsPerTurn(0.5), "cadencia ×0,5: dos disparos por turno");
     }
 
@@ -81,14 +84,14 @@ class AfterburnerAndSilentReturnTest {
         assertEquals(null, StackManeuvers.chosenThrottle(advance, 100), "sin speedChoice no se elige");
         advance.setSpeedChoice(true);
         assertEquals(100, StackManeuvers.chosenThrottle(advance, 100));
-        assertEquals(null, StackManeuvers.chosenThrottle(advance, 90), "solo 60, 80, 100 o postquemadores");
+        assertEquals(null, StackManeuvers.chosenThrottle(advance, 90), "solo 50, 75, 100 o postquemadores");
         BattleStack s = stack(advance);
-        assertEquals(112, StackManeuvers.missionSpeed(s, advance, 60));
-        assertEquals(187, StackManeuvers.missionSpeed(s, advance, 100));
+        assertEquals(75, StackManeuvers.missionSpeed(s, advance, 50));
+        assertEquals(150, StackManeuvers.missionSpeed(s, advance, 100));
         assertEquals(225, StackManeuvers.missionSpeed(s, advance, StackManeuvers.AFTERBURNER_CHOICE));
         s.setMissionPhase(MissionPhase.OUTBOUND);
-        s.setMissionThrottle(60);
-        assertEquals(60, StackManeuvers.throttle(s));
+        s.setMissionThrottle(50);
+        assertEquals(50, StackManeuvers.throttle(s));
         assertFalse(StackManeuvers.afterburnersOn(s));
         s.setMissionThrottle(StackManeuvers.AFTERBURNER_CHOICE);
         assertTrue(StackManeuvers.afterburnersOn(s), "con los postquemadores elegidos, encendidos en la ida");

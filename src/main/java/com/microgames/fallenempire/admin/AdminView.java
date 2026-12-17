@@ -19,10 +19,17 @@ public final class AdminView {
     }
 
     /** Pieza de equipamiento, con su tabla de tope de información si es un sensor. */
-    public record EquipmentRow(String code, String name, String type, boolean propulsion, String value, String thrust,
-                               String power, String sensorType,
-                               String falloff, String description, List<String> mountedOn,
-                               List<SensorCapRow> sensorCaps) {
+    public record EquipmentRow(String code, String name, String typeCode, String type, String description,
+                               List<Stat> stats,               // sus valores según el tipo (potencia, empuje, canales...)
+                               List<String> mountedOn, List<SensorCapRow> sensorCaps) {
+    }
+
+    /** Un valor de una pieza con su nombre: "Potencia", "85". */
+    public record Stat(String label, String value) {
+    }
+
+    /** Pestaña de un tipo de equipamiento: código del tipo, nombre y número de piezas. */
+    public record TypeTab(String code, String label, int count, boolean selected) {
     }
 
     /** Tope de información de un sensor contra una firma, de 0 a 4 zonas. */

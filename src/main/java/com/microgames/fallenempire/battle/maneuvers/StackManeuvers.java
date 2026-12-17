@@ -52,6 +52,7 @@ public final class StackManeuvers {
         child.setHullPool(hull);
         child.setShieldPool(shield);
         child.setSpeedFactor(parent.getSpeedFactor());
+        child.setThrottle(parent.getThrottle());   // la parte que se separa sigue a la marcha elegida
         child.setSlot1ReadyAtTurn(parent.getSlot1ReadyAtTurn());
         child.setSlot2ReadyAtTurn(parent.getSlot2ReadyAtTurn());
         child.setSlot1TargetId(parent.getSlot1TargetId());
@@ -261,7 +262,9 @@ public final class StackManeuvers {
 
     /** Marchas que se pueden elegir al dar una orden con speedChoice; -1 = postquemadores. */
     public static final int AFTERBURNER_CHOICE = -1;
-    public static final java.util.List<Integer> SPEED_CHOICES = java.util.List.of(60, 80, 100, AFTERBURNER_CHOICE);
+    public static final java.util.List<Integer> SPEED_CHOICES = java.util.List.of(50, 75, 100, AFTERBURNER_CHOICE);
+    /** Marchas que el jugador puede fijar para el grupo (sin postquemadores, que solo dan las órdenes). */
+    public static final java.util.List<Integer> THROTTLE_CHOICES = java.util.List.of(50, 75, 100);
 
     /** Marcha elegida válida para la orden: la pedida si la orden la admite y está en la lista; si no, null. */
     public static Integer chosenThrottle(OrderType type, Integer requested) {
@@ -271,8 +274,28 @@ public final class StackManeuvers {
         return requested;
     }
 
-    /** Marcha de crucero: la velocidad de la clase, sin cambiar la firma. */
-    public static final int CRUISE_THROTTLE = 80;
+    /** Marcha de crucero: la de por defecto, sin cambiar la firma. La velocidad de la clase es el 100 %. */
+    public static final int CRUISE_THROTTLE = 75;
+
+    /** Nombre de cada marcha elegible (null si no tiene): 50 Silenciosa, 75 Crucero, 100 Máxima. */
+    public static String throttleName(int throttle) {
+        return switch (throttle) {
+            case 50 -> "Silenciosa";
+            case CRUISE_THROTTLE -> "Crucero";
+            case 100 -> "Máxima";
+            default -> null;
+        };
+    }
+
+    /** Marcha actual del grupo para mostrarla: "Postquemadores", "Crucero · 75 %" o "60 %". */
+    public static String throttleLabel(BattleStack s) {
+        if (afterburnersOn(s)) {
+            return "Postquemadores";
+        }
+        int t = throttle(s);
+        String name = throttleName(t);
+        return name == null ? t + " %" : name + " · " + t + " %";
+    }
     /** Marcha de la artillería móvil mientras espera su andanada. */
     public static final int MOBILE_ARTILLERY_THROTTLE = 75;
 
@@ -301,7 +324,7 @@ public final class StackManeuvers {
         return s.getThrottle();
     }
 
-    /** Velocidad de viaje con la marcha elegida al dar la orden (choice: 60, 80, 100 o -1, postquemadores). */
+    /** Velocidad de viaje con la marcha elegida al dar la orden (choice: 50, 75, 100 o -1, postquemadores). */
     public static int missionSpeed(BattleStack s, OrderType type, Integer choice) {
         if (choice == null) {
             return missionSpeed(s, type);
@@ -310,7 +333,7 @@ public final class StackManeuvers {
             return afterburnerSpeed(s);
         }
         return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor()
-                * choice / (double) CRUISE_THROTTLE));
+                * choice / 100.0));
     }
 
     /** Velocidad de viaje de una misión que aún no ha empezado: con la marcha de la orden, si la tiene. */
@@ -318,20 +341,45 @@ public final class StackManeuvers {
         if (type == null || type.getThrottle() <= 0) {
             return speed(s);
         }
-        double factor = type.getThrottle() / (double) CRUISE_THROTTLE;
+        double factor = type.getThrottle() / 100.0;
         return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor() * factor));
     }
 
     /**
-     * Multiplicador de la marcha sobre la velocidad, la agilidad y la firma: marcha / 80 (al 100 %, ×1,25; al 60 %,
-     * ×0,75). La firma crece en proporción a la velocidad, igual que con los postquemadores (empuje ×2,25 = velocidad
-     * ×1,5 = firma ×1,5). Con los postquemadores encendidos la marcha no cuenta.
+     * Multiplicador de la marcha sobre la velocidad: la marcha es el % de lo que dan los propulsores (la velocidad
+     * de la clase es el 100 %; crucero, ×0,75). Con los postquemadores encendidos la marcha no cuenta.
      */
     public static double throttleFactor(BattleStack s) {
         if (afterburnersOn(s)) {
             return 1.0;
         }
+        return Math.max(1, throttle(s)) / 100.0;
+    }
+
+    /**
+     * Multiplicador de la marcha sobre la agilidad: marcha / crucero, así que a crucero es la agilidad de la clase
+     * (al 100 %, ×1,33; al 50 %, ×0,67). Con los postquemadores encendidos la marcha no cuenta.
+     */
+    public static double throttleAgilityFactor(BattleStack s) {
+        if (afterburnersOn(s)) {
+            return 1.0;
+        }
         return Math.max(1, throttle(s)) / (double) CRUISE_THROTTLE;
+    }
+
+    /**
+     * Multiplicador de la marcha sobre la firma (provisional, pendiente de recalcular): marcha / crucero, así que a
+     * crucero no cambia (al 100 %, ×1,33; al 50 %, ×0,67). Con los postquemadores encendidos la marcha no cuenta.
+     */
+    public static double throttleSignatureFactor(BattleStack s) {
+        if (afterburnersOn(s)) {
+            return 1.0;
+        }
+        return throttleSignatureFactor(Math.max(1, throttle(s)));
+    }
+
+    public static double throttleSignatureFactor(int throttle) {
+        return throttle / (double) CRUISE_THROTTLE;
     }
 
     /** Velocidad del grupo: la de su clase por sus modificadores de velocidad (BattleStack.speedFactor) y su marcha. */

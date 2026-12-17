@@ -10,14 +10,62 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" th:href="${webUrl} + '/css/microgames01.css'">
+    <link rel="stylesheet" th:href="@{/css/fe-bar.css}">
     <!-- Tema del perfil de la web: los dos colores de los que sale toda la paleta (valores de una lista fija) -->
     <style th:inline="css">:root { --mg-accent: [(${currentProfile?.themeAccent() ?: '#38BDF8'})]; --mg-base: [(${currentProfile?.themeBase() ?: '#0F172A'})]; }
         .fe-btn { background-color: var(--mg-accent); color: var(--mg-on-accent); font-weight: bold; }
         .fe-btn:hover { background-color: var(--mg-accent); color: var(--mg-on-accent); filter: brightness(1.1); }
-        .fe-you { color: var(--mg-accent); }</style>
+        .fe-you { color: var(--mg-accent); }
+        /* Paneles, tablas, botones secundarios y formularios con el color del tema */
+        .fe-panel { background-color: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); border-radius: 10px;
+                    border: 1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569); }
+        .fe-box { border: 1px solid color-mix(in srgb, var(--mg-accent) 35%, #334155); border-radius: 8px;
+                  background-color: color-mix(in srgb, var(--mg-accent) 5%, transparent); }
+        .fe-muted { color: #94A3B8; }
+        .table-dark { --bs-table-bg: color-mix(in srgb, var(--mg-accent) 4%, #1E293B);
+                      --bs-table-striped-bg: color-mix(in srgb, var(--mg-accent) 8%, #1E293B);
+                      --bs-table-hover-bg: color-mix(in srgb, var(--mg-accent) 12%, #1E293B);
+                      --bs-table-border-color: color-mix(in srgb, var(--mg-accent) 20%, #334155); }
+        .table-dark > thead th { color: var(--mg-accent); border-bottom: 2px solid color-mix(in srgb, var(--mg-accent) 55%, transparent); }
+        .fe-btn-outline { border: 1px solid var(--mg-accent); color: var(--mg-accent); background: transparent; }
+        .fe-btn-outline:hover { background: color-mix(in srgb, var(--mg-accent) 15%, transparent); color: var(--mg-accent); border-color: var(--mg-accent); }
+        .fe-badge { background: color-mix(in srgb, var(--mg-accent) 22%, transparent); color: var(--mg-accent);
+                    border: 1px solid color-mix(in srgb, var(--mg-accent) 50%, transparent); font-weight: 600; }
+        .form-control:focus, .form-select:focus { border-color: var(--mg-accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--mg-accent) 25%, transparent); }
+        .form-check-input:checked { background-color: var(--mg-accent); border-color: var(--mg-accent); }
+        .form-check-input:focus { border-color: var(--mg-accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--mg-accent) 25%, transparent); }
+        .form-range::-webkit-slider-thumb { background: var(--mg-accent); }
+        .form-range::-moz-range-thumb { background: var(--mg-accent); }
+        /* Página de batalla: solo las barras de adorno, sin título, enlaces ni texto */
+        .fe-bare-head { margin: 10px 0 12px; }
+        .fe-bare-head .bar-bottom { height: 0; }
+        .fe-bare-foot { padding: 0; margin: 14px 10px 10px; }
+        .fe-bare-foot .bar-top { padding: 0; height: 0; }</style>
 </head>
 
+
+    <!-- Barra fija de arriba: música y, debajo, la línea de emisiones (static/js/fe-bar.js) -->
+    <div th:fragment="fe_topbar" id="fe-topbar" class="fe-topbar" th:data-tracks="@{/music/tracks}" th:data-broadcast="@{/broadcast}">
+        <div class="fe-tb-row">
+            <div id="fe-mu" class="fe-tb-music d-none">
+                <span id="fe-mu-eq" class="fe-tb-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span id="fe-mu-title" class="fe-tb-track">—</span>
+                <button type="button" id="fe-mu-play" class="fe-tb-btn" title="Reproducir la música"><i class="fa-solid fa-play"></i></button>
+                <button type="button" id="fe-mu-next" class="fe-tb-btn" title="Otra pista"><i class="fa-solid fa-forward-step"></i></button>
+                <i class="fa-solid fa-volume-low" aria-hidden="true"></i>
+                <input type="range" id="fe-mu-vol" class="fe-tb-vol" min="0" max="100" value="20" aria-label="Volumen de la música">
+            </div>
+        </div>
+        <div id="fe-cast" class="fe-tb-cast d-none" aria-live="polite">
+            <i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>
+            <div class="fe-cast-view"><div id="fe-cast-msg" class="fe-cast-msg"></div></div>
+            <span id="fe-cast-count" class="fe-cast-count"></span>
+            <button type="button" id="fe-cast-next" class="fe-cast-next" title="Siguiente mensaje"><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+        <script th:src="@{/js/fe-bar.js}" defer></script>
+    </div>
 <header th:fragment="fe_header">
+    <div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
     <div class="bar-bottom">
         <h2>Fallen Empire</h2>
         <p>Gestiona colonias. Conquista sectores.</p>
@@ -45,6 +93,16 @@
         </th:block>
     </nav>
 </header>
+
+<!-- Solo los adornos (las barras del tema), sin título, enlaces ni texto: para la página de batalla -->
+<header th:fragment="fe_header_bare" class="fe-bare-head">
+    <div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+    <div class="bar-bottom" aria-hidden="true"></div>
+</header>
+
+<footer th:fragment="fe_footer_bare" class="fe-bare-foot" aria-hidden="true">
+    <div class="bar-top"></div>
+</footer>
 
 <footer th:fragment="fe_footer">
     <div>

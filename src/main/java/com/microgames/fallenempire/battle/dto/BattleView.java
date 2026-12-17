@@ -58,7 +58,13 @@ public record BattleView(
     }
 
     /** Zonas ordenadas desde tu reserva hasta la reserva enemiga. */
-    public record ZoneView(String name, List<UnitCard> own, List<UnitCard> enemy) {
+    /** ownGroups y enemyGroups: las mismas tarjetas, agrupadas por clase (o tamaño) y ordenadas para el mapa. */
+    public record ZoneView(String name, List<UnitCard> own, List<UnitCard> enemy,
+                           List<CardGroup> ownGroups, List<CardGroup> enemyGroups) {
+    }
+
+    /** Tarjetas de una zona del mismo tipo: label ("Crucero", "Grupo pequeño", "Últimos contactos") y cuántas naves suman (0 si no se sabe). */
+    public record CardGroup(String label, int ships, List<UnitCard> cards) {
     }
 
     /**
@@ -105,7 +111,10 @@ public record BattleView(
             List<OrderOption> options,   // vacío si no se pueden dar órdenes
             List<TargetOption> targets,
             Details details,
-            String silhouette) {         // silueta de la clase (/images/ships/<silhouette>.svg) para la ventana de órdenes           // datos ampliados para la ventana de órdenes
+            String silhouette,
+            String throttle,             // marcha actual: "Crucero · 75 %", "Postquemadores"...
+            int selectedThrottle,        // marcha elegida por el jugador (50, 75 o 100)
+            String throttleNote) {       // null, o por qué la marcha actual no es la elegida (una orden la fija)
     }
 
     /**
@@ -147,7 +156,24 @@ public record BattleView(
                              int damage, int penetration, boolean missile,
                              List<RangeCell> ranges,     // esquive por distancia (0..4) contra un blanco de agilidad 1; vacío si no se muestra
                              List<Fact> facts,           // ficha completa del arma; vacía en los enemigos
-                             boolean service) {          // bahía de servicio: repara, no dispara
+                             boolean service,            // bahía de servicio: repara, no dispara
+                             int ammoPercent,            // munición que le queda (cargador y reserva) en %; -1 si no se muestra
+                             int aimPercent,             // fijación sobre su mejor blanco respecto a su umbral, en %; -1 si no apunta
+                             List<ChannelView> channels, // canales de su computadora de tiro (vacío en enemigos y bahías)
+                             List<TargetChoice> choices) {   // blancos que puede seguir, para cambiar a uno (vacío si no se muestra)
+    }
+
+    /** Un canal de la computadora de tiro: a quién sigue, su barra (% del umbral) y los turnos que le faltan. */
+    public record ChannelView(String channel, Long targetId, String target, String targetClass, int percent,
+                              String eta) {
+    }
+
+    /**
+     * Un blanco que el arma puede seguir: indicativo, clase o tamaño, distancia, el canal que ya lo sigue (null si
+     * ninguno), su barra y los turnos que tardaría en fijarlo si pasa al canal Sostenido; requested: ya pedido.
+     */
+    public record TargetChoice(Long id, String name, String targetClass, String distance, String channel, int percent,
+                               String eta, boolean requested) {
     }
 
     public record OrderOption(Long orderTypeId, String name, boolean available, String reason, String hint,
@@ -159,7 +185,7 @@ public record BattleView(
                               List<SpeedOption> speeds) {    // marchas que se pueden elegir (el avance); vacío si no aplica
     }
 
-    /** Marcha que se puede elegir al dar la orden: value 60, 80, 100 o -1 (postquemadores). */
+    /** Marcha que se puede elegir al dar la orden: value 50, 75, 100 o -1 (postquemadores). */
     public record SpeedOption(int value, String label, boolean preferred) {
     }
 

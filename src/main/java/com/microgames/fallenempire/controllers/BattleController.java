@@ -90,8 +90,7 @@ public class BattleController {
                          @AuthenticationPrincipal GamePrincipal principal,
                          RedirectAttributes redirectAttributes) {
         try {
-            battleService.createSkirmish(id, principal.getUserId());
-            redirectAttributes.addFlashAttribute("message", "Batalla iniciada.");
+            battleService.createSkirmish(id, principal.getUserId());   // sin aviso: ya se ve la batalla nueva
         } catch (IllegalStateException e) {
             redirectAttributes.addFlashAttribute("errors", List.of(e.getMessage()));
         }
@@ -112,6 +111,35 @@ public class BattleController {
         return "redirect:/games/" + id + "/battle";
     }
 
+    /** Blanco que pide el jugador para un arma de su grupo (pasa al canal Sostenido al resolver el turno). */
+    @PostMapping("/games/{id}/battle/target")
+    public String target(@PathVariable Long id,
+                         @RequestParam Long stackId,
+                         @RequestParam int slot,
+                         @RequestParam(required = false) Long targetStackId,
+                         @AuthenticationPrincipal GamePrincipal principal,
+                         RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.requestTarget(id, principal.getUserId(), stackId, slot, targetStackId);
+        if (!errors.isEmpty()) {            // el blanco pedido ya se ve en la lista: sin aviso de éxito
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    /** Marcha elegida para un grupo propio. */
+    @PostMapping("/games/{id}/battle/throttle")
+    public String throttle(@PathVariable Long id,
+                           @RequestParam Long stackId,
+                           @RequestParam int throttle,
+                           @AuthenticationPrincipal GamePrincipal principal,
+                           RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.setThrottle(id, principal.getUserId(), stackId, throttle);
+        if (!errors.isEmpty()) {            // la marcha elegida ya sale resaltada: sin aviso de éxito
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
     @PostMapping("/games/{id}/battle/orders")
     public String order(@PathVariable Long id,
                         @RequestParam Long stackId,
@@ -125,9 +153,7 @@ public class BattleController {
 
         List<String> errors = battleOrderService.submit(id, principal.getUserId(), stackId, orderTypeId,
                 percent, targetStackId, targetZone, throttle);
-        if (errors.isEmpty()) {
-            redirectAttributes.addFlashAttribute("message", "Orden registrada.");
-        } else {
+        if (!errors.isEmpty()) {            // la orden dada ya se ve en la tarjeta: sin aviso de éxito
             redirectAttributes.addFlashAttribute("errors", errors);
         }
         return "redirect:/games/" + id + "/battle";

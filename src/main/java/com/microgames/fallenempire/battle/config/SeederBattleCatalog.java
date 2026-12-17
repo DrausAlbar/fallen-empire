@@ -70,12 +70,12 @@ public class SeederBattleCatalog {
 
     /** Sensores de cada clase: tipo y potencia (provisional). */
     private static final Map<String, SensorType> SENSOR_TYPES = Map.of(
-            "LIGHT_FIGHTER", SensorType.PROXIMITY,
-            "HEAVY_FIGHTER", SensorType.PROXIMITY,
-            "DESTROYER", SensorType.LONG_RANGE,
-            "CRUISER", SensorType.LONG_RANGE,
-            "BATTLESHIP", SensorType.LONG_RANGE,
-            "CAPITAL", SensorType.COMMAND_NETWORK);
+            "LIGHT_FIGHTER", SensorType.HIGH_FREQUENCY,
+            "HEAVY_FIGHTER", SensorType.HIGH_FREQUENCY,
+            "DESTROYER", SensorType.LOW_FREQUENCY,
+            "CRUISER", SensorType.LOW_FREQUENCY,
+            "BATTLESHIP", SensorType.LOW_FREQUENCY,
+            "CAPITAL", SensorType.LOW_FREQUENCY);
     private static final Map<String, Integer> SENSOR_POWER = Map.of(
             "LIGHT_FIGHTER", 200,
             "HEAVY_FIGHTER", 160,
@@ -211,8 +211,10 @@ public class SeederBattleCatalog {
             ensureSignatures(classes);
             ensureAimSystem(classes, weapons, orderModifiers);
             ensureSensorEquipment(classes, equipment, classEquipment);
+            ensureDestroyerSensorPower(equipment);
             ensureBigShipsLife(classes);
             ensureLightFighterValue(classes);
+            ensureSmallShipManeuverability(classes);
             ensureShipValues(classes);
             ensureWeaponDamageRebalance(weapons);
             ensureLoadoutRebalance(classes, weapons, loadouts);
@@ -227,6 +229,8 @@ public class SeederBattleCatalog {
             ensureAmmoCosts(weapons);
             ensureResupplyShips(classes);
             ensureSensorWaves(equipment);
+            ensureGenericFireControl(classes, equipment, classEquipment);
+            ensureGenericSensors(classes, equipment, classEquipment);
             ensureFireControl(classes, equipment, classEquipment, loadouts, weapons);
             syncShipComponents(classes, equipment, classEquipment, loadouts);
         };
@@ -377,6 +381,22 @@ public class SeederBattleCatalog {
                 classes.save(c);
             }
         });
+    }
+
+    /** Maniobrabilidad de las naves pequeñas: { anterior, nueva }. Esquivan más que las grandes. */
+    private static final Map<String, double[]> SMALL_SHIP_MANEUVERABILITY = Map.of(
+            "LIGHT_FIGHTER", new double[] { 3.0, 5.0 },
+            "HEAVY_FIGHTER", new double[] { 3.0, 4.0 },
+            "DESTROYER",     new double[] { 2.0, 3.0 });
+
+    /** Sube la maniobrabilidad de cazas y destructores; solo si siguen con el valor anterior (no pisa la herramienta). */
+    private void ensureSmallShipManeuverability(ShipClassRepository classes) {
+        SMALL_SHIP_MANEUVERABILITY.forEach((code, v) -> classes.findByCode(code).ifPresent(c -> {
+            if (Math.abs(c.getManeuverability() - v[0]) < 1e-9) {
+                c.setManeuverability(v[1]);
+                classes.save(c);
+            }
+        }));
     }
 
     /** Daño y penetración anteriores de cada arma (los nuevos están en WEAPON_DAMAGE): { daño, penetración }. */
@@ -645,20 +665,140 @@ public class SeederBattleCatalog {
         }
     }
 
-    /** Adquisición que tenía cada clase antes de las computadoras de tiro: la reciben las dos de la clase. */
-    private static final Map<String, Double> CLASS_ACQUISITION = Map.of(
-            "LIGHT_FIGHTER", 0.6,
-            "HEAVY_FIGHTER", 0.5,
-            "DESTROYER",     0.5,
-            "CRUISER",       0.4,
-            "BATTLESHIP",    0.25,
-            "CAPITAL",       0.4,
-            "SUPPORT_SHIP",  0.3);
-    private static final int DEFAULT_CHANNELS = 3;
+    /** Los 4 sensores genéricos: código, nombre, potencia, frecuencia, onda y descripción. */
+    private static final List<Object[]> GENERIC_SENSORS = List.of(
+            new Object[] { "SENSOR_RECON", "Sensores de reconocimiento", 200, SensorType.MEDIUM_FREQUENCY, WaveType.SHORT,
+                    "Para explorar: mucha potencia y alcance medio; ven hasta los cazas más pequeños." },
+            new Object[] { "SENSOR_SURVEILLANCE", "Sensores de vigilancia", 120, SensorType.HIGH_FREQUENCY, WaveType.SHORT,
+                    "Vigilan su entorno: ven con detalle hasta los cazas cercanos, pero no ven lejos." },
+            new Object[] { "SENSOR_COMBAT", "Sensores de combate", 80, SensorType.LOW_FREQUENCY, WaveType.LONG,
+                    "De línea: sitúan naves medianas y grandes a mucha distancia; a los cazas apenas los distinguen." },
+            new Object[] { "SENSOR_BOMBARD", "Sensores de bombardeo", 120, SensorType.HIGH_FREQUENCY, WaveType.LONG,
+                    "Para atacar naves grandes de cerca: las ven muy bien a corta distancia; a los cazas, mal." });
+
+    /** Sensor genérico de cada clase; las clases nuevas llevan los de combate. */
+    private static String genericSensor(String classCode) {
+        return switch (classCode) {
+            case "LIGHT_FIGHTER" -> "SENSOR_RECON";
+            case "HEAVY_FIGHTER" -> "SENSOR_BOMBARD";
+            case "DESTROYER", "SUPPORT_SHIP" -> "SENSOR_SURVEILLANCE";
+            default -> "SENSOR_COMBAT";
+        };
+    }
 
     /**
-     * Una computadora de tiro por clase y ranura de armas (FIRE_CONTROL_<clase>_<ranura>), con 3 canales y la
-     * adquisición que tenía la clase, montada en esa ranura. Solo para las ranuras que aún no tienen computadora; las
+     * Cuatro sensores genéricos en vez de uno por clase: los crea si faltan, monta el de su clase en lugar de los
+     * antiguos (SENSOR_<clase>) y borra estos. No toca las clases que ya llevan uno de los genéricos.
+     */
+    private void ensureGenericSensors(ShipClassRepository classes, EquipmentRepository equipment,
+                                      ShipClassEquipmentRepository classEquipment) {
+        java.util.Set<String> generic = new java.util.HashSet<>();
+        for (Object[] g : GENERIC_SENSORS) {
+            String code = (String) g[0];
+            generic.add(code);
+            if (equipment.findByCode(code).isEmpty()) {
+                Equipment n = new Equipment();
+                n.setCode(code);
+                n.setName((String) g[1]);
+                n.setType(EquipmentType.SENSOR);
+                n.setPower((Integer) g[2]);
+                n.setSensorType((SensorType) g[3]);
+                n.setWaveType((WaveType) g[4]);
+                n.setDescription((String) g[5]);
+                equipment.save(n);
+            }
+        }
+        List<Equipment> old = equipment.findAll().stream()
+                .filter(e -> e.getType() == EquipmentType.SENSOR && !generic.contains(e.getCode())
+                        && e.getCode().startsWith("SENSOR_"))
+                .toList();
+        if (old.isEmpty()) {
+            return;
+        }
+        java.util.Set<Long> oldIds = new java.util.HashSet<>();
+        old.forEach(e -> oldIds.add(e.getId()));
+        // por id: las relaciones del montaje son perezosas y aquí no hay sesión abierta
+        Map<Long, String> classCodes = new java.util.HashMap<>();
+        classes.findAll().forEach(c -> classCodes.put(c.getId(), c.getCode()));
+        for (ShipClassEquipment m : classEquipment.findAll()) {
+            if (oldIds.contains(m.getEquipment().getId())) {
+                equipment.findByCode(genericSensor(classCodes.getOrDefault(m.getShipClass().getId(), ""))).ifPresent(g -> {
+                    m.setEquipment(g);
+                    classEquipment.save(m);
+                });
+            }
+        }
+        equipment.deleteAll(old);
+    }
+
+    private static final int DEFAULT_CHANNELS = 3;
+
+    /** Las 5 computadoras de tiro genéricas: código, nombre y adquisición (todas con 3 canales). */
+    private static final List<Object[]> GENERIC_FIRE_CONTROLS = List.of(
+            new Object[] { "FIRE_CONTROL_FIGHTER",   "Computadora de tiro de caza",    0.6 },
+            new Object[] { "FIRE_CONTROL_ESCORT",    "Computadora de tiro de escolta", 0.5 },
+            new Object[] { "FIRE_CONTROL_LINE",      "Computadora de tiro de línea",   0.4 },
+            new Object[] { "FIRE_CONTROL_AUXILIARY", "Computadora de tiro auxiliar",   0.3 },
+            new Object[] { "FIRE_CONTROL_HEAVY",     "Computadora de tiro pesada",     0.25 });
+
+    /** Genérica de cada clase (la de su antigua adquisición); las clases nuevas llevan la de línea. */
+    private static String genericFireControl(String classCode) {
+        return switch (classCode) {
+            case "LIGHT_FIGHTER" -> "FIRE_CONTROL_FIGHTER";
+            case "HEAVY_FIGHTER", "DESTROYER" -> "FIRE_CONTROL_ESCORT";
+            case "SUPPORT_SHIP" -> "FIRE_CONTROL_AUXILIARY";
+            case "BATTLESHIP" -> "FIRE_CONTROL_HEAVY";
+            default -> "FIRE_CONTROL_LINE";
+        };
+    }
+
+    /**
+     * Cinco computadoras de tiro genéricas en vez de una por clase y ranura: las crea si faltan, pasa a la genérica de
+     * su clase las ranuras que llevaban una de las antiguas (FIRE_CONTROL_<clase>_<ranura>) y borra estas.
+     */
+    private void ensureGenericFireControl(ShipClassRepository classes, EquipmentRepository equipment,
+                                          ShipClassEquipmentRepository classEquipment) {
+        java.util.Set<String> generic = new java.util.HashSet<>();
+        for (Object[] g : GENERIC_FIRE_CONTROLS) {
+            String code = (String) g[0];
+            generic.add(code);
+            if (equipment.findByCode(code).isEmpty()) {
+                Equipment n = new Equipment();
+                n.setCode(code);
+                n.setName((String) g[1]);
+                n.setType(EquipmentType.FIRE_CONTROL);
+                n.setChannels(DEFAULT_CHANNELS);
+                n.setAcquisition((Double) g[2]);
+                n.setDescription("Sigue hasta " + DEFAULT_CHANNELS + " blancos a la vez (Prioritario, Oportunidad y "
+                        + "Sostenido) y gana fijación sobre ellos cada turno.");
+                equipment.save(n);
+            }
+        }
+        List<Equipment> old = equipment.findAll().stream()
+                .filter(e -> e.getType() == EquipmentType.FIRE_CONTROL && !generic.contains(e.getCode())
+                        && e.getCode().startsWith("FIRE_CONTROL_"))
+                .toList();
+        if (old.isEmpty()) {
+            return;
+        }
+        java.util.Set<Long> oldIds = new java.util.HashSet<>();
+        old.forEach(e -> oldIds.add(e.getId()));
+        // por id: las relaciones del montaje son perezosas y aquí no hay sesión abierta
+        Map<Long, String> classCodes = new java.util.HashMap<>();
+        classes.findAll().forEach(c -> classCodes.put(c.getId(), c.getCode()));
+        for (ShipClassEquipment m : classEquipment.findAll()) {
+            if (oldIds.contains(m.getEquipment().getId())) {
+                equipment.findByCode(genericFireControl(classCodes.getOrDefault(m.getShipClass().getId(), ""))).ifPresent(g -> {
+                    m.setEquipment(g);
+                    classEquipment.save(m);
+                });
+            }
+        }
+        equipment.deleteAll(old);
+    }
+
+    /**
+     * Monta en cada ranura de armas sin computadora de tiro la genérica de su clase (genericFireControl). Solo para las ranuras que aún no tienen computadora; las
      * bahías de servicio no la necesitan.
      */
     private void ensureFireControl(ShipClassRepository classes, EquipmentRepository equipment,
@@ -680,19 +820,10 @@ public class SeederBattleCatalog {
                 if (has) {
                     continue;
                 }
-                String code = "FIRE_CONTROL_" + c.getCode() + "_" + slot.getSlot();
-                Equipment e = equipment.findByCode(code).orElseGet(() -> {
-                    Equipment n = new Equipment();
-                    n.setCode(code);
-                    n.setName("Computadora de tiro " + (slot.getSlot() == 1 ? "de corta distancia" : "de distancia")
-                            + " (" + c.getName() + ")");
-                    n.setType(EquipmentType.FIRE_CONTROL);
-                    n.setChannels(DEFAULT_CHANNELS);
-                    n.setAcquisition(CLASS_ACQUISITION.getOrDefault(c.getCode(), 0.4));
-                    n.setDescription("Sigue hasta " + DEFAULT_CHANNELS + " blancos a la vez (Prioritario, Oportunidad y "
-                            + "Sostenido) y gana fijación sobre ellos cada turno.");
-                    return equipment.save(n);
-                });
+                Equipment e = equipment.findByCode(genericFireControl(c.getCode())).orElse(null);
+                if (e == null) {
+                    continue;
+                }
                 ShipClassEquipment m = new ShipClassEquipment();
                 m.setShipClass(c);
                 m.setEquipment(e);
@@ -716,6 +847,16 @@ public class SeederBattleCatalog {
      * montada en ella. Solo se crea para las clases que aún no tienen sensor montado. Por ahora es un catálogo: el
      * combate sigue leyendo ShipClass.sensors y sensorType.
      */
+    /** Potencia de los sensores del destructor: de 80 a 65 (con 8 naves y onda media veía demasiado de lejos). */
+    private void ensureDestroyerSensorPower(EquipmentRepository equipment) {
+        equipment.findByCode("SENSOR_DESTROYER").filter(e -> e.getPower() == 80).ifPresent(e -> {
+            e.setPower(DESTROYER_SENSOR_POWER);
+            equipment.save(e);
+        });
+    }
+
+    private static final int DESTROYER_SENSOR_POWER = 65;
+
     private void ensureSensorEquipment(ShipClassRepository classes, EquipmentRepository equipment,
                                        ShipClassEquipmentRepository classEquipment) {
         Map<Long, EquipmentType> typeById = new java.util.HashMap<>();
@@ -961,7 +1102,7 @@ public class SeederBattleCatalog {
         ship(classes, "SUPPORT_SHIP", "Nave de apoyo", 1560, 900, 140, 20, 18, 50, 60, 0.3);
         ShipClass c = classes.findByCode("SUPPORT_SHIP").orElseThrow();
         c.setSize(ShipSize.MEDIUM);
-        c.setSensorType(SensorType.LONG_RANGE);
+        c.setSensorType(SensorType.LOW_FREQUENCY);
         c.setMissileDefense(0.15);
         c.setShieldHardness(65);
         classes.save(c);

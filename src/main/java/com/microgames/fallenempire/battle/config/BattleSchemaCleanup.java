@@ -5,6 +5,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -59,6 +60,73 @@ public class BattleSchemaCleanup {
         dropRemovedColumns();
         dropRemovedTables();
         convertEnumColumns();
+        dropShipEquipmentUniqueKey();
+        remapThrottles();
+        remapSensorTypes();
+    }
+
+    /**
+     * 0.0.2e: los sensores pasan a tres frecuencias: proximidad → alta, largo alcance y red de mando → baja (antes de
+     * que Hibernate lea las filas, que ya no tendrían un valor válido).
+     */
+    private void remapSensorTypes() {
+        for (String table : List.of("fe_equipment", "fe_ship_class")) {
+            try {
+                int n = jdbc.update("UPDATE " + table + " SET sensor_type = CASE sensor_type"
+                        + " WHEN 'PROXIMITY' THEN 'HIGH_FREQUENCY' ELSE 'LOW_FREQUENCY' END"
+                        + " WHERE sensor_type IN ('PROXIMITY', 'LONG_RANGE', 'COMMAND_NETWORK')");
+                if (n > 0) {
+                    log.info("Frecuencia de los sensores convertida: {} filas de {}", n, table);
+                }
+            } catch (DataAccessException e) {
+                // tabla aún sin crear (base de datos nueva): no hay nada que convertir
+            }
+        }
+    }
+
+    /**
+     * 0.0.2e: las marchas pasan de 60/80/100 (crucero 80) a 50/75/100 (crucero 75, la marcha es el % de los
+     * propulsores): los grupos y las órdenes guardados con las antiguas pasan a la nueva equivalente.
+     */
+    private void remapThrottles() {
+        String[][] columns = { { "fe_battle_stack", "throttle" }, { "fe_battle_stack", "mission_throttle" },
+                { "fe_battle_order", "throttle" } };
+        for (String[] tc : columns) {
+            try {
+                jdbc.update("UPDATE " + tc[0] + " SET " + tc[1] + " = CASE " + tc[1] + " WHEN 80 THEN 75 WHEN 60 THEN 50 END"
+                        + " WHERE " + tc[1] + " IN (60, 80)");
+            } catch (DataAccessException e) {
+                // tabla o columna aún sin crear (base de datos nueva): no hay nada que convertir
+            }
+        }
+        try {
+            jdbc.execute("ALTER TABLE fe_battle_stack ALTER COLUMN throttle SET DEFAULT 75");
+        } catch (DataAccessException e) {
+            // tabla aún sin crear
+        }
+    }
+
+    /**
+     * 0.0.2e: la clave única (clase, pieza) de fe_ship_class_equipment impedía montar la misma computadora de tiro
+     * genérica en las dos ranuras de armas. Antes de quitarla se crea un índice sobre la clase, porque la clave
+     * ajena de ship_class_id se apoyaba en ella.
+     */
+    private void dropShipEquipmentUniqueKey() {
+        List<String> keys = jdbc.queryForList(
+                "SELECT index_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
+                        + "AND table_name = 'fe_ship_class_equipment' AND non_unique = 0 AND index_name <> 'PRIMARY' "
+                        + "GROUP BY index_name HAVING SUM(column_name = 'ship_class_id') = 1 "
+                        + "AND SUM(column_name = 'equipment_id') = 1 AND COUNT(*) = 2",
+                String.class);
+        if (keys.isEmpty()) {
+            return;
+        }
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_fe_ship_class_equipment_class "
+                + "ON fe_ship_class_equipment (ship_class_id)");
+        for (String key : keys) {
+            jdbc.execute("ALTER TABLE fe_ship_class_equipment DROP INDEX `" + key.replace("`", "") + "`");
+            log.info("Clave única retirada: fe_ship_class_equipment.{}", key);
+        }
     }
 
     private void convertEnumColumns() {

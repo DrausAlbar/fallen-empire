@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+
+<!-- Tarjetas de los grupos en el mapa de la batalla (y su muestra en la herramienta de administración). -->
+
+<!-- Estilos de las tarjetas: insignias, barras, estado de las armas, exposición y color del borde según el estado -->
+<style th:fragment="cardStyles">
+    .unit { border-radius:6px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:1px solid;
+            container-type:inline-size; min-width:0; }
+    /* fondo apagado; los propios con el color del tema del jugador (--mg-accent) */
+    .unit-own { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 10%, rgba(15,23,42,.82));
+                border-color:var(--mg-accent, #38BDF8); cursor:pointer; }
+    /* icono de la clase (SVG como máscara: toma el color del bando) */
+    .ship-ico { display:inline-block; width:15px; height:15px; margin-right:4px; vertical-align:-3px;
+                background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat;
+                mask:var(--icon) center / contain no-repeat; }
+    .unit-own .ship-ico { color:var(--mg-accent, #38BDF8); }
+    .unit-enemy .ship-ico { color:#F87171; }
+    .ship-ico-lg { width:30px; height:30px; vertical-align:-9px; margin-right:6px; color:var(--mg-accent, #38BDF8); }
+    .unit-own:hover, .unit-own:focus { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 20%, rgba(15,23,42,.82)); outline:none; }
+    .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC; }
+    .unit-enemy { background:color-mix(in srgb, #F87171 8%, rgba(15,23,42,.82)); border-color:rgba(248,113,113,.75); }
+    .unit-lost { background:rgba(15,23,42,.6); border-color:#64748B; border-style:dashed; opacity:.8; }
+    .unit-lost .ship-ico { color:#94A3B8; }
+    .unit-unknown { background:rgba(148,163,184,.08); border:1px dashed #94A3B8; color:#CBD5E1; }
+    .unit-title { font-weight:bold; display:flex; justify-content:space-between; gap:4px; }
+    .unit-sub { color:#94A3B8; font-size:.68rem; }
+    .bar { height:4px; background:#334155; border-radius:2px; margin-top:3px; overflow:hidden; }
+    .bar > span { display:block; height:100%; }
+    .bar-hull > span { background:#4ADE80; }
+    .bar-shield > span { background:#38BDF8; }
+    .order-flag { color:#FACC15; }
+    .st { font-weight:bold; }
+    .st-position { color:#4ADE80; }     /* en posición: espera órdenes, verde llamativo */
+    .st-mission { color:#38BDF8; }
+    .st-transit { color:#FACC15; }
+    .st-returning { color:#C084FC; }
+    .st-fallback { color:#FB923C; }
+    .st-retreat { color:#F87171; }
+    .st-ordered { color:#E2E8F0; }      /* orden dada para el próximo turno: ya no espera órdenes */
+    /* lo que el enemigo sabe de un grupo propio: de gris (solo contacto) a rojo (información completa) */
+    .exposure { font-size:.62rem; display:flex; align-items:center; gap:3px; flex-wrap:wrap; }
+    .exp-icon { width:1.1em; text-align:center; }
+    /* niveles de exposición: 5 marcas, encendidas hasta el nivel actual con su color */
+    .exp-pips { display:inline-flex; gap:2px; }
+    .exp-pips i { display:inline-block; width:6px; height:6px; border-radius:1px; background:#334155; }
+    .exp-pips i.on { background:currentColor; }
+    .exp-stealth { color:#64748B; }
+    .exp-lost { color:#64748B; }
+    .exp-contact { color:#94A3B8; }
+    .exp-position { color:#FACC15; }
+    .exp-identified { color:#FB923C; }
+    .exp-status { color:#F87171; }
+    .exp-full { color:#EF4444; font-weight:bold; }
+    /* nombre corto del grupo y estado de sus armas */
+    .unit-name { display:inline-block; font-size:.62rem; font-weight:bold; padding:0 4px; margin-right:3px;
+                 border-radius:3px; background:#0F172A; color:#F8FAFC; border:1px solid #475569; letter-spacing:.03em; }
+    .wpn-reload { color:#FBBF24; }
+    .wpn-fire { color:#F87171; }
+    .wpn-locked { color:#4ADE80; }
+    .wpn-aim { color:#38BDF8; }
+    .wpn-idle { color:#94A3B8; }
+    .wpn-service { color:#34D399; }
+    .wpn-dry { color:#F87171; }
+    /* ---------- Tarjeta de grupo (compacta) ---------- */
+    /* cabecera: a la izquierda el nombre del grupo sobre la insignia; a la derecha la clase y el nivel */
+    .uc-head { display:flex; align-items:center; gap:6px; min-width:0; }
+    .uc-badge { flex:none; display:flex; flex-direction:column; align-items:center; gap:1px; min-width:30px; }
+    .uc-badge .unit-name { font-size:.6rem; line-height:1; margin:0; }
+    .uc-head .ship-ico { flex:none; margin-right:0; width:22px; height:22px; vertical-align:middle; }
+    .uc-id { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.2; }
+    .uc-line { display:flex; align-items:center; gap:4px; min-width:0; }
+    .uc-line2 { justify-content:center; gap:8px; font-size:.66rem; }
+    .uc-class { font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
+    .uc-head .unit-name { margin-right:0; flex:none; }
+    .uc-count { flex:none; font-weight:bold; font-variant-numeric:tabular-nums; }
+    .uc-exp { flex:none; display:inline-flex; align-items:center; gap:2px; font-size:.62rem; }
+    .uc-exp .exp-pips i { width:4px; height:6px; }
+    .uc-detail { color:#CBD5E1; font-size:.64rem; text-align:center; }
+    .uc-bars .bar { height:4px; margin-top:2px; }
+    .uc-bars { margin-top:2px; }
+    .bar-hull.hull-mid > span { background:#FACC15; }
+    .bar-hull.hull-low > span { background:#F87171; }
+    .uc-wpns { display:flex; flex-direction:column; gap:2px; margin-top:4px; }
+    .uc-wpn { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; column-gap:4px;
+              font-size:.62rem; line-height:1.2; padding:1px 3px 0; border-radius:3px; background:rgba(15,23,42,.55); }
+    .uc-slot { font-weight:bold; font-size:.56rem; color:#0F172A; background:#94A3B8; border-radius:2px; padding:0 3px; }
+    .uc-wname { color:#E2E8F0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .uc-state { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; font-weight:bold; }
+    .uc-target { color:#CBD5E1; white-space:nowrap; }
+    .uc-ammo { grid-column:1 / -1; height:2px; margin:1px 0 1px; background:#334155; border-radius:1px; overflow:hidden; }
+    .uc-ammo > span { display:block; height:100%; background:#94A3B8; }
+    .uc-ammo.ammo-mid > span { background:#FACC15; }
+    .uc-ammo.ammo-low > span { background:#F87171; }
+    .wk-fire .uc-state { color:#F87171; }
+    .wk-reload .uc-state { color:#60A5FA; }
+    .wk-aim .uc-state { color:#FACC15; }
+    .wk-idle .uc-state { color:#64748B; }
+    .wk-dry .uc-state, .wk-dry .uc-wname { color:#F87171; }
+    .wk-service .uc-state { color:#34D399; }
+    /* estado u orden del grupo propio: el color del borde */
+    .bd-position { --st:#4ADE80; }
+    .bd-mission { --st:#38BDF8; }
+    .bd-transit { --st:#FACC15; }
+    .bd-returning { --st:#C084FC; }
+    .bd-fallback { --st:#FB923C; }
+    .bd-retreat { --st:#F87171; }
+    .bd-ordered { --st:#E2E8F0; }
+    .unit-own[class*="bd-"] { border-width:2px; border-color:var(--st); }
+    /* la barra del nombre: el color del estado, oscurecido, de borde a borde de la tarjeta */
+    .unit-own[class*="bd-"] .uc-head { margin:-5px -6px 0; padding:3px 6px; border-radius:4px 4px 0 0;
+        background:color-mix(in srgb, var(--st) 30%, #0B1120); }
+</style>
+
+<!-- Grupo enemigo, con lo que permite la información sobre él (nunca su munición) -->
+<div th:fragment="enemyCard(u)" class="unit unit-enemy"
+     th:classappend="${u.exposure().kind() == 'lost'} ? 'unit-lost'"
+     th:title="${u.info() >= 0 ? 'Información: ' + u.info() + ' / 100 · ' + u.exposure().label() : 'Contacto perdido: se volvió furtivo; es donde se le vio por última vez'}">
+    <div class="uc-head">
+        <div class="uc-badge">
+            <span class="unit-name" th:text="${u.name()}"></span>
+            <span th:if="${u.icon()}" class="ship-ico" aria-hidden="true"
+                  th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${u.icon()})} + ')'"></span>
+        </div>
+        <div class="uc-id">
+            <div class="uc-line"><span class="uc-class" th:text="${u.title()}"></span></div>
+            <div class="uc-line uc-line2">
+                <span class="uc-exp" th:classappend="${'exp-' + u.exposure().kind()}">
+                    <i class="fa-solid" th:classappend="${u.exposure().icon()}"></i><span class="exp-pips"><i
+                        th:each="n : ${#numbers.sequence(1, 5)}" th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
+                </span>
+            </div>
+        </div>
+    </div>
+    <div th:if="${u.detail() != null}" class="uc-detail" th:text="${u.detail()}"></div>
+    <div th:if="${u.hullPercent() >= 0}" class="uc-bars"
+         th:title="${'Casco ' + u.hullPercent() + ' % · Escudo ' + u.shieldPercent() + ' %'}">
+        <div class="bar bar-hull" th:classappend="${u.hullPercent() < 30 ? 'hull-low' : (u.hullPercent() < 60 ? 'hull-mid' : '')}"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
+        <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
+    </div>
+    <div th:unless="${#lists.isEmpty(u.weapons())}" class="uc-wpns">
+        <div th:each="w : ${u.weapons()}" class="uc-wpn"
+             th:classappend="${w.turnsToReady() == 0 ? 'wk-fire' : 'wk-reload'}"
+             th:title="${w.name() + ' ×' + w.mounts() + (w.turnsToReady() == 0 ? ' · lista' : ' · recargando ' + w.turnsToReady() + ' t')}">
+            <span class="uc-slot" th:text="${w.slot()}"></span>
+            <span class="uc-wname" th:text="${w.name()}"></span>
+            <span class="uc-state"><i class="fa-solid" th:classappend="${w.turnsToReady() == 0 ? 'fa-burst' : 'fa-rotate'}"></i><span
+                  th:text="${w.turnsToReady() == 0 ? 'lista' : w.turnsToReady() + ' t'}"></span></span>
+        </div>
+    </div>
+</div>
+
+
+<!-- Grupo propio: el borde es el color de su estado u orden -->
+<div th:fragment="ownCard(u)" class="unit unit-own" role="button" tabindex="0"
+     th:data-stack="${u.stackId()}" th:classappend="${'bd-' + u.statusKind()}"
+     th:title="${u.statusLabel()}">
+    <div class="uc-head">
+        <div class="uc-badge">
+            <span class="unit-name" th:text="${u.name()}"></span>
+            <span th:if="${u.icon()}" class="ship-ico" aria-hidden="true"
+                  th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${u.icon()})} + ')'"></span>
+        </div>
+        <div class="uc-id">
+            <div class="uc-line">
+                <span class="uc-count" th:text="${'×' + u.ships()}"></span>
+                <span class="uc-class" th:text="${u.title()}"></span>
+            </div>
+            <div class="uc-line uc-line2">
+                <span class="uc-exp" th:classappend="${'exp-' + u.exposure().kind()}"
+                      th:title="${'Exposición: ' + u.exposure().label() + ' (lo que el enemigo sabe de este grupo, nivel ' + u.exposure().level() + ' de 5)'}">
+                    <i class="fa-solid" th:classappend="${u.exposure().icon()}"></i><span class="exp-pips"><i
+                        th:each="n : ${#numbers.sequence(1, 5)}" th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="uc-bars" th:title="${'Casco ' + u.hullPercent() + ' % · Escudo ' + u.shieldPercent() + ' %'}">
+        <div class="bar bar-hull" th:classappend="${u.hullPercent() < 30 ? 'hull-low' : (u.hullPercent() < 60 ? 'hull-mid' : '')}"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
+        <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
+    </div>
+    <div class="uc-wpns">
+        <div th:each="w : ${u.weapons()}" class="uc-wpn" th:classappend="${'wk-' + w.stateKind()}"
+             th:title="${w.slot() + '. ' + w.name() + ' ×' + w.mounts() + ' · ' + w.state() + (w.target() != null ? ' → ' + w.target() : '') + ' · Munición ' + w.ammo()}">
+            <span class="uc-slot" th:text="${w.slot()}"></span>
+            <span class="uc-wname" th:text="${w.name()}"></span>
+            <span class="uc-state"><i class="fa-solid" th:classappend="${w.stateKind() == 'fire' ? 'fa-burst' : (w.stateKind() == 'reload' ? 'fa-rotate' : (w.stateKind() == 'aim' ? 'fa-crosshairs' : (w.stateKind() == 'dry' ? 'fa-ban' : (w.stateKind() == 'service' ? 'fa-screwdriver-wrench' : 'fa-circle-minus'))))}"></i><span
+                  th:if="${w.stateKind() == 'reload' or w.stateKind() == 'aim'}"
+                  th:text="${w.stateKind() == 'reload' ? w.turnsToReady() + ' t' : w.aimPercent() + '%'}"></span></span>
+            <span class="uc-target" th:text="${w.target() != null ? w.target() : '—'}"></span>
+            <span th:if="${w.ammoPercent() >= 0}" class="uc-ammo"
+                  th:classappend="${w.ammoPercent() < 10 ? 'ammo-low' : (w.ammoPercent() < 30 ? 'ammo-mid' : '')}"><span
+                  th:style="'width:' + ${w.ammoPercent()} + '%'"></span></span>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

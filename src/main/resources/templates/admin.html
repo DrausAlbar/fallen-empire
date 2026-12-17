@@ -8,12 +8,13 @@
 <body>
 <header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
 
+<style th:replace="~{fragments/battle_cards.html :: cardStyles}"></style>
 <style>
     .adm-tabs a { text-decoration: none; padding: .45rem .9rem; border-radius: 8px 8px 0 0; color: #CBD5E1;
         border: 1px solid transparent; }
-    .adm-tabs a.active { color: var(--mg-accent); border-color: #475569; border-bottom-color: #1E293B;
-        background: #1E293B; font-weight: bold; }
-    .adm-box { background: #1E293B; border: 1px solid #475569; border-radius: 0 10px 10px 10px; padding: 1rem; }
+    .adm-tabs a.active { color: var(--mg-accent); border-color: color-mix(in srgb, var(--mg-accent) 30%, #475569);
+        border-bottom-color: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); background: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); font-weight: bold; }
+    .adm-box { background: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); border: 1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569); border-radius: 0 10px 10px 10px; padding: 1rem; }
     .adm-table { font-size: .85rem; white-space: nowrap; }
     .adm-table th.adm-field { position: sticky; left: 0; background: #0F172A; z-index: 1; min-width: 190px; }
     .adm-table th small, .adm-note { color: #94A3B8; font-weight: normal; }
@@ -25,6 +26,7 @@
     .adm-card { background: #0F172A; border: 1px solid #334155; border-radius: 8px; padding: .8rem; }
     .adm-rule td { white-space: normal; }
     code { color: #FBBF24; }
+    .adm-bc-off { opacity: .6; }
     .adm-sub a { text-decoration: none; padding: .3rem .75rem; border-radius: 999px; color: #CBD5E1;
         border: 1px solid #334155; font-size: .85rem; }
     .adm-sub a.active { color: #0F172A; background: var(--mg-accent); border-color: var(--mg-accent); font-weight: bold; }
@@ -46,6 +48,22 @@
         height: auto; }
     .adm-row .adm-wide { width: 150px; }
     .adm-row .form-check-input { margin: 0 .3rem 0 0; }
+    .adm-types { border-bottom: 1px solid #334155; }
+    .adm-types a { text-decoration: none; padding: .35rem .8rem; color: #94A3B8; border-bottom: 2px solid transparent;
+        font-size: .9rem; }
+    .adm-types a.active { color: var(--mg-accent); border-bottom-color: var(--mg-accent); font-weight: bold; }
+    .adm-types a.empty { color: #475569; }
+    .adm-types .count { font-size: .7rem; background: #0F172A; border: 1px solid #334155; border-radius: 999px;
+        padding: 0 .4rem; margin-left: .25rem; }
+    .adm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .3rem .8rem;
+        margin-bottom: .5rem; }
+    .adm-stats div { display: flex; justify-content: space-between; gap: .5rem; border-bottom: 1px dashed #1E293B;
+        font-size: .82rem; }
+    .adm-stats span { color: #94A3B8; }
+    .adm-cards { display: grid; gap: 8px; align-items: start; }
+    .adm-cards-narrow { grid-template-columns: repeat(auto-fill, 175px); }
+    .adm-cards-wide { grid-template-columns: repeat(auto-fill, 250px); }
+    .adm-card-label { font-size: .68rem; color: #64748B; margin-top: 2px; }
 </style>
 
 <main>
@@ -60,6 +78,8 @@
         <a th:href="@{/admin/weapons}" th:classappend="${tab == 'weapons' ? 'active' : ''}"><i class="fa-solid fa-crosshairs"></i> Armas</a>
         <a th:href="@{/admin/equipment}" th:classappend="${tab == 'equipment' ? 'active' : ''}"><i class="fa-solid fa-satellite-dish"></i> Equipamiento</a>
         <a th:href="@{/admin/mechanics}" th:classappend="${tab == 'mechanics' ? 'active' : ''}"><i class="fa-solid fa-calculator"></i> Mecánicas</a>
+        <a th:href="@{/admin/cards}" th:classappend="${tab == 'cards' ? 'active' : ''}"><i class="fa-solid fa-id-card"></i> Tarjetas</a>
+        <a th:href="@{/admin/broadcast}" th:classappend="${tab == 'broadcast' ? 'active' : ''}"><i class="fa-solid fa-tower-broadcast"></i> Emisiones</a>
     </nav>
 
     <div class="adm-box mb-4">
@@ -251,15 +271,29 @@
 
         <!-- ================= Equipamiento ================= -->
         <div th:if="${tab == 'equipment'}">
-            <nav class="adm-sub d-flex flex-wrap gap-1 mb-3">
+            <!-- una pestaña por tipo de equipamiento -->
+            <nav class="adm-types d-flex flex-wrap gap-1 mb-3">
+                <a th:each="t : ${equipmentTabs}" th:href="@{/admin/equipment(type=${t.code()})}"
+                   th:classappend="${(t.selected() ? 'active' : '') + (t.count() == 0 ? ' empty' : '')}">
+                    <span th:text="${t.label()}"></span><span class="count" th:text="${t.count()}"></span></a>
+            </nav>
+            <nav th:unless="${#lists.isEmpty(equipmentNav)}" class="adm-sub d-flex flex-wrap gap-1 mb-3">
                 <a th:each="o : ${equipmentNav}" th:href="@{/admin/equipment/{c}(c=${o.value()})}"
                    th:classappend="${o.selected() ? 'active' : ''}" th:text="${o.label()}"></a>
             </nav>
             <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
-            <p th:unless="${equipmentEdit}" class="adm-note">Piezas que se montan en las clases, como las armas: la
-                propulsión da la velocidad (100 × √(empuje total / firma)) y los sensores, la potencia y el tipo de
-                sensores. Están previstos sistemas de maniobras y generadores de escudo. Elige una pieza para editarla;
-                al guardar se recalculan las naves que la llevan.</p>
+            <div th:unless="${equipmentEdit}" class="adm-note mb-3" th:switch="${equipmentType}">
+                <span th:case="'SENSOR'">Sensores: la potencia es la velocidad a la que se gana información; el alcance,
+                    lo que se conserva por cada zona de distancia; y la onda, el tamaño de firma que ve bien (ve bien las
+                    de su tamaño o mayores). La tabla es el equilibrio de información de un grupo de 5 naves con ese
+                    sensor contra cada blanco, sin bonificaciones.</span>
+                <span th:case="'PROPULSION'">Propulsión: la velocidad de la clase es 100 × √(empuje total / firma). Los
+                    postquemadores multiplican el empuje y la firma.</span>
+                <span th:case="'FIRE_CONTROL'">Computadoras de tiro: una por arma. Cada canal sigue un blanco distinto y
+                    la adquisición es lo que sube su barra de fijación por turno.</span>
+                <span th:case="*">Tipo previsto: todavía no tiene efecto en el combate.</span>
+                Elige una pieza para editarla; al guardar se recalculan las naves que la llevan.
+            </div>
             <form th:if="${equipmentEdit}" class="adm-form mb-4" method="post"
                   th:action="@{/admin/equipment/{c}(c=${equipmentEdit.code()})}">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -277,20 +311,20 @@
                     <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
                 </div>
             </form>
-            <p th:if="${#lists.isEmpty(equipment)}">No hay equipamiento todavía (se crea al arrancar el juego).</p>
+            <p th:if="${#lists.isEmpty(equipment)}" class="adm-note">No hay piezas de este tipo todavía.</p>
             <div class="row g-3">
-                <div class="col-lg-6" th:each="e : ${equipment}">
+                <div class="col-lg-6 col-xxl-4" th:each="e : ${equipment}">
                     <div class="adm-card h-100">
-                        <div class="d-flex justify-content-between">
+                        <div class="d-flex justify-content-between align-items-baseline mb-1">
                             <a th:href="@{/admin/equipment/{c}(c=${e.code()})}"><b th:text="${e.name()}"></b></a>
-                            <span class="badge text-bg-secondary" th:text="${e.type()}"></span>
+                            <code th:text="${e.code()}"></code>
                         </div>
-                        <div class="adm-note mb-2"><code th:text="${e.code()}"></code> · <span th:text="${e.description()}"></span></div>
-                        <table class="table table-dark table-sm adm-table mb-2">
-                            <tr th:if="${e.propulsion()}"><th>Empuje por propulsor</th><td th:text="${e.thrust()}"></td><th>Valor</th><td th:text="${e.value()}"></td></tr>
-                            <tr th:unless="${e.propulsion()}"><th>Alcance y onda</th><td th:text="${e.sensorType()}"></td><th>Potencia</th><td th:text="${e.power()}"></td><th>Conserva por zona</th><td th:text="${e.falloff()}"></td><th>Valor</th><td th:text="${e.value()}"></td></tr>
-                        </table>
-                        <div class="adm-note mb-1">Montado en: <span th:text="${#strings.listJoin(e.mountedOn(), ', ')}"></span></div>
+                        <div class="adm-note mb-2" th:text="${e.description()}"></div>
+                        <div class="adm-stats">
+                            <div th:each="s : ${e.stats()}"><span th:text="${s.label()}"></span><b th:text="${s.value()}"></b></div>
+                        </div>
+                        <div class="adm-note mb-1">Montado en:
+                            <span th:text="${#lists.isEmpty(e.mountedOn()) ? 'ninguna clase' : #strings.listJoin(e.mountedOn(), ', ')}"></span></div>
                         <table th:unless="${#lists.isEmpty(e.sensorCaps())}" class="table table-dark table-sm table-bordered adm-table mb-0">
                             <thead><tr><th>Equilibrio de información</th><th>Su zona</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
                             <tbody>
@@ -303,6 +337,86 @@
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- ================= Tarjetas ================= -->
+        <!-- ================= Línea de emisiones ================= -->
+        <div th:if="${tab == 'broadcast'}">
+            <p class="adm-note mb-3">Mensajes de la línea de emisiones (la barra fija de arriba, en todas las páginas del
+                juego). Rotan en orden: primero los avisos y después por el número de orden. Solo salen los activos y,
+                si tienen fechas, entre ellas (hora del servidor). La barra los vuelve a pedir cada minuto.</p>
+            <form method="post" th:action="@{/admin/broadcast}" class="adm-card mb-3">
+                <div class="fw-bold mb-2"><i class="fa-solid fa-plus"></i> Mensaje nuevo</div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-12"><input name="text" class="form-control form-control-sm" maxlength="300" required
+                                               placeholder="Texto (hasta 300 caracteres)"></div>
+                    <div class="col-auto"><label class="small">Tipo</label>
+                        <select name="kind" class="form-select form-select-sm">
+                            <option th:each="k : ${broadcastKinds}" th:value="${k.name()}" th:text="${k.label}"></option>
+                        </select></div>
+                    <div class="col-auto"><label class="small">Orden</label>
+                        <input name="sortOrder" type="number" value="0" class="form-control form-control-sm" style="width:80px"></div>
+                    <div class="col-auto"><label class="small">Desde</label>
+                        <input name="startsAt" type="datetime-local" class="form-control form-control-sm"></div>
+                    <div class="col-auto"><label class="small">Hasta</label>
+                        <input name="endsAt" type="datetime-local" class="form-control form-control-sm"></div>
+                    <div class="col-auto form-check ms-2 mb-1"><input name="active" type="checkbox" class="form-check-input" id="bc-new-active" checked>
+                        <label class="form-check-label small" for="bc-new-active">Activo</label></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-sm fe-btn">Añadir</button></div>
+                </div>
+            </form>
+            <p th:if="${#lists.isEmpty(broadcasts)}" class="adm-note">No hay mensajes.</p>
+            <div th:each="b : ${broadcasts}" class="adm-card mb-2" th:classappend="${b.shownNow()} ? '' : 'adm-bc-off'">
+                <form method="post" th:action="@{/admin/broadcast/{id}(id=${b.id()})}">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 d-flex align-items-center gap-2">
+                            <span class="badge" th:classappend="${b.shownNow()} ? 'fe-badge' : 'text-bg-secondary'"
+                                  th:text="${b.shownNow()} ? 'Saliendo' : 'No sale'"></span>
+                            <input name="text" class="form-control form-control-sm" maxlength="300" required th:value="${b.text()}">
+                        </div>
+                        <div class="col-auto"><label class="small">Tipo</label>
+                            <select name="kind" class="form-select form-select-sm">
+                                <option th:each="k : ${broadcastKinds}" th:value="${k.name()}" th:text="${k.label}"
+                                        th:selected="${k.name() == b.kind()}"></option>
+                            </select></div>
+                        <div class="col-auto"><label class="small">Orden</label>
+                            <input name="sortOrder" type="number" th:value="${b.sortOrder()}" class="form-control form-control-sm" style="width:80px"></div>
+                        <div class="col-auto"><label class="small">Desde</label>
+                            <input name="startsAt" type="datetime-local" th:value="${b.startsAt()}" class="form-control form-control-sm"></div>
+                        <div class="col-auto"><label class="small">Hasta</label>
+                            <input name="endsAt" type="datetime-local" th:value="${b.endsAt()}" class="form-control form-control-sm"></div>
+                        <div class="col-auto form-check ms-2 mb-1"><input name="active" type="checkbox" class="form-check-input"
+                                th:id="${'bc-active-' + b.id()}" th:checked="${b.active()}">
+                            <label class="form-check-label small" th:for="${'bc-active-' + b.id()}">Activo</label></div>
+                        <div class="col-auto"><button type="submit" class="btn btn-sm fe-btn">Guardar</button></div>
+                        <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-danger"
+                                th:formaction="@{/admin/broadcast/{id}/delete(id=${b.id()})}"
+                                onclick="return confirm('¿Borrar este mensaje?');">Borrar</button></div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div th:if="${tab == 'cards'}">
+            <p class="adm-note">Las tarjetas del mapa de la batalla, con las clases y las armas actuales y datos de
+                ejemplo que recorren los estados (borde: estado u orden del grupo; armas: disparando, apuntando,
+                recargando, sin blanco y sin munición; casco, escudo y munición; exposición e información). Son las
+                mismas plantillas que la batalla: cualquier cambio en ellas sale aquí. Pasa el ratón por los datos.</p>
+            <h6 class="adm-card-label text-uppercase mb-2" style="font-size:.75rem">Tus grupos · estrechas (zona con muchas columnas)</h6>
+            <div class="adm-cards adm-cards-narrow mb-3">
+                <th:block th:each="u : ${ownCards}"><div th:replace="~{fragments/battle_cards.html :: ownCard(${u})}"></div></th:block>
+            </div>
+            <h6 class="adm-card-label text-uppercase mb-2" style="font-size:.75rem">Tus grupos · anchas</h6>
+            <div class="adm-cards adm-cards-wide mb-4">
+                <th:block th:each="u : ${ownCards}"><div th:replace="~{fragments/battle_cards.html :: ownCard(${u})}"></div></th:block>
+            </div>
+            <h6 class="adm-card-label text-uppercase mb-2" style="font-size:.75rem">Enemigos · de solo contacto a información completa, y un contacto perdido</h6>
+            <div class="adm-cards adm-cards-narrow mb-3">
+                <th:block th:each="u : ${enemyCards}"><div th:replace="~{fragments/battle_cards.html :: enemyCard(${u})}"></div></th:block>
+            </div>
+            <div class="adm-cards adm-cards-wide">
+                <th:block th:each="u : ${enemyCards}"><div th:replace="~{fragments/battle_cards.html :: enemyCard(${u})}"></div></th:block>
             </div>
         </div>
 

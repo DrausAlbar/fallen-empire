@@ -171,8 +171,8 @@ public class CombatEngine {
     // ---------- 1. Visibilidad ----------
 
     /**
-     * Información de cada bando sobre cada grupo enemigo (ver InfoFormulas): gana lo que da el mejor de sus grupos
-     * activos (potencia, alcance y tipo de onda de sus sensores frente a la firma efectiva del objetivo, distancia) más
+     * Información de cada bando sobre cada grupo enemigo (ver InfoFormulas): gana lo que dan sus grupos activos (el
+     * mejor entero, los demás una parte: combinedGain; cada uno según su número de naves: observerShipsFactor) (potencia, alcance y tipo de onda de sus sensores frente a la firma efectiva del objetivo, distancia) más
      * el reconocimiento, y pierde el 20 % de lo que sabe (INFO_LOSS del objetivo). Retroceder resta aparte.
      */
     private void updateVisibility(CombatState st, CombatCatalog cat, StatResolver stats, Links links) {
@@ -189,7 +189,7 @@ public class CombatEngine {
                 // Se detecta la firma del grupo: más naves, más se le ve (la de una nave es para acertar).
                 double signature = effectiveSignature(stats, target)
                         * InfoFormulas.groupSignatureFactor(target.getShipClass().getSize(), target.getShipCount());
-                double gain = 0;
+                List<Double> gains = new ArrayList<>();
                 double recon = 0;
                 for (BattleStack o : observers) {
                     int distance = Math.abs(st.zoneOf(o) - targetZone);
@@ -203,13 +203,17 @@ public class CombatEngine {
                         // CLOSE_DETECTION del observador (superioridad aérea): gana antes en su zona
                         g *= stats.apply(ModifierStat.CLOSE_DETECTION, o, 1.0);
                     }
-                    gain = Math.max(gain, g);
+                    // Más naves observando, algo más rápido (la capital, no: es una sola nave al mando).
+                    g *= InfoFormulas.observerShipsFactor(o.getShipCount(),
+                            InfoFormulas.COMMAND_SHIP_CODE.equals(o.getShipClass().getCode()));
+                    gains.add(g);
                     if (scouts(st, o, targetZone)) {
                         recon += reconGain(st, o, targetZone, signature);
                     }
                 }
                 double stealth = detectionFactor(target);
-                gain = gain * cat.detectionModifier(targetZone) * stealth + recon * stealth;
+                double gain = InfoFormulas.combinedGain(gains) * cat.detectionModifier(targetZone) * stealth
+                        + recon * stealth;
 
                 // Empieza en el suelo; retroceder hace perder según el tamaño.
                 BattleVisibility row = links.visibility(observer, target);
@@ -245,9 +249,9 @@ public class CombatEngine {
         return type.getWavelength();
     }
 
-    /** Caída por zona de los sensores de la clase; sin tipo asignado, como los de largo alcance. */
+    /** Caída por zona de los sensores de la clase; sin frecuencia asignada, como los de baja (largo alcance). */
     private static double sensorFalloff(ShipClass c) {
-        SensorType type = c.getSensorType() != null ? c.getSensorType() : SensorType.LONG_RANGE;
+        SensorType type = c.getSensorType() != null ? c.getSensorType() : SensorType.LOW_FREQUENCY;
         return type.getFalloff();
     }
 
@@ -312,6 +316,9 @@ public class CombatEngine {
      * - Sostenido: mantiene su blanco; libre, adopta el de más barra de los otros dos (que buscan otro) y, si ninguno
      *   tiene barra, el mejor por daño esperado que quede.
      * Luego sube la barra de cada blanco seguido: adquisición × EXPOSURE × F_info.
+     * El blanco que pide el jugador para un arma (BattleStack.slotNTargetRequest) pasa antes al canal Sostenido (con
+     * menos canales, al último): si otro canal ya lo seguía, se mueve con su barra y ese canal queda libre para buscar
+     * otro; si no, empieza de cero. La petición vale para un turno y se borra.
      */
     private void updateTracking(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
                                 Set<Long> compromised) {
@@ -326,6 +333,10 @@ public class CombatEngine {
                     trackSlot(st, cat, stats, links, shooter, slot);
                 }
             }
+        }
+        for (BattleStack s : st.allStacks()) {
+            s.setSlot1TargetRequest(null);
+            s.setSlot2TargetRequest(null);
         }
     }
 
@@ -350,6 +361,7 @@ public class CombatEngine {
                 links.drop(a);
             }
         }
+        TrackingChannel pinned = applyTargetRequest(links, shooter, slot, channels, candidates, held);
         // Defensa rápida: Prioritario y Oportunidad solo entre los más cercanos.
         List<BattleStack> choosable = candidates;
         if (stats.apply(ModifierStat.NEAREST_TARGET, shooter, 1.0) > 1.0 && !candidates.isEmpty()) {
@@ -357,7 +369,7 @@ public class CombatEngine {
             choosable = candidates.stream().filter(t -> distance(st, cat, shooter, t) == nearest).toList();
         }
         for (TrackingChannel ch : new TrackingChannel[] { TrackingChannel.PRIORITY, TrackingChannel.OPPORTUNITY }) {
-            if (channelIndex(ch) >= channels) {
+            if (channelIndex(ch) >= channels || ch == pinned) {
                 continue;
             }
             BattleAcquisition current = held.get(ch);
@@ -407,6 +419,43 @@ public class CombatEngine {
             double rate = lockRate(stats, links, shooter, slot, a.getTargetStack());
             a.setProgress(Math.min(1.0, a.getProgress() + Math.max(0, rate)));
         }
+    }
+
+    /**
+     * Blanco pedido por el jugador: pasa al canal Sostenido (o al último que tenga la computadora). Si otro canal lo
+     * seguía, se mueve con su barra; si no, el canal suelta lo suyo y empieza de cero. Devuelve el canal fijado este
+     * turno (null si no había petición válida).
+     */
+    private static TrackingChannel applyTargetRequest(Links links, BattleStack shooter, ShipClassWeapon slot,
+                                                      int channels, List<BattleStack> candidates,
+                                                      Map<TrackingChannel, BattleAcquisition> held) {
+        Long requested = shooter.getTargetRequest(slot.getSlot());
+        if (requested == null || channels <= 0) {
+            return null;
+        }
+        BattleStack target = candidates.stream().filter(t -> t.getId().equals(requested)).findFirst().orElse(null);
+        if (target == null) {
+            return null;   // ya no se ve o no está a alcance: la petición se pierde
+        }
+        TrackingChannel into = CHANNEL_ORDER[channels - 1];
+        BattleAcquisition current = held.get(into);
+        if (current != null && current.getTargetStack() == target) {
+            return into;   // ya lo seguía ese canal
+        }
+        TrackingChannel from = held.entrySet().stream().filter(e -> e.getValue().getTargetStack() == target)
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+        if (current != null) {
+            links.drop(current);
+            held.remove(into);
+        }
+        if (from != null) {
+            BattleAcquisition moved = held.remove(from);   // ese canal queda libre y busca otro blanco
+            moved.setChannel(into);
+            held.put(into, moved);
+        } else {
+            held.put(into, links.track(shooter, slot.getSlot(), target, into));
+        }
+        return into;
     }
 
     private static int channelIndex(TrackingChannel ch) {
@@ -1295,7 +1344,7 @@ public class CombatEngine {
 
     private static double effectiveSignature(StatResolver stats, BattleStack s) {
         double value = stats.apply(ModifierStat.SIGNATURE, s, s.getShipClass().getSignature());
-        value *= StackManeuvers.throttleFactor(s);   // la firma crece con la marcha
+        value *= StackManeuvers.throttleSignatureFactor(s);   // la firma crece con la marcha
         if (StackManeuvers.afterburnersOn(s)) {
             value *= s.getShipClass().getAfterburnerSignature();   // postquemadores: más firma
         }
@@ -1308,7 +1357,7 @@ public class CombatEngine {
      */
     private static double effectiveAgility(StatResolver stats, BattleStack s) {
         double speed = stats.apply(ModifierStat.SPEED, s, s.getShipClass().getSpeed())
-                * StackManeuvers.throttleFactor(s);
+                * StackManeuvers.throttleAgilityFactor(s);   // a crucero, la agilidad de la clase
         double value = stats.apply(ModifierStat.EVASION, s, speed / 100.0 * s.getShipClass().getManeuverability());
         return s.getStatus() == StackStatus.IN_TRANSIT ? value * CombatFormulas.TRANSIT_AGILITY_MULTIPLIER : value;
     }

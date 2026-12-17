@@ -55,13 +55,11 @@ public class AdminEditService {
     }
 
     private static final List<Spec<ShipClass>> SHIP_FIELDS = List.of(
-            text("General", "name", "Nombre", null, ShipClass::getName, ShipClass::setName),
             choice("General", "size", "Tamaño", "lo que se ve de él con solo contacto",
                     sizeChoices(false), c -> c.getSize() == null ? "" : c.getSize().name(),
                     (c, v) -> c.setSize(ShipSize.valueOf(v))),
             dec("Valor y rol", "value", "Valor", "coste futuro; se sembró como firma^0,8", 0, 10_000,
                     ShipClass::getValue, ShipClass::setValue),
-            text("Valor y rol", "role", "Rol", null, ShipClass::getRole, ShipClass::setRole),
             integer("Valor y rol", "offenseShare", "Ataque %", "ataque + resistencia + utilidad = 100", 0, 100,
                     ShipClass::getOffenseShare, ShipClass::setOffenseShare),
             integer("Valor y rol", "defenseShare", "Resistencia %", null, 0, 100,
@@ -88,7 +86,6 @@ public class AdminEditService {
                     ShipClass::getResupplyAmmo, ShipClass::setResupplyAmmo));
 
     private static final List<Spec<Weapon>> WEAPON_FIELDS = List.of(
-            text("General", "name", "Nombre", null, Weapon::getName, Weapon::setName),
             dec("General", "value", "Valor", "coste futuro, para el equilibrio", 0, 1_000_000,
                     Weapon::getValue, Weapon::setValue),
             choice("General", "preferredSize", "Tamaño preferido", "más peso al elegir blanco",
@@ -97,8 +94,6 @@ public class AdminEditService {
             dec("Daño", "damage", "Daño", "por impacto", 0, 1_000_000, Weapon::getDamage, Weapon::setDamage),
             dec("Daño", "penetration", "Penetración", "contra la dureza del escudo y el blindaje", 0, 10_000,
                     Weapon::getPenetration, Weapon::setPenetration),
-            integer("Daño", "cooldownTurns", "Recarga", "turnos sin disparar al vaciar el cargador", 0, 100,
-                    Weapon::getCooldownTurns, Weapon::setCooldownTurns),
             dec("Puntería", "resolution", "Resolución", "firma contra la que acierta el 75 %", 0, 100_000,
                     Weapon::getResolution, Weapon::setResolution),
             dec("Puntería", "projectileSpeed", "Velocidad del proyectil", "V", 0, 1000,
@@ -126,13 +121,14 @@ public class AdminEditService {
                     Weapon::getAmmoCapacity, Weapon::setAmmoCapacity),
             integer("Munición", "magazineSize", "Cargador", "disparos seguidos antes de recargar", 1, 10_000,
                     Weapon::getMagazineSize, Weapon::setMagazineSize),
+            integer("Munición", "cooldownTurns", "Recarga del cargador", "turnos sin disparar al vaciar el cargador (0 = sin pausa)",
+                    0, 100, Weapon::getCooldownTurns, Weapon::setCooldownTurns),
             dec("Munición", "cadence", "Cadencia", "turnos entre disparos con cargador: 0,5 = 2 por turno", 0.05, 100,
                     Weapon::getCadence, Weapon::setCadence),
             dec("Munición", "ammoCost", "Coste de reponer", "suministros por cada munición repuesta", 0, 100_000,
                     Weapon::getAmmoCost, Weapon::setAmmoCost));
 
     private static final List<Spec<Equipment>> EQUIPMENT_COMMON = List.of(
-            text("General", "name", "Nombre", null, Equipment::getName, Equipment::setName),
             dec("General", "value", "Valor", "coste futuro, para el equilibrio", 0, 1_000_000,
                     Equipment::getValue, Equipment::setValue));
 
@@ -207,8 +203,9 @@ public class AdminEditService {
     }
 
     @Transactional(readOnly = true)
-    public List<AdminView.Option> equipmentNav(String selected) {
+    public List<AdminView.Option> equipmentNav(String selected, String type) {
         return equipment.findAll().stream()
+                .filter(e -> type == null || e.getType().name().equals(type))
                 .sorted(Comparator.comparing(Equipment::getType).thenComparing(Equipment::getId))
                 .map(e -> new AdminView.Option(e.getCode(), e.getName(), e.getCode().equals(selected))).toList();
     }
@@ -474,13 +471,13 @@ public class AdminEditService {
         loadouts.saveAll(ShipComponents.applyFireControl(loadouts.findByShipClassId(c.getId()), mounts));
     }
 
-    /** Guarda los valores del arma. Devuelve los errores; si hay alguno no cambia nada. */
-    @Transactional
     /** Suministros iniciales de cada bando (ajustes generales de las batallas). */
+    @Transactional(readOnly = true)
     public double initialSupplies() {
         return settings.findFirstByOrderByIdAsc().map(BattleSettings::getInitialSupplies).orElse(1000.0);
     }
 
+    @Transactional
     public List<String> saveSettings(Map<String, String> form) {
         String raw = form.getOrDefault("initialSupplies", "").trim().replace(',', '.');
         double value;
@@ -498,6 +495,8 @@ public class AdminEditService {
         return List.of();
     }
 
+    /** Guarda los valores del arma. Devuelve los errores; si hay alguno no cambia nada. */
+    @Transactional
     public List<String> saveWeapon(String code, Map<String, String> form) {
         Weapon w = weapons.findByCode(code).orElse(null);
         if (w == null) {

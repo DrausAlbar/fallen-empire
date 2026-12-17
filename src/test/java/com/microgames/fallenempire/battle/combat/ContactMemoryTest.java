@@ -54,7 +54,7 @@ class ContactMemoryTest {
         assertEquals(2, c.getStatusTurn());
 
         s.setShipCount(3);
-        ContactMemory.record(c, s, 35, 5, 3);       // baja a posición fijada: se conserva lo anterior
+        ContactMemory.record(c, s, 20, 5, 3);       // baja a solo contacto: se conserva lo anterior
         assertSame(s.getShipClass(), c.getKnownClass());
         assertEquals(5, c.getCountSeen());
         assertEquals(2, c.getCountTurn());

@@ -58,11 +58,12 @@ public class BattleStack {
     private int slot2ReadyAtTurn = 0;
 
     /**
-     * Marcha del grupo, en % de su velocidad: 80 es la de crucero (la velocidad de la clase, sin cambiar la firma);
-     * más rápido, más firma y más agilidad; más lento, menos de las dos (StackManeuvers.throttleFactor).
+     * Marcha del grupo, en % de lo que dan sus propulsores (la velocidad de la clase es el 100 %): 75 es la de
+     * crucero, sin cambiar la firma; más rápido, más agilidad y más firma (StackManeuvers.throttleFactor y
+     * throttleSignatureFactor).
      */
-    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 80")
-    private int throttle = 80;
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 75")
+    private int throttle = 75;
 
     /**
      * Munición de cada arma, por nave (media del grupo): lo que queda en el cargador y en la reserva. -1 = aún sin
@@ -77,7 +78,7 @@ public class BattleStack {
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
     private double slot2Ammo = -1;
 
-    /** Marcha elegida para el viaje de la misión en curso (60, 80, 100 o -1: postquemadores). Null = la del grupo. */
+    /** Marcha elegida para el viaje de la misión en curso (50, 75, 100 o -1: postquemadores). Null = la del grupo. */
     @Column
     private Integer missionThrottle;
 
@@ -101,6 +102,16 @@ public class BattleStack {
 
     @Column
     private Integer slot2FiredTurn;
+
+    /**
+     * Blanco que el jugador ha pedido para cada arma (id del grupo enemigo): al resolver el turno pasa al canal
+     * Sostenido de su computadora de tiro y la petición se borra (CombatEngine.trackSlot).
+     */
+    @Column
+    private Long slot1TargetRequest;
+
+    @Column
+    private Long slot2TargetRequest;
 
     /** Nombre corto del grupo (p. ej. "CL-3"): se asigna al crearlo o al separarse; al unirse se queda el del receptor. */
     @Column(length = 20)
@@ -218,6 +229,25 @@ public class BattleStack {
     public void setSlot2TargetId(Long slot2TargetId) { this.slot2TargetId = slot2TargetId; }
     public Integer getSlot2FiredTurn() { return slot2FiredTurn; }
     public void setSlot2FiredTurn(Integer slot2FiredTurn) { this.slot2FiredTurn = slot2FiredTurn; }
+
+    public Long getSlot1TargetRequest() { return slot1TargetRequest; }
+    public void setSlot1TargetRequest(Long slot1TargetRequest) { this.slot1TargetRequest = slot1TargetRequest; }
+
+    public Long getSlot2TargetRequest() { return slot2TargetRequest; }
+    public void setSlot2TargetRequest(Long slot2TargetRequest) { this.slot2TargetRequest = slot2TargetRequest; }
+
+    /** Blanco pedido por el jugador para el arma de esa ranura (1 o 2); null si no hay petición. */
+    public Long getTargetRequest(int slot) {
+        return slot == 1 ? slot1TargetRequest : slot == 2 ? slot2TargetRequest : null;
+    }
+
+    public void setTargetRequest(int slot, Long targetId) {
+        if (slot == 1) {
+            slot1TargetRequest = targetId;
+        } else if (slot == 2) {
+            slot2TargetRequest = targetId;
+        }
+    }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public void setSlot2ReadyAtTurn(int slot2ReadyAtTurn) { this.slot2ReadyAtTurn = slot2ReadyAtTurn; }

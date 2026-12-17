@@ -9,12 +9,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
-/** Equipamiento montado en una clase de nave (fe_ship_class_equipment): una pieza por tipo. */
+/**
+ * Equipamiento montado en una clase de nave (fe_ship_class_equipment): una pieza por tipo, salvo la computadora de
+ * tiro, que va una por ranura de armas (y la misma puede ir en las dos).
+ */
 @Entity
-@Table(name = "fe_ship_class_equipment",
-        uniqueConstraints = @UniqueConstraint(columnNames = { "ship_class_id", "equipment_id" }))
+@Table(name = "fe_ship_class_equipment")
 public class ShipClassEquipment {
 
     @Id

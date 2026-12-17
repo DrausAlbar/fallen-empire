@@ -11,8 +11,8 @@
 <main class="text-center">
     <h3>Bienvenido, <span th:text="${currentUsername}"></span></h3>
     <p>Elige una partida o crea la tuya.</p>
-    <div class="mb-3" style="display:inline-block; text-align:left; border:1px solid #334155; border-radius:8px; padding:8px 16px;">
-        <div class="small" style="color:#94A3B8;">Tu historial</div>
+    <div class="mb-3 fe-box" style="display:inline-block; text-align:left; padding:8px 16px;">
+        <div class="small fe-you">Tu historial</div>
         <div>Batallas: <strong style="color:#4ADE80;" th:text="${record.battlesWon()} + ' V'">0 V</strong>
             · <strong style="color:#F87171;" th:text="${record.battlesLost()} + ' D'">0 D</strong>
             <span th:if="${record.battlesDrawn() > 0}" th:text="' · ' + ${record.battlesDrawn()} + ' E'"></span></div>

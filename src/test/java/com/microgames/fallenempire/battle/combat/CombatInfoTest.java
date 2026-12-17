@@ -38,11 +38,11 @@ class CombatInfoTest {
 
     // casco, escudo, blindaje, firma, sensores (potencia), adquisición
     private final ShipClass fighter = sensed(sized(shipClass(1L, "FIGHTER", 20, 0, 0, 10, 200, 0.5), ShipSize.SMALL),
-            SensorType.PROXIMITY);
+            SensorType.HIGH_FREQUENCY);
     private final ShipClass cruiser = sensed(sized(shipClass(2L, "CRUISER", 300, 0, 0, 50, 85, 0.5), ShipSize.MEDIUM),
-            SensorType.LONG_RANGE);
+            SensorType.LOW_FREQUENCY);
     private final ShipClass battleship = sensed(sized(shipClass(3L, "BATTLESHIP", 800, 0, 0, 100, 80, 0.5),
-            ShipSize.LARGE), SensorType.LONG_RANGE);
+            ShipSize.LARGE), SensorType.LOW_FREQUENCY);
     private final ShipClass blind = sized(shipClass(4L, "BLIND", 100, 0, 0, 50, 0, 0.5), ShipSize.MEDIUM);
 
     // Las clases de prueba no tienen tipo de onda: se usa la larga (40).
@@ -52,9 +52,9 @@ class CombatInfoTest {
 
     @Test
     void theInformationStartsAtTheFloorAndSettlesWhereGainMeetsLoss() {
-        BattleStack observer = stack(10L, attacker, cruiser, 2, 1);
+        BattleStack observer = stack(10L, attacker, cruiser, 2, 5);           // 5 cruceros: la referencia (×1)
         BattleStack farBattleship = stack(21L, defender, battleship, 6, 1);   // línea a línea: 4 zonas
-        double gain = InfoFormulas.passiveGain(85, 0.8, WAVE, 100, 4);
+        double gain = InfoFormulas.passiveGain(85, 0.8, WAVE, 100, 4) * ships(5);
 
         CombatState st = state(1, List.of(observer, farBattleship), new ArrayList<>());
         engine.resolve(st, cat, new FixedRandom());
@@ -84,8 +84,8 @@ class CombatInfoTest {
         engine.resolve(t1, cat, new FixedRandom());
 
         double e = InfoFormulas.reconEfficiency(20);
-        double fighterGain = InfoFormulas.passiveGain(200, 0.35, WAVE, 10, 0) + 40 * e;
-        double cruiserGain = InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 1)
+        double fighterGain = InfoFormulas.passiveGain(200, 0.35, WAVE, 10, 0) * ships(20) + 40 * e;
+        double cruiserGain = InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 1) * ships(20)
                 + InfoFormulas.reconNextZoneGain(25, WAVE, LONE_CRUISER) * e;
         double loss = InfoFormulas.INFO_LOSS_RATE;
         assertEquals(InfoFormulas.nextInfo(10, fighterGain, loss), row(t1, attacker, enemyFighter).getInfo(), 1e-9);
@@ -112,11 +112,11 @@ class CombatInfoTest {
         engine.resolve(st, cat, new FixedRandom());
 
         double e = InfoFormulas.reconEfficiency(20);
-        double gain = InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 2)
+        double gain = InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 2) * ships(20)
                 + InfoFormulas.reconNextZoneGain(25, WAVE, LONE_CRUISER) * e * InfoFormulas.RECON_FAR_ZONE_FACTOR;
         assertEquals(InfoFormulas.nextInfo(10, gain, InfoFormulas.INFO_LOSS_RATE),
                 row(st, attacker, farCruiser).getInfo(), 1e-9);
-        assertEquals(InfoFormulas.nextInfo(10, InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 3),
+        assertEquals(InfoFormulas.nextInfo(10, InfoFormulas.passiveGain(200, 0.35, WAVE, LONE_CRUISER, 3) * ships(20),
                 InfoFormulas.INFO_LOSS_RATE), row(st, attacker, beyond).getInfo(), 1e-9);
         assertTrue(row(st, attacker, beyond).getInfo() < row(st, attacker, farCruiser).getInfo());
     }
@@ -131,7 +131,7 @@ class CombatInfoTest {
         CombatState st = state(1, List.of(idle, enemyFighter), rows);
         engine.resolve(st, cat, new FixedRandom());
 
-        assertEquals(InfoFormulas.nextInfo(10, InfoFormulas.passiveGain(200, 0.35, WAVE, 10, 0),
+        assertEquals(InfoFormulas.nextInfo(10, InfoFormulas.passiveGain(200, 0.35, WAVE, 10, 0) * ships(2),
                 InfoFormulas.INFO_LOSS_RATE), row(st, attacker, enemyFighter).getInfo(), 1e-9);
     }
 
@@ -162,7 +162,7 @@ class CombatInfoTest {
         engine.resolve(st, cat, new FixedRandom());
 
         // misma clase y distancia: el grupo de 40 cazas (firma ×2) se ve más que el de 2 (×0,45)
-        double gainMany = InfoFormulas.passiveGain(85, 0.8, WAVE, 10 * 2.0, 2);
+        double gainMany = InfoFormulas.passiveGain(85, 0.8, WAVE, 10 * 2.0, 2) * ships(1);
         assertEquals(InfoFormulas.nextInfo(10, gainMany, InfoFormulas.INFO_LOSS_RATE), row(st, attacker, many).getInfo(),
                 1e-9);
         assertTrue(row(st, attacker, many).getInfo() > row(st, attacker, few).getInfo());
@@ -252,5 +252,10 @@ class CombatInfoTest {
         return st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == observer && v.getTargetStack() == target)
                 .findFirst().orElseThrow();
+    }
+
+    /** Factor del número de naves del grupo observador (sin red de mando). */
+    private static double ships(int n) {
+        return InfoFormulas.observerShipsFactor(n, false);
     }
 }

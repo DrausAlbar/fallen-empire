@@ -1,5 +1,8 @@
 package com.microgames.fallenempire.admin;
 
+import com.microgames.fallenempire.broadcast.BroadcastKind;
+import com.microgames.fallenempire.broadcast.BroadcastService;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -29,10 +32,51 @@ public class AdminController {
 
     private final AdminCatalogService catalog;
     private final AdminEditService edit;
+    private final AdminCardSamples cardSamples;
+    private final BroadcastService broadcasts;
 
-    public AdminController(AdminCatalogService catalog, AdminEditService edit) {
+    public AdminController(AdminCatalogService catalog, AdminEditService edit, AdminCardSamples cardSamples,
+                           BroadcastService broadcasts) {
         this.catalog = catalog;
         this.edit = edit;
+        this.cardSamples = cardSamples;
+        this.broadcasts = broadcasts;
+    }
+
+    // ---------- Línea de emisiones ----------
+
+    @GetMapping("/broadcast")
+    public String broadcast(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+        requireStaff(principal);
+        model.addAttribute("tab", "broadcast");
+        model.addAttribute("broadcasts", broadcasts.rows());
+        model.addAttribute("broadcastKinds", BroadcastKind.values());
+        return "admin";
+    }
+
+    @PostMapping("/broadcast")
+    public String createBroadcast(@AuthenticationPrincipal GamePrincipal principal,
+                                  @RequestParam Map<String, String> form, RedirectAttributes flash) {
+        requireStaff(principal);
+        report(flash, broadcasts.save(null, form));
+        return "redirect:/admin/broadcast";
+    }
+
+    @PostMapping("/broadcast/{id}")
+    public String saveBroadcast(@AuthenticationPrincipal GamePrincipal principal, @PathVariable Long id,
+                                @RequestParam Map<String, String> form, RedirectAttributes flash) {
+        requireStaff(principal);
+        report(flash, broadcasts.save(id, form));
+        return "redirect:/admin/broadcast";
+    }
+
+    @PostMapping("/broadcast/{id}/delete")
+    public String deleteBroadcast(@AuthenticationPrincipal GamePrincipal principal, @PathVariable Long id,
+                                  RedirectAttributes flash) {
+        requireStaff(principal);
+        broadcasts.delete(id);
+        report(flash, List.of());
+        return "redirect:/admin/broadcast";
     }
 
     @GetMapping({ "", "/" })
@@ -119,11 +163,37 @@ public class AdminController {
     }
 
     @GetMapping("/equipment")
-    public String equipment(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+    public String equipment(@AuthenticationPrincipal GamePrincipal principal,
+                            @RequestParam(name = "type", required = false) String type, Model model) {
         requireStaff(principal);
+        equipmentModel(model, type, null);
+        return "admin";
+    }
+
+    /** Pestaña de un tipo de equipamiento: sus piezas (y la elegida, si la hay). Sin tipo, el primero con piezas. */
+    private void equipmentModel(Model model, String type, String code) {
+        List<AdminView.EquipmentRow> all = catalog.equipment();
+        if (type == null && code != null) {
+            type = all.stream().filter(r -> r.code().equals(code)).map(AdminView.EquipmentRow::typeCode)
+                    .findFirst().orElse(null);
+        }
+        if (type == null && !all.isEmpty()) {
+            type = all.get(0).typeCode();
+        }
+        String selectedType = type;
         model.addAttribute("tab", "equipment");
-        model.addAttribute("equipment", catalog.equipment());
-        model.addAttribute("equipmentNav", edit.equipmentNav(null));
+        model.addAttribute("equipmentTabs", catalog.equipmentTabs(selectedType));
+        model.addAttribute("equipmentType", selectedType);
+        model.addAttribute("equipment", all.stream().filter(r -> r.typeCode().equals(selectedType)).toList());
+        model.addAttribute("equipmentNav", edit.equipmentNav(code, selectedType));
+    }
+
+    @GetMapping("/cards")
+    public String cards(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+        requireStaff(principal);
+        model.addAttribute("tab", "cards");
+        model.addAttribute("ownCards", cardSamples.own());
+        model.addAttribute("enemyCards", cardSamples.enemy());
         return "admin";
     }
 
@@ -135,9 +205,7 @@ public class AdminController {
         if (piece == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        model.addAttribute("tab", "equipment");
-        model.addAttribute("equipment", catalog.equipment());
-        model.addAttribute("equipmentNav", edit.equipmentNav(code));
+        equipmentModel(model, null, code);
         model.addAttribute("equipmentEdit", piece);
         return "admin";
     }

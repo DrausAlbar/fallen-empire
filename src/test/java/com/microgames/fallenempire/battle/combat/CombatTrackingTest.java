@@ -113,6 +113,56 @@ class CombatTrackingTest {
     }
 
     @Test
+    void aTargetChosenByThePlayerMovesToTheSustainedChannelWithItsBarAndFreesTheOther() {
+        // Turno 1: tres blancos, uno por canal. Turno 2: el jugador pide el del Prioritario: pasa al Sostenido con su
+        // barra, el antiguo del Sostenido se suelta y el Prioritario busca otro. La petición se borra.
+        BattleStack a = stack(10L, attacker, ship, 4, 1);
+        List<BattleStack> enemies = List.of(stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1),
+                stack(22L, defender, bare, 4, 1));
+        List<BattleStack> all = new ArrayList<>(enemies);
+        all.add(0, a);
+        CombatState t1 = state(1, all, new ArrayList<>());
+        engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
+        Map<TrackingChannel, Long> before = channels(t1, a, 1);
+        BattleStack chosen = enemies.stream().filter(e -> e.getId().equals(before.get(TrackingChannel.PRIORITY)))
+                .findFirst().orElseThrow();
+        double bar = progress(t1, a, 1, chosen);
+
+        a.setSlot1TargetRequest(chosen.getId());
+        CombatState t2 = state(2, all, t1.acquisitions());
+        engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
+        assertEquals(TrackingChannel.SUSTAINED, row(t2, a, 1, chosen).getChannel());
+        assertEquals(2 * bar, progress(t2, a, 1, chosen), 1e-9);
+        // el blanco que tenía el Sostenido se soltó: si otro canal lo vuelve a coger, empieza de cero
+        BattleStack old = enemies.stream().filter(e -> e.getId().equals(before.get(TrackingChannel.SUSTAINED)))
+                .findFirst().orElseThrow();
+        BattleAcquisition oldRow = rowOrNull(t2, a, 1, old);
+        assertTrue(oldRow == null || Math.abs(oldRow.getProgress() - bar) < 1e-9);
+        assertNull(a.getSlot1TargetRequest());
+    }
+
+    @Test
+    void aTargetNobodyFollowedStartsFromZeroInTheSustainedChannel() {
+        BattleStack a = stack(10L, attacker, ship, 4, 1);
+        List<BattleStack> enemies = List.of(stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1),
+                stack(22L, defender, bare, 4, 1), stack(23L, defender, bare, 4, 1));
+        List<BattleStack> all = new ArrayList<>(enemies);
+        all.add(0, a);
+        CombatState t1 = state(1, all, new ArrayList<>());
+        engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
+        Map<TrackingChannel, Long> before = channels(t1, a, 1);
+        BattleStack free = enemies.stream().filter(e -> !before.containsValue(e.getId())).findFirst().orElseThrow();
+        double rate = progress(t1, a, 1, enemies.stream().filter(e -> before.containsValue(e.getId()))
+                .findFirst().orElseThrow());
+
+        a.setSlot1TargetRequest(free.getId());
+        CombatState t2 = state(2, all, t1.acquisitions());
+        engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
+        assertEquals(TrackingChannel.SUSTAINED, row(t2, a, 1, free).getChannel());
+        assertEquals(rate, progress(t2, a, 1, free), 1e-9);
+    }
+
+    @Test
     void aTargetOutOfReachIsDroppedAndItsBarIsLost() {
         BattleStack a = stack(10L, attacker, ship, 4, 1);
         BattleStack d = stack(20L, defender, bare, 4, 1);

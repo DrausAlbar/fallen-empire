@@ -194,7 +194,7 @@ public class BattleTurnService {
         recordContacts(battleId, state, turn);
 
         // Datos de cada grupo para el resumen: su nombre para su bando, el indicativo con el que lo ve el enemigo y lo
-        // que sabe de él el enemigo al terminar el combate (con la posición fijada se ve su clase).
+        // que sabe de él el enemigo al terminar el combate (identificado, se ve su clase).
         Map<Long, Double> infoSeenByEnemy = new HashMap<>();
         for (BattleVisibility v : state.visibilities()) {
             infoSeenByEnemy.put(v.getTargetStack().getId(), v.getInfo());

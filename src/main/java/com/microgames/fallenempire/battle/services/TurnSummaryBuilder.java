@@ -237,7 +237,7 @@ public final class TurnSummaryBuilder {
 
     /** La clase de un grupo si su bando contrario le ha fijado la posición; si no, null. */
     private static String knownClass(StackInfo s) {
-        return s.enemyInfo() >= InfoFormulas.POSITION_INFO ? s.className() : null;
+        return s.enemyInfo() >= InfoFormulas.IDENTIFIED_INFO ? s.className() : null;
     }
 
     // ---------- Resultado ----------

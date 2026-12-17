@@ -203,17 +203,8 @@ public class BattleOrderService {
 
         BattleOrder existing = requested.stream()
                 .filter(o -> o.getStack().getId().equals(stack.getId())).findFirst().orElse(null);
-        boolean replacesHold = false;
         if (existing != null) {
-            // Mantener posición es la orden por defecto y se puede cambiar por cualquier otra. Las demás, una vez
-            // dadas, solo se sustituyen por el repliegue (en posición) o la retirada (en misión), que no se cambian.
-            OrderBehavior before = existing.getOrderType().getBehavior();
-            boolean holdReplacement = before == OrderBehavior.HOLD;
-            boolean backReplacement = isBackOrder(type.getBehavior()) && !isBackOrder(before);
-            if (!holdReplacement && !backReplacement) {
-                return List.of("Este grupo ya tiene orden para este turno; solo se puede cambiar ordenando el repliegue.");
-            }
-            replacesHold = holdReplacement;
+            // Una orden dada para este turno aún no se ha ejecutado: se puede cambiar por cualquier otra.
             requested.remove(existing);   // el contexto no debe contar la orden que se sustituye
         }
 
@@ -223,12 +214,18 @@ public class BattleOrderService {
         if (rejection.isPresent()) {
             return List.of(rejection.get().getMessage());
         }
+        if (existing != null && existing.getOrderType().getBehavior() != OrderBehavior.HOLD) {
+            // La orden anterior desaparece (si la nueva separa una parte, el resto vuelve a quedarse sin orden).
+            orders.delete(existing);
+            orders.flush();   // Hibernate inserta antes de borrar: sin esto, la nueva choca con la clave única (grupo, turno)
+            existing = null;
+        }
 
         // Con una parte del grupo, esa parte se separa ya: el resto queda libre y puede recibir otra orden este turno
         // (con la que tuviera, Mantener posición, si ya la tenía).
         BattleStack ordered = stack;
         if (effectivePercent < 100 && splitsOnOrder(type.getBehavior())
-                && stack.getStatus() == StackStatus.IN_POSITION && (existing == null || replacesHold)) {
+                && stack.getStatus() == StackStatus.IN_POSITION) {
             BattleStack child = executor.detach(stack, effectivePercent);
             if (child != stack) {
                 ordered = child;
@@ -264,7 +261,79 @@ public class BattleOrderService {
         return b != OrderBehavior.HOLD && b != OrderBehavior.REINFORCE && b != OrderBehavior.WITHDRAW;
     }
 
-    private static boolean isBackOrder(OrderBehavior b) {
-        return b == OrderBehavior.FALL_BACK || b == OrderBehavior.WITHDRAW;
+    /**
+     * El jugador pide un blanco para un arma de su grupo: al resolver el turno pasa al canal Sostenido de su
+     * computadora de tiro (CombatEngine). targetStackId null borra la petición. Devuelve los errores (vacío si vale).
+     */
+    @Transactional
+    public List<String> requestTarget(Long gameId, Long userId, Long stackId, int slot, Long targetStackId) {
+        Game game = games.findByIdForUpdate(gameId).orElse(null);
+        if (game == null) {
+            return List.of("La partida no existe.");
+        }
+        BattleSide side = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId).orElse(null);
+        if (side == null) {
+            return List.of("No tienes ninguna batalla en esta partida.");
+        }
+        Battle battle = side.getBattle();
+        if (battle.getStatus() != BattleStatus.ACTIVE) {
+            return List.of("La batalla ya ha terminado.");
+        }
+        if (BattleService.waitingStart(sides.findByBattleId(battle.getId()))) {
+            return List.of("La batalla aún no ha empezado.");
+        }
+        if (secondsToDeadline(game, battle, Instant.now()) <= 0) {
+            return List.of("El plazo de este turno ha terminado.");
+        }
+        BattleStack stack = stackId == null ? null : stacks.findById(stackId).orElse(null);
+        if (stack == null || !stack.getSide().getId().equals(side.getId())) {
+            return List.of("Ese grupo no es tuyo.");
+        }
+        if (slot != 1 && slot != 2) {
+            return List.of("Esa arma no existe.");
+        }
+        if (targetStackId != null) {
+            BattleStack target = stacks.findById(targetStackId).orElse(null);
+            if (target == null || !target.getSide().getBattle().getId().equals(battle.getId())
+                    || target.getSide().getId().equals(side.getId()) || target.getShipCount() <= 0) {
+                return List.of("Ese blanco no es válido.");
+            }
+        }
+        stack.setTargetRequest(slot, targetStackId);
+        stacks.save(stack);
+        return List.of();
+    }
+
+    /** Marcha elegida para el grupo (60, 80 o 100 %): vale desde el próximo turno y cuando no la fija una orden. */
+    @Transactional
+    public List<String> setThrottle(Long gameId, Long userId, Long stackId, int throttle) {
+        Game game = games.findByIdForUpdate(gameId).orElse(null);
+        if (game == null) {
+            return List.of("La partida no existe.");
+        }
+        BattleSide side = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId).orElse(null);
+        if (side == null) {
+            return List.of("No tienes ninguna batalla en esta partida.");
+        }
+        Battle battle = side.getBattle();
+        if (battle.getStatus() != BattleStatus.ACTIVE) {
+            return List.of("La batalla ya ha terminado.");
+        }
+        if (BattleService.waitingStart(sides.findByBattleId(battle.getId()))) {
+            return List.of("La batalla aún no ha empezado.");
+        }
+        if (secondsToDeadline(game, battle, Instant.now()) <= 0) {
+            return List.of("El plazo de este turno ha terminado.");
+        }
+        BattleStack stack = stackId == null ? null : stacks.findById(stackId).orElse(null);
+        if (stack == null || !stack.getSide().getId().equals(side.getId()) || stack.getShipCount() <= 0) {
+            return List.of("Ese grupo no es tuyo.");
+        }
+        if (!StackManeuvers.THROTTLE_CHOICES.contains(throttle)) {
+            return List.of("Esa marcha no existe.");
+        }
+        stack.setThrottle(throttle);
+        stacks.save(stack);
+        return List.of();
     }
 }

@@ -31,12 +31,12 @@ public final class InfoFormulas {
     // Bajo STEALTH_INFO el grupo es furtivo: no sale en el mapa (si ya se le vio, queda su último contacto).
     public static final double STEALTH_INFO = 15.0;
     // Umbrales de lo que se sabe. Bajo POSITION_INFO, solo contacto: la zona y el tamaño del grupo.
-    public static final double POSITION_INFO = 30.0;     // nivel 1: posición fijada y clase de nave
-    public static final double IDENTIFIED_INFO = 60.0;   // nivel 2: identificado, número de naves (aproximado)
+    public static final double POSITION_INFO = 30.0;     // nivel 1: posición fijada, número de naves (aproximado)
+    public static final double IDENTIFIED_INFO = 60.0;   // nivel 2: identificado, clase de nave
     public static final double STATUS_INFO = 75.0;       // estado: número exacto, casco y escudo
     public static final double FULL_INFO = 90.0;         // información completa: enfriamiento de sus armas
 
-    // Margen de error del número de naves: ±20 % al identificarlo (60), se estrecha hasta exacto en el estado (75)
+    // Margen de error del número de naves: ±20 % al fijar la posición (30), se estrecha hasta exacto en el estado (75)
     public static final double COUNT_ERROR_AT_IDENTIFIED = 0.2;
 
     private InfoFormulas() {
@@ -66,6 +66,49 @@ public final class InfoFormulas {
             return PROXIMITY_GAIN_ADJACENT;
         }
         return 1.0;
+    }
+
+    /** Número de naves de referencia del observador: con 5 naves su ganancia es la de sus sensores (×1). */
+    public static final int OBSERVER_REFERENCE_SHIPS = 5;
+    /** Lo rápido que se apaga la ventaja de tener más naves observando (naves). */
+    public static final double OBSERVER_SHIPS_SCALE = 3.0;
+    /** Lo que suma cada observador después del mejor: el 15 %, luego la mitad (7,5 %), etc. */
+    public static final double OBSERVER_SUPPORT_SHARE = 0.15;
+
+    /**
+     * Ventaja del número de naves del grupo observador: 1 + (1 - e^(-(n-1)/3)), normalizada a 5 naves. Arranca fuerte
+     * y se apaga deprisa: 1 nave ×0,58, 2 ×0,74, 3 ×0,86, 5 ×1, 10 ×1,12 y nunca más de ×1,15 (×1,152). La red de mando
+     * (capital) no depende del número de naves: commandNetwork → ×1.
+     */
+    /** Clase cuyos sensores no dependen del número de naves (la capital: es una sola nave al mando de la flota). */
+    public static final String COMMAND_SHIP_CODE = "CAPITAL";
+
+    public static double observerShipsFactor(int ships, boolean commandNetwork) {
+        if (commandNetwork) {
+            return 1.0;
+        }
+        return rawShipsFactor(ships) / rawShipsFactor(OBSERVER_REFERENCE_SHIPS);
+    }
+
+    private static double rawShipsFactor(int ships) {
+        return 2 - Math.exp(-(Math.max(1, ships) - 1) / OBSERVER_SHIPS_SCALE);
+    }
+
+    /**
+     * Ganancia del bando con varios observadores: el mejor cuenta entero y cada uno de los siguientes, de mayor a
+     * menor, suma una parte cada vez menor de la suya (15 %, 7,5 %, 3,75 %...). Ayuda tener varios, sobre todo si ven
+     * distinto, pero muchos grupos iguales apenas añaden.
+     */
+    public static double combinedGain(java.util.List<Double> gains) {
+        java.util.List<Double> sorted = new java.util.ArrayList<>(gains);
+        sorted.sort(java.util.Comparator.reverseOrder());
+        double total = 0;
+        double share = 1.0;
+        for (int i = 0; i < sorted.size(); i++) {
+            total += sorted.get(i) * share;
+            share = i == 0 ? OBSERVER_SUPPORT_SHARE : share / 2;
+        }
+        return total;
     }
 
     /**
@@ -199,13 +242,13 @@ public final class InfoFormulas {
 
     /** Margen de error relativo del número de naves; -1 si con esa información todavía no se conoce. */
     public static double countError(double info) {
-        if (info < IDENTIFIED_INFO - 1e-9) {
+        if (info < POSITION_INFO - 1e-9) {
             return -1;
         }
         if (info >= STATUS_INFO) {
             return 0;
         }
-        double t = (info - IDENTIFIED_INFO) / (STATUS_INFO - IDENTIFIED_INFO);
+        double t = (info - POSITION_INFO) / (STATUS_INFO - POSITION_INFO);
         return COUNT_ERROR_AT_IDENTIFIED * (1 - t);
     }
 

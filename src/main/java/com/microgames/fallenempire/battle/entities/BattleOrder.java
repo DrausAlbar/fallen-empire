@@ -44,7 +44,7 @@ public class BattleOrder {
     @Column(nullable = false)
     private int commitmentPercent;
 
-    /** Marcha elegida para el viaje (órdenes con speedChoice): 60, 80, 100 o -1 (postquemadores). Null = 80. */
+    /** Marcha elegida para el viaje (órdenes con speedChoice): 50, 75, 100 o -1 (postquemadores). Null = la del grupo. */
     @Column
     private Integer throttle;
 

@@ -109,17 +109,17 @@ class InfoFormulasTest {
     @Test
     void theShipCountRangeNarrowsWithInformation() {
         assertNull(InfoFormulas.countRange(20, 29, 0.5));                            // solo contacto
-        assertNull(InfoFormulas.countRange(20, 59, 0.5));                            // posición fijada: solo la clase
-        assertArrayEquals(new int[] { 16, 24 }, InfoFormulas.countRange(20, 60, 0.5));  // identificado: ±20 %
-        assertArrayEquals(new int[] { 20, 28 }, InfoFormulas.countRange(20, 60, 0.0));  // todo por encima
-        assertArrayEquals(new int[] { 12, 20 }, InfoFormulas.countRange(20, 60, 1.0));  // todo por debajo
+        assertArrayEquals(new int[] { 16, 24 }, InfoFormulas.countRange(20, 30, 0.5));  // posición fijada: ±20 %
+        assertArrayEquals(new int[] { 20, 28 }, InfoFormulas.countRange(20, 30, 0.0));  // todo por encima
+        assertArrayEquals(new int[] { 12, 20 }, InfoFormulas.countRange(20, 30, 1.0));  // todo por debajo
+        assertArrayEquals(new int[] { 18, 22 }, InfoFormulas.countRange(20, 60, 0.5));  // identificado: más estrecho
         assertArrayEquals(new int[] { 20, 20 }, InfoFormulas.countRange(20, 75, 0.3));  // estado: exacto
     }
 
     @Test
     void theShipCountRangeAlwaysContainsTheRealValue() {
         for (int ships = 1; ships <= 60; ships += 7) {
-            for (double info = 60; info <= 100; info += 4.5) {
+            for (double info = 30; info <= 100; info += 4.5) {
                 for (double offset = 0; offset < 1; offset += 0.13) {
                     int[] r = InfoFormulas.countRange(ships, info, offset);
                     assertTrue(r[0] >= 1 && r[0] <= ships && r[1] >= ships,
@@ -134,5 +134,21 @@ class InfoFormulasTest {
         double a = InfoFormulas.stableOffset(1234L, 1L, 20L);
         assertEquals(a, InfoFormulas.stableOffset(1234L, 1L, 20L), 0);
         assertTrue(a >= 0 && a < 1);
+    }
+
+    @Test
+    void moreShipsObserveAlittleFasterAndTheCommandNetworkDoesNotDependOnThem() {
+        assertEquals(1.0, InfoFormulas.observerShipsFactor(5, false), 1e-9);
+        assertEquals(0.575, InfoFormulas.observerShipsFactor(1, false), 0.001);
+        assertEquals(1.152, InfoFormulas.observerShipsFactor(40, false), 0.001);
+        assertEquals(1.0, InfoFormulas.observerShipsFactor(1, true), 1e-9);
+    }
+
+    @Test
+    void theBestObserverCountsWholeAndTheOthersAddLess() {
+        assertEquals(10.0, InfoFormulas.combinedGain(java.util.List.of(10.0)), 1e-9);
+        // 10 + 15 % de 8 + 7,5 % de 4
+        assertEquals(10 + 1.2 + 0.3, InfoFormulas.combinedGain(java.util.List.of(4.0, 10.0, 8.0)), 1e-9);
+        assertEquals(0.0, InfoFormulas.combinedGain(java.util.List.of()), 1e-9);
     }
 }

@@ -45,13 +45,13 @@ class ShipComponentsTest {
         thruster.setThrust(7.5);
         Equipment sensor = piece(EquipmentType.SENSOR);
         sensor.setPower(95.4);
-        sensor.setSensorType(SensorType.LONG_RANGE);
+        sensor.setSensorType(SensorType.LOW_FREQUENCY);
 
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(thruster, 2), new ShipComponents.Mount(sensor, 1)));
 
         assertEquals(61, c.getSpeed());
         assertEquals(95, c.getSensors());
-        assertEquals(SensorType.LONG_RANGE, c.getSensorType());
+        assertEquals(SensorType.LOW_FREQUENCY, c.getSensorType());
 
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(thruster, 2)));
         assertEquals(0, c.getSensors());

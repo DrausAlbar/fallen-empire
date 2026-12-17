@@ -226,15 +226,53 @@ public class AdminCatalogService {
                     caps.add(new AdminView.SensorCapRow(SENSOR_REFERENCE_NAMES[i], sig, byDistance));
                 }
             }
-            rows.add(new AdminView.EquipmentRow(e.getCode(), e.getName(), e.getType().getLabel(),
-                    e.getType() == EquipmentType.PROPULSION, num(e.getValue()), num(e.getThrust()), num(e.getPower()),
-                    st == null ? "—" : st.getLabel() + (e.getWaveType() == null ? "" : " · " + e.getWaveType().getLabel()),
-                    st == null ? "—" : pct(st.getFalloff()), e.getType() == EquipmentType.FIRE_CONTROL
-                            ? e.getChannels() + " canales · adquisición " + num(e.getAcquisition()) + ". " + e.getDescription()
-                            : e.getDescription(),
-                    mountedOn.getOrDefault(e.getId(), List.of()), caps));
+            rows.add(new AdminView.EquipmentRow(e.getCode(), e.getName(), e.getType().name(), e.getType().getLabel(),
+                    e.getDescription(), equipmentStats(e), mountedOn.getOrDefault(e.getId(), List.of()), caps));
         }
         return rows;
+    }
+
+    /** Pestañas del equipamiento: un tipo por pestaña, con su número de piezas (los tipos sin piezas, al final). */
+    @Transactional(readOnly = true)
+    public List<AdminView.TypeTab> equipmentTabs(String selected) {
+        Map<EquipmentType, Integer> counts = new java.util.EnumMap<>(EquipmentType.class);
+        for (Equipment e : equipment.findAll()) {
+            counts.merge(e.getType(), 1, Integer::sum);
+        }
+        List<AdminView.TypeTab> tabs = new ArrayList<>();
+        for (EquipmentType t : EquipmentType.values()) {
+            tabs.add(new AdminView.TypeTab(t.name(), t.getMountLabel(), counts.getOrDefault(t, 0), t.name().equals(selected)));
+        }
+        tabs.sort(Comparator.comparing((AdminView.TypeTab t) -> t.count() == 0));
+        return tabs;
+    }
+
+    /** Valores de una pieza según su tipo. */
+    private static List<AdminView.Stat> equipmentStats(Equipment e) {
+        List<AdminView.Stat> stats = new ArrayList<>();
+        switch (e.getType()) {
+            case SENSOR -> {
+                SensorType st = e.getSensorType();
+                stats.add(new AdminView.Stat("Potencia", num(e.getPower())));
+                stats.add(new AdminView.Stat("Alcance", st == null ? "—" : st.getLabel()));
+                stats.add(new AdminView.Stat("Conserva por zona", st == null ? "—" : pct(st.getFalloff())));
+                stats.add(new AdminView.Stat("Onda", e.getWaveType() == null ? "—"
+                        : e.getWaveType().getLabel() + " (" + num(e.getWaveType().getWavelength()) + ")"));
+            }
+            case PROPULSION -> {
+                stats.add(new AdminView.Stat("Empuje por propulsor", num(e.getThrust())));
+                stats.add(new AdminView.Stat("Postquemadores: empuje", "×" + num(e.getAfterburnerThrust())));
+                stats.add(new AdminView.Stat("Postquemadores: firma", "×" + num(e.getAfterburnerSignature())));
+            }
+            case FIRE_CONTROL -> {
+                stats.add(new AdminView.Stat("Canales de seguimiento", String.valueOf(e.getChannels())));
+                stats.add(new AdminView.Stat("Adquisición por turno", num(e.getAcquisition())));
+            }
+            default -> {
+            }
+        }
+        stats.add(new AdminView.Stat("Valor", num(e.getValue())));
+        return stats;
     }
 
     // ---------- Mecánicas ----------

@@ -8,7 +8,7 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
  * <ul>
  *   <li>Se mantiene (sigue siendo cierto): el tamaño, desde que deja de ser furtivo (15), y la clase, desde que se le
  *       fija la posición (30).</li>
- *   <li>Se conserva como último dato, con su antigüedad: el número de naves visto al identificarlo (60) y el casco y
+ *   <li>Se conserva como último dato, con su antigüedad: el número de naves visto con la posición fijada (30) y el casco y
  *       el escudo vistos con su estado (75).</li>
  *   <li>Se pierde: el enfriamiento de sus armas (información completa, 90), que solo vale en el momento.</li>
  * </ul>
@@ -39,10 +39,10 @@ public final class ContactMemory {
         c.setSize(target.getShipClass().getSize());
         c.setLastSeenTurn(turn);
         c.setLastSeenZone(zone);
-        if (info >= InfoFormulas.POSITION_INFO) {
+        if (info >= InfoFormulas.IDENTIFIED_INFO) {
             c.setKnownClass(target.getShipClass());
         }
-        if (info >= InfoFormulas.IDENTIFIED_INFO) {
+        if (info >= InfoFormulas.POSITION_INFO) {
             c.setCountSeen(target.getShipCount());
             c.setCountInfo(info);
             c.setCountTurn(turn);

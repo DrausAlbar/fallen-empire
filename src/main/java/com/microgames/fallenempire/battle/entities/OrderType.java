@@ -176,7 +176,7 @@ public class OrderType {
     public void setZoneOffset(int zoneOffset) { this.zoneOffset = zoneOffset; }
     public boolean isPlayerSelectable() { return playerSelectable; }
     public void setPlayerSelectable(boolean playerSelectable) { this.playerSelectable = playerSelectable; }
-    /** El jugador elige la marcha del viaje al dar la orden: 60, 80 o 100 % o los postquemadores (el avance). */
+    /** El jugador elige la marcha del viaje al dar la orden: 50, 75 o 100 % o los postquemadores (el avance). */
     @Column(nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT 0")
     private boolean speedChoice = false;
 
