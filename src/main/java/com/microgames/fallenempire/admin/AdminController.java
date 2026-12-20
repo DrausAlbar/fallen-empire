@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -105,7 +106,27 @@ public class AdminController {
         model.addAttribute("ship", ship);
         model.addAttribute("shipValue", catalog.values().stream()
                 .filter(v -> v.name().equals(ship.name())).findFirst().orElse(null));
+        model.addAttribute("simTargets", catalog.simulatorTargets());
+        model.addAttribute("simIntel", catalog.simulatorIntelOptions());
+        model.addAttribute("duelRange", catalog.duelRange());
+        model.addAttribute("duelMaxShips", AdminCatalogService.DUEL_MAX_SHIPS);
         return "admin";
+    }
+
+    /** Duelo: un grupo de esta clase contra un grupo de otra; el resultado esperado en JSON. */
+    @GetMapping("/ships/{code}/duel")
+    @ResponseBody
+    public ShipDuelSimulator.Result duel(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code,
+                                         @RequestParam String vs, @RequestParam(defaultValue = "1") int ships,
+                                         @RequestParam(defaultValue = "1") int enemyShips,
+                                         @RequestParam(defaultValue = "0") int distance,
+                                         @RequestParam(required = false) String intel) {
+        requireStaff(principal);
+        ShipDuelSimulator.Result r = catalog.simulateDuel(code, ships, vs, enemyShips, distance, intel);
+        if (r == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return r;
     }
 
     @PostMapping("/ships/{code}")
@@ -155,7 +176,28 @@ public class AdminController {
         model.addAttribute("weapons", catalog.weapons());
         model.addAttribute("weaponNav", edit.weaponNav(code));
         model.addAttribute("weaponEdit", weapon);
+        Weapon w = catalog.weapon(code);
+        model.addAttribute("simulator", w != null && w.getCode().equals(code) && !w.isPassive());
+        model.addAttribute("simRange", w == null ? 0 : w.getRangeUnits());
+        model.addAttribute("simTargets", catalog.simulatorTargets());
+        model.addAttribute("simIntel", catalog.simulatorIntelOptions());
         return "admin";
+    }
+
+    /** Simulador del arma: una montura dispara a una nave de la clase; el resultado probable en JSON. */
+    @GetMapping("/weapons/{code}/sim")
+    @ResponseBody
+    public WeaponSimulator.Result simulate(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code,
+                                           @RequestParam String ship, @RequestParam(defaultValue = "0") int distance,
+                                           @RequestParam(defaultValue = "0") double signature,
+                                           @RequestParam(defaultValue = "1") int ships,
+                                           @RequestParam(required = false) String intel) {
+        requireStaff(principal);
+        WeaponSimulator.Result r = catalog.simulate(code, ship, distance, signature, ships, intel);
+        if (r == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return r;
     }
 
     @PostMapping("/weapons/{code}")

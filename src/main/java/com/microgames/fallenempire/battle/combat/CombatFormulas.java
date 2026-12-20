@@ -40,15 +40,16 @@ public final class CombatFormulas {
     public static final double SIGNATURE_BONUS_MIN = 0.5;
     public static final double SIGNATURE_BONUS_MAX = 1.5;
 
-    // Defensa contra misiles: cuanto más lejos se lanza el misil, más fácil es evitarlo. A esta distancia (unidades del
-    // eje) la defensa llega a su máximo; lanzado a quemarropa rinde solo esta fracción.
+    // Bengalas: cuanto más lejos se lanza el misil, más fácil es desviarlo. A esta distancia (unidades del eje) llegan
+    // a su máximo; lanzado a quemarropa rinden solo esta fracción.
     public static final double MISSILE_DEFENSE_FULL_DISTANCE = 700;
     public static final double MISSILE_DEFENSE_CLOSE_FACTOR = 2.0 / 3.0;
-    // Probabilidad del antiaéreo de derribar un misil de velocidad de referencia lanzado desde lejos
-    public static final double INTERCEPT_MAX_CHANCE = 0.6;
-    // Velocidad de referencia de los misiles (la del torpedo): uno más rápido es más difícil de derribar (referencia /
-    // velocidad), uno más lento, más fácil; con tope MISSILE_SPEED_MAX_FACTOR
-    public static final double MISSILE_REFERENCE_SPEED = 100;
+    // Antiaéreo: probabilidad de derribar el misil en cada intento. Los intentos salen del vuelo simulado
+    // (interceptAttempts): uno al lanzarse y otro por cada tick entero de vuelo
+    public static final double INTERCEPT_ATTEMPT_CHANCE = 0.3;
+    // Velocidad de referencia de los misiles para las bengalas (la del torpedo, en unidades por tick): uno más rápido
+    // es más difícil de desviar (referencia / velocidad), uno más lento, más fácil; con tope MISSILE_SPEED_MAX_FACTOR
+    public static final double MISSILE_REFERENCE_SPEED = 250;
     public static final double MISSILE_SPEED_MAX_FACTOR = 2.0;
     // Un misil (arma interceptable) que pasa las defensas impacta con esta probabilidad: su riesgo es la intercepción
     public static final double MISSILE_HIT_CHANCE = 1.0;
@@ -184,9 +185,31 @@ public final class CombatFormulas {
         return clamp(MISSILE_REFERENCE_SPEED / missileSpeed, 0, MISSILE_SPEED_MAX_FACTOR);
     }
 
-    /** Probabilidad de que una defensa (antiaéreo o propia) derribe un misil: base × distancia × velocidad, tope 1. */
+    /** Probabilidad de que las bengalas desvíen un misil: base × distancia × velocidad, tope 1. */
     public static double missileStopChance(double baseChance, double distanceUnits, double missileSpeed) {
         return clamp(baseChance * missileDefenseFactor(distanceUnits) * missileSpeedFactor(missileSpeed), 0, 1);
+    }
+
+    /**
+     * Intentos del antiaéreo contra un misil, por su vuelo simulado (el misil se resuelve en el tick en que se lanza):
+     * 1 al lanzarse + 1 por cada tick entero de vuelo, ⌊distancia / velocidad⌋ (velocidad en unidades del eje por
+     * tick). Sin velocidad, 1.
+     */
+    public static int interceptAttempts(double distanceUnits, double missileSpeed) {
+        if (missileSpeed <= 0) {
+            return 1;
+        }
+        return 1 + (int) Math.floor(Math.max(0, distanceUnits) / missileSpeed + 1e-9);
+    }
+
+    /** Probabilidad de derribar un misil con 'attempts' intentos de probabilidad attemptChance: 1 − (1 − p)^n. */
+    public static double interceptChance(double attemptChance, int attempts) {
+        return 1 - Math.pow(1 - clamp(attemptChance, 0, 1), Math.max(0, attempts));
+    }
+
+    /** Probabilidad de que el antiaéreo derribe un misil lanzado desde esa distancia (interceptAttempts). */
+    public static double antiAirStopChance(double attemptChance, double distanceUnits, double missileSpeed) {
+        return interceptChance(attemptChance, interceptAttempts(distanceUnits, missileSpeed));
     }
 
     /** Distancia en pasos (DISTANCE_STEP_UNITS) para el esquive: 0 en el mismo punto, 1 a un paso... */

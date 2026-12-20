@@ -221,6 +221,8 @@ public class SeederBattleCatalog {
             ensureImpactRebalance(classes, weapons);
             SignatureScale.apply(classes, weapons, loadouts, equipment);   // ensureSignatureScale
             ensureThirdSlot(classes, weapons, loadouts);
+            ensureFlightMissileSpeeds(weapons);
+            ensureRemovedWeapons(weapons, loadouts);
             syncShipComponents(classes, equipment, classEquipment, loadouts);
         };
     }
@@ -1078,6 +1080,25 @@ public class SeederBattleCatalog {
     }
 
     /**
+     * Intercepción por vuelo simulado (CombatFormulas.interceptAttempts): la velocidad del misil pasa a unidades del
+     * eje por tick, como la de las naves. { código, velocidad anterior, nueva }. Solo si sigue con la anterior.
+     */
+    private static final List<Object[]> FLIGHT_MISSILE_SPEEDS = List.of(
+            new Object[] { "LIGHT_MISSILE", 150.0, 340.0 },
+            new Object[] { "HEAVY_MISSILE", 125.0, 300.0 },
+            new Object[] { "TORPEDO", 100.0, 250.0 });
+
+    private void ensureFlightMissileSpeeds(WeaponRepository repo) {
+        for (Object[] m : FLIGHT_MISSILE_SPEEDS) {
+            double from = (Double) m[1];
+            repo.findByCode((String) m[0]).filter(w -> Math.abs(w.getMissileSpeed() - from) < 1e-9).ifPresent(w -> {
+                w.setMissileSpeed((Double) m[2]);
+                repo.save(w);
+            });
+        }
+    }
+
+    /**
      * Reservas de munición para batallas por ticks (PROVISIONAL): { código, reserva anterior, nueva }. Los cazas
      * pesados, poca; los ligeros, media; las naves grandes, mucha. Solo si siguen con la anterior.
      */
@@ -1763,6 +1784,21 @@ public class SeederBattleCatalog {
             "BATTLESHIP",    new Object[] { "ANTI_AIR", 1 },
             "CAPITAL",       new Object[] { "MEDIUM_CANNON", 1 },
             "SUPPORT_SHIP",  new Object[] { "ASSAULT_CANNON", 1 });
+
+    /** Armas retiradas del catálogo: se borran de la BD si ninguna clase las lleva montadas. */
+    private static final List<String> REMOVED_WEAPONS = List.of("FLARES_HEAVY");
+
+    /** Borra las armas de REMOVED_WEAPONS que sigan en la BD y no estén montadas (por id: sin sesión abierta). */
+    private void ensureRemovedWeapons(WeaponRepository weapons, ShipClassWeaponRepository loadouts) {
+        for (String code : REMOVED_WEAPONS) {
+            weapons.findByCode(code).ifPresent(w -> {
+                boolean mounted = loadouts.findAll().stream().anyMatch(l -> l.getWeapon().getId().equals(w.getId()));
+                if (!mounted) {
+                    weapons.delete(w);
+                }
+            });
+        }
+    }
 
     /** Crea las bengalas y monta la tercera ranura en las clases que aún no la tienen. */
     private void ensureThirdSlot(ShipClassRepository classes, WeaponRepository weapons,

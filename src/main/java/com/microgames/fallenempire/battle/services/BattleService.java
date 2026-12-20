@@ -17,6 +17,7 @@ import com.microgames.fallenempire.battle.entities.BattleStatus;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.fleet.FleetTemplates;
 import com.microgames.fallenempire.battle.repository.BattleSettingsRepository;
 import com.microgames.fallenempire.battle.repository.BattleRepository;
 import com.microgames.fallenempire.battle.repository.BattleSideRepository;
@@ -35,22 +36,8 @@ import com.microgames.fallenempire.game.repository.GameRepository;
 @Service
 public class BattleService {
 
-    /** Código de clase y número de naves. */
-    private record FleetEntry(String classCode, int ships) {
-    }
-
     /** Todos los grupos empiezan en su retaguardia (profundidad propia 1: 0 = tu reserva ... 3 = tu frente). */
     private static final int SPAWN_DEPTH = 1;
-
-    /** Flota prefijada y simétrica para los dos bandos; provisional, para probar y equilibrar. */
-    private static final List<FleetEntry> SKIRMISH_FLEET = List.of(
-            new FleetEntry("CAPITAL", 1),
-            new FleetEntry("BATTLESHIP", 3),
-            new FleetEntry("CRUISER", 5),
-            new FleetEntry("LIGHT_FIGHTER", 40),
-            new FleetEntry("HEAVY_FIGHTER", 10),
-            new FleetEntry("DESTROYER", 8),
-            new FleetEntry("SUPPORT_SHIP", 2));
 
     private final GameRepository games;
     private final GamePlayerRepository players;
@@ -98,7 +85,8 @@ public class BattleService {
     }
 
     /**
-     * Batalla entre dos jugadores con la flota de prueba (la misma para los dos). La partida ya debe estar
+     * Batalla entre dos jugadores: los dos bandos empiezan con la flota por defecto (FleetTemplates) y cada jugador
+     * puede cambiarla en la pantalla previa (chooseFleet). La partida ya debe estar
      * bloqueada por quien llama (el tic). userId null = bot.
      */
     @Transactional
@@ -120,16 +108,61 @@ public class BattleService {
         BattleSide attacker = newSide(battle, SideRole.ATTACKER, attackerUserId);
         BattleSide defender = newSide(battle, SideRole.DEFENDER, defenderUserId);
 
-        for (FleetEntry entry : SKIRMISH_FLEET) {
-            ShipClass shipClass = classes.findByCode(entry.classCode())
-                    .orElseThrow(() -> new IllegalStateException("Falta la clase " + entry.classCode()));
-            // La profundidad se traduce a zona del eje: el defensor la cuenta desde el otro extremo.
-            stacks.save(newStack(attacker, shipClass, BattleRules.depth(SideRole.ATTACKER, SPAWN_DEPTH),
-                    entry.ships(), hold));
-            stacks.save(newStack(defender, shipClass, BattleRules.depth(SideRole.DEFENDER, SPAWN_DEPTH),
-                    entry.ships(), hold));
-        }
+        FleetTemplates.Template fleet = FleetTemplates.defaultTemplate();
+        spawnFleet(attacker, fleet, hold);
+        spawnFleet(defender, fleet, hold);
         return battle;
+    }
+
+    /**
+     * Crea los grupos de una flota en la retaguardia del bando, uno por fila de la plantilla, y la anota en el bando.
+     * La profundidad se traduce a zona del eje: el defensor la cuenta desde el otro extremo.
+     */
+    private void spawnFleet(BattleSide side, FleetTemplates.Template fleet, OrderType hold) {
+        int zone = BattleRules.depth(side.getSideRole(), SPAWN_DEPTH);
+        for (FleetTemplates.Group group : fleet.groups()) {
+            ShipClass shipClass = classes.findByCode(group.classCode())
+                    .orElseThrow(() -> new IllegalStateException("Falta la clase " + group.classCode()));
+            stacks.save(newStack(side, shipClass, zone, group.ships(), hold));
+        }
+        side.setFleetCode(fleet.code());
+        sides.save(side);
+    }
+
+    /**
+     * El jugador elige otra flota en la pantalla previa: se quitan sus grupos y se crean los de la nueva. Solo antes de
+     * pulsar "Empezar" (hasta entonces no hay órdenes ni turnos que apunten a los grupos). Con la partida bloqueada,
+     * como markReady. Devuelve los errores para el usuario (vacía si fue bien).
+     */
+    @Transactional
+    public List<String> chooseFleet(Long gameId, Long userId, String fleetCode) {
+        FleetTemplates.Template fleet = FleetTemplates.byCode(fleetCode).orElse(null);
+        if (fleet == null) {
+            return List.of("Esa flota no existe.");
+        }
+        Game game = games.findByIdForUpdate(gameId).orElse(null);
+        if (game == null) {
+            return List.of("La partida no existe.");
+        }
+        BattleSide side = sides.findFirstByBattleGameIdAndUserIdOrderByBattleIdDesc(gameId, userId).orElse(null);
+        if (side == null) {
+            return List.of("No tienes ninguna batalla en esta partida.");
+        }
+        if (side.getBattle().getStatus() != BattleStatus.ACTIVE || side.isReady()) {
+            return List.of("La flota solo se puede cambiar antes de empezar la batalla.");
+        }
+        if (fleet.code().equals(side.getFleetCode())) {
+            return List.of();
+        }
+        OrderType hold = orderTypes.findByCode("HOLD")
+                .orElseThrow(() -> new IllegalStateException("Falta la orden HOLD en el catálogo."));
+        List<BattleStack> own = stacks.findBySideBattleId(side.getBattle().getId()).stream()
+                .filter(s -> s.getSide().getId().equals(side.getId())).toList();
+        stacks.deleteAll(own);
+        stacks.flush();
+        side.setGroupCounter(0);   // los nombres de los grupos vuelven a numerarse desde el primero
+        spawnFleet(side, fleet, hold);
+        return List.of();
     }
 
     /** La batalla espera a que los dos bandos pulsen "Empezar": hasta entonces no corre su reloj de turnos. */

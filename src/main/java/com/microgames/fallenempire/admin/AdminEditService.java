@@ -115,7 +115,7 @@ public class AdminEditService {
                     (w, v) -> w.setMinIntel(IntelLevel.valueOf(v).threshold())),
             bool("Misiles e intercepción", "interceptable", "Interceptable", "misil: lo atacan las defensas antimisil",
                     Weapon::isInterceptable, Weapon::setInterceptable),
-            integer("Misiles e intercepción", "interceptCapacity", "Capacidad de intercepción", "misiles por montura y turno",
+            integer("Misiles e intercepción", "interceptCapacity", "Intercepta misiles", "más de 0: es antiaéreo; los misiles que atiende por tick salen de su cadencia",
                     0, 1000, Weapon::getInterceptCapacity, Weapon::setInterceptCapacity),
             dec("Delación", "revealGain", "Ganancia por disparo", "% de lo que le falta al enemigo hasta el tope que cierra cada disparo", 0, 100,
                     Weapon::getRevealGain, Weapon::setRevealGain),

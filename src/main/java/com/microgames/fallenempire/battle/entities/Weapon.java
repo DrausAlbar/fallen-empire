@@ -43,8 +43,10 @@ public class Weapon {
     private int rangeUnits;
 
     /**
-     * Solo misiles (interceptable): velocidad frente a las defensas. MISSILE_REFERENCE_SPEED (la del torpedo) = ×1; más
-     * rápido, más difícil de derribar (CombatFormulas.missileSpeedFactor). 0 = la de referencia.
+     * Solo misiles (interceptable): velocidad en unidades del eje por tick, como las naves. Da los intentos del
+     * antiaéreo por su vuelo simulado (CombatFormulas.interceptAttempts) y, frente a las bengalas, MISSILE_REFERENCE_SPEED
+     * (la del torpedo) = ×1, más rápido, más difícil de desviar (CombatFormulas.missileSpeedFactor). 0 = un intento y la
+     * de referencia.
      */
     @Column(name = "missile_speed", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double missileSpeed = 0;
@@ -117,7 +119,10 @@ public class Weapon {
     @Column(name = "self_defense", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double selfDefense = 0;
 
-    /** Disparos interceptables por montaje y turno (antiaéreo). */
+    /**
+     * Más de 0: el arma es antiaérea e intercepta misiles. Los misiles que atiende por tick y montura ya no salen de
+     * aquí sino de su cadencia (Ammo.shotsPerTurn); ver CombatEngine.baseInterceptCapacity.
+     */
     @Column(nullable = false)
     private int interceptCapacity = 0;
 

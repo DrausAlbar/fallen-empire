@@ -124,18 +124,35 @@ class CombatFormulasTest {
         assertEquals(5.0 / 6.0, CombatFormulas.missileDefenseFactor(350), 1e-9);   // a medio camino
         assertEquals(1.0, CombatFormulas.missileDefenseFactor(700), 1e-9);
         assertEquals(1.0, CombatFormulas.missileDefenseFactor(2000), 1e-9);
-        assertEquals(0.4, CombatFormulas.INTERCEPT_MAX_CHANCE * CombatFormulas.missileDefenseFactor(0), 1e-9);
     }
 
     @Test
-    void slowMissilesAreEasierToStop() {
-        assertEquals(1.0, CombatFormulas.missileSpeedFactor(100), 1e-9);    // la referencia
-        assertEquals(2.0 / 3.0, CombatFormulas.missileSpeedFactor(150), 1e-9);   // misil ligero: más difícil
+    void slowMissilesAreEasierToDivert() {
+        assertEquals(1.0, CombatFormulas.missileSpeedFactor(250), 1e-9);    // la referencia (torpedo)
+        assertEquals(0.5, CombatFormulas.missileSpeedFactor(500), 1e-9);    // el doble de rápido: la mitad
         assertEquals(2.0, CombatFormulas.missileSpeedFactor(10), 1e-9);     // el tope
         assertEquals(1.0, CombatFormulas.missileSpeedFactor(0), 1e-9);      // sin velocidad
-        // Crucero (defensa 30 %) desde 700 u: torpedo (100) 30 %, misil ligero (150) 20 %
-        assertEquals(0.3, CombatFormulas.missileStopChance(0.3, 700, 100), 1e-9);
-        assertEquals(0.2, CombatFormulas.missileStopChance(0.3, 700, 150), 1e-9);
+        // Bengalas del 60 % desde 700 u: torpedo (250) 60 %, el doble de rápido 30 %
+        assertEquals(0.6, CombatFormulas.missileStopChance(0.6, 700, 250), 1e-9);
+        assertEquals(0.3, CombatFormulas.missileStopChance(0.6, 700, 500), 1e-9);
+    }
+
+    @Test
+    void theAntiAirGetsOneAttemptAtLaunchAndOnePerTickOfFlight() {
+        assertEquals(1, CombatFormulas.interceptAttempts(0, 340));
+        assertEquals(1, CombatFormulas.interceptAttempts(339, 340));
+        assertEquals(2, CombatFormulas.interceptAttempts(340, 340));
+        assertEquals(3, CombatFormulas.interceptAttempts(975, 340));
+        assertEquals(3, CombatFormulas.interceptAttempts(650, 250));        // torpedo a su alcance
+        assertEquals(1, CombatFormulas.interceptAttempts(500, 0));          // sin velocidad, uno
+    }
+
+    @Test
+    void eachAttemptCanShootTheMissileDown() {
+        assertEquals(0.3, CombatFormulas.interceptChance(0.3, 1), 1e-9);
+        assertEquals(1 - 0.7 * 0.7, CombatFormulas.interceptChance(0.3, 2), 1e-9);
+        assertEquals(1 - 0.7 * 0.7 * 0.7, CombatFormulas.antiAirStopChance(0.3, 975, 340), 1e-9);
+        assertEquals(0, CombatFormulas.interceptChance(0.3, 0), 1e-9);
     }
 
     @Test

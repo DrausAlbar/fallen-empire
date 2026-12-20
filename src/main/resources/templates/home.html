@@ -11,6 +11,18 @@
 <main class="text-center">
     <h3>Bienvenido, <span th:text="${currentUsername}"></span></h3>
     <p>Elige una partida o crea la tuya.</p>
+
+    <!-- Acceso directo a la batalla activa (si la hay) -->
+    <div th:if="${battleGame}" class="mb-3">
+        <a th:href="@{/games/{id}/battle(id=${battleGame.id()})}" class="btn fe-btn btn-lg">
+            <i class="fa-solid fa-crosshairs"></i>
+            <span th:text="${battleGame.battle().waitingForYou()} ? 'Te esperan en la batalla' : 'Ir a la batalla activa'">
+                Ir a la batalla activa</span>
+        </a>
+        <div class="small fe-muted mt-1"
+             th:text="${battleGame.battle().name()} + ' · ' + ${battleGame.name()}">Batalla · Partida</div>
+    </div>
+
     <div class="mb-3 fe-box" style="display:inline-block; text-align:left; padding:8px 16px;">
         <div class="small fe-you">Tu historial</div>
         <div>Batallas: <strong style="color:#4ADE80;" th:text="${record.battlesWon()} + ' V'">0 V</strong>
@@ -19,7 +31,57 @@
         <div>Partidas: <strong style="color:#4ADE80;" th:text="${record.gamesWon()} + ' V'">0 V</strong>
             · <strong style="color:#F87171;" th:text="${record.gamesLost()} + ' D'">0 D</strong></div>
     </div>
-    <br>
+
+    <!-- Tus partidas: por empezar o en curso, en las que juegas -->
+    <section class="fe-my-games mx-auto my-3 text-start">
+        <h5 class="mb-2"><i class="fa-solid fa-flag"></i> Tus partidas</h5>
+        <p th:if="${#lists.isEmpty(myGames)}" class="fe-muted mb-0">
+            No estás jugando ninguna partida. Únete a una o crea la tuya.
+        </p>
+        <div th:unless="${#lists.isEmpty(myGames)}" class="table-responsive fe-plain">
+            <table class="table table-dark align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Partida</th>
+                    <th>Estado</th>
+                    <th>Jugadores</th>
+                    <th>Batalla</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="g : ${myGames}">
+                    <td>
+                        <div th:text="${g.name()}">Partida</div>
+                        <div class="small fe-muted" th:text="${g.typeName()}">Tipo</div>
+                    </td>
+                    <td>
+                        <span th:if="${g.status().name() == 'RUNNING'}">En curso</span>
+                        <span th:unless="${g.status().name() == 'RUNNING'}">Por empezar
+                            <span class="small fe-muted d-block"
+                                  th:text="${#temporals.format(g.startsAt(), 'dd/MM/yyyy HH:mm')}"></span></span>
+                    </td>
+                    <td th:text="${g.players()} + ' / ' + ${g.maxPlayers()}">1 / 2</td>
+                    <td>
+                        <th:block th:if="${g.hasActiveBattle()}">
+                            <span th:text="${g.battle().name()}">Batalla</span>
+                            <span th:if="${g.battle().waitingForYou()}" class="badge fe-badge d-block mt-1">Te esperan</span>
+                            <span th:if="${g.battle().waitingStart() and !g.battle().waitingForYou()}"
+                                  class="small fe-muted d-block">Esperando al rival</span>
+                        </th:block>
+                        <span th:unless="${g.hasActiveBattle()}" class="fe-muted">—</span>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a th:if="${g.hasActiveBattle()}" th:href="@{/games/{id}/battle(id=${g.id()})}"
+                           class="btn btn-sm fe-btn"><i class="fa-solid fa-crosshairs"></i> Ir a la batalla</a>
+                        <a th:href="@{/games/{id}(id=${g.id()})}" class="btn btn-sm fe-btn-outline">Entrar</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <a th:href="@{/games}" class="btn fe-btn">
         Ver partidas
     </a>

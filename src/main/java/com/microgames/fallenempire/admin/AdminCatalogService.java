@@ -408,6 +408,103 @@ public class AdminCatalogService {
         return rows;
     }
 
+    // ---------- Simulador de un arma ----------
+
+    /** Nivel de inteligencia de referencia del simulador (sin él, la puntería ×1 de las tablas de equilibrio). */
+    public static final String SIM_REFERENCE_INTEL = "REFERENCE";
+
+    /**
+     * Blancos del simulador: cada clase con su firma y las naves de referencia de su tamaño (los valores por defecto
+     * de los controles).
+     */
+    @Transactional(readOnly = true)
+    public List<AdminView.SimTarget> simulatorTargets() {
+        return sortedClasses().stream().map(c -> new AdminView.SimTarget(c.getCode(), c.getName(), c.getSignature(),
+                IntelFormulas.groupReference(c.getSize()))).toList();
+    }
+
+    /** Niveles de inteligencia del simulador: la referencia (×1) y los de IntelLevel con su factor de puntería. */
+    public List<AdminView.Option> simulatorIntelOptions() {
+        List<AdminView.Option> options = new ArrayList<>();
+        options.add(new AdminView.Option(SIM_REFERENCE_INTEL, "Referencia (×" + num(REFERENCE_INTEL_ACCURACY)
+                + ", la de las tablas)", true));
+        for (IntelLevel l : IntelLevel.values()) {
+            if (l.threshold() >= IntelLevel.POSITIONING.threshold()) {
+                options.add(new AdminView.Option(l.name(), l.label() + " (×"
+                        + num(Math.round(CombatFormulas.intelAccuracyFactor(l.threshold()) * 100) / 100.0) + ")", false));
+            }
+        }
+        return options;
+    }
+
+    /**
+     * Una montura del arma dispara a una nave de la clase (WeaponSimulator): null si el arma o la clase no existen o
+     * el arma no dispara (bahías y bengalas).
+     */
+    @Transactional(readOnly = true)
+    public WeaponSimulator.Result simulate(String weaponCode, String shipCode, int distance, double signature,
+                                           int groupShips, String intel) {
+        Weapon w = weapons.findByCode(weaponCode).orElse(null);
+        ShipClass c = classes.findByCode(shipCode).orElse(null);
+        if (w == null || c == null || w.isPassive()) {
+            return null;
+        }
+        double flares = flareChances(loadouts.findAll()).getOrDefault(c.getId(), 0.0);
+        return WeaponSimulator.simulate(new WeaponSimulator.Input(w, c, signature > 0 ? signature : c.getSignature(),
+                groupShips, Math.max(0, distance), simulatorIntelFactor(intel), flares));
+    }
+
+    // ---------- Duelo entre naves ----------
+
+    /** Tope de naves de cada bando en el duelo. */
+    public static final int DUEL_MAX_SHIPS = 500;
+
+    /**
+     * Duelo entre un grupo de la clase A y otro de la clase B a una distancia (ShipDuelSimulator); null si alguna clase
+     * no existe.
+     */
+    @Transactional(readOnly = true)
+    public ShipDuelSimulator.Result simulateDuel(String codeA, int shipsA, String codeB, int shipsB, int distance,
+                                                 String intel) {
+        ShipClass a = classes.findByCode(codeA).orElse(null);
+        ShipClass b = classes.findByCode(codeB).orElse(null);
+        if (a == null || b == null) {
+            return null;
+        }
+        return ShipDuelSimulator.simulate(new ShipDuelSimulator.Input(
+                new ShipDuelSimulator.Side(a, loadoutOf(a), duelShips(shipsA)),
+                new ShipDuelSimulator.Side(b, loadoutOf(b), duelShips(shipsB)),
+                Math.max(0, distance), simulatorIntelFactor(intel)));
+    }
+
+    /** Alcance máximo de las armas montadas que disparan (tope del deslizador de distancia del duelo). */
+    @Transactional(readOnly = true)
+    public int duelRange() {
+        return loadouts.findAll().stream().map(ShipClassWeapon::getWeapon).filter(w -> !w.isPassive())
+                .mapToInt(Weapon::getRangeUnits).max().orElse(0);
+    }
+
+    private List<ShipClassWeapon> loadoutOf(ShipClass c) {
+        return loadouts.findByShipClassId(c.getId()).stream()
+                .sorted(Comparator.comparingInt(ShipClassWeapon::getSlot)).toList();
+    }
+
+    private static int duelShips(int ships) {
+        return Math.max(1, Math.min(DUEL_MAX_SHIPS, ships));
+    }
+
+    /** Factor de puntería del nivel elegido: la referencia (×1) o el de IntelLevel. */
+    private static double simulatorIntelFactor(String intel) {
+        if (intel == null || SIM_REFERENCE_INTEL.equals(intel)) {
+            return REFERENCE_INTEL_ACCURACY;
+        }
+        try {
+            return CombatFormulas.intelAccuracyFactor(IntelLevel.valueOf(intel).threshold());
+        } catch (IllegalArgumentException e) {
+            return REFERENCE_INTEL_ACCURACY;
+        }
+    }
+
     // ---------- Equipamiento ----------
 
     @Transactional(readOnly = true)
@@ -857,18 +954,25 @@ public class AdminCatalogService {
                 "Misiles y torpedos no usan la puntería: si pasan las defensas, impactan. Se resuelven antes que las demás "
                         + "armas.",
                 List.of(
-                        rule("Intercepción del antiaéreo", pct(CombatFormulas.INTERCEPT_MAX_CHANCE) + " por intento",
+                        rule("Antiaéreo: misiles que atiende", "disparos por tick de su cadencia × monturas × naves",
                                 "Lo intentan los antiaéreos del bando del blanco cuyo alcance llega al blanco, del más "
-                                        + "avanzado al más retrasado; cada intento gasta su munición y ocupa un arma ese tick."),
-                        rule("Bengalas", "Weapon.selfDefense de la contramedida del blanco",
-                                "Después de la intercepción, solo contra misiles lanzados a su propio grupo; cada misil "
-                                        + "gasta 1 bengala de una nave. Las clases ya no tienen defensa antimisil propia."),
-                        rule("Según la distancia", pct(CombatFormulas.MISSILE_DEFENSE_CLOSE_FACTOR) + " a quemarropa → 100 % a "
-                                        + num(CombatFormulas.MISSILE_DEFENSE_FULL_DISTANCE) + " u",
-                                "Distancia del lanzador al que intercepta. Multiplica las dos defensas."),
-                        rule("Según la velocidad del misil", num(CombatFormulas.MISSILE_REFERENCE_SPEED) + " / velocidad",
-                                "Tope ×" + num(CombatFormulas.MISSILE_SPEED_MAX_FACTOR)
-                                        + ": un torpedo lento es más fácil de derribar que un misil rápido."),
+                                        + "avanzado al más retrasado. Cadencia 0,5: 2 misiles por montura. Cada misil "
+                                        + "atendido gasta 1 munición y ocupa ese disparo de la montura, que no dispara."),
+                        rule("Antiaéreo: intentos por misil", "1 + ⌊distancia / velocidad del misil⌋",
+                                "El misil se resuelve en el tick en que se lanza; su vuelo se simula: un intento al "
+                                        + "lanzarse y otro por cada tick entero de vuelo (velocidad en unidades por tick, "
+                                        + "como las naves): más lejos o más lento, más intentos."),
+                        rule("Antiaéreo: derribo", "1 − (1 − " + pct(CombatFormulas.INTERCEPT_ATTEMPT_CHANCE) + ")^intentos",
+                                pct(CombatFormulas.interceptChance(CombatFormulas.INTERCEPT_ATTEMPT_CHANCE, 1)) + " con 1 intento, "
+                                        + pct(CombatFormulas.interceptChance(CombatFormulas.INTERCEPT_ATTEMPT_CHANCE, 2)) + " con 2, "
+                                        + pct(CombatFormulas.interceptChance(CombatFormulas.INTERCEPT_ATTEMPT_CHANCE, 3))
+                                        + " con 3. INTERCEPTION multiplica cada intento."),
+                        rule("Bengalas", "Weapon.selfDefense × distancia × velocidad",
+                                "Después del antiaéreo, solo contra misiles lanzados a su propio grupo; cada misil gasta 1 "
+                                        + "bengala de una nave. Distancia: " + pct(CombatFormulas.MISSILE_DEFENSE_CLOSE_FACTOR)
+                                        + " a quemarropa → 100 % a " + num(CombatFormulas.MISSILE_DEFENSE_FULL_DISTANCE)
+                                        + " u. Velocidad: " + num(CombatFormulas.MISSILE_REFERENCE_SPEED) + " / velocidad, tope ×"
+                                        + num(CombatFormulas.MISSILE_SPEED_MAX_FACTOR) + "."),
                         rule("Impacto", pct(CombatFormulas.MISSILE_HIT_CHANCE), "El que pasa, impacta.")),
                 null));
         s.add(section("municion", "fa-box-open", "Munición y suministros",
@@ -897,7 +1001,7 @@ public class AdminCatalogService {
                                         + "coste de cada munición se descuenta de ese presupuesto y de los suministros "
                                         + "del bando; se llena primero el arma más cara y lo que sobra pasa a la siguiente. "
                                         + "Las bahías no gastan munición."),
-                        rule("Gasto", "sin munición: cada bahía espera su cadencia", "Lo que limita el servicio son los suministros del bando y el presupuesto de cada bahía."),
+                        rule("Gasto", "sin munición: cada bahía espera su cadencia", "Lo que limita el servicio son los suministros del bando y el presupuesto de cada bahía.")),
                 null));
         s.add(section("ordenes", "fa-flag", "Órdenes y tácticas",
                 "Movimientos, misiones, grupos y tácticas. Las órdenes van con el grupo entero: para mandar solo "
@@ -965,7 +1069,7 @@ public class AdminCatalogService {
     }
 
     /** % de emisión de la clase con los sensores en Activo y potencia Normal (con la potencia de su sensor). */
-    private static double activeEmission(ShipClass c) {
+    static double activeEmission(ShipClass c) {
         return CombatEngine.emissionPercent(c, SensorMode.ACTIVE, SensorPower.NORMAL);
     }
 

@@ -20,6 +20,7 @@ import com.microgames.fallenempire.battle.services.BattleService;
 import com.microgames.fallenempire.battle.services.BattleStrategyService;
 import com.microgames.fallenempire.battle.services.BattleViewService;
 import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.fleet.FleetOptionsService;
 import com.microgames.fallenempire.game.dto.GameView;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.security.GamePrincipal;
@@ -32,10 +33,12 @@ public class BattleController {
     private final BattleViewService battleViewService;
     private final BattleOrderService battleOrderService;
     private final BattleStrategyService battleStrategyService;
+    private final FleetOptionsService fleetOptionsService;
 
     public BattleController(GameService gameService, BattleService battleService,
                             BattleViewService battleViewService, BattleOrderService battleOrderService,
-                            BattleStrategyService battleStrategyService) {
+                            BattleStrategyService battleStrategyService, FleetOptionsService fleetOptionsService) {
+        this.fleetOptionsService = fleetOptionsService;
         this.battleStrategyService = battleStrategyService;
         this.gameService = gameService;
         this.battleService = battleService;
@@ -62,8 +65,13 @@ public class BattleController {
         model.addAttribute("battle", battle);
         model.addAttribute("stamp", battleViewService.stateStamp(id, principal.getUserId(), principal.isStaff()));
         model.addAttribute("ticksPerRound", com.microgames.fallenempire.battle.rules.BattleRules.TICKS_PER_ROUND);   // th:data-* no admite T(...)
-        // Pantalla previa: los dos jugadores pulsan "Empezar" antes de que corra la batalla.
-        return battle != null && battle.waitingStart() ? "battle-ready" : "battle";
+        // Pantalla previa: cada jugador elige flota y pulsa "Empezar" antes de que corra la batalla.
+        if (battle != null && battle.waitingStart()) {
+            model.addAttribute("fleets", fleetOptionsService.options());
+            model.addAttribute("ownFleet", fleetOptionsService.ownFleet(id, principal.getUserId()));
+            return "battle-ready";
+        }
+        return "battle";
     }
 
     /** Estado ligero de la batalla (cambia con cada turno): la página lo consulta para recargarse solo entonces. */
@@ -79,6 +87,19 @@ public class BattleController {
                         @AuthenticationPrincipal GamePrincipal principal,
                         RedirectAttributes redirectAttributes) {
         List<String> errors = battleService.markReady(id, principal.getUserId());
+        if (!errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    /** El jugador elige flota en la pantalla previa (antes de pulsar "Empezar"): se rehacen sus grupos. */
+    @PostMapping("/games/{id}/battle/fleet")
+    public String fleet(@PathVariable Long id,
+                        @RequestParam("fleet") String fleet,
+                        @AuthenticationPrincipal GamePrincipal principal,
+                        RedirectAttributes redirectAttributes) {
+        List<String> errors = battleService.chooseFleet(id, principal.getUserId(), fleet);
         if (!errors.isEmpty()) {
             redirectAttributes.addFlashAttribute("errors", errors);
         }

@@ -105,6 +105,10 @@ public final class AdminView {
     public record WeaponEdit(String code, String name, List<EditGroup> groups) {
     }
 
+    /** Blanco del simulador de un arma: la clase, su firma y las naves de referencia de su tamaño. */
+    public record SimTarget(String code, String name, int signature, int referenceShips) {
+    }
+
     /** Formulario de una pieza de equipamiento y las clases que la llevan. */
     public record EquipmentEdit(String code, String name, String type, List<EditGroup> groups, List<String> mountedOn) {
     }

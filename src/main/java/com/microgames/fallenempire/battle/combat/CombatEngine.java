@@ -1073,7 +1073,7 @@ public class CombatEngine {
         return escorts;
     }
 
-    /** Ranura del antiaéreo del grupo (la primera con capacidad de intercepción), o null. */
+    /** Ranura del antiaéreo del grupo (la primera que intercepta: Weapon.interceptCapacity > 0), o null. */
     private static ShipClassWeapon interceptSlot(CombatCatalog cat, BattleStack x) {
         for (ShipClassWeapon slot : cat.loadout(x.getShipClass().getId())) {
             if (slot.getWeapon().getInterceptCapacity() > 0) {
@@ -1083,20 +1083,26 @@ public class CombatEngine {
         return null;
     }
 
-    /** Misiles por turno que puede atacar un grupo con su antiaéreo, sin modificadores. */
-    private static double baseInterceptCapacity(CombatCatalog cat, BattleStack x) {
+    /**
+     * Misiles por tick que puede atender un grupo con sus antiaéreos: los disparos por tick de su cadencia (con el
+     * modificador CADENCE) × monturas × naves. El antiaéreo de cadencia 0,5 atiende 2 misiles por montura.
+     */
+    private static double baseInterceptCapacity(CombatCatalog cat, StatResolver stats, BattleStack x) {
         double total = 0;
         for (ShipClassWeapon slot : cat.loadout(x.getShipClass().getId())) {
-            total += slot.getWeapon().getInterceptCapacity() * (double) slot.getMounts() * x.getShipCount();
+            if (slot.getWeapon().getInterceptCapacity() > 0) {
+                int perTick = Ammo.shotsPerTurn(stats.apply(ModifierStat.CADENCE, x, slot.getWeapon().getCadence()));
+                total += perTick * (double) slot.getMounts() * x.getShipCount();
+            }
         }
         return total;
     }
 
     /**
-     * Un misil cae antes de llegar: cada grupo de escolta con capacidad libre lo ataca por turno (gasta 1 de su
-     * capacidad, ocupa un arma antiaérea que ya no dispara ese turno y lo derriba con INTERCEPT_MAX_CHANCE × INTERCEPTION según la
-     * distancia desde la que se lanzó hasta su zona); si pasa, el blanco aún puede esquivarlo o derribarlo con su
-     * defensa propia.
+     * Un misil cae antes de llegar: cada grupo de escolta con capacidad libre lo atiende (gasta 1 de su capacidad y 1
+     * munición de una montura, que ya no dispara ese tick) y le hace un intento por tick de su vuelo simulado
+     * (CombatFormulas.interceptAttempts), cada uno con INTERCEPT_ATTEMPT_CHANCE × INTERCEPTION; si pasa, el blanco aún
+     * puede desviarlo con sus bengalas.
      */
     private boolean missileStopped(CombatState st, CombatCatalog cat, StatResolver stats, List<BattleStack> escorts,
                                    Map<Long, Double> interceptLeft, Map<Long, Long> interceptsMade,
@@ -1108,19 +1114,19 @@ public class CombatEngine {
                 continue;   // su antiaéreo no tiene munición en el cargador
             }
             double left = interceptLeft.computeIfAbsent(escort.getId(),
-                    k -> baseInterceptCapacity(cat, escort));
+                    k -> baseInterceptCapacity(cat, stats, escort));
             if (left < 1 - 1e-9) {
                 continue;
             }
             interceptLeft.put(escort.getId(), left - 1);
             interceptsMade.merge(escort.getId(), 1L, Long::sum);
             ActiveCombat.mark(escort, st.turn());   // el antiaéreo "dispara" al misil
-            // Un intento es el disparo de una montura: todas las monturas de todas las naves gastan 1 por nave, como una
-            // andanada.
+            // Atender un misil es el disparo de una montura: 1 munición, haga los intentos que haga (todas las monturas
+            // de todas las naves gastan 1 por nave, como una andanada).
             Ammo.consume(escort, aa.getSlot(), 1.0 / Math.max(1, (double) escort.getShipCount() * aa.getMounts()));
-            // INTERCEPTION multiplica la probabilidad del antiaéreo (defensa rápida), sin pasar del 100 %.
-            double chance = CombatFormulas.missileStopChance(
-                    stats.apply(ModifierStat.INTERCEPTION, escort, CombatFormulas.INTERCEPT_MAX_CHANCE),
+            // INTERCEPTION multiplica la probabilidad de cada intento (defensa rápida), sin pasar del 100 %.
+            double chance = CombatFormulas.antiAirStopChance(
+                    stats.apply(ModifierStat.INTERCEPTION, escort, CombatFormulas.INTERCEPT_ATTEMPT_CHANCE),
                     Math.abs(shooterPosition - st.positionOf(escort)), missileSpeed);
             if (rng.nextDouble() < chance) {
                 return true;

@@ -129,6 +129,42 @@
     .heat th.rowh { text-align: left; white-space: normal; min-width: 170px; }
     .heat th.rowh small { display: block; color: #64748B; font-weight: normal; font-size: .7rem; }
 
+    /* ---- Simulador de un arma ---- */
+    .sim-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1rem; align-items: start; }
+    @media (max-width: 767px) { .sim-grid { grid-template-columns: 1fr; } }
+    .sim-controls { display: flex; flex-direction: column; gap: .55rem; }
+    .sim-controls label { display: flex; flex-direction: column; gap: 3px; margin: 0; }
+    .sim-val { color: #94A3B8; font-size: .75rem; }
+    .sim-val b { color: #F1F5F9; }
+    .sim-reset { padding: .15rem .5rem; }
+    .sim-result { position: relative; }
+    .sim-head { display: flex; flex-wrap: wrap; gap: 1.4rem; margin-bottom: .4rem; }
+    .sim-head > div { display: flex; flex-direction: column; }
+    .sim-big { font-size: 1.6rem; font-weight: bold; color: #F1F5F9; line-height: 1.1; }
+    .sim-head small { color: #94A3B8; font-size: .74rem; }
+    .sim-curve { width: 100%; height: 150px; display: block; cursor: crosshair; }
+    .sim-curve .grid { stroke: #1E293B; stroke-width: 1; }
+    .sim-curve .axis { fill: #64748B; font-size: 10px; }
+    .sim-curve .line { fill: none; stroke: var(--mg-accent); stroke-width: 2; stroke-linejoin: round; }
+    .sim-curve .pick { stroke: #94A3B8; stroke-width: 1; stroke-dasharray: 3 3; }
+    .sim-curve .dot { fill: var(--mg-accent); stroke: #0F172A; stroke-width: 2; }
+    .sim-curve .hover { stroke: #475569; stroke-width: 1; }
+    .sim-tip { position: absolute; pointer-events: none; background: #0F172A; border: 1px solid #334155;
+        border-radius: 6px; padding: .15rem .45rem; font-size: .75rem; color: #E2E8F0; white-space: nowrap; }
+
+    /* ---- Duelo entre naves: propio azul, rival naranja (paleta validada sobre #0F172A) ---- */
+    .duel { --duel-a: #338ced; --duel-b: #e76624; }
+    .duel-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .35rem;
+        vertical-align: baseline; }
+    .duel-key.duel-a { background: var(--duel-a); }
+    .duel-key.duel-b { background: var(--duel-b); }
+    .duel-legend { display: flex; gap: 1rem; font-size: .78rem; color: #CBD5E1; margin-bottom: .2rem; }
+    .duel .sim-curve .duel-line-a { stroke: var(--duel-a); }
+    .duel .sim-curve .duel-line-b { stroke: var(--duel-b); }
+    .duel-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: .8rem; }
+    .duel-side-title { font-size: .82rem; color: #E2E8F0; font-weight: bold; margin-bottom: .25rem; }
+    .duel-sides small { color: #94A3B8; }
+
     /* ---- Mecánicas ---- */
     .adm-toc { display: flex; flex-wrap: wrap; gap: .35rem; }
     .adm-toc a { text-decoration: none; font-size: .8rem; color: #CBD5E1; border: 1px solid #334155; border-radius: 999px;
@@ -382,6 +418,181 @@
                     <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
                 </div>
             </form>
+            <!-- Duelo: un grupo de esta clase contra otro (ShipDuelSimulator) -->
+            <div class="adm-card mt-4 duel" th:data-url="@{/admin/ships/{c}/duel(c=${ship.code()})}"
+                 th:data-own="${ship.code()}" th:data-range="${duelRange}">
+                <div class="adm-card-title"><i class="fa-solid fa-scale-unbalanced"></i> Duelo contra otra nave</div>
+                <p class="adm-note mb-2" style="font-size:.8rem">Valor esperado tick a tick con las fórmulas del motor,
+                    a una distancia fija. Cada arma sigue su ciclo con su munición (cargador, recarga y reserva); los
+                    misiles pasan el antiaéreo del propio blanco y sus bengalas, que se gastan. La potencia de fuego baja
+                    con la vida del grupo. Sin regeneración, reparaciones ni modificadores; la pista está lista.
+                    Tope: 20 rondas. Usa los valores guardados.</p>
+                <div class="sim-grid">
+                    <div class="sim-controls adm-form">
+                        <label><span><span class="duel-key duel-a"></span><span th:text="${ship.name()}"></span>: naves</span>
+                            <input type="number" class="form-control" data-duel="ships" min="1" th:max="${duelMaxShips}" step="1">
+                        </label>
+                        <label><span><span class="duel-key duel-b"></span>Contra</span>
+                            <select class="form-select" data-duel="vs">
+                                <option th:each="t : ${simTargets}" th:value="${t.code()}" th:text="${t.name()}"
+                                        th:data-ships="${t.referenceShips()}" th:selected="${t.code() == ship.code()}"></option>
+                            </select>
+                        </label>
+                        <label>Naves rivales
+                            <input type="number" class="form-control" data-duel="enemyShips" min="1" th:max="${duelMaxShips}" step="1">
+                        </label>
+                        <label>Distancia <span class="sim-val"><b data-duel-out="distance">0</b> u</span>
+                            <input type="range" class="form-range" data-duel="distance" min="0" th:max="${duelRange}" step="10" value="400">
+                        </label>
+                        <label>Inteligencia (los dos bandos)
+                            <select class="form-select" data-duel="intel">
+                                <option th:each="o : ${simIntel}" th:value="${o.value()}" th:text="${o.label()}"
+                                        th:selected="${o.selected()}"></option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="sim-result">
+                        <div class="sim-head">
+                            <div><span class="sim-big" data-duel-out="outcome">—</span><small data-duel-out="outcomeNote">resultado</small></div>
+                            <div><span class="sim-big" data-duel-out="ticks">—</span><small data-duel-out="ticksNote">UT</small></div>
+                        </div>
+                        <div class="duel-legend">
+                            <span><span class="duel-key duel-a"></span><span data-duel-out="nameA"></span></span>
+                            <span><span class="duel-key duel-b"></span><span data-duel-out="nameB"></span></span>
+                        </div>
+                        <svg class="sim-curve" viewBox="0 0 520 150" preserveAspectRatio="none" role="img"
+                             aria-label="Vida de cada grupo durante el duelo"></svg>
+                        <div class="sim-tip" hidden></div>
+                        <div class="duel-sides mt-2">
+                            <div data-duel-out="sideA"></div>
+                            <div data-duel-out="sideB"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <script>
+            (function () {
+                const box = document.querySelector('.duel');
+                if (!box) return;
+                const $ = (k) => box.querySelector('[data-duel="' + k + '"]');
+                const out = (k) => box.querySelector('[data-duel-out="' + k + '"]');
+                const ships = $('ships'), vs = $('vs'), enemy = $('enemyShips'), dist = $('distance'), intel = $('intel'),
+                      svg = box.querySelector('.sim-curve'), tip = box.querySelector('.sim-tip');
+                const fmt = (v, d) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: d === undefined ? 1 : d });
+                const pct = (v) => fmt(100 * v, 1) + ' %';
+                const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+                const TICK_SECONDS = 5;
+                let last = null, timer = null;
+
+                const own = [...vs.options].find(o => o.value === box.dataset.own);
+                ships.value = own ? own.dataset.ships : 1;
+                enemy.value = vs.selectedOptions[0].dataset.ships;
+
+                function request() { clearTimeout(timer); timer = setTimeout(load, 150); }
+
+                async function load() {
+                    out('distance').textContent = dist.value;
+                    const q = new URLSearchParams({ vs: vs.value, ships: ships.value, enemyShips: enemy.value,
+                        distance: dist.value, intel: intel.value });
+                    const res = await fetch(box.dataset.url + '?' + q, { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) return;
+                    last = await res.json();
+                    render(last);
+                }
+
+                function minutes(ticks) { return fmt(ticks * TICK_SECONDS / 60, 1) + ' min'; }
+
+                function render(r) {
+                    const names = { A: r.a.name + ' (' + r.a.shipsStart + ')', B: r.b.name + ' (' + r.b.shipsStart + ')' };
+                    out('nameA').textContent = names.A + (r.a.name === r.b.name ? ' · propio' : '');
+                    out('nameB').textContent = names.B + (r.a.name === r.b.name ? ' · rival' : '');
+                    const winner = r.outcome === 'A' ? r.a : r.outcome === 'B' ? r.b : null;
+                    out('outcome').textContent = r.outcome === 'A' ? 'Gana ' + (r.a.name === r.b.name ? 'el propio' : r.a.name)
+                        : r.outcome === 'B' ? 'Gana ' + (r.a.name === r.b.name ? 'el rival' : r.b.name)
+                        : r.outcome === 'EMPATE' ? 'Empate' : 'Nadie cae';
+                    out('outcomeNote').textContent = winner
+                        ? 'le quedan ' + winner.shipsLeft + ' de ' + winner.shipsStart + ' naves (' + fmt(winner.lifePercent, 1) + ' % de vida)'
+                        : r.timeLimit ? 'tope de 20 rondas' : (r.outcome === 'EMPATE' ? 'caen los dos a la vez' : 'ninguno puede hacer más daño');
+                    out('ticks').textContent = fmt(r.ticks, 0);
+                    out('ticksNote').textContent = 'UT (' + minutes(r.ticks) + ')';
+                    out('sideA').innerHTML = side(r.a, 'duel-a', r.b);
+                    out('sideB').innerHTML = side(r.b, 'duel-b', r.a);
+                    draw(r);
+                }
+
+                function side(s, cls, other) {
+                    let h = '<div class="duel-side-title"><span class="duel-key ' + cls + '"></span>' + esc(s.name)
+                        + ': ' + s.shipsLeft + ' / ' + s.shipsStart + ' naves · ' + fmt(s.lifePercent, 1) + ' % de vida'
+                        + (s.destroyedAt > 0 ? ' · cae en ' + s.destroyedAt + ' UT' : '') + '</div>';
+                    h += '<table class="table table-dark table-sm adm-table mb-0"><thead><tr><th>Arma</th><th>Acierto</th>'
+                        + '<th>Disparos<br><small>por montura</small></th><th>Daño causado</th><th>Sin munición</th></tr></thead><tbody>';
+                    s.weapons.forEach(w => {
+                        const share = s.damageDealt > 0 ? ' <small>(' + fmt(100 * w.damage / s.damageDealt, 0) + ' %)</small>' : '';
+                        h += '<tr><td>' + w.mounts + '× ' + esc(w.name) + (w.missile ? ' <small>misil</small>' : '') + '</td>'
+                            + '<td>' + (w.inRange ? pct(w.startHit) : '<span class="adm-off">fuera de alcance</span>') + '</td>'
+                            + '<td>' + w.shotsPerMount + '</td><td>' + fmt(w.damage, 0) + share + '</td>'
+                            + '<td>' + (w.dryAt >= 0 ? 'en ' + w.dryAt + ' UT' : '—') + '</td></tr>';
+                    });
+                    if (!s.weapons.length) h += '<tr><td colspan="5" class="adm-off">Sin armas que disparen</td></tr>';
+                    h += '</tbody></table>';
+                    return h;
+                }
+
+                // Vida (%) de cada grupo por UT: dos series, leyenda arriba y nombre al final de cada línea
+                const W = 520, H = 150, L = 34, R = 8, T = 8, B = 20;
+                let maxT = 1;
+                const x = (t) => L + t / maxT * (W - L - R);
+                const y = (p) => T + (1 - p / 100) * (H - T - B);
+
+                function draw(r) {
+                    maxT = Math.max(1, r.ticks);
+                    let s = '';
+                    [0, 25, 50, 75, 100].forEach(p => {
+                        s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(p) + '" y2="' + y(p) + '"/>';
+                        s += '<text class="axis" x="' + (L - 4) + '" y="' + (y(p) + 3) + '" text-anchor="end">' + p + '%</text>';
+                    });
+                    const step = niceStep(maxT);
+                    for (let t = 0; t <= maxT; t += step) {
+                        s += '<text class="axis" x="' + x(t) + '" y="' + (H - 5) + '" text-anchor="middle">' + t + '</text>';
+                    }
+                    s += '<polyline class="line duel-line-b" points="' + r.curve.map(p => x(p.tick) + ',' + y(p.b)).join(' ') + '"/>';
+                    s += '<polyline class="line duel-line-a" points="' + r.curve.map(p => x(p.tick) + ',' + y(p.a)).join(' ') + '"/>';
+                    s += '<line class="hover" data-hover y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/>';
+                    svg.innerHTML = s;
+                }
+
+                function niceStep(max) {
+                    const raw = max / 6;
+                    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+                    return [1, 2, 5, 10].map(m => m * p).find(v => v >= raw) || raw;
+                }
+
+                svg.addEventListener('mousemove', (ev) => {
+                    if (!last) return;
+                    const rect = svg.getBoundingClientRect();
+                    const vx = (ev.clientX - rect.left) / rect.width * W;
+                    const t = Math.max(0, Math.min(1, (vx - L) / (W - L - R))) * maxT;
+                    const p = last.curve.reduce((a, b) => Math.abs(b.tick - t) < Math.abs(a.tick - t) ? b : a);
+                    const line = svg.querySelector('[data-hover]');
+                    line.setAttribute('x1', x(p.tick));
+                    line.setAttribute('x2', x(p.tick));
+                    line.setAttribute('visibility', 'visible');
+                    tip.hidden = false;
+                    tip.textContent = p.tick + ' UT · ' + last.a.name + ' ' + fmt(p.a, 1) + ' % · ' + last.b.name + ' ' + fmt(p.b, 1) + ' %';
+                    tip.style.left = Math.max(0, Math.min(rect.width - 260, x(p.tick) / W * rect.width + 8)) + 'px';
+                    tip.style.top = (svg.offsetTop + 4) + 'px';
+                });
+                svg.addEventListener('mouseleave', () => {
+                    tip.hidden = true;
+                    const line = svg.querySelector('[data-hover]');
+                    if (line) line.setAttribute('visibility', 'hidden');
+                });
+
+                vs.addEventListener('change', () => { enemy.value = vs.selectedOptions[0].dataset.ships; request(); });
+                [ships, enemy, dist, intel].forEach(el => el.addEventListener('input', request));
+                load();
+            })();
+            </script>
         </div>
 
         <!-- ================= Armas ================= -->
@@ -407,6 +618,196 @@
                     <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
                 </div>
             </form>
+            <!-- Simulador: una montura del arma dispara a una nave (WeaponSimulator) -->
+            <div th:if="${weaponEdit != null and simulator}" class="adm-card mb-4 sim"
+                 th:data-url="@{/admin/weapons/{c}/sim(c=${weaponEdit.code()})}" th:data-range="${simRange}">
+                <div class="adm-card-title"><i class="fa-solid fa-flask"></i> Simulador: una montura dispara a una nave</div>
+                <p class="adm-note mb-2" style="font-size:.8rem">Mismas fórmulas que el motor. El blanco va a marcha de
+                    crucero, sin postquemadores ni modificadores; la pista está lista y nunca falta reserva. Los misiles
+                    solo tienen en contra las bengalas del blanco (sin antiaéreos de escolta). Usa los valores guardados.</p>
+                <div class="sim-grid">
+                    <div class="sim-controls adm-form">
+                        <label>Nave blanco
+                            <select class="form-select" data-sim="ship">
+                                <option th:each="t, it : ${simTargets}" th:value="${t.code()}" th:text="${t.name()}"
+                                        th:data-sig="${t.signature()}" th:data-ships="${t.referenceShips()}"></option>
+                            </select>
+                        </label>
+                        <label>Distancia <span class="sim-val"><b data-sim-out="distance">0</b> u · alcance <span th:text="${simRange}"></span> u</span>
+                            <input type="range" class="form-range" data-sim="distance" min="0" th:max="${simRange}" step="10" value="0">
+                        </label>
+                        <label>Firma por nave <small>(F_tamaño)</small>
+                            <span class="d-flex gap-1">
+                                <input type="number" class="form-control" data-sim="signature" min="1" step="10">
+                                <button type="button" class="fe-btn sim-reset" data-sim-reset title="Volver a la firma de la clase"><i class="fa-solid fa-rotate-left"></i></button>
+                            </span>
+                            <input type="range" class="form-range" data-sim="signatureRange" min="0" max="1000" step="1">
+                        </label>
+                        <label>Naves en su grupo <small>(firma del grupo, F_firma)</small>
+                            <input type="number" class="form-control" data-sim="ships" min="1" max="500" step="1">
+                        </label>
+                        <label>Inteligencia sobre el blanco
+                            <select class="form-select" data-sim="intel">
+                                <option th:each="o : ${simIntel}" th:value="${o.value()}" th:text="${o.label()}"
+                                        th:selected="${o.selected()}"></option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="sim-result">
+                        <div class="sim-head">
+                            <div><span class="sim-big" data-sim-out="hit">—</span><small data-sim-out="hitLabel">acierto por disparo</small></div>
+                            <div><span class="sim-big" data-sim-out="kill">—</span><small>destruirla en una ronda (<span data-sim-out="roundShots">—</span> disparos)</small></div>
+                            <div><span class="sim-big" data-sim-out="ticks">—</span><small>UT de media para destruirla</small></div>
+                        </div>
+                        <svg class="sim-curve" viewBox="0 0 520 150" preserveAspectRatio="none" role="img"
+                             aria-label="Acierto por distancia"></svg>
+                        <div class="sim-tip" hidden></div>
+                        <div class="adm-stats mt-2" data-sim-out="facts"></div>
+                    </div>
+                </div>
+            </div>
+            <script th:if="${weaponEdit != null and simulator}">
+            (function () {
+                const box = document.querySelector('.sim');
+                if (!box) return;
+                const $ = (k) => box.querySelector('[data-sim="' + k + '"]');
+                const out = (k) => box.querySelector('[data-sim-out="' + k + '"]');
+                const ship = $('ship'), dist = $('distance'), sig = $('signature'), sigRange = $('signatureRange'),
+                      ships = $('ships'), intel = $('intel'), svg = box.querySelector('.sim-curve'),
+                      tip = box.querySelector('.sim-tip');
+                const range = Number(box.dataset.range) || 0;
+                // Firma en escala logarítmica de SIG_MIN a SIG_MAX sobre el deslizador 0-1000
+                const SIG_MIN = 50, SIG_MAX = 20000, SLIDER = 1000;
+                const toSlider = (s) => Math.round(SLIDER * Math.log(Math.max(SIG_MIN, Math.min(SIG_MAX, s)) / SIG_MIN) / Math.log(SIG_MAX / SIG_MIN));
+                const fromSlider = (v) => Math.round(SIG_MIN * Math.pow(SIG_MAX / SIG_MIN, v / SLIDER));
+                const fmt = (v, d) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: d === undefined ? 1 : d });
+                const pct = (v) => fmt(100 * v, 1) + ' %';
+                let last = null, timer = null;
+
+                function shipDefaults() {
+                    const o = ship.selectedOptions[0];
+                    sig.value = o.dataset.sig;
+                    sigRange.value = toSlider(Number(o.dataset.sig));
+                    ships.value = o.dataset.ships;
+                }
+
+                function request() {
+                    clearTimeout(timer);
+                    timer = setTimeout(load, 120);
+                }
+
+                async function load() {
+                    out('distance').textContent = dist.value;
+                    const q = new URLSearchParams({ ship: ship.value, distance: dist.value, signature: sig.value,
+                        ships: ships.value, intel: intel.value });
+                    const res = await fetch(box.dataset.url + '?' + q, { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) return;
+                    last = await res.json();
+                    render(last);
+                }
+
+                function fact(label, value) {
+                    return '<div><span>' + label + '</span><b>' + value + '</b></div>';
+                }
+
+                function render(r) {
+                    out('hitLabel').textContent = r.missile ? 'pasa sus bengalas e impacta' : 'acierto por disparo';
+                    out('hit').textContent = r.inRange ? pct(r.hitChance) : 'fuera de alcance';
+                    out('kill').textContent = r.inRange ? pct(r.killChanceInRound) : '—';
+                    out('roundShots').textContent = r.shotsPerRound;
+                    out('ticks').textContent = r.inRange && r.expectedTicks > 0 ? fmt(r.expectedTicks, 0) : '—';
+                    const f = [];
+                    if (r.missile) {
+                        f.push(fact('Bengalas lo desvían', pct(r.flareStop)));
+                        f.push(fact('Antiaéreo que lo atienda', r.interceptAttempts + ' intento' + (r.interceptAttempts === 1 ? '' : 's') + ' · ' + pct(r.antiAirStop)));
+                    } else {
+                        f.push(fact('F_tamaño', pct(r.sizeFactor)));
+                        f.push(fact('F_firma', '×' + fmt(r.signatureBonus, 2)));
+                        f.push(fact('Firma del grupo', fmt(r.groupSignature, 0)));
+                        f.push(fact('F_inteligencia', '×' + fmt(r.intelFactor, 2)));
+                        f.push(fact('F_esquive', pct(r.dodgeFactor)));
+                        f.push(fact('Evasión del blanco', fmt(r.evasion, 2)));
+                    }
+                    f.push(fact('Impacto: escudo', fmt(r.shieldDamage, 0)));
+                    f.push(fact('Impacto: casco', fmt(r.hullDamage, 0)));
+                    f.push(fact('Impactos para destruirla', r.hitsToKill >= 9999 ? '—' : r.hitsToKill));
+                    f.push(fact('Disparos esperados', r.expectedShots > 0 ? fmt(r.expectedShots, 1) : '—'));
+                    f.push(fact('Disparos por UT (sostenido)', fmt(r.shotsPerTick, 3)));
+                    f.push(fact('Daño útil por UT', fmt(r.expectedDamagePerTick, 1)));
+                    out('facts').innerHTML = f.join('');
+                    drawCurve(r);
+                }
+
+                // Curva de acierto por distancia: una serie, cuadrícula discreta, marcador en la distancia elegida
+                const W = 520, H = 150, L = 34, R = 8, T = 8, B = 20;
+                const x = (d) => L + (range > 0 ? d / range : 0) * (W - L - R);
+                const y = (p) => T + (1 - p / 100) * (H - T - B);
+
+                function drawCurve(r) {
+                    const pts = r.curve;
+                    let s = '';
+                    [0, 25, 50, 75, 100].forEach(p => {
+                        s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(p) + '" y2="' + y(p) + '"/>';
+                        s += '<text class="axis" x="' + (L - 4) + '" y="' + (y(p) + 3) + '" text-anchor="end">' + p + '%</text>';
+                    });
+                    const step = range > 1200 ? 400 : 200;
+                    for (let d = 0; d <= range; d += step) {
+                        s += '<text class="axis" x="' + x(d) + '" y="' + (H - 5) + '" text-anchor="middle">' + d + '</text>';
+                    }
+                    s += '<polyline class="line" points="' + pts.map(p => x(p.distance) + ',' + y(p.hit)).join(' ') + '"/>';
+                    const d = Number(dist.value);
+                    s += '<line class="pick" x1="' + x(d) + '" x2="' + x(d) + '" y1="' + T + '" y2="' + (H - B) + '"/>';
+                    if (r.inRange) {
+                        s += '<circle class="dot" r="5" cx="' + x(d) + '" cy="' + y(100 * r.hitChance) + '"/>';
+                    }
+                    s += '<line class="hover" data-hover y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/>';
+                    svg.innerHTML = s;
+                }
+
+                // Distancia bajo el ratón (redondeada al paso de la curva)
+                function distanceAt(ev) {
+                    const box2 = svg.getBoundingClientRect();
+                    const vx = (ev.clientX - box2.left) / box2.width * W;
+                    const t = Math.max(0, Math.min(1, (vx - L) / (W - L - R)));
+                    return Math.round(t * range / 10) * 10;
+                }
+
+                svg.addEventListener('mousemove', (ev) => {
+                    if (!last) return;
+                    const d = distanceAt(ev);
+                    const p = last.curve.reduce((a, b) => Math.abs(b.distance - d) < Math.abs(a.distance - d) ? b : a);
+                    const line = svg.querySelector('[data-hover]');
+                    line.setAttribute('x1', x(p.distance));
+                    line.setAttribute('x2', x(p.distance));
+                    line.setAttribute('visibility', 'visible');
+                    tip.hidden = false;
+                    tip.textContent = p.distance + ' u · ' + fmt(p.hit, 1) + ' %';
+                    const rect = svg.getBoundingClientRect();
+                    tip.style.left = Math.min(rect.width - 110, x(p.distance) / W * rect.width + 8) + 'px';
+                    tip.style.top = (svg.offsetTop + 4) + 'px';
+                });
+                svg.addEventListener('mouseleave', () => {
+                    tip.hidden = true;
+                    const line = svg.querySelector('[data-hover]');
+                    if (line) line.setAttribute('visibility', 'hidden');
+                });
+                svg.addEventListener('click', (ev) => { dist.value = distanceAt(ev); request(); });
+
+                ship.addEventListener('change', () => { shipDefaults(); request(); });
+                box.querySelector('[data-sim-reset]').addEventListener('click', () => {
+                    const o = ship.selectedOptions[0];
+                    sig.value = o.dataset.sig;
+                    sigRange.value = toSlider(Number(o.dataset.sig));
+                    request();
+                });
+                sigRange.addEventListener('input', () => { sig.value = fromSlider(Number(sigRange.value)); request(); });
+                sig.addEventListener('input', () => { sigRange.value = toSlider(Number(sig.value) || SIG_MIN); request(); });
+                [dist, ships, intel].forEach(el => el.addEventListener('input', request));
+
+                shipDefaults();
+                load();
+            })();
+            </script>
         <div class="table-responsive">
             <table class="table table-dark table-sm table-bordered adm-table mb-0">
                 <thead>
@@ -434,7 +835,7 @@
                 <tr><th class="adm-field">Blanco preferido</th><td th:each="w : ${weapons}" th:text="${w.preferredSize()}"></td></tr>
                 <tr class="adm-group"><th class="adm-field">Misiles</th><td th:each="w : ${weapons}"></td></tr>
                 <tr><th class="adm-field">Interceptable</th><td th:each="w : ${weapons}" th:text="${w.interceptable() ? 'Sí' : '—'}"></td></tr>
-                <tr><th class="adm-field">Capacidad de intercepción</th><td th:each="w : ${weapons}" th:text="${w.interceptCapacity()}"></td></tr>
+                <tr><th class="adm-field">Intercepta misiles <small>más de 0: antiaéreo</small></th><td th:each="w : ${weapons}" th:text="${w.interceptCapacity()}"></td></tr>
                 <tr class="adm-group"><th class="adm-field">Delación</th><td th:each="w : ${weapons}"></td></tr>
                 <tr><th class="adm-field">Ganancia por andanada</th><td th:each="w : ${weapons}" th:text="${w.revealGain()}"></td></tr>
                 <tr><th class="adm-field">Tope</th><td th:each="w : ${weapons}" th:text="${w.revealCap()}"></td></tr>

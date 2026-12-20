@@ -65,6 +65,10 @@ public class BattleSide {
     @Column(nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT 1")
     private boolean ready = true;
 
+    /** Flota elegida en la pantalla previa (código de FleetTemplates); null en batallas anteriores. */
+    @Column(name = "fleet_code", columnDefinition = "VARCHAR(40)")
+    private String fleetCode;
+
     /** Moral del bando (0-100): la baja el objetivo en poder del rival; a 0 pierde la batalla (battle/objective). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 100")
     private double morale = ObjectiveRules.START_MORALE;
@@ -99,6 +103,8 @@ public class BattleSide {
     public void setStrategyEndsAtTurn(int strategyEndsAtTurn) { this.strategyEndsAtTurn = strategyEndsAtTurn; }
     public boolean isReady() { return ready; }
     public void setReady(boolean ready) { this.ready = ready; }
+    public String getFleetCode() { return fleetCode; }
+    public void setFleetCode(String fleetCode) { this.fleetCode = fleetCode; }
     public double getMorale() { return morale; }
     public void setMorale(double morale) { this.morale = morale; }
     public boolean isObjectiveHeld() { return objectiveHeld; }

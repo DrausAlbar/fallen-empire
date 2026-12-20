@@ -1638,9 +1638,11 @@ public class BattleViewService {
                     "Da más peso a los blancos de este tamaño al elegir a quién disparar."));
         }
         if (w.getInterceptCapacity() > 0) {
-            f.add(new BattleView.Fact("Intercepción", w.getInterceptCapacity() + " misil por montura y UT",
-                    "Protege su zona y la siguiente hacia el enemigo. Cada intento ocupa un arma, que esa UT no"
-                            + " dispara."));
+            f.add(new BattleView.Fact("Intercepción", Ammo.shotsPerTurn(w) + " misiles por montura y UT",
+                    "Protege a los grupos de su bando a su alcance. Contra cada misil hace un intento ("
+                            + Math.round(100 * CombatFormulas.INTERCEPT_ATTEMPT_CHANCE) + " %) al lanzarse y otro por"
+                            + " cada UT de vuelo: cuanto más lejos se lance, más fácil derribarlo. Cada misil atendido"
+                            + " ocupa un disparo, que esa UT no dispara."));
         }
         if (w.getRevealGain() > 0) {
             f.add(new BattleView.Fact("Delación", decimal(w.getRevealGain()) + " % por disparo, hasta "

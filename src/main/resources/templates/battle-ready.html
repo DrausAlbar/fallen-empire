@@ -37,6 +37,21 @@
     .ready-objective b { color:#CBD5E1; }
     .ready-vs { font-size:.75rem; color:#64748B; letter-spacing:.3em; margin-top:.4rem; }
     .ready-note { color:#94A3B8; font-size:.85rem; text-align:center; margin-top:2rem; }
+    /* selector de flota: una casilla por grupo (en el futuro, los grupos de la flota en el mapa) */
+    .fleet-pick { width:100%; max-width:420px; display:flex; flex-direction:column; gap:.5rem; margin-top:.4rem; }
+    .fleet-pick-row { display:flex; gap:.5rem; }
+    .fleet-pick select { flex:1; min-width:0; }
+    .fleet-desc { font-size:.78rem; color:#94A3B8; text-align:left; }
+    .fleet-groups { display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:.35rem; }
+    .fleet-group { display:flex; flex-direction:column; align-items:flex-start; gap:.05rem; padding:.35rem .5rem;
+                   border-radius:6px; border:1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569);
+                   background:rgba(15,23,42,.55); text-align:left; min-width:0; }
+    .fleet-group-name { font-size:.78rem; color:#E2E8F0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fleet-group-ships { font-size:1.05rem; font-weight:bold; color:var(--mg-accent); line-height:1.1; }
+    .fleet-group-value { font-size:.68rem; color:#94A3B8; }
+    .fleet-total { display:flex; justify-content:space-between; font-size:.78rem; color:#CBD5E1; }
+    .fleet-current { font-size:.75rem; color:#4ADE80; text-align:left; }
+    .fleet-current.is-changed { color:#FACC15; }
     @media (max-width: 767.98px) {
         .ready-grid { grid-template-columns:1fr; }
     }
@@ -66,6 +81,41 @@
                 <span class="ready-name" th:text="${battle.ownPlayer().name()}">Jugador</span>
                 <span class="ready-role" th:text="${battle.spectator()} ? ${battle.ownPlayer().role()} : ${battle.ownPlayer().role()} + ' · tú'">Atacante</span>
                 <span class="ready-record" th:if="${battle.ownPlayer().record()}" th:text="${battle.ownPlayer().record()}"></span>
+
+                <!-- flota: se elige antes de pulsar "Empezar"; sin elegir, la primera (la de por defecto) -->
+                <div class="fleet-pick" th:if="${!battle.spectator() and fleets != null}" id="fleet-pick"
+                     th:data-current="${ownFleet}">
+                    <form th:if="${!battle.ownReady()}" class="fleet-pick-row"
+                          th:action="@{/games/{id}/battle/fleet(id=${game.id()})}" method="post">
+                        <select name="fleet" id="fleet-select" class="form-select form-select-sm" aria-label="Flota">
+                            <option th:each="f : ${fleets}" th:value="${f.code()}" th:selected="${f.code() == ownFleet}"
+                                    th:text="${f.name()} + (${f.isDefault()} ? ' (por defecto)' : '')">Flota</option>
+                        </select>
+                        <button type="submit" id="fleet-submit" class="btn btn-sm btn-outline-light">Seleccionar flota</button>
+                    </form>
+                    <div th:each="f : ${fleets}" class="fleet-option" th:data-fleet="${f.code()}"
+                         th:classappend="${f.code() != ownFleet} ? 'd-none'">
+                        <div class="fleet-desc mb-1" th:text="${f.description()}"></div>
+                        <div class="fleet-groups">
+                            <div th:each="g : ${f.rows()}" class="fleet-group"
+                                 th:data-index="${g.index()}" th:data-class="${g.classCode()}"
+                                 th:data-size="${g.size()}" th:data-ships="${g.ships()}"
+                                 th:title="${g.className()} + ' · valor ' + ${#numbers.formatInteger(g.value(), 1, 'POINT')}">
+                                <span class="fleet-group-name" th:text="${g.className()}">Crucero</span>
+                                <span class="fleet-group-ships" th:text="'× ' + ${g.ships()}">× 6</span>
+                                <span class="fleet-group-value" th:text="${#numbers.formatInteger(g.value(), 1, 'POINT')} + ' pts'">35.497 pts</span>
+                            </div>
+                        </div>
+                        <div class="fleet-total mt-1">
+                            <span th:text="${f.rows().size()} + ' grupos · ' + ${f.totalShips()} + ' naves'">8 grupos · 117 naves</span>
+                            <span th:text="${#numbers.formatInteger(f.totalValue(), 1, 'POINT')} + ' / ' + ${#numbers.formatInteger(f.budget(), 1, 'POINT')} + ' pts'">199.763 / 200.000 pts</span>
+                        </div>
+                    </div>
+                    <div class="fleet-current" id="fleet-current">
+                        <i class="fa-solid fa-check"></i>
+                        <span th:each="f : ${fleets}" th:if="${f.code() == ownFleet}" th:text="'Flota elegida: ' + ${f.name()}">Flota elegida</span>
+                    </div>
+                </div>
 
                 <form th:if="${!battle.spectator() and !battle.ownReady()}"
                       th:action="@{/games/{id}/battle/ready(id=${game.id()})}" method="post">
@@ -110,6 +160,27 @@
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
 
 <script>
+// Selector de flota: muestra la lista de la flota elegida en el desplegable y avisa si aún no se ha seleccionado.
+(function () {
+    const pick = document.getElementById('fleet-pick');
+    const select = document.getElementById('fleet-select');
+    if (!pick || !select) return;
+    const current = document.getElementById('fleet-current');
+    const label = current.querySelector('span');
+    const savedText = label ? label.textContent : '';
+    function show() {
+        pick.querySelectorAll('.fleet-option').forEach(function (o) {
+            o.classList.toggle('d-none', o.dataset.fleet !== select.value);
+        });
+        const changed = select.value !== pick.dataset.current;
+        current.classList.toggle('is-changed', changed);
+        current.querySelector('i').className = 'fa-solid ' + (changed ? 'fa-triangle-exclamation' : 'fa-check');
+        if (label) label.textContent = changed ? savedText + ' · pulsa Seleccionar flota para cambiarla' : savedText;
+    }
+    select.addEventListener('change', show);
+    show();
+})();
+
 // Se recarga cuando el rival pulsa "Empezar" o empieza la batalla (cambia la marca de estado).
 (function () {
     const state = document.getElementById('ready-state');
