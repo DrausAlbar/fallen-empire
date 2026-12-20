@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.admin;
 
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
+import com.microgames.fallenempire.battle.services.GroupPanelBuilder;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
@@ -8,6 +9,7 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.Tactic;
 import com.microgames.fallenempire.battle.entities.SensorMode;
+import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
@@ -108,6 +110,9 @@ public class AdminCardSamples {
     /** Modo de los sensores de cada muestra. */
     private static final SensorMode[] PANEL_SENSOR = { SensorMode.PASSIVE, SensorMode.ACTIVE, SensorMode.ACTIVE,
             SensorMode.PASSIVE, SensorMode.PASSIVE };
+    /** Potencia de los sensores de cada muestra (solo cuenta en las que van en Activo). */
+    private static final SensorPower[] PANEL_POWER = { SensorPower.NORMAL, SensorPower.HIGH, SensorPower.LOW,
+            SensorPower.NORMAL, SensorPower.NORMAL };
     /** Orden de los botones de modo en la tarjeta: Pasivo | Activo. */
     private static final List<SensorMode> SENSOR_BUTTONS = List.of(SensorMode.PASSIVE, SensorMode.ACTIVE);
 
@@ -148,7 +153,7 @@ public class AdminCardSamples {
                     LEVELS[PANEL_EXPOSURE[i] % LEVELS.length], PANEL_COMBAT[i], engineName(c), PANEL_THROTTLE[i],
                     sampleSpeed(c, PANEL_THROTTLE[i], PANEL_AFTERBURNER[i] && PANEL_FUEL[i] > 0),
                     c.getAfterburnerSpeed() > 0, PANEL_AFTERBURNER[i], c.isEmergencyManeuvers(), PANEL_EMERGENCY[i],
-                    PANEL_FUEL[i], sensors(c, PANEL_SENSOR[i], PANEL_CONTACTS[i], ships,
+                    PANEL_FUEL[i], sensors(c, PANEL_SENSOR[i], PANEL_POWER[i], PANEL_CONTACTS[i], ships,
                     PANEL_THROTTLE[i], PANEL_AFTERBURNER[i] && PANEL_FUEL[i] > 0),
                     fc, panelWeapons(c, fc, i), orders(c, i, ships, menu), null));
         }
@@ -273,23 +278,22 @@ public class AdminCardSamples {
     }
 
     /**
-     * Sensores de la muestra: los de la clase, con la frecuencia y la emisión que da cada modo (SensorMode.speed y
-     * emission; la frecuencia en % por tick con IntelFormulas.FREQUENCY_SCALE) y la firma propia con cada modo
-     * (sampleSignature).
+     * Sensores de la muestra: los de la clase, con las lecturas de cada modo (con la potencia de la muestra) y de cada
+     * potencia en Activo (GroupPanelBuilder.reading) y la firma propia de cada una (sampleSignature con su emisión).
      */
-    private BattleView.SensorPanel sensors(ShipClass c, SensorMode mode, int contacts, int ships, int throttle,
-                                           boolean afterburner) {
+    private BattleView.SensorPanel sensors(ShipClass c, SensorMode mode, SensorPower power, int contacts, int ships,
+                                           int throttle, boolean afterburner) {
         double base = sampleSignature(c, ships, throttle, afterburner);
-        List<BattleView.SensorReading> readings = SENSOR_BUTTONS.stream().map(m -> {
-            double frequency = c.getSensorFrequency() * m.speed();
-            double emission = Math.max(0, c.getSensorEmission()) * m.emission();
-            return new BattleView.SensorReading(m.name(), m.getShortLabel(), m.getDescription(), decimal(frequency),
-                    (int) Math.round(100 * frequency * IntelFormulas.FREQUENCY_SCALE), (int) Math.round(emission),
-                    (int) Math.round(base * (1 + emission / 100.0)));
-        }).toList();
-        return new BattleView.SensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), mode.name(),
-                readings, (int) Math.round(c.getSensorFocus()), (int) Math.round(c.getSensorAmplitude()),
-                contacts(contacts));
+        List<BattleView.SensorReading> modes = SENSOR_BUTTONS.stream()
+                .map(m -> GroupPanelBuilder.reading(c, m, power, m.name(), m.getShortLabel(), m.getDescription(),
+                        base * (1 + GroupPanelBuilder.emissionPercent(c, m, power) / 100.0)))
+                .toList();
+        List<BattleView.SensorReading> powers = GroupPanelBuilder.POWER_BUTTONS.stream()
+                .map(p -> GroupPanelBuilder.reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(),
+                        base * (1 + GroupPanelBuilder.emissionPercent(c, SensorMode.ACTIVE, p) / 100.0)))
+                .toList();
+        return GroupPanelBuilder.sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, mode, modes,
+                power, powers, contacts(contacts));
     }
 
     /** Barra de cada pista de muestra (Principal, Prioritaria, Oportunidad), según la muestra. */

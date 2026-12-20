@@ -84,7 +84,7 @@ public class ShipClass {
     @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
     private boolean emergencyManeuvers = false;
 
-    /** Sensores (salen del sensor montado: ShipComponents). Foco de potencia: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor. */
+    /** Sensores (salen del sensor montado: ShipComponents). Foco: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorFocus = 0;
 
@@ -99,6 +99,10 @@ public class ShipClass {
     /** Emisión: % que el sensor encendido sube la firma de la nave para que la detecten (10 = +10 %). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorEmission = 0;
+
+    /** Potencia: eficiencia general del sensor (100 = referencia; IntelFormulas.powerFactor). 0 cuenta como 100. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double sensorPower = 0;
 
     /** Pistas del pool que sigue a la vez (de su computadora de tiro, ShipComponents): principal, prioritaria, oportunidad. */
     @Column(name = "track_channels", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 3")
@@ -207,6 +211,8 @@ public class ShipClass {
     public void setSensorFrequency(double sensorFrequency) { this.sensorFrequency = sensorFrequency; }
     public double getSensorEmission() { return sensorEmission; }
     public void setSensorEmission(double sensorEmission) { this.sensorEmission = sensorEmission; }
+    public double getSensorPower() { return sensorPower; }
+    public void setSensorPower(double sensorPower) { this.sensorPower = sensorPower; }
     public int getTrackChannels() { return trackChannels; }
     public void setTrackChannels(int trackChannels) { this.trackChannels = trackChannels; }
     public double getTrackAcquisition() { return trackAcquisition; }

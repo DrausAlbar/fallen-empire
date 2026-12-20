@@ -281,15 +281,22 @@
     .gp-tac span { margin-left:auto; flex:none; font-size:.62rem; color:#64748B; font-variant-numeric:tabular-nums; }
     .gp-tac:hover:not(:disabled) { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
     .gp-tac:disabled { cursor:not-allowed; opacity:.55; }
+    /* LED: piloto redondo con borde (oscuro, con un halo claro alrededor: se ve en todos los temas). Apagado por
+       defecto; encendido, su color y un brillo. Lo usan las tácticas y el interruptor de modo de los sensores. */
+    .gp-led { display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; box-sizing:border-box;
+              border:1px solid rgba(15,23,42,.85); background:#1E293B;
+              box-shadow:0 0 0 1px rgba(255,255,255,.3), inset 0 1px 2px rgba(0,0,0,.8);
+              transition:background-color .15s, box-shadow .15s; }
     /* piloto de la táctica: apagado; verde fijo si está activa; amarillo parpadeando mientras se activa */
-    .gp-led { flex:none; width:8px; height:8px; border-radius:50%; background:#1E293B;
-              box-shadow:inset 0 1px 2px rgba(0,0,0,.8); }
     .gp-tac.active { color:#F8FAFC; }
     .gp-tac.active span { color:#4ADE80; }
-    .gp-tac.active .gp-led { background:#4ADE80; box-shadow:0 0 6px 1px rgba(74,222,128,.65); }
+    .gp-tac.active .gp-led { background:#4ADE80;
+                             box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 0 6px 1px rgba(74,222,128,.65); }
     .gp-tac.pending span { color:#FACC15; }
-    .gp-tac.pending .gp-led { background:#FACC15; box-shadow:0 0 6px 1px rgba(250,204,21,.6); }
-    html.gp-blink-off .gp-tac.pending .gp-led { background:#713F12; box-shadow:inset 0 1px 2px rgba(0,0,0,.6); }
+    .gp-tac.pending .gp-led { background:#FACC15;
+                              box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 0 6px 1px rgba(250,204,21,.6); }
+    html.gp-blink-off .gp-tac.pending .gp-led { background:#713F12;
+                                                box-shadow:0 0 0 1px rgba(255,255,255,.3), inset 0 1px 2px rgba(0,0,0,.6); }
     .gp-ord-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px; }
     .gp-ord { position:relative; display:flex; align-items:center; gap:6px; min-width:0; padding:5px 8px;
               border-radius:6px; border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
@@ -428,9 +435,12 @@
     .gp-sec-name { text-align:center; font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B;
                    margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     /* propulsores: marcha (segmentos redondeados) y, algo separados, postquemadores y maniobras (cuadrados, juntos) */
-    /* tres columnas iguales a los lados: la palabra a la izquierda, la potencia centrada y PQ/ME a la derecha */
+    /* tres columnas iguales a los lados: la potencia centrada con su etiqueta encima y PQ/ME a la derecha */
     .gp-power { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; }
     .gp-power-label { justify-self:start; color:#94A3B8; font-size:.74rem; }
+    /* etiqueta pequeña encima de los botones (Potencia, Modo): ocupa la columna central de .gp-power */
+    .gp-seg-col { grid-column:2; display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .gp-seg-col > .gp-power-label { font-size:.68rem; line-height:1; }
     .gp-seg { display:inline-flex; border:1px solid rgba(148,163,184,.4); border-radius:999px; overflow:hidden; }
     .gp-seg button { min-width:42px; padding:3px 10px; border:0; background:transparent; color:#CBD5E1;
                      font-size:.74rem; font-variant-numeric:tabular-nums; cursor:pointer;
@@ -438,8 +448,21 @@
     .gp-seg button + button { border-left:1px solid rgba(148,163,184,.3); }
     .gp-seg button:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 18%, transparent); }
     .gp-seg button.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A); font-weight:bold; }
-    /* sensores: 3 LECTURAS iguales (pantallas hundidas, no se pulsan); el valor, color del tema */
-    .gp-readouts { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin-top:8px; }
+    /* sensores: 4 LECTURAS iguales (pantallas hundidas, no se pulsan); el valor, color del tema */
+    .gp-readouts { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; margin-top:8px; }
+    /* modo de los sensores: interruptor vertical a la izquierda (Activo arriba, Pasivo abajo) con su piloto */
+    .gp-seg.gp-switch { justify-self:start; flex-direction:column-reverse; border-radius:5px; }
+    .gp-switch button { display:flex; align-items:center; gap:6px; min-width:0; padding:3px 9px 3px 7px;
+                        font-size:.66rem; text-align:left; }
+    .gp-switch button + button { border-left:0; border-bottom:1px solid rgba(148,163,184,.3); }
+    .gp-switch button[data-sensor-mode="ACTIVE"] .gp-led { --led:#4ADE80; }
+    .gp-switch button[data-sensor-mode="PASSIVE"] .gp-led { --led:#FBBF24; }
+    .gp-switch button.active .gp-led { background:var(--led);
+                                       box-shadow:0 0 0 1px rgba(255,255,255,.35), 0 0 6px var(--led); }
+    /* potencia de los sensores: se elige siempre; en Pasivo no actúa y sale apagada */
+    .gp-sensor-power.gp-off { box-shadow:none !important; border-color:rgba(148,163,184,.25) !important; }
+    .gp-sensor-power.gp-off button { color:#64748B; filter:grayscale(1); }
+    .gp-sensor-power.gp-off button.active { background:rgba(148,163,184,.28); color:#CBD5E1; }
     .gp-readout { display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 4px; border-radius:5px; }
     .gp-readout span { font-size:.56rem; letter-spacing:.07em; text-transform:uppercase; color:#94A3B8; }
     .gp-readout b { font-size:.85rem; font-weight:800; color:var(--mg-accent, #38BDF8); font-variant-numeric:tabular-nums;
@@ -648,12 +671,14 @@
     <div class="gp-sec gp-engine" th:data-fuel="${p.fuelPercent()}">
         <div class="gp-sec-name" th:text="${p.engineName()}">Propulsores iónicos</div>
         <div class="gp-power">
-            <span class="gp-power-label">Potencia:</span>
-            <div class="gp-seg" role="group" aria-label="Potencia de los propulsores">
-                <button th:each="t : ${p.throttles()}"
-                        type="button" th:data-throttle="${t}" th:classappend="${t == p.throttle()} ? 'active'"
-                        th:title="${t == 50 ? 'Silenciosa: menos agilidad y menos firma' : (t == 75 ? 'Crucero: firma normal' : 'Máxima: más agilidad y más firma')}"
-                        th:text="${t}"></button>
+            <div class="gp-seg-col">
+                <span class="gp-power-label">Potencia</span>
+                <div class="gp-seg" role="group" aria-label="Potencia de los propulsores">
+                    <button th:each="t : ${p.throttles()}"
+                            type="button" th:data-throttle="${t}" th:classappend="${t == p.throttle()} ? 'active'"
+                            th:title="${t == 50 ? 'Silenciosa: menos agilidad y menos firma' : (t == 75 ? 'Crucero: firma normal' : 'Máxima: más agilidad y más firma')}"
+                            th:text="${t}"></button>
+                </div>
             </div>
             <div class="gp-fuel">
               <!-- velocidad actual: LECTURA, no se pulsa -->
@@ -664,7 +689,7 @@
                 <button type="button" class="gp-fbtn" data-fuel-btn="afterburner" th:data-on="${p.afterburnerOn()}"
                         th:classappend="${'fs-' + p.afterburnerState()}"
                         th:disabled="${p.afterburnerState() == 'off' or p.afterburnerState() == 'empty'}"
-                        th:title="${p.afterburnerState() == 'off' ? 'Postquemadores: su propulsión no los tiene' : 'Postquemadores · combustible ' + p.fuelPercent() + ' %'}">PQ</button>
+                        th:title="${p.afterburnerState() == 'off' ? 'Postquemadores: su propulsión no los tiene' : (p.afterburnerOn() ? 'Apagar los postquemadores' : 'Encender los postquemadores: velocidad de los postquemadores, más firma; gastan combustible') + ' · combustible ' + p.fuelPercent() + ' %'}">PQ</button>
                 <button type="button" class="gp-fbtn" data-fuel-btn="emergency" th:data-on="${p.emergencyOn()}"
                         th:classappend="${'fs-' + p.emergencyState()}"
                         th:disabled="${p.emergencyState() == 'off' or p.emergencyState() == 'empty'}"
@@ -683,17 +708,31 @@
             <b class="gp-fb-pct" th:text="${p.fuelPercent() + ' %'}">64 %</b>
         </div>
     </div>
-    <!-- Sensores: modo (pasivo | activo) y sus lecturas; cada botón de modo lleva las suyas para cambiarlas al pulsar -->
+    <!-- Sensores: interruptor de modo (Activo arriba, Pasivo abajo), potencia (baja | normal | alta) y sus lecturas;
+         cada botón lleva las suyas para cambiarlas al pulsar. La potencia se elige siempre, pero solo actúa en Activo:
+         en Pasivo sus botones salen apagados. -->
     <div th:if="${p.sensors() != null}" th:with="s=${p.sensors()}, r=${p.sensors().current()}" class="gp-sec gp-sensor">
         <div class="gp-sec-name" th:text="${s.name()}">Sensor de combate</div>
         <div class="gp-power">
-            <span class="gp-power-label">Modo:</span>
-            <div class="gp-seg" role="group" aria-label="Modo de los sensores">
+            <div class="gp-seg gp-switch" role="group" aria-label="Modo de los sensores">
                 <button th:each="m : ${s.modes()}" type="button" th:data-sensor-mode="${m.code()}"
                         th:data-frequency="${m.frequency()}" th:data-frequency-pct="${m.frequencyPercent()}"
                         th:data-emission="${m.emission()}" th:data-signature="${m.signature()}"
+                        th:data-power="${m.power()}"
                         th:classappend="${m.code() == s.mode()} ? 'active'"
-                        th:title="${m.description()}" th:text="${m.label()}"></button>
+                        th:title="${m.description()}"><i class="gp-led" aria-hidden="true"></i><span th:text="${m.label()}">Activo</span></button>
+            </div>
+            <div class="gp-seg-col">
+                <span class="gp-power-label">Potencia</span>
+                <div class="gp-seg gp-sensor-power" role="group" aria-label="Potencia de los sensores"
+                     th:classappend="${!s.powerActive()} ? 'gp-off'">
+                    <button th:each="w : ${s.powers()}" type="button" th:data-sensor-power="${w.code()}"
+                            th:data-frequency="${w.frequency()}" th:data-frequency-pct="${w.frequencyPercent()}"
+                            th:data-emission="${w.emission()}" th:data-signature="${w.signature()}"
+                            th:data-power="${w.power()}"
+                            th:classappend="${w.code() == s.power()} ? 'active'"
+                            th:title="${w.description()}" th:text="${w.label()}"></button>
+                </div>
             </div>
             <div class="gp-sigcol">
                 <!-- firma propia con el modo elegido: con la que lo detectan (sube con la emisión) -->
@@ -708,8 +747,12 @@
         </div>
         <div class="gp-readouts">
             <div class="gp-readout" role="status"
-                 title="Potencia: foco de potencia, la distancia del eje (0-3000) a la que el sensor ve mejor">
-                <span>Potencia</span><b th:text="${s.focus()}">900</b></div>
+                 title="Foco: la distancia del eje (0-3000) a la que el sensor ve mejor">
+                <span>Foco</span><b th:text="${s.focus()}">900</b></div>
+            <div class="gp-readout" role="status" data-readout="power"
+                 th:data-base="${s.sensorPower()}"
+                 th:title="${'Potencia: ' + r.power() + ' (la del sensor, ' + s.sensorPower() + ', × el ajuste; 100 = referencia). Más potencia, más frecuencia y ve blancos más débiles, pero emite más'}">
+                <span>Potencia</span><b th:text="${r.power()}">100</b></div>
             <div class="gp-readout" role="status" data-readout="frequency"
                  th:title="${'Frecuencia de onda: velocidad a la que gana inteligencia, ' + r.frequencyPercent() + ' % del camino al objetivo por UT'}">
                 <span>Frecuencia</span><b th:text="${r.frequency()}">3</b></div>
@@ -1040,9 +1083,9 @@
             });
         });
     }
-    // Botoneras (potencia y modo de los sensores): el botón pulsado se marca al momento y, si es un modo de los
-    // sensores, la frecuencia pasa a la de ese modo. Avisa con el evento gp-change (detalle: kind y value) para que
-    // quien use la tarjeta envíe la orden.
+    // Botoneras (potencia de los propulsores; modo y potencia de los sensores): el botón pulsado se marca al momento
+    // y, si es de los sensores, la frecuencia, la emisión y la firma pasan a las suyas. Avisa con el evento gp-change
+    // (detalle: kind y value) para que quien use la tarjeta envíe la orden.
     function showSensorMode(card, btn) {
         const freq = card.querySelector('.gp-sensor [data-readout="frequency"]');
         if (!freq) { return; }
@@ -1062,6 +1105,26 @@
             em.querySelector('span').textContent = '+' + value + ' %';
             em.title = 'Emisión: los sensores suben la firma del grupo un ' + value + ' % (se le detecta antes)';
         }
+        const pw = card.querySelector('.gp-sensor [data-readout="power"]');
+        if (pw && btn.dataset.power) {
+            pw.querySelector('b').textContent = btn.dataset.power;
+            pw.title = 'Potencia: ' + btn.dataset.power + ' (la del sensor, ' + pw.dataset.base
+                    + ', × el ajuste; 100 = referencia). Más potencia, más frecuencia y ve blancos más débiles, pero emite más';
+        }
+    }
+    // Potencia de los sensores: se elige siempre, pero solo actúa en Activo; en Pasivo sus botones salen apagados.
+    function enableSensorPower(card, on) {
+        const seg = card.querySelector('.gp-sensor .gp-sensor-power');
+        if (seg) { seg.classList.toggle('gp-off', !on); }
+    }
+    function sensorsActive(card) {
+        const active = card.querySelector('.gp-sensor [data-sensor-mode="ACTIVE"]');
+        return !!active && active.classList.contains('active');
+    }
+    // Al cambiar la potencia, el botón Activo pasa a llevar sus lecturas (las de Activo con esa potencia).
+    function copySensorReadings(from, to) {
+        if (!to) { return; }
+        ['frequency', 'frequencyPct', 'emission', 'signature', 'power'].forEach(function (k) { to.dataset[k] = from.dataset[k]; });
     }
     document.addEventListener('click', function (e) {
         const btn = e.target.closest('.gp .gp-seg button');
@@ -1071,7 +1134,12 @@
         let detail = null;
         if (btn.dataset.sensorMode) {
             showSensorMode(card, btn);
+            enableSensorPower(card, btn.dataset.sensorMode === 'ACTIVE');
             detail = { kind: 'sensor', value: btn.dataset.sensorMode };
+        } else if (btn.dataset.sensorPower) {
+            if (sensorsActive(card)) { showSensorMode(card, btn); }   // en Pasivo no actúa hasta activar
+            copySensorReadings(btn, card.querySelector('.gp-sensor [data-sensor-mode="ACTIVE"]'));
+            detail = { kind: 'sensorPower', value: btn.dataset.sensorPower };
         } else if (btn.dataset.throttle) {
             detail = { kind: 'throttle', value: btn.dataset.throttle };
         }

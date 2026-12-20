@@ -154,6 +154,34 @@ public class BattleController {
         return "redirect:/games/" + id + "/battle";
     }
 
+    /** Potencia de los sensores de un grupo propio: baja, normal o alta (solo en Activo). */
+    @PostMapping("/games/{id}/battle/sensor-power")
+    public String sensorPower(@PathVariable Long id,
+                              @RequestParam Long stackId,
+                              @RequestParam String power,
+                              @AuthenticationPrincipal GamePrincipal principal,
+                              RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.setSensorPower(id, principal.getUserId(), stackId, power);
+        if (!errors.isEmpty()) {            // la potencia elegida ya sale resaltada: sin aviso de éxito
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    /** Postquemadores de un grupo propio, a mano (botón PQ): encender (on = true) o apagar. */
+    @PostMapping("/games/{id}/battle/afterburners")
+    public String afterburners(@PathVariable Long id,
+                               @RequestParam Long stackId,
+                               @RequestParam boolean on,
+                               @AuthenticationPrincipal GamePrincipal principal,
+                               RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.setAfterburners(id, principal.getUserId(), stackId, on);
+        if (!errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
     /** Maniobras de emergencia de un grupo propio: encender (on = true) o apagar. */
     @PostMapping("/games/{id}/battle/emergency-maneuvers")
     public String emergencyManeuvers(@PathVariable Long id,

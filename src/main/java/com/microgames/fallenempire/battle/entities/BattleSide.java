@@ -13,6 +13,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+import com.microgames.fallenempire.battle.objective.ObjectiveRules;
+
 /**
  * Un bando de la batalla y sus estadísticas de flota.
  */
@@ -63,6 +65,18 @@ public class BattleSide {
     @Column(nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT 1")
     private boolean ready = true;
 
+    /** Moral del bando (0-100): la baja el objetivo en poder del rival; a 0 pierde la batalla (battle/objective). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 100")
+    private double morale = ObjectiveRules.START_MORALE;
+
+    /** Controla el objetivo (Tierra de nadie): el rival pierde moral al cerrar cada ronda. */
+    @Column(nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT 0")
+    private boolean objectiveHeld = false;
+
+    /** Tick desde el que va por delante en el objetivo sin controlarlo (null si no lo está tomando). */
+    @Column
+    private Integer objectiveLeadSince;
+
     public Long getId() { return id; }
     public Battle getBattle() { return battle; }
     public void setBattle(Battle battle) { this.battle = battle; }
@@ -85,4 +99,10 @@ public class BattleSide {
     public void setStrategyEndsAtTurn(int strategyEndsAtTurn) { this.strategyEndsAtTurn = strategyEndsAtTurn; }
     public boolean isReady() { return ready; }
     public void setReady(boolean ready) { this.ready = ready; }
+    public double getMorale() { return morale; }
+    public void setMorale(double morale) { this.morale = morale; }
+    public boolean isObjectiveHeld() { return objectiveHeld; }
+    public void setObjectiveHeld(boolean objectiveHeld) { this.objectiveHeld = objectiveHeld; }
+    public Integer getObjectiveLeadSince() { return objectiveLeadSince; }
+    public void setObjectiveLeadSince(Integer objectiveLeadSince) { this.objectiveLeadSince = objectiveLeadSince; }
 }

@@ -16,12 +16,14 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
  *
  *   objetivo = puntos × calidad − contrapeso, entre 0 y 100
  *     puntos  = base (70) + naves del mejor observador + otros observadores + misión (INTEL_TARGET) + actividad de la zona
- *     calidad = foco de potencia (distancia) × señal × modo de los sensores (SensorMode: los pasivos ven peor)
+ *     calidad = foco (distancia) × señal × modo de los sensores (SensorMode: los pasivos ven peor)
  *               (la del mejor observador)
  *     señal   = (firma de detección del blanco / firma que el sensor necesita a esa distancia)^0,5, como mucho ×1,5;
- *               la que necesita es su amplitud modulada en el foco, el doble cada 600 unidades más lejos y la mitad
- *               cada 600 más cerca. Mayor que 1 si el blanco se deja ver más de lo que el sensor necesita.
- *   velocidad de escaneo = frecuencia de onda del mejor observador × señal × actividad
+ *               la que necesita es su amplitud modulada ÷ potencia en el foco, el doble cada 600 unidades más
+ *               lejos y la mitad cada 600 más cerca. Mayor que 1 si el blanco se deja ver más de lo que el sensor necesita.
+ *   velocidad de escaneo = frecuencia de onda × potencia del mejor observador × señal × actividad
+ *   potencia (p) = potencia del sensor / 100 × ajuste del jugador (SensorPower: Baja ×0,5, Normal, Alta ×1,25; solo
+ *               en Activo). Sube la frecuencia (× p) y la señal (firma necesaria ÷ p) y multiplica la emisión (× p).
  *
  * Si el objetivo está por encima, sube a esa velocidad de escaneo; si está por debajo (el grupo sale del radar o baja su firma),
  * baja al ritmo de pérdida (lossRate: más deprisa cuanto más se ha perdido de lo que daba la inteligencia, × INFO_LOSS). Bajar la firma no resta inteligencia directamente:
@@ -39,7 +41,7 @@ public final class IntelFormulas {
     /** Contrapeso: puntos que se restan al objetivo. Las detecciones flojas se quedan en 0 (fuera del radar). */
     public static final double COUNTERWEIGHT = 10.0;
 
-    // ---------- Foco de potencia: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor ----------
+    // ---------- Foco: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor ----------
     /** Tolerancia por debajo del foco (más cerca): con esta diferencia la calidad baja al 61 %. */
     public static final double FOCUS_TOLERANCE_NEAR = 900.0;
     /** Tolerancia por encima del foco (más lejos). */
@@ -62,9 +64,13 @@ public final class IntelFormulas {
     public static final int GROUP_REFERENCE_LARGE = 2;
 
     // ---------- Bonificaciones (puntos de objetivo) ----------
-    /** Naves del mejor observador: como mucho +10 puntos, que se acercan con unas pocas naves. */
-    public static final double SHIPS_BONUS_MAX = 10.0;
-    public static final double SHIPS_BONUS_SCALE = 4.0;
+    /**
+     * Naves del mejor observador: SHIPS_BONUS_FACTOR × ln(n) puntos, sin techo pero cada vez más despacio (+6 con 5
+     * naves, +9 con 10, +14,5 con 40, +18 con 100). El objetivo sigue topado en 100.
+     */
+    public static final double SHIPS_BONUS_FACTOR = 3.93;
+    /** Naves de referencia para mostrar el valor de un reconocimiento: con ellas el valor es el 100 %. */
+    public static final int SHIPS_BONUS_REFERENCE = 10;
     /** Cada observador más: +3 puntos el primero (por su calidad), la mitad el siguiente, etc. */
     public static final double SUPPORT_BONUS = 3.0;
 
@@ -75,6 +81,14 @@ public final class IntelFormulas {
     public static final double ACTIVITY_TARGET_BONUS = 10.0;
     /** Velocidad extra con la actividad al máximo (+50 %). */
     public static final double ACTIVITY_SPEED_BONUS = 0.5;
+
+    // ---------- Potencia del sensor ----------
+    /** Potencia de referencia del sensor: con ella y el ajuste Normal, potencia efectiva ×1. */
+    public static final double POWER_REFERENCE = 100.0;
+    /** Exponente de la emisión con la potencia: emisión × p (la potencia es el multiplicador de la emisión). */
+    public static final double POWER_EMISSION_EXPONENT = 1.0;
+    /** Potencia efectiva mínima, para no dividir por 0 la firma necesaria. */
+    public static final double POWER_MIN = 0.05;
 
     // ---------- Velocidad y pérdida (por tick de 5 s) ----------
     /**
@@ -113,7 +127,7 @@ public final class IntelFormulas {
         return Math.exp(-0.5 * z * z);
     }
 
-    /** Foco de potencia: calidad según la distancia al blanco (unidades del eje). rangeFactor = SENSOR_RANGE. */
+    /** Foco: calidad según la distancia al blanco (unidades del eje). rangeFactor = SENSOR_RANGE. */
     public static double focusMatch(double distance, double focus, double rangeFactor) {
         if (focus < 0) {
             return 0;
@@ -132,6 +146,31 @@ public final class IntelFormulas {
         }
         double doubling = SIGNAL_DOUBLING_DISTANCE * Math.max(0.01, rangeFactor);
         return amplitude * Math.pow(2, (Math.abs(distance) - focus) / doubling);
+    }
+
+    /**
+     * Potencia efectiva del sensor (p): su potencia / POWER_REFERENCE × el ajuste del jugador (SensorPower.factor). En
+     * Pasivo no se usa: la potencia vale 1 (CombatEngine.sensorPower). Una potencia
+     * sin fijar (0 o menos) cuenta como la de referencia.
+     */
+    public static double powerFactor(double sensorPower, double setting) {
+        double base = sensorPower > 0 ? sensorPower / POWER_REFERENCE : 1.0;
+        return Math.max(POWER_MIN, base * Math.max(0, setting));
+    }
+
+    /** Frecuencia con la potencia: × p. */
+    public static double poweredFrequency(double frequency, double power) {
+        return frequency * power;
+    }
+
+    /** Amplitud con la potencia: la firma que necesita el sensor ÷ p (la señal sube × √p, con su tope). */
+    public static double poweredAmplitude(double amplitude, double power) {
+        return amplitude / Math.max(POWER_MIN, power);
+    }
+
+    /** Emisión con la potencia: × p^POWER_EMISSION_EXPONENT. */
+    public static double poweredEmission(double emission, double power) {
+        return emission * Math.pow(Math.max(0, power), POWER_EMISSION_EXPONENT);
     }
 
     /** Señal: (firma / firma necesaria)^SIGNAL_EXPONENT, como mucho SIGNAL_MAX. 0 si no hay firma o sensor. */
@@ -167,9 +206,14 @@ public final class IntelFormulas {
         return Math.pow(ships / groupReference(size), GROUP_SIGNATURE_EXPONENT);
     }
 
-    /** Puntos por las naves del mejor observador: 0 con una nave, +6 con 5, +9 con 10, nunca más de +10. */
+    /** Puntos por las naves del mejor observador: 0 con una nave, +6 con 5, +9 con 10, +14,5 con 40; sin techo. */
     public static double shipsBonus(int ships) {
-        return SHIPS_BONUS_MAX * (1 - Math.exp(-(Math.max(1, ships) - 1) / SHIPS_BONUS_SCALE));
+        return SHIPS_BONUS_FACTOR * Math.log(Math.max(1, ships));
+    }
+
+    /** Valor de unas naves frente a las de referencia (1 = SHIPS_BONUS_REFERENCE naves; puede pasar de 1). */
+    public static double shipsBonusShare(int ships) {
+        return shipsBonus(ships) / shipsBonus(SHIPS_BONUS_REFERENCE);
     }
 
     /** Puntos por los demás observadores: +3 × su calidad el mejor de ellos, la mitad el siguiente… */

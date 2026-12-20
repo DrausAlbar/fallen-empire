@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.microgames.fallenempire.battle.entities.BattleEndReason;
 import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.objective.ObjectiveReport;
 
 /**
  * Resultado de resolver el combate de un turno. El servicio lo convertirá en el JSON de BattleTurnLog.
@@ -22,7 +23,16 @@ public record TurnReport(
         BattleEndReason endReason,
         SideRole winner,
         List<AmmoWarning> outOfAmmo,        // armas sin munición (ni cargador ni reserva), para avisar al jugador
-        List<Long> afterburnerReturnStackIds) { // reconocimientos detectados en la vuelta: encienden los postquemadores
+        List<Long> afterburnerReturnStackIds, // reconocimientos detectados en la vuelta: encienden los postquemadores
+        ObjectiveReport objective) {        // control de Tierra de nadie y moral tras el tick (null en informes de prueba)
+
+    public TurnReport(int turn, List<VolleyReport> volleys, List<StackLoss> losses, List<Long> destroyedStackIds,
+                      List<Long> failedMissionStackIds, List<RepairReport> repairs, List<SideStatus> sides,
+                      BattleEndReason endReason, SideRole winner, List<AmmoWarning> outOfAmmo,
+                      List<Long> afterburnerReturnStackIds) {
+        this(turn, volleys, losses, destroyedStackIds, failedMissionStackIds, repairs, sides, endReason, winner,
+                outOfAmmo, afterburnerReturnStackIds, null);
+    }
 
     public TurnReport {
         afterburnerReturnStackIds = afterburnerReturnStackIds == null ? List.of() : afterburnerReturnStackIds;

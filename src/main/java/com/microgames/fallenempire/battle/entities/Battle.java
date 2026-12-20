@@ -1,7 +1,9 @@
 package com.microgames.fallenempire.battle.entities;
 
+import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
 import com.microgames.fallenempire.game.entities.Game;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -31,6 +33,10 @@ public class Battle {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private BattleGoal goal = BattleGoal.OPEN_BATTLE;
+
+    /** Reglas del objetivo, copiadas de la partida al crear la batalla (battle/objective). */
+    @Embedded
+    private ObjectiveSettings objective = ObjectiveSettings.standard();
 
     /** Nombre del lugar de la batalla ("Sector Ardent"); null en las batallas anteriores. */
     @Column(length = 60)
@@ -81,6 +87,8 @@ public class Battle {
 
     public BattleGoal getGoal() { return goal; }
     public void setGoal(BattleGoal goal) { this.goal = goal; }
+    public ObjectiveSettings getObjective() { return objective; }
+    public void setObjective(ObjectiveSettings objective) { this.objective = objective; }
     public BattleStatus getStatus() { return status; }
     public void setStatus(BattleStatus status) { this.status = status; }
     public long getSeed() { return seed; }

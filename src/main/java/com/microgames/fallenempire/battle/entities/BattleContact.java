@@ -19,7 +19,9 @@ import jakarta.persistence.UniqueConstraint;
 /**
  * Herencia de información: lo que un bando llegó a saber de un grupo enemigo, que no se pierde del todo al bajar su
  * información (ContactMemory). Va por id del grupo y sin clave ajena: sobrevive a que el grupo se una a otro, y su
- * último contacto sigue en el mapa (el enemigo no sabe qué pasó). Se borra cuando el grupo es destruido.
+ * último contacto sigue en el mapa (el enemigo no sabe qué pasó). Se borra cuando el grupo es destruido. Si el grupo
+ * reaparece tras haber sido furtivo, su último contacto pasa a BattleGhost y este empieza de cero con otro indicativo
+ * (alias).
  */
 @Entity
 @Table(name = "fe_battle_contact",
@@ -38,12 +40,19 @@ public class BattleContact {
     @Column(name = "target_stack_id", nullable = false)
     private Long targetStackId;
 
-    /** Se mantiene: el tamaño, desde la primera detección. */
+    /**
+     * Indicativo con el que lo ve el observador (GroupNames.enemy): sube cada vez que el grupo reaparece tras dejar un
+     * último contacto, para que el enemigo no sepa que es el mismo.
+     */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int alias = 0;
+
+    /** Se mantiene: el tamaño, desde Posicionando. */
     @Enumerated(EnumType.STRING)
     @Column(length = 10, columnDefinition = "VARCHAR(10) NULL")
     private ShipSize size;
 
-    /** Se mantiene: la clase, desde que se le fijó la posición. */
+    /** Se mantiene: la clase, desde Escaneando. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "known_class_id")
     private ShipClass knownClass;
@@ -55,7 +64,10 @@ public class BattleContact {
     @Column(nullable = false)
     private int lastSeenZone;
 
-    /** Se conserva como último dato: el número de naves visto (posición fijada) y la información con la que se vio. */
+    /**
+     * Se conserva como último dato: el número de naves visto (desde Analizando) y la información con la que se vio.
+     * Caduca a los ContactMemory.STALE_TURNS, igual que casco y escudo.
+     */
     @Column
     private Integer countSeen;
 
@@ -80,6 +92,8 @@ public class BattleContact {
     public void setObserverSide(BattleSide observerSide) { this.observerSide = observerSide; }
     public Long getTargetStackId() { return targetStackId; }
     public void setTargetStackId(Long targetStackId) { this.targetStackId = targetStackId; }
+    public int getAlias() { return alias; }
+    public void setAlias(int alias) { this.alias = alias; }
     public ShipSize getSize() { return size; }
     public void setSize(ShipSize size) { this.size = size; }
     public ShipClass getKnownClass() { return knownClass; }

@@ -152,6 +152,27 @@ class CombatServiceTest {
         assertEquals(0, attacker.getSupplies(), 1e-9);
     }
 
+    @Test
+    void theBaysUseNoAmmoAndDoNotResupplyThemselves() {
+        attacker.setSupplies(1000);
+        fighter.setFuelTankCost(3);
+        bay.setAmmoCapacity(1000);
+        bay.setAmmoCost(2);
+        BattleStack s = stack(10L, attacker, support, 4, 2);
+        Ammo.setMagazine(s, 2, 1);
+        Ammo.setReserve(s, 2, 990);                 // munición de antes (las bahías ya no la gastan)
+        BattleStack wing = stack(11L, attacker, fighter, 4, 2);
+        wing.setFuel(50);                           // la bahía trabaja: le reposta
+
+        TurnReport r = resolve(List.of(s, wing, enemyFarAway()));
+
+        assertEquals(100, wing.getFuel(), 1e-9, "reposta");
+        assertEquals(997, attacker.getSupplies(), 1e-9, "solo paga el combustible: no se reabastece a sí misma");
+        assertEquals(1, Ammo.magazine(s, 2), 1e-9, "trabajar no gasta munición");
+        assertEquals(990, Ammo.reserve(s, 2), 1e-9);
+        assertTrue(r.repairs().stream().noneMatch(x -> x.targetStackId() == 10L));
+    }
+
     /** 2 cazas con el cargador lleno y la reserva de sus dos armas vacía. */
     private BattleStack emptyWing(long id) {
         BattleStack wing = stack(id, attacker, fighter, 4, 2);

@@ -465,8 +465,8 @@
             </nav>
             <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
             <div th:unless="${equipmentEdit}" class="adm-note mb-3" th:switch="${equipmentType}">
-                <span th:case="'SENSOR'">Sensores: el foco de potencia es la distancia del eje a la que ven mejor; la
-                    amplitud modulada, la firma que necesitan en su foco (más firma, más señal; más lejos, necesitan más); la frecuencia de onda, la velocidad de escaneo; y la emisión, cuánto suben la firma de quien los lleva. La tabla es el objetivo de
+                <span th:case="'SENSOR'">Sensores: el foco es la distancia del eje a la que ven mejor; la
+                    amplitud modulada, la firma que necesitan en su foco (más firma, más señal; más lejos, necesitan más); la frecuencia de onda, la velocidad de escaneo; la emisión, cuánto suben la firma de quien los lleva; y la potencia (100 = referencia), su eficiencia: más frecuencia, menos firma necesaria y más emisión. La tabla es el objetivo de
                     inteligencia de un grupo de 5 naves con ese sensor contra un grupo de referencia de cada clase, sin
                     otros observadores, actividad ni misiones.</span>
                 <span th:case="'PROPULSION'">Propulsión: la velocidad de la clase es 100 × √(empuje total / firma). Los

@@ -189,7 +189,7 @@ class CombatInfoTest {
     }
 
     @Test
-    void passiveSensorsSeeWorseAndSlowerButDoNotRaiseTheSignature() {
+    void passiveSensorsSeeWorseAtTheSameSpeedAndDoNotRaiseTheSignature() {
         BattleStack enemy = stack(20L, defender, cruiser, 4, 5);
         BattleStack active = stack(10L, attacker, cruiser, 2, 5);
         double withActive = intelAfterOneTick(active, enemy);
@@ -198,7 +198,7 @@ class CombatInfoTest {
         passive.setSensorMode(SensorMode.PASSIVE);
         double withPassive = intelAfterOneTick(passive, enemy);
         IntelFormulas.IntelTarget goal = expected(active, enemy);
-        assertEquals(goal.scanSpeed() * SensorMode.PASSIVE.speed()
+        assertEquals(goal.scanSpeed()   // el modo no cambia la frecuencia (sin potencia propia, p = 1 en los dos)
                 * (goal.points() * goal.quality() * SensorMode.PASSIVE.quality() - IntelFormulas.COUNTERWEIGHT),
                 withPassive, 1e-9);
         assertTrue(withPassive < withActive);

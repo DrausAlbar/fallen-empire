@@ -18,7 +18,7 @@ public enum ModifierStat {
                  // es mayor que 1, también el tope)
     REACH,       // distancia máxima a la que disparan las armas de ESTE grupo (×0: solo a su propia zona); no afecta a
                  // la fijación de blancos
-    SENSOR_RANGE,    // tolerancia del foco de potencia de los sensores de ESTE grupo (más ancho: ve bien a más distancias)
+    SENSOR_RANGE,    // tolerancia del foco de los sensores de ESTE grupo (más ancho: ve bien a más distancias)
     NEIGHBOR_RANGE,  // sin uso desde la puntería nueva (0.0.2d): el fuego de apoyo usa TRACKING; se conserva por las filas guardadas
     CANNON_REVEAL,   // delación de los cañones (no misiles) de ESTE grupo; se suma a REVEAL como multiplicador
     NEAREST_TARGET,  // > 1: las armas de ESTE grupo solo eligen entre los blancos más cercanos que pueden atacar

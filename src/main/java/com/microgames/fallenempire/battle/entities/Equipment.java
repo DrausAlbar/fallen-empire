@@ -10,8 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Pieza de equipamiento del catálogo (fe_equipment). Un sensor tiene su foco de potencia, su amplitud modulada, su
- * frecuencia de onda y su emisión; un propulsor, su empuje. Los valores de la nave salen de lo que lleva montado (ShipComponents). Los
+ * Pieza de equipamiento del catálogo (fe_equipment). Un sensor tiene su foco, su amplitud modulada, su
+ * frecuencia de onda, su emisión y su potencia; un propulsor, su empuje. Los valores de la nave salen de lo que lleva montado (ShipComponents). Los
  * demás tipos (maniobras, generador de escudo) usarán sus propios valores cuando existan.
  */
 @Entity
@@ -32,7 +32,7 @@ public class Equipment {
     @Column(nullable = false, length = 30, columnDefinition = "VARCHAR(30) NOT NULL")
     private EquipmentType type;
 
-    /** Solo sensores. Foco de potencia: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor. */
+    /** Solo sensores. Foco: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorFocus = 0;
 
@@ -47,6 +47,13 @@ public class Equipment {
     /** Emisión: % que el sensor encendido sube la firma de la nave para que la detecten (10 = +10 %). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorEmission = 0;
+
+    /**
+     * Potencia: eficiencia general del sensor (100 = referencia; IntelFormulas.powerFactor). Sube la frecuencia, baja la
+     * firma que necesita y sube la emisión. 0 = aún sin fijar por el seeder (cuenta como 100).
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double sensorPower = 0;
 
     /** Solo computadoras de tiro: canales de seguimiento (blancos que sigue a la vez). */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
@@ -105,6 +112,8 @@ public class Equipment {
     public void setSensorFrequency(double sensorFrequency) { this.sensorFrequency = sensorFrequency; }
     public double getSensorEmission() { return sensorEmission; }
     public void setSensorEmission(double sensorEmission) { this.sensorEmission = sensorEmission; }
+    public double getSensorPower() { return sensorPower; }
+    public void setSensorPower(double sensorPower) { this.sensorPower = sensorPower; }
     public int getChannels() { return channels; }
     public void setChannels(int channels) { this.channels = channels; }
     public double getAcquisition() { return acquisition; }

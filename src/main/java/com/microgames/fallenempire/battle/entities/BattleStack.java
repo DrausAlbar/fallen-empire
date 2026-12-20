@@ -94,12 +94,26 @@ public class BattleStack {
     private boolean emergencyManeuvers = false;
 
     /**
+     * Postquemadores encendidos a mano por el jugador (botón PQ): van a la velocidad de los postquemadores, en posición
+     * (más evasión y la firma de los postquemadores) o en viaje (el resto del trayecto, más rápido). Gastan
+     * Fuel.BURN_PER_TICK y se apagan solos al quedarse sin combustible. Las órdenes también los encienden por su cuenta
+     * (StackManeuvers.afterburnersWanted).
+     */
+    @Column(name = "afterburners", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean afterburners = false;
+
+    /**
      * Modo de los sensores que elige el jugador (SensorMode): activos (emiten) o pasivos (no emiten, ven peor). Los
      * grupos empiezan en pasivo (SensorMode.INITIAL).
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "sensor_mode", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'PASSIVE'")
     private SensorMode sensorMode = SensorMode.INITIAL;
+
+    /** Ajuste de potencia de los sensores que elige el jugador (SensorPower); solo cuenta en Activo. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sensor_power", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'NORMAL'")
+    private SensorPower sensorPower = SensorPower.INITIAL;
 
     /**
      * Munición de cada arma, por nave (media del grupo): lo que queda en el cargador y en la reserva. -1 = aún sin
@@ -298,8 +312,12 @@ public class BattleStack {
     public void setFuel(double fuel) { this.fuel = fuel; }
     public boolean isEmergencyManeuvers() { return emergencyManeuvers; }
     public void setEmergencyManeuvers(boolean emergencyManeuvers) { this.emergencyManeuvers = emergencyManeuvers; }
+    public boolean isAfterburners() { return afterburners; }
+    public void setAfterburners(boolean afterburners) { this.afterburners = afterburners; }
     public SensorMode getSensorMode() { return SensorMode.orDefault(sensorMode); }
     public void setSensorMode(SensorMode sensorMode) { this.sensorMode = SensorMode.orDefault(sensorMode); }
+    public SensorPower getSensorPower() { return SensorPower.orDefault(sensorPower); }
+    public void setSensorPower(SensorPower sensorPower) { this.sensorPower = SensorPower.orDefault(sensorPower); }
     public Integer getMissionThrottle() { return missionThrottle; }
     public void setMissionThrottle(Integer missionThrottle) { this.missionThrottle = missionThrottle; }
     public Integer getAfterburnerFromTurn() { return afterburnerFromTurn; }

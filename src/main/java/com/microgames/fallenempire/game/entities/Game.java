@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -14,6 +15,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+
+import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
 
 /**
  * Una partida, con su propio reloj de juego.
@@ -47,6 +50,13 @@ public class Game {
 
     @Column(nullable = false)
     private int maxPlayers;
+
+    /**
+     * Reglas del objetivo de sus batallas: las del tipo de partida al crearla (aquí irán las opciones elegidas al
+     * crear); cada batalla las copia al empezar.
+     */
+    @Embedded
+    private ObjectiveSettings objective = ObjectiveSettings.standard();
 
     @Column(nullable = false)
     private double speedFactor = 1.0;
@@ -116,6 +126,8 @@ public class Game {
 
     public GameType getGameType() { return gameType; }
     public void setGameType(GameType gameType) { this.gameType = gameType; }
+    public ObjectiveSettings getObjective() { return objective; }
+    public void setObjective(ObjectiveSettings objective) { this.objective = objective; }
 
     public Long getCreatedById() { return createdById; }
     public void setCreatedById(Long createdById) { this.createdById = createdById; }

@@ -77,6 +77,7 @@ public final class ShipComponents {
         c.setSensorAmplitude(sensor == null ? 0 : sensor.getSensorAmplitude());
         c.setSensorFrequency(sensor == null ? 0 : sensor.getSensorFrequency());
         c.setSensorEmission(sensor == null ? 0 : sensor.getSensorEmission());
+        c.setSensorPower(sensor == null ? 0 : sensor.getSensorPower());
         Equipment computer = fireControl(mounts);
         c.setTrackChannels(computer == null ? 0 : computer.getChannels());
         c.setTrackAcquisition(computer == null ? 0 : computer.getAcquisition());

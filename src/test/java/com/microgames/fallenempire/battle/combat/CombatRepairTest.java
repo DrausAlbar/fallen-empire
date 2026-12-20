@@ -65,18 +65,20 @@ class CombatRepairTest {
     }
 
     @Test
-    void aFasterBayRepairsSeveralTimesWhileItsMagazineLasts() {
+    void aFasterBayRepairsSeveralTimesWithoutSpendingAmmo() {
         bay.setCadence(0.5);                                   // 2 veces por turno (tácticas defensivas)
         bay.setMagazineSize(2);
         BattleStack s = stack(10L, attacker, support, 4, 2);   // 2 veces x 100 de casco
         BattleStack hurt = stack(11L, attacker, ship, 4, 10);
         hurt.setHullPool(500);                                 // le faltan 500
+        Ammo.setMagazine(s, 2, 2);
+        Ammo.setReserve(s, 2, 100);
 
         resolve(List.of(s, hurt, enemyFarAway()));
 
         assertEquals(700, hurt.getHullPool(), 1e-9);
-        // gasta 1 por nave cada vez: vacía el cargador de 2, que al final del turno se llena desde la reserva
-        assertEquals(98, Ammo.reserve(s, 2), 1e-9);
+        assertEquals(2, Ammo.magazine(s, 2), 1e-9, "las bahías no gastan munición");
+        assertEquals(100, Ammo.reserve(s, 2), 1e-9);
     }
 
     @Test

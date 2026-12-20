@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -54,5 +55,19 @@ class GroupNamesTest {
         s.setHullPool(1000);
         s.setShieldPool(500);
         return s;
+    }
+
+    @Test
+    void aReappearedGroupGetsANewTagThatClashesWithNoNearbyGroup() {
+        assertEquals(GroupNames.enemy(12345L, 7L, 1000), GroupNames.enemy(12345L, 7L, 1000, 0));
+        java.util.Set<String> nearby = new java.util.HashSet<>();
+        for (long id = 950; id < 1050; id++) {
+            nearby.add(GroupNames.enemy(12345L, 7L, id));
+        }
+        for (int alias = 1; alias <= 6; alias++) {
+            String tag = GroupNames.enemy(12345L, 7L, 1000, alias);
+            assertFalse(nearby.contains(tag), "alias " + alias + " choca con un grupo cercano");
+            assertNotEquals(GroupNames.enemy(12345L, 7L, 1000, alias - 1), tag);
+        }
     }
 }

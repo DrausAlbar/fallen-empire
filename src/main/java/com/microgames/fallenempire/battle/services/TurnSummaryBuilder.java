@@ -14,6 +14,7 @@ import com.microgames.fallenempire.battle.combat.TurnReport;
 import com.microgames.fallenempire.battle.entities.BattleEndReason;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.maneuvers.ManeuverEvent;
+import com.microgames.fallenempire.battle.objective.ObjectiveReport;
 import com.microgames.fallenempire.battle.orders.OrderRejection;
 
 /**
@@ -56,6 +57,13 @@ public final class TurnSummaryBuilder {
     public static SideTurnReport build(SideRole viewer, Map<Long, StackInfo> stacks, Map<String, String> orderNames,
                                        Map<String, String> weaponNames, Set<String> missileCodes,
                                        Set<String> serviceCodes, BattleTurnLogData data) {
+        return build(viewer, stacks, orderNames, weaponNames, missileCodes, serviceCodes, data, null);
+    }
+
+    /** @param objectiveZone nombre de la zona del objetivo para este bando ("Tierra de nadie"); null si no hay. */
+    public static SideTurnReport build(SideRole viewer, Map<Long, StackInfo> stacks, Map<String, String> orderNames,
+                                       Map<String, String> weaponNames, Set<String> missileCodes,
+                                       Set<String> serviceCodes, BattleTurnLogData data, String objectiveZone) {
         TurnReport combat = data.combat();
         int turn = data.turn();
         Set<Long> destroyed = new HashSet<>(combat.destroyedStackIds());
@@ -230,7 +238,7 @@ public final class TurnSummaryBuilder {
             String outcome = combat.winner() == null ? "empate" : (combat.winner() == viewer ? "victoria" : "derrota");
             result = "La batalla ha terminado (" + endReasonText(combat.endReason()) + "): " + outcome + ".";
         }
-        return new SideTurnReport(ownRows, enemyRows, fleet, result);
+        return new SideTurnReport(ownRows, enemyRows, fleet, result, objectiveEvents(viewer, combat.objective(), objectiveZone));
     }
 
     /** Un grupo enemigo por su indicativo o, si sigue furtivo (no se le ve), "Desconocido". */
@@ -246,7 +254,42 @@ public final class TurnSummaryBuilder {
     // ---------- Resultado ----------
 
     /** Resumen de un turno para un bando: sus grupos y los enemigos implicados (mismas columnas), flota y final. */
-    public record SideTurnReport(List<GroupRow> groups, List<GroupRow> enemies, String fleet, String result) {
+    /** events: lo ocurrido con el objetivo (tomas y pérdidas de moral), en orden; vacío en los informes antiguos. */
+    public record SideTurnReport(List<GroupRow> groups, List<GroupRow> enemies, String fleet, String result,
+                                 List<String> events) {
+        public SideTurnReport {
+            events = events == null ? List.of() : events;
+        }
+
+        public SideTurnReport(List<GroupRow> groups, List<GroupRow> enemies, String fleet, String result) {
+            this(groups, enemies, fleet, result, List.of());
+        }
+    }
+
+    // ---------- Objetivo ----------
+
+    /** Cómo se nombra la zona del objetivo si no se sabe su nombre. */
+    static final String DEFAULT_OBJECTIVE_ZONE = "la zona del objetivo";
+
+    /** Lo ocurrido con el objetivo en el tick, contado para el bando que lee. */
+    static List<String> objectiveEvents(SideRole viewer, ObjectiveReport o, String zoneName) {
+        List<String> events = new ArrayList<>();
+        if (o == null) {
+            return events;
+        }
+        String zone = zoneName != null ? zoneName : DEFAULT_OBJECTIVE_ZONE;
+        if (o.capturedBy() != null) {
+            events.add(o.capturedBy() == viewer ? "Tomas el control de " + zone + "."
+                    : "El enemigo toma el control de " + zone + ".");
+        }
+        if (o.moraleLoser() != null) {
+            long lost = Math.round(o.moraleLost());
+            long left = Math.round(o.moraleOf(o.moraleLoser()));
+            events.add(o.moraleLoser() == viewer
+                    ? "Pierdes " + lost + " de moral por el control enemigo de " + zone + " (te queda " + left + ")."
+                    : "El enemigo pierde " + lost + " de moral por tu control de " + zone + " (le queda " + left + ").");
+        }
+        return events;
     }
 
     /**
@@ -286,7 +329,14 @@ public final class TurnSummaryBuilder {
         }
         return new SideTurnReport(mergeRows(prev.groups(), next.groups()), mergeRows(prev.enemies(), next.enemies()),
                 next.fleet() != null ? next.fleet() : prev.fleet(),
-                next.result() != null ? next.result() : prev.result());
+                next.result() != null ? next.result() : prev.result(),
+                concat(prev.events(), next.events()));
+    }
+
+    private static List<String> concat(List<String> a, List<String> b) {
+        List<String> all = new ArrayList<>(a);
+        all.addAll(b);
+        return all;
     }
 
     private static List<GroupRow> mergeRows(List<GroupRow> prev, List<GroupRow> next) {

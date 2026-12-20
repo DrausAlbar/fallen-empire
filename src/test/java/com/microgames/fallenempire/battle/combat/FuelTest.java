@@ -123,6 +123,67 @@ class FuelTest {
         assertEquals(0.5, com.microgames.fallenempire.battle.entities.SensorMode.PASSIVE.quality(), 1e-9);
     }
 
+    @Test
+    void theShownSpeedIsTheAfterburnerSpeedWhileTheyBurn() {
+        BattleStack s = stack();
+        s.setThrottle(75);
+        assertEquals(112, StackManeuvers.travelSpeed(s), "sin misión: su marcha (150 × 0,75)");
+        s.setMissionPhase(MissionPhase.OUTBOUND);
+        s.setMissionThrottle(StackManeuvers.AFTERBURNER_CHOICE);
+        assertTrue(StackManeuvers.afterburnersOn(s));
+        assertEquals(225, StackManeuvers.travelSpeed(s), "con los postquemadores, su velocidad");
+        s.setFuel(0);
+        assertEquals(150, StackManeuvers.travelSpeed(s), "sin combustible, a toda marcha");
+    }
+
+    @Test
+    void manualAfterburnersInPositionGoFasterBurnAndSwitchOffWhenEmpty() {
+        BattleStack s = stack();
+        s.setMissionOrder(null);
+        s.setMissionPhase(MissionPhase.NONE);
+        s.setThrottle(75);
+        StackManeuvers.setAfterburners(s, true, 10, ZoneGeometry.STANDARD);
+        assertTrue(StackManeuvers.afterburnersOn(s));
+        assertEquals(225, StackManeuvers.travelSpeed(s), "en posición, a la velocidad de los postquemadores");
+        assertEquals(225, StackManeuvers.currentSpeed(s), 1e-9, "la que usa la evasión");
+
+        s.setFuel(Fuel.BURN_PER_TICK);
+        StackManeuvers.burnFuel(s, 11, ZoneGeometry.STANDARD);
+        assertFalse(s.isAfterburners(), "se apagan solos sin combustible");
+        assertEquals(112, StackManeuvers.travelSpeed(s), "vuelve a su marcha");
+    }
+
+    @Test
+    void manualAfterburnersMidTripRetimeTheRestOfTheTrip() {
+        ZoneGeometry g = ZoneGeometry.STANDARD;
+        BattleStack s = stack();
+        s.setMissionPhase(MissionPhase.OUTBOUND);
+        s.setThrottle(50);
+        s.setZoneIndex(1);
+        s.setPosition(g.center(1));
+        s.setDestinationZone(7);
+        int travel = g.travelTurnsFrom(g.center(1), 7, StackManeuvers.speed(s));
+        s.setMissionTravelTurns(travel);
+        s.setArrivesAtTurn(10 + travel);
+
+        StackManeuvers.setAfterburners(s, true, 12, g);
+        int on = s.getArrivesAtTurn();
+        assertTrue(on < 10 + travel, "con los postquemadores llega antes");
+
+        StackManeuvers.setAfterburners(s, false, 13, g);
+        assertTrue(s.getArrivesAtTurn() > on, "al apagarlos, más tarde");
+    }
+
+    @Test
+    void aMissionStartedWithManualAfterburnersTravelsWithThem() {
+        BattleStack s = stack();
+        s.setAfterburners(true);
+        assertEquals(225, StackManeuvers.missionSpeed(s, null, 50));
+        assertEquals(225, StackManeuvers.missionSpeed(s, null));
+        s.setFuel(0);
+        assertEquals(75, StackManeuvers.missionSpeed(s, null, 50), "sin combustible, la marcha elegida");
+    }
+
     private static BattleStack stack() {
         ShipClass c = new ShipClass();
         c.setSpeed(150);

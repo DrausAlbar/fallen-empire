@@ -11,6 +11,7 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
 
 /**
  * Estado de una batalla durante la resolución de UN turno. El motor modifica estas entidades directamente;
@@ -28,14 +29,25 @@ public final class CombatState {
     private final List<BattleAcquisition> droppedAcquisitions = new ArrayList<>();
     private final List<BattleActiveModifier> modifiers;
     private final List<BattleStack> destroyed = new ArrayList<>();
+    private final ObjectiveSettings objective;
+
+    /** Con el objetivo de la Partida normal (las pruebas). */
+    public CombatState(int turn, int strategyEveryTurns, List<BattleSide> sides, List<BattleStack> stacks,
+                       List<BattleVisibility> visibilities, List<BattleAcquisition> acquisitions,
+                       List<BattleActiveModifier> modifiers) {
+        this(turn, strategyEveryTurns, sides, stacks, visibilities, acquisitions, modifiers,
+                ObjectiveSettings.standard());
+    }
 
     /**
      * @param turn número del turno que se resuelve (empieza en 1)
      * @param sides exactamente dos: atacante y defensor
+     * @param objective reglas del objetivo de la batalla (de su tipo de partida)
      */
     public CombatState(int turn, int strategyEveryTurns, List<BattleSide> sides, List<BattleStack> stacks,
                        List<BattleVisibility> visibilities, List<BattleAcquisition> acquisitions,
-                       List<BattleActiveModifier> modifiers) {
+                       List<BattleActiveModifier> modifiers, ObjectiveSettings objective) {
+        this.objective = objective;
         if (sides.size() != 2) {
             throw new IllegalArgumentException("Una batalla tiene exactamente dos bandos");
         }
@@ -52,6 +64,7 @@ public final class CombatState {
     public int strategyEveryTurns() { return strategyEveryTurns; }
     public List<BattleSide> sides() { return sides; }
     public List<BattleActiveModifier> modifiers() { return modifiers; }
+    public ObjectiveSettings objective() { return objective; }
 
     /** Listas vivas: el motor añade filas nuevas y el servicio las guarda. */
     public List<BattleVisibility> visibilities() { return visibilities; }

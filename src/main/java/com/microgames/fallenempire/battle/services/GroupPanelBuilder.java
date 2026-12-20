@@ -18,6 +18,7 @@ import com.microgames.fallenempire.battle.dto.OrderIcons;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.SensorMode;
+import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.Weapon;
@@ -37,6 +38,8 @@ public class GroupPanelBuilder {
 
     /** Modos de los sensores, en el orden de sus botones: Pasivo | Activo. */
     static final List<SensorMode> SENSOR_BUTTONS = List.of(SensorMode.PASSIVE, SensorMode.ACTIVE);
+    /** Potencias de los sensores, en el orden de sus botones: Baja | Normal | Alta. */
+    public static final List<SensorPower> POWER_BUTTONS = List.of(SensorPower.LOW, SensorPower.NORMAL, SensorPower.HIGH);
     /** Tipo de destino de la orden Reforzar en las opciones del menú (BattleViewService.optionsFor). */
     static final String REINFORCE_TARGET_KIND = "ALLY";
 
@@ -61,26 +64,61 @@ public class GroupPanelBuilder {
                 v.statusKind(), v.statusLabel(), d.shield(), d.shieldMax(), d.hull(), d.hullMax(),
                 StackManeuvers.positionAt(s, turn), v.exposure(),
                 ActiveCombat.inCombat(s, turn), equipmentName(c, EquipmentType.PROPULSION, "Sin propulsión"),
-                s.getThrottle(), StackManeuvers.speed(s), c.getAfterburnerSpeed() > 0,
+                s.getThrottle(), StackManeuvers.travelSpeed(s), c.getAfterburnerSpeed() > 0,
                 StackManeuvers.afterburnersOn(s), d.emergencyAvailable(), d.emergencyOn(), d.fuelPercent(),
                 sensors(s, stats, contacts), fireControl, weapons(s, v.weapons(), slots, tracks), orders, s.getId());
     }
 
     // ---------- Sensores ----------
 
-    /** Sensores del grupo: frecuencia, emisión y firma propia con cada modo, y los contactos del bando. */
+    /**
+     * Sensores del grupo: frecuencia, emisión y firma propia con cada modo (con la potencia elegida) y con cada potencia
+     * (en Activo), y los contactos del bando.
+     */
     BattleView.SensorPanel sensors(BattleStack s, StatResolver stats, List<BattleView.SensorContact> contacts) {
         ShipClass c = s.getShipClass();
-        List<BattleView.SensorReading> readings = SENSOR_BUTTONS.stream().map(m -> {
-            double frequency = c.getSensorFrequency() * m.speed();
-            double emission = Math.max(0, c.getSensorEmission()) * m.emission();
-            return new BattleView.SensorReading(m.name(), m.getShortLabel(), m.getDescription(), decimal(frequency),
-                    (int) Math.round(100 * frequency * IntelFormulas.FREQUENCY_SCALE), (int) Math.round(emission),
-                    (int) Math.round(CombatEngine.detectionSignature(stats, s, m)));
-        }).toList();
-        return new BattleView.SensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"),
-                s.getSensorMode().name(), readings, (int) Math.round(c.getSensorFocus()),
-                (int) Math.round(c.getSensorAmplitude()), contacts);
+        SensorPower chosen = s.getSensorPower();
+        List<BattleView.SensorReading> modes = SENSOR_BUTTONS.stream()
+                .map(m -> reading(c, m, chosen, m.name(), m.getShortLabel(), m.getDescription(),
+                        CombatEngine.detectionSignature(stats, s, m, chosen)))
+                .toList();
+        List<BattleView.SensorReading> powers = POWER_BUTTONS.stream()
+                .map(p -> reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(),
+                        CombatEngine.detectionSignature(stats, s, SensorMode.ACTIVE, p)))
+                .toList();
+        return sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, s.getSensorMode(), modes, chosen,
+                powers, contacts);
+    }
+
+    /** Junta el panel de sensores con sus lecturas ya calculadas (también lo usan las muestras de la herramienta). */
+    public static BattleView.SensorPanel sensorPanel(String name, ShipClass c, SensorMode mode,
+                                                     List<BattleView.SensorReading> modes, SensorPower power,
+                                                     List<BattleView.SensorReading> powers,
+                                                     List<BattleView.SensorContact> contacts) {
+        double sensorPower = c.getSensorPower() > 0 ? c.getSensorPower() : IntelFormulas.POWER_REFERENCE;
+        return new BattleView.SensorPanel(name, mode.name(), modes, power.name(), powers,
+                (int) Math.round(c.getSensorFocus()), (int) Math.round(c.getSensorAmplitude()),
+                (int) Math.round(sensorPower), contacts);
+    }
+
+    /**
+     * Lectura de un botón de los sensores (un modo o una potencia): frecuencia con su potencia (y en % por tick con
+     * IntelFormulas.FREQUENCY_SCALE), emisión, la firma propia que resultaría (signature, ya calculada) y la potencia
+     * efectiva en la escala de 100 (la del sensor × el ajuste; en Pasivo, la del sensor).
+     */
+    public static BattleView.SensorReading reading(ShipClass c, SensorMode mode, SensorPower power, String code,
+                                                   String label, String description, double signature) {
+        double p = CombatEngine.sensorPower(c, mode, power);
+        double frequency = IntelFormulas.poweredFrequency(c.getSensorFrequency(), p);
+        double emission = emissionPercent(c, mode, power);
+        return new BattleView.SensorReading(code, label, description, decimal(frequency),
+                (int) Math.round(100 * frequency * IntelFormulas.FREQUENCY_SCALE), (int) Math.round(emission),
+                (int) Math.round(signature), (int) Math.round(p * IntelFormulas.POWER_REFERENCE));
+    }
+
+    /** % que la emisión de los sensores de la clase sube la firma con ese modo y potencia (CombatEngine.emissionPercent). */
+    public static double emissionPercent(ShipClass c, SensorMode mode, SensorPower power) {
+        return CombatEngine.emissionPercent(c, mode, power);
     }
 
     // ---------- Computadora de tiro ----------

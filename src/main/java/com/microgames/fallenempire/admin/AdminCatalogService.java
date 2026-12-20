@@ -24,6 +24,7 @@ import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.SensorMode;
+import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassEquipment;
@@ -35,6 +36,7 @@ import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.objective.ObjectiveRules;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -161,7 +163,7 @@ public class AdminCatalogService {
         if (w.isInterceptable()) {
             return bestHit(w, c, flares);
         }
-        double signature = c.getSignature() * (1 + c.getSensorEmission() / 100.0)
+        double signature = c.getSignature() * (1 + activeEmission(c) / 100.0)
                 * (c.getSize() == null ? 1 : IntelFormulas.groupSignatureFactor(c.getSize(), groupShips(c)));
         double best = 0;
         for (int u = 0; u <= Math.max(0, w.getRangeUnits()); u += BEST_DISTANCE_STEP) {
@@ -255,7 +257,7 @@ public class AdminCatalogService {
     static double hitAt(Weapon w, ShipClass c, int distanceUnits, double intelFactor) {
         return CombatFormulas.hitChance(
                 CombatFormulas.sizeFactor(c.getSignature(), w.getResolution()),
-                CombatFormulas.signatureBonus(c.getSignature() * (1 + c.getSensorEmission() / 100.0),
+                CombatFormulas.signatureBonus(c.getSignature() * (1 + activeEmission(c) / 100.0),
                         w.getMinSignature()),
                 intelFactor,
                 CombatFormulas.dodgeFactor(agility(c), CombatFormulas.distanceSteps(distanceUnits),
@@ -445,8 +447,10 @@ public class AdminCatalogService {
 
     /** Objetivo de inteligencia de un grupo de 5 naves con ese sensor, solo, sin actividad ni modificadores. */
     static double sensorTarget(Equipment e, double distance, double groupSignature) {
-        IntelFormulas.Observation o = IntelFormulas.observe(distance, e.getSensorFocus(), e.getSensorAmplitude(), 1.0,
-                groupSignature, e.getSensorFrequency(), SENSOR_TABLE_SHIPS, 0, 1.0);
+        double power = IntelFormulas.powerFactor(e.getSensorPower(), SensorPower.NORMAL.factor());
+        IntelFormulas.Observation o = IntelFormulas.observe(distance, e.getSensorFocus(),
+                IntelFormulas.poweredAmplitude(e.getSensorAmplitude(), power), 1.0, groupSignature,
+                IntelFormulas.poweredFrequency(e.getSensorFrequency(), power), SENSOR_TABLE_SHIPS, 0, 1.0);
         return IntelFormulas.target(List.of(o), 0).target();
     }
 
@@ -470,7 +474,8 @@ public class AdminCatalogService {
         List<AdminView.Stat> stats = new ArrayList<>();
         switch (e.getType()) {
             case SENSOR -> {
-                stats.add(new AdminView.Stat("Foco de potencia", num(e.getSensorFocus())));
+                stats.add(new AdminView.Stat("Foco", num(e.getSensorFocus())));
+                stats.add(new AdminView.Stat("Potencia", num(e.getSensorPower())));
                 stats.add(new AdminView.Stat("Amplitud modulada", num(e.getSensorAmplitude())));
                 stats.add(new AdminView.Stat("Frecuencia de onda", num(e.getSensorFrequency()) + " % por tick"));
                 stats.add(new AdminView.Stat("Emisión", "+" + num(e.getSensorEmission()) + " % de firma"));
@@ -659,7 +664,11 @@ public class AdminCatalogService {
                                 + StackManeuvers.CRUISE_THROTTLE + " (crucero = " + StackManeuvers.CRUISE_THROTTLE
                                 + " %)."),
                         rule("Postquemadores", "empuje × postquemador, firma × postquemador",
-                                "Al volver de una misión cumplida y en la retirada; la marcha no cuenta."),
+                                "El jugador los enciende y apaga a mano (botón PQ): en posición dan más evasión y "
+                                        + "más firma; en viaje, el "
+                                        + "resto del trayecto se recalcula con la velocidad nueva. También los encienden "
+                                        + "las órdenes: el avance con postquemadores, la vuelta de una misión cumplida y "
+                                        + "la retirada. La marcha no cuenta. Se apagan solos sin combustible."),
                         rule("Combustible", "−" + num(Fuel.BURN_PER_TICK) + " % por tick con postquemadores (0-"
                                         + num(Fuel.FULL) + " %)",
                                 "A 0 no se encienden: el grupo viaja a su velocidad normal (si se acaba a mitad de "
@@ -703,8 +712,11 @@ public class AdminCatalogService {
                         rule("Modo de los sensores", sensorModes(),
                                 "Lo elige el jugador en cada grupo. Pasivos: no emiten (su firma no sube), pero ven peor "
                                         + "y más despacio."),
-                        rule("Naves del mejor observador", "+" + num(IntelFormulas.SHIPS_BONUS_MAX) + " × (1 - e^(-(n-1)/"
-                                + num(IntelFormulas.SHIPS_BONUS_SCALE) + "))", "1 nave +0, 5 naves +6, 10 naves +9."),
+                        rule("Naves del mejor observador", "+" + num(IntelFormulas.SHIPS_BONUS_FACTOR) + " × ln(n), sin techo",
+                                "1 nave +0, 5 naves +" + num(IntelFormulas.shipsBonus(5)) + ", 10 naves +"
+                                        + num(IntelFormulas.shipsBonus(10)) + ", 40 naves +"
+                                        + num(IntelFormulas.shipsBonus(40)) + ". Cada vez crece más despacio; "
+                                        + "se multiplica por la calidad."),
                         rule("Otros observadores", "+" + num(IntelFormulas.SUPPORT_BONUS) + " × su calidad, la mitad, ...",
                                 "Lo que observan lo mismo suma poco."),
                         rule("Actividad de la zona", "+" + num(IntelFormulas.ACTIVITY_TARGET_BONUS) + " puntos y velocidad de escaneo ×"
@@ -716,14 +728,22 @@ public class AdminCatalogService {
                                 "Inteligencia del enemigo sobre quien dispara: 40 cazas con autocañón (1 %) cierran un tercio "
                                         + "del hueco por andanada; un caza solo, el 1 %. Tope: cañones 60, misiles 45."),
                         rule("Último contacto", ContactMemory.GHOST_TURNS + " ticks",
-                                "Un grupo que vuelve a ser furtivo deja su último contacto en el mapa.")),
+                                "Un grupo que vuelve a ser furtivo deja su último contacto en el mapa. Si reaparece "
+                                        + "antes, el último contacto se queda y el grupo sale con otro indicativo y "
+                                        + "sin memoria (el observador no sabe que es el mismo)."),
+                        rule("Herencia de información", "naves, casco y escudo caducan a los "
+                                        + ContactMemory.STALE_TURNS + " ticks",
+                                "Se mantienen el tamaño (desde Posicionando) y la clase (desde Escaneando). El número "
+                                        + "de naves (desde Analizando) y el casco y el escudo (desde Evaluando) quedan "
+                                        + "como último dato con su antigüedad hasta caducar. El enfriamiento de armas "
+                                        + "se pierde.")),
                 null));
         s.add(section("sensores", "fa-satellite-dish", "Sensores",
-                "Cada sensor tiene foco de potencia (distancia), amplitud modulada (la firma que necesita), frecuencia de "
-                        + "onda (velocidad de escaneo) y emisión (firma propia). El foco premia la distancia justa; la "
-                        + "señal sube con lo que el blanco se deja ver y baja con la distancia.",
+                "Cada sensor tiene foco (distancia), amplitud modulada (la firma que necesita), frecuencia de "
+                        + "onda (velocidad de escaneo), emisión (firma propia) y potencia (eficiencia). El foco premia "
+                        + "la distancia justa; la señal sube con lo que el blanco se deja ver y baja con la distancia.",
                 List.of(
-                        rule("Foco de potencia", "campana sobre la distancia del eje", "Tolerancia "
+                        rule("Foco", "campana sobre la distancia del eje", "Tolerancia "
                                 + num(IntelFormulas.FOCUS_TOLERANCE_NEAR) + " más cerca y "
                                 + num(IntelFormulas.FOCUS_TOLERANCE_FAR) + " más lejos (SENSOR_RANGE las ensancha). "
                                 + "Misma zona 0, frente a frente 800, línea a línea 1400, retaguardias 2100."),
@@ -739,7 +759,14 @@ public class AdminCatalogService {
                                         + "postquemadores, el tránsito y los modificadores. Bajarla no resta: baja el "
                                         + "objetivo y la inteligencia cae hacia él."),
                         rule("Frecuencia de onda", "velocidad de escaneo", "SENSORS la multiplica."),
-                        rule("Emisión", "% de firma propia", "Los sensores encendidos delatan a quien los lleva.")),
+                        rule("Emisión", "% de firma propia", "Los sensores encendidos delatan a quien los lleva."),
+                        rule("Potencia", "p = potencia / " + num(IntelFormulas.POWER_REFERENCE) + " × ajuste ("
+                                        + sensorPowers() + ")",
+                                "Frecuencia × p; firma necesaria ÷ p (la señal sube × √p, con su tope, así que contra "
+                                        + "un blanco que ya se ve bien no añade nada); emisión × p (la potencia es su "
+                                        + "multiplicador). La potencia solo actúa con los "
+                                        + "sensores en Activo; en Pasivo la potencia no actúa (p = 1). "
+                                        + "El modo no cambia la frecuencia.")),
                 null));
         s.add(section("fijacion", "fa-crosshairs", "Rastreo y fijación (computadora de tiro)",
                 "Cada grupo tiene una computadora de tiro con un pool de pistas: cada pista sigue un blanco distinto y "
@@ -868,8 +895,9 @@ public class AdminCatalogService {
                         rule("Reabastecimiento", "bahías × naves × suministros de la bahía",
                                 "Primero a los grupos con la misión Reabastecimiento y luego al de menos munición. El "
                                         + "coste de cada munición se descuenta de ese presupuesto y de los suministros "
-                                        + "del bando; se llena primero el arma más cara y lo que sobra pasa a la siguiente."),
-                        rule("Gasto", "1 munición por nave y bahía cada tick de servicio", null)),
+                                        + "del bando; se llena primero el arma más cara y lo que sobra pasa a la siguiente. "
+                                        + "Las bahías no gastan munición."),
+                        rule("Gasto", "sin munición: cada bahía espera su cadencia", "Lo que limita el servicio son los suministros del bando y el presupuesto de cada bahía."),
                 null));
         s.add(section("ordenes", "fa-flag", "Órdenes y tácticas",
                 "Movimientos, misiones, grupos y tácticas. Las órdenes van con el grupo entero: para mandar solo "
@@ -893,11 +921,33 @@ public class AdminCatalogService {
                         rule("Grupos", "hasta " + BattleRules.MAX_GROUPS_PER_SIDE + " por bando", "Dividir no se "
                                 + "puede con el tope alcanzado.")),
                 null));
+        s.add(section("objetivo", "fa-flag", "Objetivo de la batalla",
+                "Las reglas son del tipo de partida (ObjectiveSettings en fe_game_type): la partida las copia al "
+                        + "crearse y cada batalla al empezar. Los valores de abajo son los de la Partida normal.",
+                List.of(
+                        rule("Tipo de partida", "Partida normal: con objetivo", "Un tipo sin objetivo solo se gana "
+                                + "destruyendo la flota (o al límite de rondas)."),
+                        rule("Zona", "Tierra de nadie (zona " + ObjectiveRules.OBJECTIVE_ZONE + ")",
+                                "La zona central del eje."),
+                        rule("Firma en la zona", "firma de serie de los grupos parados", "Firma de la clase × factor "
+                                + "del número de naves, sin modificadores, marcha ni emisión. Solo cuentan los grupos "
+                                + "quietos en la zona: los que van de paso o en misión encubierta, no (ZoneControl)."),
+                        rule("Tomar el control", ObjectiveRules.CAPTURE_TICKS + " ticks seguidos por delante",
+                                "Quien tiene más firma en la zona sin controlarla cuenta los ticks; si lo alcanzan, lo "
+                                        + "superan o se va, vuelve a empezar. Al llegar la toma y el rival la pierde. "
+                                        + "El control sigue aunque la zona se vacíe (Capture)."),
+                        rule("Moral", num(ObjectiveRules.START_MORALE) + " al empezar", "Al cerrar cada ronda, el "
+                                + "bando sin el control pierde " + num(ObjectiveRules.MORALE_LOSS_PER_ROUND)
+                                + " de moral si el rival lo tiene (MoraleDrain). A 0 pierde la batalla."),
+                        rule("Moral de clase y grupo", "sin uso todavía", "Cada clase tiene su moral (100 por "
+                                + "defecto) y cada grupo empieza con la de su clase, pero aún no cambia ni decide "
+                                + "nada.")),
+                null));
         s.add(section("fin", "fa-flag-checkered", "Fin de la batalla", null,
                 List.of(
                         rule("Derrota", "sin naves", null),
-                        rule("Moral", "sin uso todavía", "Cada clase tiene su moral (100 por defecto) y cada grupo "
-                                + "empieza con la de su clase, pero aún no cambia ni decide nada."),
+                        rule("Derrota por moral", "moral del bando a 0", "La baja el objetivo en poder del rival. Si "
+                                + "los dos bandos caen a la vez, empate."),
                         rule("Límite de rondas", String.valueOf(BattleRules.MAX_ROUNDS),
                                 "Gana quien tenga al menos " + num(BattleRules.TURN_LIMIT_HULL_RATIO)
                                         + " veces el casco total del otro; si no, empate.")),
@@ -914,12 +964,26 @@ public class AdminCatalogService {
         return new AdminView.Rule(name, value, note);
     }
 
-    /** "Activos: calidad ×1, velocidad ×1, emisión ×1 · Pasivos: ...": la tabla de SensorMode. */
+    /** % de emisión de la clase con los sensores en Activo y potencia Normal (con la potencia de su sensor). */
+    private static double activeEmission(ShipClass c) {
+        return CombatEngine.emissionPercent(c, SensorMode.ACTIVE, SensorPower.NORMAL);
+    }
+
+    /** "Baja ×0,5 · Normal ×1 · Alta ×1,25": la tabla de SensorPower. */
+    private static String sensorPowers() {
+        List<String> parts = new ArrayList<>();
+        for (SensorPower p : SensorPower.values()) {
+            parts.add(p.getLabel() + " ×" + num(p.factor()));
+        }
+        return String.join(" · ", parts);
+    }
+
+    /** "Activos: calidad ×1, emisión ×1, con potencia · Pasivos: ...": la tabla de SensorMode. */
     private static String sensorModes() {
         List<String> parts = new ArrayList<>();
         for (SensorMode m : SensorMode.values()) {
-            parts.add(m.getLabel() + ": calidad ×" + num(m.quality()) + ", velocidad ×" + num(m.speed()) + ", emisión ×"
-                    + num(m.emission()));
+            parts.add(m.getLabel() + ": calidad ×" + num(m.quality()) + ", emisión ×"
+                    + num(m.emission()) + (m.powered() ? ", con potencia" : ", sin potencia"));
         }
         return String.join(" · ", parts);
     }

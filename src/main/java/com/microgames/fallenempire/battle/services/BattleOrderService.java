@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,10 +27,12 @@ import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.SensorMode;
+import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.combat.Fuel;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
 import com.microgames.fallenempire.battle.orders.OrderContext;
 import com.microgames.fallenempire.battle.orders.OrderRejection;
 import com.microgames.fallenempire.battle.orders.OrderValidator;
@@ -51,9 +52,9 @@ import com.microgames.fallenempire.game.repository.GameRepository;
  * Registra las órdenes que da el jugador. Solo se aceptan para el turno que está por resolverse
  * y no se pueden cambiar una vez dadas, salvo ordenando el repliegue.
  *
- * El plazo se calcula en segundos REALES a partir del reloj de juego y de la velocidad ACTUAL de la partida,
- * así que sigue siendo correcto si cambias la velocidad entre pruebas.
- * fe.battle.order-lock-seconds = margen (segundos reales) antes del tic en el que ya no se aceptan órdenes.
+ * No hay pausa entre UT: mientras la batalla está en curso siempre se aceptan órdenes. Cada petición bloquea la partida
+ * (findByIdForUpdate) igual que el tic, así que una orden que llega mientras se resuelve uno entra en la UT siguiente.
+ * La cuenta atrás (secondsToDeadline) se calcula en segundos REALES con la velocidad ACTUAL de la partida.
  */
 @Service
 public class BattleOrderService {
@@ -71,15 +72,13 @@ public class BattleOrderService {
     private final OrderExecutionService executor;
     private final BattleTacticService tactics;
     private final TacticRepository tacticTypes;
-    private final long lockSeconds;
 
     public BattleOrderService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
                               BattleOrderRepository orders, BattleCooldownRepository cooldowns,
                               OrderTypeRepository orderTypes, OrderValidator validator,
                               BattleVisibilityRepository visibilities,
                               OrderExecutionService executor,
-                              BattleTacticService tactics, TacticRepository tacticTypes,
-                              @Value("${fe.battle.order-lock-seconds:0}") long lockSeconds) {
+                              BattleTacticService tactics, TacticRepository tacticTypes) {
         this.games = games;
         this.sides = sides;
         this.stacks = stacks;
@@ -91,16 +90,15 @@ public class BattleOrderService {
         this.executor = executor;
         this.tactics = tactics;
         this.tacticTypes = tacticTypes;
-        this.lockSeconds = Math.max(0, lockSeconds);
     }
 
-    /** Segundos reales que quedan para dar órdenes del turno actual; 0 = cerrado. */
-    /** Segundos reales que dura el plazo de órdenes de un turno completo, a la velocidad actual (para la barra). */
+    /** Segundos reales que dura una UT completa, a la velocidad actual (para la barra). */
     public long orderWindowSeconds(Game game, Battle battle) {
         long turnReal = (long) Math.ceil(battle.getTurnDurationSeconds() / Math.max(1e-9, game.getSpeedFactor()));
-        return Math.max(1, turnReal - lockSeconds);
+        return Math.max(1, turnReal);
     }
 
+    /** Segundos reales que faltan para el próximo tic (la cuenta atrás); 0 si la batalla no está en curso o el tic va con retraso. */
     public long secondsToDeadline(Game game, Battle battle, Instant now) {
         if (battle.getStatus() != BattleStatus.ACTIVE || game.getStatus() != GameStatus.RUNNING) {
             return 0;
@@ -110,7 +108,7 @@ public class BattleOrderService {
             return 0;
         }
         long remainingReal = (long) Math.ceil(remainingGame / game.getSpeedFactor());
-        return Math.max(0, remainingReal - lockSeconds);
+        return Math.max(0, remainingReal);
     }
 
     /** Inteligencia que tiene un bando de cada grupo enemigo (stackId -> 0-100). */
@@ -183,9 +181,6 @@ public class BattleOrderService {
         }
         if (BattleService.waitingStart(sides.findByBattleId(battle.getId()))) {
             return List.of("La batalla aún no ha empezado.");
-        }
-        if (secondsToDeadline(game, battle, Instant.now()) <= 0) {
-            return List.of("El plazo para dar órdenes de esta UT ha terminado.");
         }
         if (stackId == null || orderTypeId == null) {
             return List.of("Faltan datos de la orden.");
@@ -326,6 +321,21 @@ public class BattleOrderService {
     }
 
     /**
+     * Potencia de los sensores del grupo (baja, normal o alta): vale desde el próximo tick. Se puede elegir con los
+     * sensores en Pasivo, pero no actúa hasta que se activan.
+     */
+    @Transactional
+    public List<String> setSensorPower(Long gameId, Long userId, Long stackId, String power) {
+        SensorPower chosen;
+        try {
+            chosen = SensorPower.valueOf(power);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return List.of("Esa potencia de sensores no existe.");
+        }
+        return changeOwnStack(gameId, userId, stackId, s -> s.setSensorPower(chosen));
+    }
+
+    /**
      * Enciende o apaga las maniobras de emergencia del grupo (EmergencyManeuvers): solo si su propulsión las permite y,
      * para encenderlas, si le queda combustible. Vale desde el próximo tick.
      */
@@ -344,8 +354,27 @@ public class BattleOrderService {
     }
 
     /**
+     * Enciende o apaga a mano los postquemadores del grupo (botón PQ): solo si su propulsión los tiene y, para
+     * encenderlos, si le queda combustible. Valen desde el próximo tick; a mitad de viaje, el resto del trayecto se
+     * recalcula con la velocidad nueva (StackManeuvers.setAfterburners).
+     */
+    @Transactional
+    public List<String> setAfterburners(Long gameId, Long userId, Long stackId, boolean on) {
+        return tryChangeOwnStack(gameId, userId, stackId, s -> {
+            if (s.getShipClass().getAfterburnerSpeed() <= 0) {
+                return List.of("Sus propulsores no tienen postquemadores.");
+            }
+            if (on && !Fuel.hasFuel(s)) {
+                return List.of("No le queda combustible.");
+            }
+            StackManeuvers.setAfterburners(s, on, s.getSide().getBattle().getTurnNumber(), ZoneGeometry.STANDARD);
+            return List.of();
+        });
+    }
+
+    /**
      * Cambia un ajuste de un grupo propio vivo (marcha, sensores...), con la partida bloqueada, si la batalla está en
-     * marcha y dentro del plazo del tick. Devuelve los errores (vacío si se guardó).
+     * marcha. Devuelve los errores (vacío si se guardó).
      */
     private List<String> changeOwnStack(Long gameId, Long userId, Long stackId, Consumer<BattleStack> change) {
         return tryChangeOwnStack(gameId, userId, stackId, s -> {
@@ -371,9 +400,6 @@ public class BattleOrderService {
         }
         if (BattleService.waitingStart(sides.findByBattleId(battle.getId()))) {
             return List.of("La batalla aún no ha empezado.");
-        }
-        if (secondsToDeadline(game, battle, Instant.now()) <= 0) {
-            return List.of("El plazo de esta UT ha terminado.");
         }
         BattleStack stack = stackId == null ? null : stacks.findById(stackId).orElse(null);
         if (stack == null || !stack.getSide().getId().equals(side.getId()) || stack.getShipCount() <= 0) {

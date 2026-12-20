@@ -153,7 +153,7 @@ public class AdminEditService {
                     Equipment::isEmergencyManeuvers, Equipment::setEmergencyManeuvers));
 
     private static final List<Spec<Equipment>> SENSOR_FIELDS = List.of(
-            dec("Sensores", "sensorFocus", "Foco de potencia", "distancia del eje (0-3000) a la que ve mejor: misma zona 0,"
+            dec("Sensores", "sensorFocus", "Foco", "distancia del eje (0-3000) a la que ve mejor: misma zona 0,"
                     + " frente a frente 800, línea a línea 1400, retaguardias 2100", 0, 3000,
                     Equipment::getSensorFocus, Equipment::setSensorFocus),
             dec("Sensores", "sensorAmplitude", "Amplitud modulada", "firma que necesita en su foco para la señal ×1 (caza ligero 120,"
@@ -162,7 +162,11 @@ public class AdminEditService {
             dec("Sensores", "sensorFrequency", "Frecuencia de onda", "velocidad de escaneo: % del camino al objetivo de inteligencia"
                     + " por tick", 0, 100, Equipment::getSensorFrequency, Equipment::setSensorFrequency),
             dec("Sensores", "sensorEmission", "Emisión", "% que sube la firma de la nave para que la detecten", 0, 1000,
-                    Equipment::getSensorEmission, Equipment::setSensorEmission));
+                    Equipment::getSensorEmission, Equipment::setSensorEmission),
+            dec("Sensores", "sensorPower", "Potencia", "eficiencia del sensor (100 = referencia): frecuencia × p, firma"
+                    + " necesaria ÷ p y emisión × p, con p = potencia / 100 × el ajuste del jugador (Baja ×0,5,"
+                    + " Normal, Alta ×1,25; solo en Activo)", 1, 1000,
+                    Equipment::getSensorPower, Equipment::setSensorPower));
 
     private static final List<Spec<Equipment>> FIRE_CONTROL_FIELDS = List.of(
             integer("Computadora de tiro", "channels", "Pistas", "blancos que el grupo sigue a la vez: principal,"
@@ -286,7 +290,8 @@ public class AdminEditService {
                 "Sensores: foco " + AdminCatalogService.num(c.getSensorFocus()) + ", amplitud "
                         + AdminCatalogService.num(c.getSensorAmplitude()) + ", frecuencia "
                         + AdminCatalogService.num(c.getSensorFrequency()) + ", emisión +"
-                        + AdminCatalogService.num(c.getSensorEmission()) + " %",
+                        + AdminCatalogService.num(c.getSensorEmission()) + " %, potencia "
+                        + AdminCatalogService.num(c.getSensorPower()),
                 groupSignatureLine(c));
         return new AdminView.ShipEdit(c.getCode(), c.getName(), groups(SHIP_FIELDS, c), slots, components, others,
                 derived);

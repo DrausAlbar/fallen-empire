@@ -205,6 +205,7 @@ public class SeederBattleCatalog {
             ensureGenericFireControl(classes, equipment, classEquipment);
             ensureGenericSensors(classes, equipment, classEquipment);
             ensureIntelSensors(equipment);
+            ensureSensorPower(equipment);
             ensureReconIntel(orders, orderModifiers);
             ensureGroupFireControl(classes, equipment, classEquipment);
             ensureFireControlProfiles(classes, equipment, classEquipment);
@@ -629,25 +630,25 @@ public class SeederBattleCatalog {
     private static double[] componentValues(ShipClass c) {
         return new double[] { c.getSpeed(), c.getAfterburnerSpeed(), c.getAfterburnerSignature(), c.getFuelTankCost(),
                 c.isEmergencyManeuvers() ? 1 : 0, c.getSensorFocus(), c.getSensorAmplitude(), c.getSensorFrequency(),
-                c.getSensorEmission(), c.getTrackChannels(), c.getTrackAcquisition(), c.getTrackRetention(),
+                c.getSensorEmission(), c.getSensorPower(), c.getTrackChannels(), c.getTrackAcquisition(), c.getTrackRetention(),
                 c.getTrackOpportunityBonus(), c.getValue() };
     }
 
     /**
-     * Los 4 sensores genéricos (PROVISIONAL, falta calibrar): código, nombre, foco de potencia (distancia del eje),
-     * amplitud modulada (firma de grupo), frecuencia de onda (% del camino al objetivo por tick), emisión (% de firma)
-     * y descripción. Referencias de distancia: misma zona 0, de frente a frente 800, de línea a línea 1400, de
+     * Los 4 sensores genéricos (PROVISIONAL, falta calibrar): código, nombre, foco (distancia del eje), amplitud
+     * modulada (firma de grupo), frecuencia de onda (% del camino al objetivo por tick), emisión (% de firma),
+     * descripción y potencia (100 = referencia; IntelFormulas.powerFactor). Referencias de distancia: misma zona 0, de frente a frente 800, de línea a línea 1400, de
      * retaguardia a retaguardia 2100.
      */
     private static final List<Object[]> GENERIC_SENSORS = List.of(
             new Object[] { "SENSOR_RECON", "Sensores de reconocimiento", 1200.0, 120.0, 6.0, 15.0,
-                    "Para explorar: enfocados lejos y afinados para naves pequeñas; rápidos, pero se dejan ver." },
+                    "Para explorar: enfocados lejos y afinados para naves pequeñas; rápidos, pero se dejan ver." , 120.0 },
             new Object[] { "SENSOR_SURVEILLANCE", "Sensores de vigilancia", 300.0, 600.0, 5.0, 10.0,
-                    "Vigilan su entorno: enfocados cerca y afinados para cazas y escoltas." },
+                    "Vigilan su entorno: enfocados cerca y afinados para cazas y escoltas." , 90.0 },
             new Object[] { "SENSOR_COMBAT", "Sensores de combate", 900.0, 4800.0, 3.0, 10.0,
-                    "De línea: enfocados a media distancia y afinados para naves medianas y grandes; lentos." },
+                    "De línea: enfocados a media distancia y afinados para naves medianas y grandes; lentos." , 100.0 },
             new Object[] { "SENSOR_BOMBARD", "Sensores de bombardeo", 300.0, 4800.0, 5.0, 5.0,
-                    "Para atacar naves grandes de cerca: enfocados cerca, afinados para naves grandes y discretos." });
+                    "Para atacar naves grandes de cerca: enfocados cerca, afinados para naves grandes y discretos." , 80.0 });
 
     /**
      * Valores de inteligencia de los sensores genéricos (foco, amplitud, frecuencia y emisión): solo en los que aún no
@@ -673,6 +674,23 @@ public class SeederBattleCatalog {
         e.setSensorFrequency((Double) g[4]);
         e.setSensorEmission((Double) g[5]);
         e.setDescription((String) g[6]);
+        e.setSensorPower((Double) g[7]);
+    }
+
+    /**
+     * Potencia de los sensores genéricos: solo en los que aún no tienen (0, columna recién creada), así no pisa lo
+     * editado en la herramienta.
+     */
+    private void ensureSensorPower(EquipmentRepository equipment) {
+        for (Object[] g : GENERIC_SENSORS) {
+            equipment.findByCode((String) g[0]).ifPresent(e -> {
+                if (e.getSensorPower() != 0) {
+                    return;
+                }
+                e.setSensorPower((Double) g[7]);
+                equipment.save(e);
+            });
+        }
     }
 
     /** Puntos de objetivo de inteligencia que suma el reconocimiento en destino (sustituye a su ganancia fija). */

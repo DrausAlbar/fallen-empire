@@ -1,6 +1,8 @@
 package com.microgames.fallenempire.controllers;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.microgames.fallenempire.battle.entities.BattleZone;
+import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
+import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.dto.CreateGameDTO;
 import com.microgames.fallenempire.game.dto.GameView;
 import com.microgames.fallenempire.game.services.GameDeletionService;
@@ -28,10 +33,27 @@ public class GameController {
 
     private final GameService gameService;
     private final GameDeletionService gameDeletionService;
+    private final BattleZoneRepository zones;
 
-    public GameController(GameService gameService, GameDeletionService gameDeletionService) {
+    public GameController(GameService gameService, GameDeletionService gameDeletionService,
+                          BattleZoneRepository zones) {
         this.gameDeletionService = gameDeletionService;
         this.gameService = gameService;
+        this.zones = zones;
+    }
+
+    /** Objetivo de cada tipo de partida, en una frase (id del tipo -> texto), para el formulario. */
+    private Map<Long, String> objectiveNotes(List<GameType> types) {
+        Map<Integer, String> zoneNames = new HashMap<>();
+        for (BattleZone z : zones.findAllByOrderByAxisIndex()) {
+            zoneNames.put(z.getAxisIndex(), z.getName());
+        }
+        Map<Long, String> notes = new HashMap<>();
+        for (GameType t : types) {
+            int zone = t.getObjective().getZone();
+            notes.put(t.getId(), t.getObjective().describe(zoneNames.getOrDefault(zone, "la zona " + zone)));
+        }
+        return notes;
     }
 
     @GetMapping("/games")
@@ -43,8 +65,15 @@ public class GameController {
     @GetMapping("/games/new")
     public String newForm(@AuthenticationPrincipal GamePrincipal principal, Model model) {
         model.addAttribute("createGameDTO", new CreateGameDTO());
-        model.addAttribute("gameTypes", gameService.availableTypes(principal.isStaff()));
+        addTypes(model, principal);
         return "game-new";
+    }
+
+    /** Tipos de partida que puede crear y el objetivo de cada uno, para el formulario. */
+    private void addTypes(Model model, GamePrincipal principal) {
+        List<GameType> types = gameService.availableTypes(principal.isStaff());
+        model.addAttribute("gameTypes", types);
+        model.addAttribute("objectiveNotes", objectiveNotes(types));
     }
 
     @GetMapping("/games/{id}")
@@ -70,14 +99,14 @@ public class GameController {
             Model model) {
 
         if (bindingResult.hasErrors()) {
-            model.addAttribute("gameTypes", gameService.availableTypes(principal.isStaff()));
+            addTypes(model, principal);
             return "game-new";
         }
 
         var errors = gameService.validate(createGameDTO, principal.isStaff());
         if (!errors.isEmpty()) {
             model.addAttribute("errors", errors);
-            model.addAttribute("gameTypes", gameService.availableTypes(principal.isStaff()));
+            addTypes(model, principal);
             return "game-new";
         }
 

@@ -21,6 +21,7 @@ import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.SensorMode;
+import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.ServicePriority;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
@@ -30,6 +31,9 @@ import com.microgames.fallenempire.battle.entities.Tactic;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.objective.Morale;
+import com.microgames.fallenempire.battle.objective.ObjectiveControl;
+import com.microgames.fallenempire.battle.objective.ObjectiveReport;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -41,8 +45,10 @@ import com.microgames.fallenempire.battle.rules.BattleRules;
  * variación aleatoria de ±10 % por andanada. Es lo natural en un modelo de grupos con "bolsas" de casco y escudo,
  * y evita simular disparo a disparo.
  *
- * Qué NO hace todavía: regenerar casco en Retaguardia, bufos de mando de la clase Capital ni la moral (el valor
- * existe en la clase y en el grupo, pero aún no se usa).
+ * Objetivo: tras el combate, ObjectiveControl actualiza el control de Tierra de nadie y la moral de los bandos; un
+ * bando con la moral a 0 pierde (BattleEndReason.MORALE).
+ * Qué NO hace todavía: regenerar casco en Retaguardia, bufos de mando de la clase Capital ni la moral de cada clase
+ * y grupo (el valor existe, pero aún no se usa).
  * Los grupos en misión encubierta (reconocimiento) no inician ataques: si el enemigo les fija la posición devuelven
  * el fuego y el informe los marca como misión fracasada (el servicio los repliega tras el combate).
  */
@@ -65,6 +71,7 @@ public class CombatEngine {
         postTurn(st, stats);
         List<TurnReport.RepairReport> repairs = service(st, cat, stats);
         List<TurnReport.AmmoWarning> outOfAmmo = reloadAll(st, cat);
+        ObjectiveReport objective = ObjectiveControl.resolve(st);
         Outcome outcome = checkEnd(st, cat);
 
         List<TurnReport.VolleyReport> volleyReports = new ArrayList<>();
@@ -106,7 +113,7 @@ public class CombatEngine {
             }
         }
         return new TurnReport(st.turn(), volleyReports, losses, destroyedIds, failed, repairs, statuses,
-                outcome.reason(), outcome.winner(), outOfAmmo, afterburnerReturns);
+                outcome.reason(), outcome.winner(), outOfAmmo, afterburnerReturns, objective);
     }
 
     // ---------- Misiones encubiertas ----------
@@ -115,7 +122,7 @@ public class CombatEngine {
      * Grupo con una orden encubierta (reconocimiento, bombardeo) en una fase encubierta: la ida, la vuelta y el
      * destino, salvo en las órdenes que atacan en destino (covertStrike).
      */
-    static boolean onCovertMission(BattleStack s) {
+    public static boolean onCovertMission(BattleStack s) {
         OrderType order = s.getMissionOrder();
         if (order == null || !order.isCovert() || s.getMissionPhase() == null) {
             return false;
@@ -201,10 +208,10 @@ public class CombatEngine {
     }
 
     /**
-     * Objetivo y velocidad de escaneo de unos observadores sobre un blanco. Cada observador aporta su foco de potencia
-     * (distancia en el eje), la señal (firma de detección del blanco frente a la que necesita su sensor a esa
-     * distancia: amplitud modulada y foco), su frecuencia (SENSORS y, por zonas, SENSORS_*_ZONE), sus naves, los puntos
-     * de su misión (INTEL_TARGET) y su modo de sensores; la actividad es la de la zona del blanco.
+     * Objetivo y velocidad de escaneo de unos observadores sobre un blanco. Cada observador aporta su foco (distancia en
+     * el eje), la señal (firma de detección del blanco frente a la que necesita su sensor a esa distancia: amplitud
+     * modulada ÷ potencia y foco), su frecuencia (SENSORS y, por zonas, SENSORS_*_ZONE, × potencia), sus naves, los
+     * puntos de su misión (INTEL_TARGET) y su modo de sensores; la actividad es la de la zona del blanco.
      */
     static IntelFormulas.IntelTarget intelTarget(CombatState st, StatResolver stats, List<BattleStack> observers,
                                                  BattleStack target, double[] activity) {
@@ -217,10 +224,12 @@ public class CombatEngine {
             int distance = Math.abs(st.positionOf(o) - targetPosition);
             int zones = Math.abs(st.zoneOf(o) - targetZone);
             SensorMode mode = o.getSensorMode();
-            double frequency = stats.apply(ModifierStat.SENSORS, o, c.getSensorFrequency()) * scanFactor(stats, o, zones)
-                    * mode.speed();
+            double power = sensorPower(o, mode, o.getSensorPower());
+            double frequency = IntelFormulas.poweredFrequency(stats.apply(ModifierStat.SENSORS, o, c.getSensorFrequency())
+                    * scanFactor(stats, o, zones), power);
             double mission = Math.max(0, stats.apply(ModifierStat.INTEL_TARGET, o, 0.0));
-            observations.add(IntelFormulas.observe(distance, c.getSensorFocus(), c.getSensorAmplitude(),
+            observations.add(IntelFormulas.observe(distance, c.getSensorFocus(),
+                    IntelFormulas.poweredAmplitude(c.getSensorAmplitude(), power),
                     stats.apply(ModifierStat.SENSOR_RANGE, o, 1.0), signature, frequency, o.getShipCount(), mission,
                     mode.quality()));
         }
@@ -241,7 +250,7 @@ public class CombatEngine {
     }
 
     /** Firma de grupo de serie (sin modificadores ni emisión): firma de la nave × factor del número de naves. */
-    static double baseGroupSignature(BattleStack s) {
+    public static double baseGroupSignature(BattleStack s) {
         return s.getShipClass().getSignature()
                 * IntelFormulas.groupSignatureFactor(s.getShipClass().getSize(), s.getShipCount());
     }
@@ -255,19 +264,49 @@ public class CombatEngine {
                 * IntelFormulas.groupSignatureFactor(s.getShipClass().getSize(), s.getShipCount());
     }
 
-    /** Lo que la emisión de sus sensores sube la firma: 1 + emisión / 100 × lo que emite su modo. */
+    /**
+     * Potencia efectiva de los sensores del grupo (IntelFormulas.powerFactor): la de su sensor × el ajuste elegido; solo
+     * actúa en Activo (SensorMode.powered): en Pasivo, ×1.
+     */
+    public static double sensorPower(BattleStack s, SensorMode mode, SensorPower power) {
+        return sensorPower(s.getShipClass(), mode, power);
+    }
+
+    /** Lo mismo para una clase (tarjeta del grupo y muestras de la herramienta). */
+    public static double sensorPower(ShipClass c, SensorMode mode, SensorPower power) {
+        if (!SensorMode.orDefault(mode).powered()) {
+            return 1.0;   // en Pasivo la potencia no actúa: ni la del sensor ni el ajuste
+        }
+        return IntelFormulas.powerFactor(c.getSensorPower(), SensorPower.orDefault(power).factor());
+    }
+
+    /**
+     * Lo que la emisión de sus sensores sube la firma: 1 + emisión / 100 × lo que emite su modo, con la potencia
+     * (IntelFormulas.poweredEmission).
+     */
     static double emissionFactor(BattleStack s) {
-        return emissionFactor(s, s.getSensorMode());
+        return emissionFactor(s, s.getSensorMode(), s.getSensorPower());
     }
 
-    /** Lo mismo con un modo de sensores dado (para mostrar lo que delataría cada modo). */
-    static double emissionFactor(BattleStack s, SensorMode mode) {
-        return 1 + Math.max(0, s.getShipClass().getSensorEmission()) / 100.0 * mode.emission();
+    /** Lo mismo con un modo y una potencia dados (para mostrar lo que delataría cada uno). */
+    static double emissionFactor(BattleStack s, SensorMode mode, SensorPower power) {
+        return 1 + emissionPercent(s, mode, power) / 100.0;
     }
 
-    /** Firma con la que se detectaría al grupo si llevara los sensores en ese modo (tarjeta del grupo). */
-    public static double detectionSignature(StatResolver stats, BattleStack s, SensorMode mode) {
-        return effectiveSignature(stats, s) * emissionFactor(s, mode)
+    /** % que la emisión de sus sensores sube la firma con ese modo y potencia (tarjeta del grupo). */
+    public static double emissionPercent(BattleStack s, SensorMode mode, SensorPower power) {
+        return emissionPercent(s.getShipClass(), mode, power);
+    }
+
+    /** Lo mismo para una clase. */
+    public static double emissionPercent(ShipClass c, SensorMode mode, SensorPower power) {
+        double emission = Math.max(0, c.getSensorEmission()) * mode.emission();
+        return IntelFormulas.poweredEmission(emission, sensorPower(c, mode, power));
+    }
+
+    /** Firma con la que se detectaría al grupo con los sensores en ese modo y potencia (tarjeta del grupo). */
+    public static double detectionSignature(StatResolver stats, BattleStack s, SensorMode mode, SensorPower power) {
+        return effectiveSignature(stats, s) * emissionFactor(s, mode, power)
                 * IntelFormulas.groupSignatureFactor(s.getShipClass().getSize(), s.getShipCount());
     }
 
@@ -1278,7 +1317,7 @@ public class CombatEngine {
      * dos cosas. Su táctica decide qué intenta primero (ServicePriority; por defecto, reparar); si no hay nada que
      * hacer, pasa a lo otro. A los que atiende les recarga además el combustible (Fuel) con el presupuesto que sobre; si
      * no tiene nada que reparar ni reabastecer, reposta a los grupos a su alcance a los que les falte. Cada vez que
-     * trabaja, cada bahía gasta 1 munición por nave (con cadencia < 1, varias).
+     * trabaja, cada bahía espera su cadencia; no gasta munición.
      */
     private List<TurnReport.RepairReport> service(CombatState st, CombatCatalog cat, StatResolver stats) {
         List<TurnReport.RepairReport> reports = new ArrayList<>();
@@ -1337,13 +1376,12 @@ public class CombatEngine {
     }
 
     /** Bahías listas de un grupo, con su capacidad de este tick y su alcance. */
-    private record Bays(List<ShipClassWeapon> slots, Map<Integer, Integer> cycles, double hull, double shield,
+    private record Bays(List<ShipClassWeapon> slots, double hull, double shield,
                         double budget, int range) {
     }
 
     private static Bays readyBays(CombatState st, CombatCatalog cat, StatResolver stats, BattleStack support) {
         List<ShipClassWeapon> slots = new ArrayList<>();
-        Map<Integer, Integer> cycles = new HashMap<>();
         double hull = 0;
         double shield = 0;
         double budget = 0;
@@ -1351,24 +1389,19 @@ public class CombatEngine {
         for (ShipClassWeapon slot : cat.loadout(support.getShipClass().getId())) {
             Weapon w = slot.getWeapon();
             int readyAt = support.readyAt(slot.getSlot());
-            if (!w.isService() || !Ammo.loaded(support, slot.getSlot()) || readyAt > st.turn()) {
-                continue;   // no es bahía, o sin munición o recargando
+            if (!w.isService() || readyAt > st.turn()) {
+                continue;   // no es bahía, o esperando su cadencia
             }
-            // Con cadencia < 1 (tácticas defensivas) trabaja varias veces, mientras le quede cargador.
+            // Con cadencia < 1 (tácticas defensivas) trabaja varias veces por tick. No gasta munición.
             int times = Ammo.shotsPerTurn(stats.apply(ModifierStat.SERVICE_CADENCE, support, w.getCadence()));
-            double magazine = Ammo.magazine(support, slot.getSlot());
-            if (magazine >= 0) {
-                times = Math.max(1, Math.min(times, (int) Math.ceil(magazine - 1e-9)));
-            }
             slots.add(slot);
-            cycles.put(slot.getSlot(), times);
             double perBay = (double) slot.getMounts() * support.getShipCount() * times;
             hull += w.getRepairHull() * perBay;
             shield += w.getRepairShield() * perBay;
             budget += w.getResupplyBudget() * perBay;
             range = Math.max(range, w.getRangeUnits());
         }
-        return new Bays(slots, cycles, hull, shield, budget, range);
+        return new Bays(slots, hull, shield, budget, range);
     }
 
     /** Grupos propios vivos a su alcance (él incluido) que no están en combate activo. */
@@ -1402,7 +1435,7 @@ public class CombatEngine {
      * Reabastece con el presupuesto de las bahías (suministros): primero a los que lo piden con la misión de
      * reabastecimiento, luego al de menor munición en %; a cada uno, primero la munición más cara (los misiles) y con lo
      * que sobra la siguiente arma y el siguiente grupo. Cada munición por nave cuesta Weapon.ammoCost × naves, del
-     * presupuesto y de los suministros del bando.
+     * presupuesto y de los suministros del bando. Las bahías no llevan munición que reponer.
      */
     private static Map<Long, double[]> resupply(CombatState st, CombatCatalog cat, BattleStack support,
                                                 List<BattleStack> allies, double budget) {
@@ -1426,6 +1459,9 @@ public class CombatEngine {
                     break;
                 }
                 Weapon w = slot.getWeapon();
+                if (w.isService()) {
+                    continue;   // las bahías no gastan munición: no hay nada que reponerles
+                }
                 int n = slot.getSlot();
                 double missing = Ammo.missing(r, n, w);
                 double perUnit = Math.max(0, w.getAmmoCost()) * r.getShipCount();
@@ -1454,12 +1490,15 @@ public class CombatEngine {
         return s.getMissionOrder() != null && RESUPPLY_ORDER_CODE.equals(s.getMissionOrder().getCode());
     }
 
-    /** Munición que le queda (cargador y reserva de todas sus armas) respecto a la que lleva llena, de 0 a 1. */
+    /** Munición que le queda (cargador y reserva de sus armas, sin las bahías) respecto a la que lleva llena, de 0 a 1. */
     static double ammoShare(CombatCatalog cat, BattleStack s) {
         double have = 0;
         double full = 0;
         for (ShipClassWeapon slot : cat.loadout(s.getShipClass().getId())) {
             Weapon w = slot.getWeapon();
+            if (w.isService()) {
+                continue;   // las bahías no cuentan: no gastan munición
+            }
             double magazine = Ammo.magazine(s, slot.getSlot());
             double reserve = Ammo.reserve(s, slot.getSlot());
             double capacity = Math.max(1, w.getMagazineSize()) + Math.max(0, w.getAmmoCapacity());
@@ -1469,14 +1508,13 @@ public class CombatEngine {
         return full <= 0 ? 1 : have / full;
     }
 
-    /** Las bahías que han trabajado gastan 1 munición por nave cada vez y esperan su cadencia. */
+    /**
+     * Las bahías que han trabajado esperan su cadencia. No gastan munición: lo que limita el servicio son los
+     * suministros del bando (reabastecer y repostar los pagan) y el presupuesto de cada bahía.
+     */
     private static void spendBays(CombatState st, BattleStack support, Bays bays) {
         for (ShipClassWeapon bay : bays.slots()) {
-            Ammo.consume(support, bay.getSlot(), bays.cycles().getOrDefault(bay.getSlot(), 1));
-            if (Ammo.loaded(support, bay.getSlot())) {
-                int next = st.turn() + Ammo.interval(bay.getWeapon());
-                support.setReadyAt(bay.getSlot(), next);
-            }
+            support.setReadyAt(bay.getSlot(), st.turn() + Ammo.interval(bay.getWeapon()));
         }
     }
 
@@ -1554,11 +1592,13 @@ public class CombatEngine {
         return hull;
     }
 
-    /** Por qué un bando pierde (por ahora, solo la aniquilación); null si sigue en pie. */
+    /** Por qué un bando pierde (sin naves o sin moral); null si sigue en pie. */
     private BattleEndReason lossReason(CombatState st, CombatCatalog cat, BattleSide side) {
-        List<BattleStack> own = st.stacksOf(side);
         if (shipsOf(st, side) == 0) {
             return BattleEndReason.ANNIHILATION;
+        }
+        if (Morale.broken(side)) {
+            return BattleEndReason.MORALE;
         }
         return null;
     }

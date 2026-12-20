@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.game.entities;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -8,6 +9,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+
+import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
 
 /** Catálogo de tipos de partida. Un tipo de pago es una fila con premium = true y otros límites. */
 @Entity
@@ -40,6 +43,10 @@ public class GameType {
     @Column(nullable = false, length = 30, columnDefinition = "VARCHAR(30) NOT NULL")
     private VictoryType victoryType;
 
+    /** Reglas del objetivo de las batallas de este tipo (prediseñadas); la partida las copia al crearse. */
+    @Embedded
+    private ObjectiveSettings objective = ObjectiveSettings.standard();
+
     public GameType() {
     }
 
@@ -64,4 +71,6 @@ public class GameType {
     public double getMaxSpeedFactor() { return maxSpeedFactor; }
     public void setMaxSpeedFactor(double maxSpeedFactor) { this.maxSpeedFactor = maxSpeedFactor; }
     public VictoryType getVictoryType() { return victoryType; }
+    public ObjectiveSettings getObjective() { return objective; }
+    public void setObjective(ObjectiveSettings objective) { this.objective = objective; }
 }

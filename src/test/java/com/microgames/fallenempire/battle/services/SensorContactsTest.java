@@ -19,7 +19,7 @@ class SensorContactsTest {
     }
 
     private static BattleView.SensorPanel panel(List<BattleView.SensorContact> contacts) {
-        return new BattleView.SensorPanel("Sensor", "PASSIVE", List.of(), 900, 1200, contacts);
+        return new BattleView.SensorPanel("Sensor", "PASSIVE", List.of(), "NORMAL", List.of(), 900, 1200, 100, contacts);
     }
 
     @Test

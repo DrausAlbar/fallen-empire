@@ -1,6 +1,8 @@
 package com.microgames.fallenempire.battle.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -65,12 +67,22 @@ class GroupPanelTest {
     }
 
     @Test
+    void laPotenciaSoloActuaConLosSensoresEnActivo() {
+        assertTrue(new BattleView.SensorPanel("Sensor", "ACTIVE", java.util.List.of(), "HIGH", java.util.List.of(), 900,
+                1200, 120, java.util.List.of()).powerActive());
+        assertFalse(new BattleView.SensorPanel("Sensor", "PASSIVE", java.util.List.of(), "HIGH", java.util.List.of(), 900,
+                1200, 120, java.util.List.of()).powerActive());
+    }
+
+    @Test
     void lecturasDelModoElegidoDeLosSensores() {
-        BattleView.SensorReading passive = new BattleView.SensorReading("PASSIVE", "Pasivo", "", "1,5", 6, 0, 4000);
-        BattleView.SensorReading active = new BattleView.SensorReading("ACTIVE", "Activo", "", "3", 12, 10, 4400);
-        assertEquals(active, new BattleView.SensorPanel("Sensor", "ACTIVE", java.util.List.of(passive, active), 900, 1200, java.util.List.of())
+        BattleView.SensorReading passive = new BattleView.SensorReading("PASSIVE", "Pasivo", "", "1,5", 6, 0, 4000, 100);
+        BattleView.SensorReading active = new BattleView.SensorReading("ACTIVE", "Activo", "", "3", 12, 10, 4400, 100);
+        assertEquals(active, new BattleView.SensorPanel("Sensor", "ACTIVE", java.util.List.of(passive, active), "NORMAL",
+                java.util.List.of(), 900, 1200, 100, java.util.List.of())
                 .current());
-        assertEquals(passive, new BattleView.SensorPanel("Sensor", "?", java.util.List.of(passive, active), 900, 1200, java.util.List.of())
+        assertEquals(passive, new BattleView.SensorPanel("Sensor", "?", java.util.List.of(passive, active), "NORMAL",
+                java.util.List.of(), 900, 1200, 100, java.util.List.of())
                 .current());
     }
 

@@ -30,6 +30,10 @@
                  border-bottom:1px solid #475569; border-radius:8px 8px 0 0; }
     .zone-own .zone-head { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 15%, transparent); }
     .zone-mid .zone-head { background:rgba(148,163,184,.15); }
+    .obj-flag { color:#94A3B8; margin-right:4px; }
+    .obj-own { color:#60A5FA; }
+    .obj-enemy { color:#F87171; }
+    .rep-objective { color:#FBBF24; }
     .zone-enemy .zone-head { background:rgba(248,113,113,.15); }
     .zone-unknown { border-style:dashed; min-width:140px; }
     .zone-unknown .zone-head { background:rgba(148,163,184,.10); }
@@ -222,12 +226,8 @@
     .ts-bar.ts-warn .ts-bar-fill { background-color:#FBBF24; }
     .ts-bar.ts-danger .ts-bar-fill { background-color:#F87171; }
     .ts-bar.ts-danger { animation:ts-pulse 1s ease-in-out infinite; }
-    /* plazo cerrado: el turno se está resolviendo */
-    .ts-bar.ts-resolving .ts-bar-fill { width:35% !important; background-color:#94A3B8;
-                                        animation:ts-stripes 1s linear infinite, ts-sweep 1.4s ease-in-out infinite; }
     @keyframes ts-stripes { from { background-position:0 0; } to { background-position:16px 0; } }
     @keyframes ts-pulse { 0%, 100% { box-shadow:0 0 0 rgba(248,113,113,0); } 50% { box-shadow:0 0 8px rgba(248,113,113,.8); } }
-    @keyframes ts-sweep { 0% { left:-35%; } 100% { left:100%; } }
     @media (max-width: 767.98px) {
         .turn-strip { flex-wrap:wrap; width:auto; }
         /* en el móvil la cabecera no es fija: se desplaza con la página para dejar sitio al mapa */
@@ -414,7 +414,7 @@
                 <span class="player-avatar"><i class="fa-solid" th:classappend="${battle.enemyPlayer().icon()}"></i></span>
             </div>
         </div>
-        <!-- turno, plazo de órdenes (con barra) y estado del bando -->
+        <!-- turno, cuenta atrás de la ronda (con barra) y estado del bando -->
         <div class="turn-strip">
             <div class="ts-item">
                 <span class="ts-label"><i class="fa-solid fa-hourglass-half"></i> Ronda</span>
@@ -439,6 +439,23 @@
                 <span class="ts-label"><i class="fa-solid fa-star"></i> Mando</span>
                 <span class="ts-value" th:text="${battle.own().commandPoints()}" title="Puntos de mando">0</span>
             </div>
+            <th:block th:if="${battle.objectiveState() != null}" th:with="ob=${battle.objectiveState()}">
+            <div class="ts-item" title="Moral de tu bando y del rival. A 0 se pierde la batalla.">
+                <span class="ts-label"><i class="fa-solid fa-heart-pulse"></i> Moral</span>
+                <span class="ts-value"><span class="obj-own" th:text="${ob.ownMorale()}">100</span>
+                    <span class="ts-sub">/</span> <span class="obj-enemy" th:text="${ob.enemyMorale()}">100</span></span>
+            </div>
+            <div class="ts-item"
+                 th:title="|Controla ${ob.zoneName()} quien tenga en ella más firma de grupos parados durante ${ob.captureTicks()} UT seguidas. Al cerrar cada ronda, el bando sin el control pierde ${ob.moraleLoss()} de moral.|">
+                <span class="ts-label"><i class="fa-solid fa-flag"></i> <span th:text="${ob.zoneName()}">Tierra de nadie</span></span>
+                <span class="ts-value"
+                      th:classappend="${ob.ownHolds() ? 'obj-own' : (ob.enemyHolds() ? 'obj-enemy' : '')}"
+                      th:text="${ob.ownHolds() ? 'Tuya' : (ob.enemyHolds() ? 'Enemiga' : 'Sin control')}">Sin control</span>
+                <span class="ts-sub" th:if="${ob.capturing() != null}"
+                      th:classappend="${ob.capturing() == 'OWN' ? 'obj-own' : 'obj-enemy'}"
+                      th:text="${(ob.capturing() == 'OWN' ? 'La tomas en ' : 'La toma el enemigo en ') + ob.ticksToCapture() + ' UT'}">La tomas en 12 UT</span>
+            </div>
+            </th:block>
         </div>
         </div>
         <div class="p-3 mb-2 panel-map">
@@ -447,7 +464,14 @@
 
                     <div th:each="z, st : ${battle.zones()}" class="zone"
                          th:classappend="${(st.index < 4 ? 'zone-own' : (st.index == 4 ? 'zone-mid' : 'zone-enemy'))}">
-                        <div class="zone-head" th:text="${z.name()}"></div>
+                        <th:block th:with="ob=${battle.objectiveState()}">
+                        <div class="zone-head" th:unless="${ob != null and ob.zoneName() == z.name()}" th:text="${z.name()}"></div>
+                        <div class="zone-head" th:if="${ob != null and ob.zoneName() == z.name()}">
+                            <i class="fa-solid fa-flag obj-flag"
+                               th:classappend="${ob.ownHolds() ? 'obj-own' : (ob.enemyHolds() ? 'obj-enemy' : '')}"
+                               th:title="${ob.ownHolds() ? 'Objetivo: lo controlas tú' : (ob.enemyHolds() ? 'Objetivo: lo controla el enemigo' : 'Objetivo: sin control')}"></i>
+                            <span th:text="${z.name()}">Tierra de nadie</span></div>
+                        </th:block>
                         <div class="zone-body">
 
                             <!-- grupos enemigos de esta zona, agrupados por clase (o tamaño), con lo que permite la inteligencia -->
@@ -559,6 +583,8 @@
                                     </div>
                                 </div>
                             </div>
+                            <div th:each="ev : ${rep.events()}" class="rep-foot rep-objective mt-1">
+                                <i class="fa-solid fa-flag"></i> <span th:text="${ev}">Tomas el control de Tierra de nadie.</span></div>
                             <div th:if="${rep.fleet()}" class="rep-foot mt-1" th:text="'Tu flota: ' + ${rep.fleet()}"></div>
                             <div th:if="${rep.result()}" class="rep-foot fw-bold" th:text="${rep.result()}"></div>
                         </th:block>
@@ -860,6 +886,7 @@
             if (!id) { return; }
             if (d.kind === 'throttle') { cardPost('throttle', id, { throttle: d.value }); }
             else if (d.kind === 'sensor') { cardPost('sensors', id, { mode: d.value }); }
+            else if (d.kind === 'sensorPower') { cardPost('sensor-power', id, { power: d.value }); }
             else if (d.kind === 'tactic') { cardPost('tactic', id, { tacticId: d.value }); }
         });
         popup.addEventListener('gp-order', function (e) {
@@ -873,10 +900,15 @@
         // su X cierra la ventana (no solo oculta la tarjeta)
         popup.addEventListener('gp-close', function (e) { e.preventDefault(); close(); });
         popup.addEventListener('click', function (e) {
-            // maniobras de emergencia: encender o apagar (los postquemadores van con las órdenes: el botón solo informa)
+            // maniobras de emergencia y postquemadores: encender o apagar a mano
             const me = e.target.closest('.gp-fbtn[data-fuel-btn="emergency"]');
             if (me && !me.disabled) {
                 cardPost('emergency-maneuvers', cardStack(me), { on: me.dataset.on !== 'true' });
+                return;
+            }
+            const pq = e.target.closest('.gp-fbtn[data-fuel-btn="afterburner"]');
+            if (pq && !pq.disabled) {
+                cardPost('afterburners', cardStack(pq), { on: pq.dataset.on !== 'true' });
                 return;
             }
             // blanco prioritario desde la tarjeta del contacto
@@ -1197,7 +1229,6 @@
         }
         if (bar && barWrap) {
             const ratio = Math.min(1, roundLeft / roundTotal);
-            barWrap.classList.remove('ts-resolving');
             barWrap.classList.toggle('ts-warn', ratio <= 0.25 && ratio > 0.1);
             barWrap.classList.toggle('ts-danger', ratio <= 0.1);
             bar.style.width = (ratio * 100).toFixed(1) + '%';

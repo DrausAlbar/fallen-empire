@@ -31,8 +31,10 @@ import com.microgames.fallenempire.battle.entities.BattleStatus;
 import com.microgames.fallenempire.battle.entities.BattleTurnLog;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.BattleContact;
+import com.microgames.fallenempire.battle.entities.BattleGhost;
 import com.microgames.fallenempire.battle.combat.ContactMemory;
 import com.microgames.fallenempire.battle.repository.BattleContactRepository;
+import com.microgames.fallenempire.battle.repository.BattleGhostRepository;
 import com.microgames.fallenempire.battle.entities.BattleZone;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
@@ -96,6 +98,7 @@ public class BattleTurnService {
     private final BattleStrategyService strategies;
     private final BattleContactRepository contacts;
     private final BattleTacticService tactics;
+    private final BattleGhostRepository ghosts;
 
     public BattleTurnService(BattleRepository battles, BattleSideRepository sides, BattleStackRepository stacks,
                              BattleOrderRepository orders, BattleCooldownRepository cooldowns,
@@ -105,8 +108,9 @@ public class BattleTurnService {
                              OrderTypeRepository orderTypes,
                              OrderResolver resolver, OrderExecutionService execution, CombatEngine engine,
                              BattleStrategyService strategies, BattleContactRepository contacts,
-                             BattleTacticService tactics) {
+                             BattleTacticService tactics, BattleGhostRepository ghosts) {
         this.tactics = tactics;
+        this.ghosts = ghosts;
         this.strategies = strategies;
         this.contacts = contacts;
         this.battles = battles;
@@ -196,9 +200,9 @@ public class BattleTurnService {
         CombatState state = new CombatState(turn, battle.getStrategyEveryTurns(), battleSides, liveStacks,
                 visibilities.findByObserverSideBattleId(battleId),
                 acquisitions.findByAttackerStackSideBattleId(battleId),
-                tactics.withTactics(modifiers.findBySideBattleId(battleId), liveStacks));
+                tactics.withTactics(modifiers.findBySideBattleId(battleId), liveStacks), battle.getObjective());
         TurnReport report = engine.resolve(state, catalog, rng);
-        recordContacts(battleId, state, turn);
+        Map<String, Integer> aliases = recordContacts(battleId, state, turn);
 
         // Datos de cada grupo para el resumen: su nombre para su bando, el indicativo con el que lo ve el enemigo y lo
         // que sabe de él el enemigo al terminar el combate (identificado, se ve su clase).
@@ -224,7 +228,8 @@ public class BattleTurnService {
             slots.sort(Comparator.comparingInt(TurnSummaryBuilder.SlotInfo::slot));
             stackInfo.put(s.getId(), new TurnSummaryBuilder.StackInfo(s.getSide().getSideRole(),
                     s.getShipClass().getName(), GroupNames.own(s),
-                    GroupNames.enemy(battle.getSeed(), observerSideId, s.getId()),
+                    GroupNames.enemy(battle.getSeed(), observerSideId, s.getId(),
+                            aliases.getOrDefault(contactKey(observerSideId, s.getId()), 0)),
                     shipsBefore.getOrDefault(s.getId(), s.getShipCount()),
                     infoSeenByEnemy.getOrDefault(s.getId(), 0.0),
                     s.getMissionOrder() != null ? s.getMissionOrder().getName() : null, slots));
@@ -286,10 +291,12 @@ public class BattleTurnService {
         // El informe es por ronda: cada tick se suma al de su ronda (turnNumber del registro = número de ronda).
         int round = BattleRules.roundOfTick(turn);
         BattleTurnLog row = logs.findByBattleIdAndTurnNumber(battle.getId(), round).orElse(null);
-        TurnSummaryBuilder.SideTurnReport attacker =
-                TurnSummaryBuilder.build(SideRole.ATTACKER, stackInfo, orderNames, weaponNames, missileCodes, serviceCodes, data);
-        TurnSummaryBuilder.SideTurnReport defender =
-                TurnSummaryBuilder.build(SideRole.DEFENDER, stackInfo, orderNames, weaponNames, missileCodes, serviceCodes, data);
+        TurnSummaryBuilder.SideTurnReport attacker = TurnSummaryBuilder.build(SideRole.ATTACKER, stackInfo,
+                orderNames, weaponNames, missileCodes, serviceCodes, data,
+                BattleViewService.objectiveZoneName(battle.getObjective(), zoneList, SideRole.ATTACKER));
+        TurnSummaryBuilder.SideTurnReport defender = TurnSummaryBuilder.build(SideRole.DEFENDER, stackInfo,
+                orderNames, weaponNames, missileCodes, serviceCodes, data,
+                BattleViewService.objectiveZoneName(battle.getObjective(), zoneList, SideRole.DEFENDER));
         if (row == null) {
             row = new BattleTurnLog();
             row.setBattle(battle);
@@ -377,35 +384,68 @@ public class BattleTurnService {
 
     /**
      * Herencia de información: cada bando apunta lo que sabe ahora de cada grupo enemigo que no es furtivo
-     * (ContactMemory). Los grupos destruidos dejan de tener contacto: su destrucción se ve.
+     * (ContactMemory). Si un grupo reaparece tras ser furtivo, su último contacto pasa a fantasma y él sale con otro
+     * indicativo y sin memoria. Los últimos datos caducados se borran y los fantasmas viejos también. Los grupos
+     * destruidos dejan de tener contacto y fantasmas: su destrucción se ve. Devuelve el alias de cada contacto
+     * ("bando observador:grupo") para los indicativos del registro.
      */
-    private void recordContacts(Long battleId, CombatState state, int turn) {
+    private Map<String, Integer> recordContacts(Long battleId, CombatState state, int turn) {
         Set<Long> deadIds = new HashSet<>();
         state.destroyedStacks().forEach(s -> deadIds.add(s.getId()));
         Map<String, BattleContact> byKey = new HashMap<>();
         List<BattleContact> all = contacts.findByObserverSideBattleId(battleId);
         for (BattleContact c : all) {
-            byKey.put(c.getObserverSide().getId() + ":" + c.getTargetStackId(), c);
+            byKey.put(contactKey(c.getObserverSide().getId(), c.getTargetStackId()), c);
         }
         List<BattleContact> changed = new ArrayList<>();
+        List<BattleGhost> newGhosts = new ArrayList<>();
         for (BattleVisibility v : state.visibilities()) {
             BattleStack target = v.getTargetStack();
             if (deadIds.contains(target.getId()) || !ContactMemory.visible(v.getIntel())) {
                 continue;
             }
-            BattleContact c = byKey.get(v.getObserverSide().getId() + ":" + target.getId());
+            String key = contactKey(v.getObserverSide().getId(), target.getId());
+            BattleContact c = byKey.get(key);
             if (c == null) {
                 c = new BattleContact();
                 c.setObserverSide(v.getObserverSide());
                 c.setTargetStackId(target.getId());
+                byKey.put(key, c);
+            } else if (ContactMemory.reappears(c, turn)) {
+                if (ContactMemory.ghostAlive(c.getLastSeenTurn(), turn)) {
+                    newGhosts.add(ContactMemory.toGhost(c));
+                }
+                ContactMemory.forget(c);
             }
             ContactMemory.record(c, target, v.getIntel(), StackManeuvers.zoneAt(target, turn), turn);
             changed.add(c);
+        }
+        for (BattleContact c : all) {
+            if (ContactMemory.expire(c, turn) && !changed.contains(c)) {
+                changed.add(c);
+            }
         }
         contacts.saveAll(changed);
         if (!deadIds.isEmpty()) {
             contacts.deleteAll(all.stream().filter(c -> deadIds.contains(c.getTargetStackId())).toList());
         }
+        updateGhosts(battleId, newGhosts, deadIds, turn);
+        Map<String, Integer> aliases = new HashMap<>();
+        byKey.forEach((key, c) -> aliases.put(key, c.getAlias()));
+        return aliases;
+    }
+
+    /** Guarda los fantasmas nuevos y borra los que ya no salen en el mapa o cuyo grupo ha sido destruido. */
+    private void updateGhosts(Long battleId, List<BattleGhost> newGhosts, Set<Long> deadIds, int turn) {
+        List<BattleGhost> gone = ghosts.findByObserverSideBattleId(battleId).stream()
+                .filter(g -> deadIds.contains(g.getTargetStackId()) || !ContactMemory.ghostAlive(g.getLastSeenTurn(), turn))
+                .toList();
+        ghosts.deleteAll(gone);
+        ghosts.saveAll(newGhosts.stream().filter(g -> !deadIds.contains(g.getTargetStackId())).toList());
+    }
+
+    private static String contactKey(Long observerSideId, Long targetStackId) {
+        return observerSideId + ":" + targetStackId;
     }
 
     /** Guarda filas nuevas, borra lo que cuelga de los grupos destruidos y elimina los grupos. Devuelve sus ids. */

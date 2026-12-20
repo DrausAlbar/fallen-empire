@@ -32,6 +32,7 @@ import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.objective.ObjectiveRules;
 
 /**
  * Escenarios base: dos grupos de la misma clase enfrentados en zonas contiguas (3 y 4).
@@ -217,6 +218,23 @@ class CombatEngineTest {
 
         assertEquals(BattleEndReason.ANNIHILATION, r.endReason());
         assertNull(r.winner());
+    }
+
+    @Test
+    void theSideThatRunsOutOfMoraleLoses() {
+        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
+        Weapon blank = weapon(5L, "BLANK", 0, 10, 1);
+        BattleStack a = stack(10L, attacker, bare, 0, 5);
+        BattleStack d = stack(20L, defender, bare, 8, 5);
+        attacker.setObjectiveHeld(true);
+        defender.setMorale(ObjectiveRules.MORALE_LOSS_PER_ROUND);   // la última ronda con el objetivo enemigo
+
+        TurnReport r = engine.resolve(state(BattleRules.TICKS_PER_ROUND, a, d),
+                catalog(List.of(slot(bare, 1, blank, 2))), new FixedRandom());
+
+        assertEquals(BattleEndReason.MORALE, r.endReason());
+        assertEquals(SideRole.ATTACKER, r.winner());
+        assertEquals(SideRole.DEFENDER, r.objective().moraleLoser());
     }
 
     @Test

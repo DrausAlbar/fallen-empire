@@ -41,6 +41,7 @@ public class GameDeletionService {
         jdbc.update("DELETE FROM fe_battle_visibility WHERE observer_side_id IN (" + SIDES + ") OR target_stack_id IN (" + STACKS + ")",
                 gameId, gameId);
         jdbc.update("DELETE FROM fe_battle_contact WHERE observer_side_id IN (" + SIDES + ")", gameId);
+        jdbc.update("DELETE FROM fe_battle_ghost WHERE observer_side_id IN (" + SIDES + ")", gameId);
         jdbc.update("DELETE st FROM fe_battle_stack st JOIN fe_battle_side sd ON sd.id = st.side_id"
                 + " JOIN fe_battle b ON b.id = sd.battle_id WHERE b.game_id = ?", gameId);
         jdbc.update("DELETE sd FROM fe_battle_side sd JOIN fe_battle b ON b.id = sd.battle_id WHERE b.game_id = ?", gameId);

@@ -107,6 +107,7 @@ public class BattleService {
         battle.setGame(game);
         battle.setSeed(ThreadLocalRandom.current().nextLong());
         battle.setName(PlaceNames.sector(new java.util.Random(battle.getSeed())));
+        battle.setObjective(game.getObjective().copy());   // reglas del objetivo de la partida (de su tipo)
         battle.setStartedAtGameSeconds(nowGameSeconds);
         battle.setTurnDurationSeconds(BattleRules.tickGameSeconds(game.getSpeedFactor()));   // un tick: 5 s reales
         battle.setStrategyEveryTurns(BattleRules.TICKS_PER_PHASE);   // la estrategia se elige por fase
@@ -172,6 +173,7 @@ public class BattleService {
         side.setSideRole(role);
         side.setUserId(userId);
         side.setReady(userId == null);   // el jugador pulsa "Empezar"; el bot ya está listo
+        side.setMorale(battle.getObjective().getStartMorale());
         side.setSupplies(settings.findFirstByOrderByIdAsc().map(BattleSettings::getInitialSupplies).orElse(1000.0));
         return sides.save(side);
     }

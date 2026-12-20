@@ -21,7 +21,7 @@ public record BattleView(
         String endReasonLabel,
         boolean ordersOpen,
         long secondsToOrders,        // segundos REALES hasta el cierre de órdenes (ya depende de la velocidad actual)
-        long orderWindowSeconds,     // segundos REALES que dura el plazo completo de un turno (barra de progreso)
+        long orderWindowSeconds,     // segundos REALES que dura una UT completa (barra de progreso)
         double speedFactor,
         SideStats own,
         PlayerTag ownPlayer,         // jugador de cada bando (nombre y avatar), encima de su lado del campo
@@ -40,7 +40,19 @@ public record BattleView(
         String place,                // lugar de la batalla ("Sector Ardent"), null en las antiguas
         boolean waitingStart,        // pantalla previa: algún bando aún no ha pulsado "Empezar"
         boolean ownReady,            // el bando propio ya ha pulsado "Empezar"
-        boolean enemyReady) {        // el rival ya ha pulsado "Empezar" (el bot siempre)
+        boolean enemyReady,          // el rival ya ha pulsado "Empezar" (el bot siempre)
+        ObjectiveView objectiveState) {   // zona del objetivo y moral; null si la batalla no tiene objetivo
+
+    /**
+     * Objetivo y moral. zone: índice de la zona en el eje; holder: quién la controla ("OWN", "ENEMY" o null);
+     * capturing: quién la está tomando (mismos valores) y ticksToCapture, las UT que le faltan (null si nadie);
+     * captureTicks y moraleLoss: las reglas de la batalla (de su tipo de partida), para la ayuda.
+     */
+    public record ObjectiveView(String zoneName, int zone, String holder, String capturing, Integer ticksToCapture,
+                                int ownMorale, int enemyMorale, int captureTicks, int moraleLoss) {
+        public boolean ownHolds() { return "OWN".equals(holder); }
+        public boolean enemyHolds() { return "ENEMY".equals(holder); }
+    }
 
     /**
      * Estrategia de un bando: la actual (null antes del primer turno) y hasta qué turno dura, la elegida para el
@@ -258,15 +270,9 @@ public record BattleView(
     }
 
     /**
-     * Sensores en la tarjeta grande: nombre del sensor montado, modo elegido (código de SensorMode), las lecturas de
-     * cada modo (en el orden de los botones) y los valores que no dependen del modo: foco de potencia (distancia del
-     * eje a la que ve mejor) y amplitud modulada (firma que necesita en su foco). contacts: los enemigos que detecta,
-     * de más a menos inteligencia.
-     */
-    /**
      * Órdenes de la tarjeta grande (columna derecha): lo que hace ahora, la táctica (TacticView) y las órdenes que
      * puede dar, por sección (OrderCategory: Movimientos y Misiones). open: se le pueden dar órdenes ahora; si no,
-     * closedReason dice por qué (espectador, plazo cerrado, en misión...).
+     * closedReason dice por qué (espectador, batalla terminada, en misión...).
      */
     public record OrderPanel(String current, String currentDetail, boolean open, String closedReason,
                              TacticView tactic, List<PanelOrder> orders,
@@ -328,8 +334,21 @@ public record BattleView(
     public record ReinforceTarget(Long id, String name, int ships, String zone) {
     }
 
-    public record SensorPanel(String name, String mode, List<SensorReading> modes, int focus, int amplitude,
+    /**
+     * Sensores en la tarjeta grande: nombre del sensor montado, modo elegido (código de SensorMode) y las lecturas de
+     * cada modo con la potencia elegida (en el orden de los botones); potencia elegida (código de SensorPower) y las
+     * lecturas de cada potencia en Activo (sus botones solo se pulsan en Activo); y los valores que no cambian: foco
+     * (distancia del eje a la que ve mejor), amplitud modulada (firma que necesita en su foco) y potencia del sensor
+     * (100 = referencia). contacts: los enemigos que detecta, de más a menos inteligencia.
+     */
+    public record SensorPanel(String name, String mode, List<SensorReading> modes, String power,
+                              List<SensorReading> powers, int focus, int amplitude, int sensorPower,
                               List<SensorContact> contacts) {
+
+        /** Si la potencia actúa (sus botones con el estilo normal): solo en Activo; en Pasivo se eligen, pero apagados. */
+        public boolean powerActive() {
+            return "ACTIVE".equals(mode);
+        }
 
         /** Lecturas del modo elegido (las del primero si no está). */
         public SensorReading current() {
@@ -349,12 +368,12 @@ public record BattleView(
     }
 
     /**
-     * Un modo de los sensores con lo que da en este grupo: frecuencia de onda efectiva (texto y % del camino al
-     * objetivo por tick), emisión (% que sube su propia firma) y firma propia con ese modo (la de detección:
-     * CombatEngine.detectionSignature).
+     * Un botón de los sensores (un modo o una potencia) con lo que da en este grupo: frecuencia de onda efectiva (texto y
+     * % del camino al objetivo por tick), emisión (% que sube su propia firma), firma propia (la de detección:
+     * CombatEngine.detectionSignature) y potencia efectiva (la del sensor × el ajuste, en la escala de 100).
      */
     public record SensorReading(String code, String label, String description, String frequency,
-                                int frequencyPercent, int emission, int signature) {
+                                int frequencyPercent, int emission, int signature, int power) {
     }
 
     /**
@@ -474,7 +493,7 @@ public record BattleView(
     public record Details(long hull, long hullMax, long shield, long shieldMax, long shieldRegen,
                           int armor, String agility, int signature, int speed,
                           String size, String acquisition, int missileDefense, int shieldHardness,
-                          int sensorFocus,                   // foco de potencia: distancia a la que ve mejor
+                          int sensorFocus,                   // foco: distancia a la que ve mejor
                           int sensorAmplitude,               // amplitud modulada: firma de grupo que ve mejor
                           String sensorFrequency,            // frecuencia de onda: % del camino al objetivo por tick
                           int sensorEmission,                // emisión: % que sube su propia firma

@@ -63,7 +63,9 @@ public final class StackManeuvers {
         child.setMorale(parent.getMorale());
         child.setFuel(parent.getFuel());   // el combustible es por nave: la parte que se separa lleva el mismo
         child.setEmergencyManeuvers(parent.isEmergencyManeuvers());
+        child.setAfterburners(parent.isAfterburners());
         child.setSensorMode(parent.getSensorMode());   // y al modo de sus sensores
+        child.setSensorPower(parent.getSensorPower());   // y a su potencia
         for (int n = 1; n <= BattleStack.SLOTS; n++) {
             child.setReadyAt(n, parent.readyAt(n));
             child.setTargetId(n, parent.targetId(n));
@@ -239,8 +241,14 @@ public final class StackManeuvers {
         return Fuel.hasFuel(s) && afterburnersWanted(s);
     }
 
-    /** La situación del grupo pide los postquemadores (los tenga o no encendidos por falta de combustible). */
+    /**
+     * La situación del grupo pide los postquemadores (los tenga o no encendidos por falta de combustible): el jugador los
+     * encendió a mano (botón PQ) o los pide la orden en curso.
+     */
     public static boolean afterburnersWanted(BattleStack s) {
+        if (s.isAfterburners()) {
+            return true;   // encendidos a mano
+        }
         if (inEmergencyWithdrawal(s)) {
             return true;   // la retirada de emergencia escapa con los postquemadores
         }
@@ -291,6 +299,7 @@ public final class StackManeuvers {
             return;
         }
         s.setEmergencyManeuvers(false);
+        s.setAfterburners(false);
         if (afterburners) {
             afterburnersOut(s, currentTurn, geometry);
         }
@@ -313,10 +322,35 @@ public final class StackManeuvers {
         s.setArrivesAtTurn(currentTurn + 1 + left);
     }
 
+    /**
+     * Enciende o apaga a mano los postquemadores (botón PQ) entre dos ticks; currentTurn es el último resuelto. A mitad
+     * de viaje, si con eso cambia la velocidad, el resto del trayecto sale de donde está a la velocidad nueva: llega
+     * antes al encenderlos y más tarde al apagarlos (nunca al revés por el redondeo).
+     */
+    public static void setAfterburners(BattleStack s, boolean on, int currentTurn, ZoneGeometry geometry) {
+        boolean before = afterburnersOn(s);
+        s.setAfterburners(on);
+        boolean now = afterburnersOn(s);
+        Integer to = travelLeg(s);
+        if (before == now || geometry == null || to == null) {
+            return;
+        }
+        int pos = positionAt(s, currentTurn, geometry);
+        int left = geometry.travelTurnsFrom(pos, to, travelSpeed(s));
+        int arrives = currentTurn + 1 + left;
+        if (left <= 0 || (now ? arrives >= s.getArrivesAtTurn() : arrives <= s.getArrivesAtTurn())) {
+            return;
+        }
+        s.setZoneIndex(geometry.zoneOf(pos));
+        s.setPosition(pos);
+        s.setMissionTravelTurns(1 + left);
+        s.setArrivesAtTurn(arrives);
+    }
+
     /** Marchas que se pueden elegir al dar una orden con speedChoice; -1 = postquemadores. */
     public static final int AFTERBURNER_CHOICE = -1;
     public static final java.util.List<Integer> SPEED_CHOICES = java.util.List.of(50, 75, 100, AFTERBURNER_CHOICE);
-    /** Marchas que el jugador puede fijar para el grupo (sin postquemadores, que solo dan las órdenes). */
+    /** Marchas que el jugador puede fijar para el grupo (los postquemadores van aparte: botón PQ, setAfterburners). */
     public static final java.util.List<Integer> THROTTLE_CHOICES = java.util.List.of(50, 75, 100);
 
     /** Marcha elegida válida para la orden: la pedida si la orden la admite y está en la lista; si no, null. */
@@ -383,20 +417,34 @@ public final class StackManeuvers {
         return s.getThrottle();
     }
 
-    /** Velocidad de viaje con la marcha elegida al dar la orden (choice: 50, 75, 100 o -1, postquemadores). */
+    /** Postquemadores encendidos a mano (botón PQ) y con combustible para ir con ellos. */
+    public static boolean manualAfterburners(BattleStack s) {
+        return s.isAfterburners() && Fuel.hasFuel(s);
+    }
+
+    /**
+     * Velocidad de viaje con la marcha elegida al dar la orden (choice: 50, 75, 100 o -1, postquemadores); con los
+     * postquemadores ya encendidos a mano, la de ellos.
+     */
     public static int missionSpeed(BattleStack s, OrderType type, Integer choice) {
+        if (choice != null && choice == AFTERBURNER_CHOICE || manualAfterburners(s)) {
+            return afterburnerSpeed(s);   // elegidos en la orden o ya encendidos a mano
+        }
         if (choice == null) {
             return missionSpeed(s, type);
-        }
-        if (choice == AFTERBURNER_CHOICE) {
-            return afterburnerSpeed(s);
         }
         return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor()
                 * choice / 100.0));
     }
 
-    /** Velocidad de viaje de una misión que aún no ha empezado: con la marcha de la orden, si la tiene. */
+    /**
+     * Velocidad de viaje de una misión que aún no ha empezado: con la marcha de la orden, si la tiene; con los
+     * postquemadores encendidos a mano, la de ellos.
+     */
     public static int missionSpeed(BattleStack s, OrderType type) {
+        if (manualAfterburners(s)) {
+            return afterburnerSpeed(s);
+        }
         if (type == null || type.getThrottle() <= 0) {
             return speed(s);
         }
@@ -445,6 +493,14 @@ public final class StackManeuvers {
     /** Velocidad del grupo: la de su clase por sus modificadores de velocidad (BattleStack.speedFactor) y su marcha. */
     public static int speed(BattleStack s) {
         return Math.max(1, (int) Math.floor(s.getShipClass().getSpeed() * s.getSpeedFactor() * throttleFactor(s)));
+    }
+
+    /**
+     * Velocidad a la que viaja ahora, la que ve el jugador: con los postquemadores encendidos, la suya (afterburnerSpeed);
+     * si no, la de su marcha (speed).
+     */
+    public static int travelSpeed(BattleStack s) {
+        return afterburnersOn(s) ? afterburnerSpeed(s) : speed(s);
     }
 
     /**
@@ -610,6 +666,11 @@ public final class StackManeuvers {
         return s.getPosition() != null ? s.getPosition() : g.center(s.getZoneIndex());
     }
 
+    /** Está viajando (ida o vuelta de una misión, o una retirada): no está parado en una zona. */
+    public static boolean traveling(BattleStack s) {
+        return travelLeg(s) != null;
+    }
+
     /** Zona hacia la que viaja en el tramo en curso (ida o vuelta), o null si no viaja. */
     private static Integer travelLeg(BattleStack s) {
         if (s.getMissionPhase() == null || s.getMissionTravelTurns() <= 0 || s.getArrivesAtTurn() == null) {
@@ -685,7 +746,7 @@ public final class StackManeuvers {
                         int back = s.getMissionTravelTurns();
                         if (geometry != null) {
                             back = geometry.travelTurnsFrom(position(s, geometry), s.getOriginZone(),
-                                    stealthyReturn(order) ? speed(s) : afterburnerSpeed(s));
+                                    stealthyReturn(order) ? travelSpeed(s) : afterburnerSpeed(s));
                             s.setMissionTravelTurns(back);
                         }
                         s.setMissionPhase(MissionPhase.RETURNING);

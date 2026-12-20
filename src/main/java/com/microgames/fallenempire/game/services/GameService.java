@@ -144,6 +144,7 @@ public class GameService {
         Game game = new Game();
         game.setName(PlaceNames.game(gameLabel(type), java.util.concurrent.ThreadLocalRandom.current()));
         game.setGameType(type);
+        game.setObjective(type.getObjective().copy());   // las del tipo (aquí se aplicarán las opciones elegidas)
         game.setCreatedById(creatorUserId);
         game.setMaxPlayers(dto.getMaxPlayers());
         game.setSpeedFactor(dto.getSpeedFactor());

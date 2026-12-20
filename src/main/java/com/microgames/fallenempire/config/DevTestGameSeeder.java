@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.microgames.fallenempire.game.entities.Game;
+import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
 import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.entities.VictoryType;
 import com.microgames.fallenempire.game.repository.GameRepository;
@@ -24,14 +25,18 @@ public class DevTestGameSeeder {
     @Bean
     CommandLineRunner initTestGame(GameTypeRepository types, GameRepository games) {
         return args -> {
-            GameType testType = types.findByCode(TEST_TYPE_CODE).orElseGet(() ->
-                    types.save(new GameType(TEST_TYPE_CODE, "Prueba (solo desarrollo)", true,
-                            1, 5, 60.0, VictoryType.SECTOR_POINTS)));
+            GameType testType = types.findByCode(TEST_TYPE_CODE).orElseGet(() -> {
+                GameType t = new GameType(TEST_TYPE_CODE, "Prueba (solo desarrollo)", true,
+                        1, 5, 60.0, VictoryType.SECTOR_POINTS);
+                t.setObjective(ObjectiveSettings.none());   // partida de sectores: sin objetivo de batalla
+                return types.save(t);
+            });
 
             if (!games.existsByGameTypeCode(TEST_TYPE_CODE)) {
                 Game game = new Game();
                 game.setName("Partida de prueba");
                 game.setGameType(testType);
+                game.setObjective(testType.getObjective().copy());
                 game.setCreatedById(0L); // 0 = sistema; no se une nadie automáticamente
                 game.setMaxPlayers(5);
                 game.setSpeedFactor(1.0); // 1 minuto real = 1 hora de juego

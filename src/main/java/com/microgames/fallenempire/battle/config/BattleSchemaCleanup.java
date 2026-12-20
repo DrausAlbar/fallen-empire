@@ -60,7 +60,7 @@ public class BattleSchemaCleanup {
             new String[] { "fe_battle_stack", "slot2_target_request" },
             new String[] { "fe_weapon", "range_zones" },              // 0.0.2f: alcance en unidades (convertRangeUnits)
             new String[] { "fe_weapon", "traverse" },                 // 0.0.2f: el esquive de cerca lo da el seguimiento
-            new String[] { "fe_battle_side", "morale" },              // 0.0.2f: la moral pasa a la clase y al grupo
+            // fe_battle_side.morale se quitó en la 0.0.2f y vuelve en la 0.0.3b (moral del bando, objetivo): no se borra
             new String[] { "fe_ship_class", "resupply_ammo" });        // 0.0.2f: reabastecen las bahías
 
     /** Estadísticas de modificador que ya no existen: sus filas se borran antes de que Hibernate las lea. */

@@ -70,10 +70,37 @@ class IntelFormulasTest {
     }
 
     @Test
-    void theShipsBonusStartsAtZeroAndNeverPassesItsMaximum() {
+    void theShipsBonusStartsAtZeroAndGrowsLogarithmicallyWithoutCap() {
         assertEquals(0, IntelFormulas.shipsBonus(1), 1e-12);
-        assertTrue(IntelFormulas.shipsBonus(5) > IntelFormulas.shipsBonus(2));
-        assertTrue(IntelFormulas.shipsBonus(1000) <= IntelFormulas.SHIPS_BONUS_MAX);
+        assertEquals(0, IntelFormulas.shipsBonus(0), 1e-12);   // sin naves, como una
+        assertEquals(6.3, IntelFormulas.shipsBonus(5), 0.05);
+        assertEquals(9.0, IntelFormulas.shipsBonus(10), 0.05);
+        assertEquals(14.5, IntelFormulas.shipsBonus(40), 0.05);
+        assertTrue(IntelFormulas.shipsBonus(100) > IntelFormulas.shipsBonus(40));   // sin techo
+    }
+
+    @Test
+    void eachDoublingOfShipsAddsTheSameBonus() {
+        double step = IntelFormulas.SHIPS_BONUS_FACTOR * Math.log(2);
+        assertEquals(step, IntelFormulas.shipsBonus(2) - IntelFormulas.shipsBonus(1), 1e-9);
+        assertEquals(step, IntelFormulas.shipsBonus(40) - IntelFormulas.shipsBonus(20), 1e-9);
+    }
+
+    @Test
+    void theShipsBonusShareIsOneWithTheReferenceShipsAndCanPassIt() {
+        assertEquals(1.0, IntelFormulas.shipsBonusShare(IntelFormulas.SHIPS_BONUS_REFERENCE), 1e-12);
+        assertEquals(0, IntelFormulas.shipsBonusShare(1), 1e-12);
+        assertTrue(IntelFormulas.shipsBonusShare(40) > 1.0);
+    }
+
+    @Test
+    void aBiggerObserverGroupRaisesTheTargetByItsBonusTimesQuality() {
+        Observation one = new Observation(1.0, 0.6, 3, 1, 0);
+        Observation forty = new Observation(1.0, 0.6, 3, 40, 0);
+        double gain = IntelFormulas.target(List.of(forty), 0).target() - IntelFormulas.target(List.of(one), 0).target();
+        assertEquals(IntelFormulas.shipsBonus(40) * 0.6, gain, 1e-9);
+        assertEquals(IntelFormulas.target(List.of(one), 0).scanSpeed(),
+                IntelFormulas.target(List.of(forty), 0).scanSpeed(), 1e-12);   // las naves no aceleran
     }
 
     @Test
