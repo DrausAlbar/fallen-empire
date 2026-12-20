@@ -43,6 +43,14 @@ public class BattleVisibility {
     @Column(nullable = false)
     private int revealedUntilTurn = 0;
 
+    /**
+     * Grupo del bando observador que recolectó la inteligencia en el último tick: el mejor observador, si su
+     * objetivo era mayor que 0 (CombatEngine.updateIntel). Null si nadie la recolectaba (solo se conserva o se pierde).
+     * Solo informa (la tarjeta grande separa "Recolectando" y "Compartiendo"); id suelto, sin relación.
+     */
+    @Column(name = "best_observer_id")
+    private Long bestObserverId;
+
     public Long getId() { return id; }
     public BattleSide getObserverSide() { return observerSide; }
     public void setObserverSide(BattleSide observerSide) { this.observerSide = observerSide; }
@@ -52,4 +60,6 @@ public class BattleVisibility {
     public void setIntel(double intel) { this.intel = intel; }
     public int getRevealedUntilTurn() { return revealedUntilTurn; }
     public void setRevealedUntilTurn(int revealedUntilTurn) { this.revealedUntilTurn = revealedUntilTurn; }
+    public Long getBestObserverId() { return bestObserverId; }
+    public void setBestObserverId(Long bestObserverId) { this.bestObserverId = bestObserverId; }
 }

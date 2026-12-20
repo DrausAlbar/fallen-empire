@@ -176,8 +176,17 @@ public class CombatEngine {
                 BattleVisibility row = links.visibility(observer, target);
                 double loss = stats.apply(ModifierStat.INFO_LOSS, target, 1.0);
                 row.setIntel(IntelFormulas.step(row.getIntel(), goal.target(), goal.scanSpeed(), loss));
+                row.setBestObserverId(gatherer(observers, goal));
             }
         }
+    }
+
+    /** El grupo que recolecta la inteligencia: el mejor observador, si su objetivo es mayor que 0; si no, null. */
+    static Long gatherer(List<BattleStack> observers, IntelFormulas.IntelTarget goal) {
+        if (goal.target() <= 0 || goal.bestIndex() < 0 || goal.bestIndex() >= observers.size()) {
+            return null;
+        }
+        return observers.get(goal.bestIndex()).getId();
     }
 
     /** Grupos del bando que observan: los activos (no en tránsito) salvo la vuelta de un bombardeo (sensores al mínimo). */

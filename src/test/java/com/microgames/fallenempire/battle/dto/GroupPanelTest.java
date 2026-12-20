@@ -56,9 +56,9 @@ class GroupPanelTest {
     @Test
     void gastaCombustibleSoloEncendidoYConDeposito() {
         BattleView.GroupPanel on = new BattleView.GroupPanel("CL-1", "Crucero", 3, null, "position", "En espera",
-                0, 0, 1, 1, EXPOSURE, false, "Propulsores", 75, 40, true, true, true, false, 40, null, null, null, null, null);
+                0, 0, 1, 1, null, EXPOSURE, false, "Propulsores", 75, 40, true, true, true, false, 40, null, null, null, null, null);
         BattleView.GroupPanel dry = new BattleView.GroupPanel("CL-1", "Crucero", 3, null, "position", "En espera",
-                0, 0, 1, 1, EXPOSURE, false, "Propulsores", 75, 40, true, true, true, false, 0, null, null, null, null, null);
+                0, 0, 1, 1, null, EXPOSURE, false, "Propulsores", 75, 40, true, true, true, false, 0, null, null, null, null, null);
         assertEquals(true, on.fuelBurning());
         assertEquals(false, dry.fuelBurning());
         assertEquals(false, fuel(40).fuelBurning());
@@ -88,7 +88,7 @@ class GroupPanelTest {
         BattleView.PanelWeapon laser = new BattleView.PanelWeapon(1, "Láser", 2, "weapon", "Corta distancia",
                 "Disparando", "fire", "K07", 0, "Principal", null, 3, 5, 120, 200, 4, 1.0);
         BattleView.GroupPanel p = new BattleView.GroupPanel("CL-1", "Crucero", 3, null, "position", "En espera", 0, 0,
-                1, 1, EXPOSURE, false, "Propulsores", 75, 40, true, false, true, false, 100, null, null,
+                1, 1, null, EXPOSURE, false, "Propulsores", 75, 40, true, false, true, false, 100, null, null,
                 java.util.List.of(laser), null, null);
         assertEquals(true, p.assignedTo(1, "Principal"));
         assertEquals(false, p.assignedTo(1, "Prioritaria"));
@@ -149,12 +149,12 @@ class GroupPanelTest {
     }
 
     private static BattleView.GroupPanel fuel(int percent) {
-        return new BattleView.GroupPanel("CL-1", "Crucero", 3, null, "position", "En espera", 0, 0, 1, 1, EXPOSURE, false,
+        return new BattleView.GroupPanel("CL-1", "Crucero", 3, null, "position", "En espera", 0, 0, 1, 1, null, EXPOSURE, false,
                 "Propulsores", 75, 40, true, false, true, false, percent, null, null, null, null, null);
     }
 
     private static BattleView.GroupPanel panel(long hull, long hullMax) {
-        return new BattleView.GroupPanel("CL-1", "Crucero", 3, null, "position", "En espera", 0, 0, hull, hullMax, EXPOSURE, false,
+        return new BattleView.GroupPanel("CL-1", "Crucero", 3, null, "position", "En espera", 0, 0, hull, hullMax, null, EXPOSURE, false,
                 "Propulsores", 75, 40, true, false, true, false, 100, null, null, null, null, null);
     }
 }

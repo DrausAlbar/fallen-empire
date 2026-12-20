@@ -58,7 +58,8 @@ public class GroupPanelBuilder {
                 .sorted(Comparator.comparingInt(ShipClassWeapon::getSlot)).toList();
         BattleView.FireControlPanel fireControl = fireControl(c, tracks, slots);
         return new BattleView.GroupPanel(v.name(), v.className(), v.ships(), ShipIcons.insignia(c),
-                v.statusKind(), v.statusLabel(), d.shield(), d.shieldMax(), d.hull(), d.hullMax(), v.exposure(),
+                v.statusKind(), v.statusLabel(), d.shield(), d.shieldMax(), d.hull(), d.hullMax(),
+                StackManeuvers.positionAt(s, turn), v.exposure(),
                 ActiveCombat.inCombat(s, turn), equipmentName(c, EquipmentType.PROPULSION, "Sin propulsión"),
                 s.getThrottle(), StackManeuvers.speed(s), c.getAfterburnerSpeed() > 0,
                 StackManeuvers.afterburnersOn(s), d.emergencyAvailable(), d.emergencyOn(), d.fuelPercent(),

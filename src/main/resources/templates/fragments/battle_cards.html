@@ -231,6 +231,8 @@
         background-size:250% 100%; animation:gp-sheen 3s linear infinite; }
     @keyframes gp-sheen { from { background-position:150% 0; } to { background-position:-50% 0; } }
     /* casco: verde, amarillo o rojo; con poco casco late despacio */
+    .gp-pos { --bar:#CBD5E1; }
+    .gp-pos-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; color:#94A3B8; }
     .gp-hull { --bar:#4ADE80; }
     .gp-hull.hull-mid { --bar:#FACC15; }
     .gp-hull.hull-low { --bar:#F87171; }
@@ -240,17 +242,24 @@
     /* tres columnas: grupo, propulsores y sensores | armas | órdenes. Por debajo de 1120 px las órdenes bajan a una
        fila propia; por debajo de 800 px, todo en una columna */
     .gp-body { display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr) minmax(0,300px); }
-    .gp-col { min-width:0; padding-top:8px; }
-    .gp-col-right .gp-sec, .gp-col-orders .gp-sec { margin-left:0; }
+    .gp-col { position:relative; min-width:0; padding-top:8px; }
+    /* línea decorativa entre columnas: vertical, del color del tema, que se desvanece en los extremos; cuando una
+       columna baja a su propia fila, la línea pasa a ser horizontal encima de ella */
+    .gp-body { --gp-sep:color-mix(in srgb, var(--mg-accent, #38BDF8) 55%, transparent); }
+    .gp-col + .gp-col::before { content:""; position:absolute; left:0; top:14px; bottom:14px; width:1px;
+                                pointer-events:none;
+                                background:linear-gradient(180deg, transparent, var(--gp-sep) 20%, var(--gp-sep) 80%, transparent);
+                                box-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 35%, transparent); }
     @media (max-width: 1120px) {
         .gp-body { grid-template-columns:minmax(0,380px) minmax(0,1fr); }
-        .gp-col-orders { grid-column:1 / -1; padding-top:0; }
-        .gp-col-orders .gp-sec { margin-left:8px; }
+        .gp-col-orders { grid-column:1 / -1; }
+        .gp-col + .gp-col-orders::before { top:0; bottom:auto; left:14px; right:14px; width:auto; height:1px;
+            background:linear-gradient(90deg, transparent, var(--gp-sep) 20%, var(--gp-sep) 80%, transparent); }
     }
     @media (max-width: 800px) {
         .gp-body { grid-template-columns:minmax(0,1fr); }
-        .gp-col-right { padding-top:0; }
-        .gp-col-right .gp-sec { margin-left:8px; }
+        .gp-col + .gp-col-right::before { top:0; bottom:auto; left:14px; right:14px; width:auto; height:1px;
+            background:linear-gradient(90deg, transparent, var(--gp-sep) 20%, var(--gp-sep) 80%, transparent); }
     }
     /* órdenes: lectura de lo que hace ahora, tácticas (botón con piloto), movimientos y misiones (botones con
        icono) y la ficha de la orden elegida con el botón de darla */
@@ -348,7 +357,7 @@
     .gp-give.sent { background:rgba(0,0,0,.35); color:var(--mg-accent, #38BDF8); }
     /* computadora de tiro: pistas con su blanco, la barra (marcas: umbral de cada arma) y lo que falta */
     .gp-tracks { display:flex; flex-direction:column; gap:5px; margin-top:9px; }
-    .gp-track { display:grid; grid-template-columns:70px 78px minmax(0,1fr) 30px auto; align-items:center; gap:7px;
+    .gp-track { display:grid; grid-template-columns:70px 78px minmax(0,1fr) 8px 30px auto; align-items:center; gap:7px;
                 font-size:.7rem; --tk:var(--mg-accent, #38BDF8); }
     .gp-track.tk-ready { --tk:#4ADE80; }
     .gp-tk-ch { display:flex; align-items:center; gap:3px; color:#94A3B8; white-space:nowrap; }
@@ -415,7 +424,7 @@
     .gp-wpn-ammo.ammo-empty b, .gp-wpn-ammo.ammo-low b { color:#F87171; }
     /* secciones de la tarjeta */
     .gp-sec { margin:0 8px 8px; padding:4px 10px 8px; border-radius:8px;
-              background:rgba(0,0,0,.38); border:1px solid rgba(71,85,105,.5); }
+              background:rgba(30,41,59,.42); border:1px solid rgba(71,85,105,.5); }
     .gp-sec-name { text-align:center; font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B;
                    margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     /* propulsores: marcha (segmentos redondeados) y, algo separados, postquemadores y maniobras (cuadrados, juntos) */
@@ -447,9 +456,16 @@
                    font-size:.74rem; font-weight:800; transition:color .2s; }
     .gp-emission i { font-size:.62rem; opacity:.8; }
     .gp-emission.off { color:#475569; }
+    /* emitiendo (sensor activo): brilla y parpadea con el reloj global (gp-blink-off), en fase con los demás pilotos */
+    .gp-emission:not(.off) { text-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 80%, transparent); }
+    html.gp-blink-off .gp-emission:not(.off) { color:color-mix(in srgb, var(--mg-accent, #38BDF8) 25%, transparent);
+                                               text-shadow:none; }
     /* contactos: rejilla de 4 por fila (CONTACTOS POR FILA); si hay más, bajan a la siguiente */
     .gp-contacts-head { margin:8px 0 4px; font-size:.58rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; }
     .gp-contacts-empty { font-size:.68rem; color:#475569; text-align:center; padding:2px 0; }
+    /* dos bloques: recolectando (arriba) y compartiendo, separados por la misma raya que la de la visibilidad */
+    .gp-contacts-group.gp-sharing { margin-top:8px; border-top:1px dashed rgba(71,85,105,.55); }
+    .gp-contacts-group.gp-sharing .gp-contacts-head { margin-top:7px; }
     .gp-contacts { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; }
     /* cada contacto es un <details>: se abre al pulsarlo (la actualización de la página conserva open) */
     .gp-contact { position:relative; min-width:0; }
@@ -462,9 +478,18 @@
     .gp-contact > summary::-webkit-details-marker { display:none; }
     .gp-contact > summary:hover { border-color:var(--exp, #CBD5E1); }
     .gp-contact[open] > summary { border-color:var(--exp, #CBD5E1); background:color-mix(in srgb, var(--exp, #CBD5E1) 12%, rgba(0,0,0,.3)); }
-    .gp-contact summary i { font-size:.6rem; color:var(--exp, #CBD5E1); }
-    .gp-contact summary b { color:#E2E8F0; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-    .gp-contact summary span { margin-left:auto; color:var(--exp, #CBD5E1); font-variant-numeric:tabular-nums; }
+    .gp-contact summary > i { font-size:.6rem; color:var(--exp, #CBD5E1); }
+    .gp-contact summary > b { color:#E2E8F0; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .gp-contact summary > span { margin-left:auto; display:inline-flex; align-items:center; gap:1px;
+                                 color:var(--exp, #CBD5E1); font-variant-numeric:tabular-nums; }
+    /* tendencia respecto a la UT anterior (feGroupPanel.trends): sube, baja o igual; vacía si aún no hay con qué
+       comparar */
+    .gp-trend { display:inline-flex; align-items:center; justify-content:center; min-width:8px; font-size:.6rem;
+                line-height:1; }
+    .gp-trend:empty { visibility:hidden; }
+    .gp-trend.tr-up { color:#4ADE80; }
+    .gp-trend.tr-down { color:#F87171; }
+    .gp-trend.tr-eq { color:#64748B; font-size:.5rem; }
     /* tarjeta pequeña del contacto: bajo él; en las dos columnas de la derecha se abre hacia la izquierda */
     .gp-pop { position:absolute; top:calc(100% + 4px); left:0; width:230px; padding:6px; border-radius:8px;
               background:rgba(3,4,7,.96); border:1px solid color-mix(in srgb, var(--exp, #CBD5E1) 45%, #334155);
@@ -598,6 +623,13 @@
             <span class="gp-num"><b th:text="${#numbers.formatInteger(p.hull(), 1, 'POINT')}"></b> / <span
                   th:text="${#numbers.formatInteger(p.hullMax(), 1, 'POINT')}"></span></span>
         </div>
+        <!-- posición en el eje del campo (0-3000) -->
+        <div th:if="${p.position() != null}" class="gp-vital gp-pos" role="status"
+             th:title="${'Posición en el eje del campo: ' + p.position() + ' (de 0 a 3000)'}">
+            <i class="fa-solid fa-location-crosshairs"></i>
+            <span class="gp-pos-label">Posición</span>
+            <span class="gp-num"><b th:text="${p.position()}">1280</b> / 3000</span>
+        </div>
         <!-- lo que el enemigo sabe de este grupo: icono, nivel y una marca por nivel -->
         <div class="gp-intel" th:classappend="${'gpx-' + p.exposure().kind()}"
              th:title="${'Inteligencia del enemigo sobre este grupo: ' + p.exposure().label() + ' (nivel ' + p.exposure().level() + ' de ' + #lists.size(p.exposureMarks()) + ')'}">
@@ -685,35 +717,21 @@
                  title="Amplitud modulada: la firma de grupo que el sensor necesita para ver bien en su foco">
                 <span>Amplitud</span><b th:text="${s.amplitude()}">1200</b></div>
         </div>
-        <!-- contactos: los enemigos que detecta, con el icono de su nivel y la inteligencia; 4 por fila y bajan -->
-        <div class="gp-contacts-head" th:text="${'Contactos (' + #lists.size(s.contacts()) + ')'}">Contactos (3)</div>
-        <div th:if="${#lists.isEmpty(s.contacts())}" class="gp-contacts-empty">Sin contactos</div>
-        <div th:unless="${#lists.isEmpty(s.contacts())}" class="gp-contacts">
-            <details th:each="k : ${s.contacts()}" class="gp-contact" th:classappend="${'gpx-' + k.level().kind()}"
-                     th:data-contact="${k.name()}">
-                <summary th:title="${k.name() + ' · ' + k.level().label() + ' · inteligencia ' + k.intel() + ' %'}">
-                    <i class="fa-solid" th:classappend="${k.level().icon()}" aria-hidden="true"></i>
-                    <b th:text="${k.name()}">K07</b><span th:text="${k.intel() + '%'}">64%</span>
-                </summary>
-                <!-- tarjeta pequeña del contacto: lo que deja ver su nivel de inteligencia -->
-                <div class="gp-pop" role="dialog" th:aria-label="${'Contacto ' + k.name()}">
-                    <div class="gp-pop-head">
-                        <i class="fa-solid" th:classappend="${k.level().icon()}" aria-hidden="true"></i>
-                        <span th:text="${k.level().label() + ' · ' + k.intel() + ' %'}">Escaneando · 84 %</span>
-                        <button type="button" class="gp-x gp-pop-close" title="Cerrar (Esc)" aria-label="Cerrar">
-                            <i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                    <th:block th:if="${k.card() != null}"><div
-                         th:replace="~{fragments/battle_cards.html :: enemyCard(${k.card()})}"></div><th:block
-                         th:replace="~{fragments/battle_cards.html :: enemyWeapons(${k.card()})}"></th:block></th:block>
-                    <!-- en la batalla: fijar o quitar este contacto como blanco prioritario del grupo -->
-                    <button th:if="${p.stackId() != null and k.id() != null}" type="button" class="gp-prio"
-                            th:classappend="${k.priority()} ? 'active'" th:data-target="${k.id()}" th:data-on="${k.priority()}"
-                            th:title="${k.priority() ? 'Deja de ser el blanco prioritario del grupo' : 'Las pistas de la computadora de tiro lo persiguen primero'}">
-                        <i class="fa-solid fa-star"></i>
-                        <span th:text="${k.priority() ? 'Quitar prioridad' : 'Blanco prioritario'}">Blanco prioritario</span></button>
-                </div>
-            </details>
+        <!-- contactos, en dos bloques: los que recolecta este grupo (es el mejor observador del bando) y los que le
+             llegan de otros grupos; con el icono de su nivel y la inteligencia, 4 por fila y bajan -->
+        <div class="gp-contacts-group gp-gathering">
+            <div class="gp-contacts-head" title="Contactos cuya inteligencia recolectan los sensores de este grupo (es el mejor observador del bando)"
+                 th:text="${'Recolectando inteligencia (' + #lists.size(s.gathering()) + ')'}">Recolectando inteligencia (1)</div>
+            <div th:if="${#lists.isEmpty(s.gathering())}" class="gp-contacts-empty">Sin contactos</div>
+            <th:block th:unless="${#lists.isEmpty(s.gathering())}"><div
+                 th:replace="~{fragments/battle_cards.html :: sensorContacts(${p}, ${s.gathering()})}"></div></th:block>
+        </div>
+        <div class="gp-contacts-group gp-sharing">
+            <div class="gp-contacts-head" title="Contactos cuya inteligencia llega de otros grupos del bando"
+                 th:text="${'Compartiendo inteligencia (' + #lists.size(s.sharing()) + ')'}">Compartiendo inteligencia (2)</div>
+            <div th:if="${#lists.isEmpty(s.sharing())}" class="gp-contacts-empty">Sin contactos</div>
+            <th:block th:unless="${#lists.isEmpty(s.sharing())}"><div
+                 th:replace="~{fragments/battle_cards.html :: sensorContacts(${p}, ${s.sharing()})}"></div></th:block>
         </div>
     </div>
     </div>
@@ -743,6 +761,10 @@
                     <i th:each="m : ${fc.marks()}" class="gp-tk-mark" th:style="'left:' + ${m.percent()} + '%'"
                        th:title="${'Arma ' + m.slot() + ' (' + m.weapon() + '): dispara desde ' + m.percent() + ' %'}"></i>
                 </div>
+                <!-- tendencia de la barra respecto a la UT anterior (con el mismo blanco) -->
+                <i class="gp-trend"
+                   th:data-trend-key="${p.stackId() != null and t.target() != null ? 't' + p.stackId() + '-' + t.channel() + '-' + t.target() : null}"
+                   th:data-trend-value="${t.percent()}"></i>
                 <span class="gp-tk-state" th:text="${t.target() == null ? '' : (fc.state(t) == 'ready' ? 'lista' : t.eta())}">3 t</span>
                 <!-- qué armas disparan a esta pista (solo indica: encendido = esa arma dispara aquí) -->
                 <span class="gp-tk-assign" th:classappend="${t.target() == null} ? 'free'" role="status"
@@ -932,6 +954,37 @@
 </div>
 
 <!-- Script de la tarjeta grande: reloj del parpadeo (uno para toda la página) y arrastre por la cabecera -->
+<!-- Rejilla de contactos de la sección de sensores (un bloque: recolectando o compartiendo) -->
+<div th:fragment="sensorContacts(p, list)" class="gp-contacts">
+    <details th:each="k : ${list}" class="gp-contact" th:classappend="${'gpx-' + k.level().kind()}"
+             th:data-contact="${k.name()}">
+        <summary th:title="${k.name() + ' · ' + k.level().label() + ' · inteligencia ' + k.intel() + ' %'}">
+            <i class="fa-solid" th:classappend="${k.level().icon()}" aria-hidden="true"></i>
+            <b th:text="${k.name()}">K07</b><span><i class="gp-trend"
+               th:data-trend-key="${p.stackId() != null ? 'c' + p.stackId() + '-' + k.name() : null}"
+               th:data-trend-value="${k.intel()}"></i><span th:text="${k.intel() + '%'}">64%</span></span>
+        </summary>
+        <!-- tarjeta pequeña del contacto: lo que deja ver su nivel de inteligencia -->
+        <div class="gp-pop" role="dialog" th:aria-label="${'Contacto ' + k.name()}">
+            <div class="gp-pop-head">
+                <i class="fa-solid" th:classappend="${k.level().icon()}" aria-hidden="true"></i>
+                <span th:text="${k.level().label() + ' · ' + k.intel() + ' %'}">Escaneando · 84 %</span>
+                <button type="button" class="gp-x gp-pop-close" title="Cerrar (Esc)" aria-label="Cerrar">
+                    <i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <th:block th:if="${k.card() != null}"><div
+                 th:replace="~{fragments/battle_cards.html :: enemyCard(${k.card()})}"></div><th:block
+                 th:replace="~{fragments/battle_cards.html :: enemyWeapons(${k.card()})}"></th:block></th:block>
+            <!-- en la batalla: fijar o quitar este contacto como blanco prioritario del grupo -->
+            <button th:if="${p.stackId() != null and k.id() != null}" type="button" class="gp-prio"
+                    th:classappend="${k.priority()} ? 'active'" th:data-target="${k.id()}" th:data-on="${k.priority()}"
+                    th:title="${k.priority() ? 'Deja de ser el blanco prioritario del grupo' : 'Las pistas de la computadora de tiro lo persiguen primero'}">
+                <i class="fa-solid fa-star"></i>
+                <span th:text="${k.priority() ? 'Quitar prioridad' : 'Blanco prioritario'}">Blanco prioritario</span></button>
+        </div>
+    </details>
+</div>
+
 <script th:fragment="groupPanelScript">
 (function () {
     if (window.feGroupPanel) { return; }
@@ -1133,11 +1186,63 @@
         const ev = new CustomEvent('gp-close', { bubbles: true, cancelable: true });
         if (card.dispatchEvent(ev)) { card.hidden = true; }
     });
+    // ---------- Tendencias: sube, baja o igual respecto a la UT anterior ----------
+    // Cada indicador (.gp-trend) trae una clave estable (data-trend-key) y su valor (data-trend-value). Se recuerda,
+    // por clave, el valor visto y la UT en que se vio (sessionStorage, por batalla: aguanta una recarga). Solo se
+    // compara al cambiar de UT: las actualizaciones dentro de la misma UT (al dar una orden) conservan la flecha.
+    // Sin la UT de la batalla (#battle-state; p. ej. las muestras de la herramienta) no se muestra nada.
+    /** UT que se conservan las claves que dejan de verse (contactos perdidos, pistas que cambian de blanco). */
+    const TREND_KEEP_TICKS = 6;
+    const TREND_ICONS = { up: 'fa-caret-up', down: 'fa-caret-down', eq: 'fa-equals' };
+    function currentTick() {
+        const s = document.getElementById('battle-state');
+        const t = s ? parseInt(s.dataset.ticks, 10) : NaN;
+        return isNaN(t) ? null : { battle: s.dataset.battle, tick: t };
+    }
+    function loadTrends(storeKey) {
+        try { return JSON.parse(sessionStorage.getItem(storeKey) || '{}'); } catch (e) { return {}; }
+    }
+    function saveTrends(storeKey, memo) {
+        try { sessionStorage.setItem(storeKey, JSON.stringify(memo)); } catch (e) { /* sin almacenamiento */ }
+    }
+    /** La tendencia de un valor en la UT tick, actualizando lo recordado de su clave. */
+    function trendOf(rec, value, tick) {
+        if (!rec) { return { tick: tick, v: value, trend: null }; }
+        if (rec.tick >= tick) { return rec; }
+        return { tick: tick, v: value, trend: value > rec.v ? 'up' : (value < rec.v ? 'down' : 'eq'), diff: value - rec.v };
+    }
+    function paintTrend(el, rec) {
+        el.classList.remove('tr-up', 'tr-down', 'tr-eq');
+        if (!rec || !rec.trend) { el.innerHTML = ''; el.removeAttribute('title'); return; }
+        el.classList.add('tr-' + rec.trend);
+        el.innerHTML = '<i class="fa-solid ' + TREND_ICONS[rec.trend] + '" aria-hidden="true"></i>';
+        el.title = rec.trend === 'eq' ? 'Igual que la UT anterior'
+                : (rec.diff > 0 ? '+' : '') + rec.diff + ' respecto a la UT anterior';
+    }
+    function trends(root) {
+        const now = currentTick();
+        if (!now) { return; }
+        const storeKey = 'fe-trend-' + now.battle;
+        const memo = loadTrends(storeKey);
+        root.querySelectorAll('.gp-trend[data-trend-key]').forEach(function (el) {
+            const value = parseFloat(el.dataset.trendValue);
+            if (isNaN(value)) { return; }
+            const rec = trendOf(memo[el.dataset.trendKey], value, now.tick);
+            memo[el.dataset.trendKey] = rec;
+            paintTrend(el, rec);
+        });
+        Object.keys(memo).forEach(function (k) {
+            if (memo[k].tick < now.tick - TREND_KEEP_TICKS) { delete memo[k]; }
+        });
+        saveTrends(storeKey, memo);
+    }
+
     window.feGroupPanel = {
         bind: function (root) {
             root = root || document;
             root.querySelectorAll('.gp').forEach(bindDrag);
             syncAnimations(root);
+            trends(root);
         }
     };
 })();

@@ -115,11 +115,14 @@
        pantalla no da (la tarjeta pasa a dos columnas o a una). */
     .order-popup { position:absolute; z-index:1050; width:max-content; max-width:calc(100vw - 16px); overflow:visible;
                    font-size:.82rem; animation:op-in .15s ease-out; }
-    .order-popup .gp { max-width:100%; }
+    /* La tarjeta se arrastra con transform dentro de la ventana, que se queda donde se abrió: la ventana no recoge
+       clics (si no, su hueco vacío tapa las tarjetas del mapa que quedan debajo); solo la tarjeta los recoge. */
+    .order-popup { pointer-events:none; }
+    .order-popup .gp { max-width:100%; pointer-events:auto; }
     @keyframes op-in { from { opacity:0; transform:translateY(4px) scale(.98); } to { opacity:1; transform:none; } }
     @media (max-width: 767.98px) {
         .order-popup { position:fixed; left:0 !important; right:0; bottom:0; top:auto !important; width:auto;
-                       max-width:none; max-height:75vh; overflow:auto; }
+                       max-width:none; max-height:75vh; overflow:auto; pointer-events:auto; }   /* abajo, fija: se desplaza */
     }
 
     /* ---------- Jugadores sobre sus bandos ---------- */
@@ -202,9 +205,12 @@
     .ts-label i { color:var(--mg-accent, #38BDF8); margin-right:3px; }
     .ts-sub { font-size:.7rem; color:#94A3B8; font-variant-numeric:tabular-nums; }
     .ts-value { font-size:.95rem; font-weight:bold; color:#E2E8F0; font-variant-numeric:tabular-nums; }
-    .ts-timer { flex:0 1 520px; display:flex; align-items:center; gap:8px; padding:0 12px;
-                border-left:1px solid rgba(51,65,85,.9); min-width:200px; }
-    .ts-timer .ts-bar { flex:0 0 240px; }
+    /* Mide lo que su contenido (sin base ni encogimiento): Firefox, con una base flexible, calculaba la franja con
+       otro ancho que Chrome y la barra fija se salía por la derecha encima del resto. */
+    .ts-timer { flex:none; display:flex; align-items:center; gap:8px; padding:0 12px;
+                border-left:1px solid rgba(51,65,85,.9); }
+    /* ancho con width, no con flex-basis: la barra está vacía y Firefox no cuenta la base al medir el bloque */
+    .ts-timer .ts-bar { flex:none; width:240px; }
     .ts-timer .ts-value { min-width:3.6em; text-align:right; font-size:1.3rem; line-height:1.1; }
     .ts-bar { position:relative; height:8px; border-radius:4px; overflow:hidden; background:rgba(51,65,85,.6); }
     .ts-bar-fill { position:absolute; left:0; top:0; bottom:0; width:100%; border-radius:6px;

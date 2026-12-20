@@ -228,8 +228,12 @@ public class BattleViewService {
         }
 
         Map<Long, Double> infoByStack = new HashMap<>();
+        Map<Long, Long> gathererByStack = new HashMap<>();   // enemigo -> grupo propio que recolecta su inteligencia
         for (BattleVisibility v : visibilities.findByObserverSideId(ownSide.getId())) {
             infoByStack.put(v.getTargetStack().getId(), v.getIntel());
+            if (v.getBestObserverId() != null) {
+                gathererByStack.put(v.getTargetStack().getId(), v.getBestObserverId());
+            }
         }
         if (spectator) {
             enemyStacks.forEach(e -> infoByStack.put(e.getId(), 100.0));   // el espectador lo ve todo
@@ -376,7 +380,7 @@ public class BattleViewService {
             BattleView.OrderPanel orderPanel = GroupPanelBuilder.orders(view, orderIcons, canOrder,
                     closedReason, SplitRules.canSplit(s, aliveOwn, turn), candidates, zone);
             stackViews.add(view.withPanel(panelBuilder.build(s, view, turn, speedStats,
-                    withPriority(sensorContacts, s.getPriorityTargetId()),
+                    forStack(sensorContacts, s.getId(), s.getPriorityTargetId(), gathererByStack),
                     trackViews(s, aimsByStack.getOrDefault(s.getId(), List.of()), aiming), orderPanel)));
         }
 
@@ -1192,17 +1196,22 @@ public class BattleViewService {
             String name = enemyName.apply(e.getId());
             list.add(new BattleView.SensorContact(e.getId(), name, (int) Math.round(info), knowledge(info),
                     enemyCard(e, name, info, IntelFormulas.stableOffset(seed, ownSideId, e.getId()), turn,
-                            contactByStack.get(e.getId()), lastResolved), false));
+                            contactByStack.get(e.getId()), lastResolved), false, false));
         }
         list.sort(Comparator.comparingInt(BattleView.SensorContact::intel).reversed()
                 .thenComparing(BattleView.SensorContact::name));
         return list;
     }
 
-    /** Los contactos con el blanco prioritario del grupo marcado. */
-    private static List<BattleView.SensorContact> withPriority(List<BattleView.SensorContact> contacts, Long priority) {
+    /**
+     * Los contactos del bando vistos desde un grupo: con su blanco prioritario marcado y los que recolecta él
+     * (gathererByStack: enemigo -> grupo que recolecta su inteligencia).
+     */
+    static List<BattleView.SensorContact> forStack(List<BattleView.SensorContact> contacts, Long stackId,
+                                                   Long priority, Map<Long, Long> gathererByStack) {
         return contacts.stream().map(k -> new BattleView.SensorContact(k.id(), k.name(), k.intel(), k.level(), k.card(),
-                k.id() != null && k.id().equals(priority))).toList();
+                k.id() != null && k.id().equals(priority),
+                k.id() != null && stackId != null && stackId.equals(gathererByStack.get(k.id())))).toList();
     }
 
     /**

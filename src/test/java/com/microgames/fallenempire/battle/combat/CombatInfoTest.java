@@ -7,6 +7,7 @@ import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.stack;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -112,6 +113,24 @@ class CombatInfoTest {
         double lone = intelAfterOneTick(stack(10L, attacker, cruiser, 2, 1), enemy);
         double five = intelAfterOneTick(stack(10L, attacker, cruiser, 2, 5), enemy);
         assertTrue(five > lone, five + " > " + lone);
+    }
+
+    @Test
+    void theRowRemembersWhichGroupGathersTheIntel() {
+        BattleStack enemy = stack(20L, defender, cruiser, 4, 5);
+        BattleStack far = stack(10L, attacker, cruiser, 0, 5);
+        BattleStack focused = stack(11L, attacker, cruiser, 2, 5);
+        CombatState st = state(List.of(far, focused, enemy), new ArrayList<>(), List.of());
+        engine.resolve(st, cat, new FixedRandom());
+        assertEquals(11L, row(st, attacker, enemy).getBestObserverId(), "recolecta el que mejor lo ve");
+    }
+
+    @Test
+    void nobodyGathersWhenTheBestObserverGivesNoIntel() {
+        IntelFormulas.IntelTarget none = IntelFormulas.target(List.of(new IntelFormulas.Observation(0.1, 1, 3, 1, 0)), 0);
+        assertEquals(0, none.target(), 1e-12);
+        assertNull(CombatEngine.gatherer(List.of(stack(10L, attacker, cruiser, 0, 5)), none));
+        assertNull(CombatEngine.gatherer(List.of(), IntelFormulas.IntelTarget.NONE));
     }
 
     @Test

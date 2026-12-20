@@ -99,6 +99,8 @@ public class AdminCardSamples {
     private static final boolean[] PANEL_EMERGENCY = { false, false, true, true, false };
     private static final int[] PANEL_SHIELD = { 100, 35, 70, 0, 90 };
     private static final int[] PANEL_HULL = { 100, 58, 85, 22, 95 };
+    /** Posición en el eje (0-3000) de cada tarjeta grande de muestra. */
+    private static final Integer[] PANEL_POSITION = { 450, 1280, 1500, 2210, 2900 };
     /** Nivel de lo que el enemigo sabe de cada muestra (IntelLevel.rank): de contacto a completo. */
     private static final int[] PANEL_EXPOSURE = { 1, 5, 3, 6, 2 };
     /** En combate activo: el de combate y el que se retira bajo el fuego. */
@@ -142,7 +144,7 @@ public class AdminCardSamples {
             BattleView.FireControlPanel fc = fireControl(c, PANEL_CONTACTS[i], i);
             panels.add(new BattleView.GroupPanel(GroupNames.abbreviation(c) + "-" + (i + 1), c.getName(), ships,
                     ShipIcons.insignia(c), PANEL_STATUSES[i][0], PANEL_STATUSES[i][1],
-                    shieldMax * PANEL_SHIELD[i] / 100, shieldMax, hullMax * PANEL_HULL[i] / 100, hullMax,
+                    shieldMax * PANEL_SHIELD[i] / 100, shieldMax, hullMax * PANEL_HULL[i] / 100, hullMax, PANEL_POSITION[i],
                     LEVELS[PANEL_EXPOSURE[i] % LEVELS.length], PANEL_COMBAT[i], engineName(c), PANEL_THROTTLE[i],
                     sampleSpeed(c, PANEL_THROTTLE[i], PANEL_AFTERBURNER[i] && PANEL_FUEL[i] > 0),
                     c.getAfterburnerSpeed() > 0, PANEL_AFTERBURNER[i], c.isEmergencyManeuvers(), PANEL_EMERGENCY[i],
@@ -397,6 +399,9 @@ public class AdminCardSamples {
      * Los n primeros contactos de muestra, con el nivel que da su inteligencia (IntelLevel.of) y la tarjeta con lo
      * que ese nivel deja ver de él (enemySample).
      */
+    /** En las muestras, uno de cada tantos contactos lo recolecta el propio grupo; los demás son compartidos. */
+    private static final int CONTACT_GATHERING_EVERY = 3;
+
     private List<BattleView.SensorContact> contacts(int n) {
         List<ShipClass> all = sortedClasses();
         List<BattleView.SensorContact> list = new ArrayList<>();
@@ -404,7 +409,8 @@ public class AdminCardSamples {
             IntelLevel l = IntelLevel.of(CONTACT_INTEL[i]);
             list.add(new BattleView.SensorContact(null, CONTACT_TAGS[i], CONTACT_INTEL[i],
                     new BattleView.Exposure(l.label(), l.kind(), l.rank(), l.icon()),
-                    enemySample(all.get((i * 3 + 1) % all.size()), l.rank(), CONTACT_TAGS[i], CONTACT_INTEL[i]), false));
+                    enemySample(all.get((i * 3 + 1) % all.size()), l.rank(), CONTACT_TAGS[i], CONTACT_INTEL[i]), false,
+                    i % CONTACT_GATHERING_EVERY == 0));
         }
         return list;
     }

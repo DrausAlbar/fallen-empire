@@ -234,10 +234,13 @@ public final class IntelFormulas {
                 ships, missionPoints, sensorMode);
     }
 
-    /** Desglose del objetivo y la velocidad de escaneo, para el motor y para la herramienta. */
+    /**
+     * Desglose del objetivo y la velocidad de escaneo, para el motor y para la herramienta. bestIndex: posición, en la
+     * lista de observaciones, del mejor observador (el que marca objetivo y velocidad); NO_OBSERVER si no hay.
+     */
     public record IntelTarget(double base, double shipsBonus, double supportBonus, double missionBonus,
                               double activityBonus, double focus, double signal, double sensorMode,
-                              double counterweight, double target, double scanSpeed) {
+                              double counterweight, double target, double scanSpeed, int bestIndex) {
         public double points() {
             return base + shipsBonus + supportBonus + missionBonus + activityBonus;
         }
@@ -246,17 +249,27 @@ public final class IntelFormulas {
             return focus * signal * sensorMode;
         }
 
-        public static final IntelTarget NONE = new IntelTarget(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        public static final IntelTarget NONE = new IntelTarget(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NO_OBSERVER);
+    }
+
+    /** IntelTarget.bestIndex cuando ningún observador ve el blanco. */
+    public static final int NO_OBSERVER = -1;
+
+    /** Posición del mejor observador (el que más objetivo daría él solo); NO_OBSERVER si la lista está vacía. */
+    static int bestIndex(List<Observation> observations) {
+        int best = NO_OBSERVER;
+        for (int i = 0; i < observations.size(); i++) {
+            if (best == NO_OBSERVER || observations.get(i).ownPoints() > observations.get(best).ownPoints() + 1e-12) {
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** Objetivo y velocidad de escaneo de un bando sobre un blanco, con sus observadores y la actividad de su zona. */
     public static IntelTarget target(List<Observation> observations, double activity) {
-        Observation best = null;
-        for (Observation o : observations) {
-            if (best == null || o.ownPoints() > best.ownPoints() + 1e-12) {
-                best = o;
-            }
-        }
+        int bestIndex = bestIndex(observations);
+        Observation best = bestIndex == NO_OBSERVER ? null : observations.get(bestIndex);
         if (best == null || best.quality() <= 0) {
             return IntelTarget.NONE;
         }
@@ -277,7 +290,7 @@ public final class IntelFormulas {
         double scanSpeed = Math.min(1.0, Math.max(0, best.frequency() * FREQUENCY_SCALE * best.signal()
                 * activitySpeedFactor(activity)));
         return new IntelTarget(BASE_TARGET, ships, support, best.missionPoints(), activityPts, best.focus(),
-                best.signal(), best.sensorMode(), COUNTERWEIGHT, target, scanSpeed);
+                best.signal(), best.sensorMode(), COUNTERWEIGHT, target, scanSpeed, bestIndex);
     }
 
     /**

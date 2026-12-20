@@ -151,6 +151,7 @@ public record BattleView(
     public record GroupPanel(String name, String className, int ships, String icon,
                              String statusKind, String statusLabel,
                              long shield, long shieldMax, long hull, long hullMax,
+                             Integer position,              // posición en el eje (0-3000): StackManeuvers.positionAt; null en las muestras sin ella
                              Exposure exposure,             // lo que el enemigo sabe de este grupo (IntelLevel)
                              boolean activeCombat,          // en combate activo (ActiveCombat.inCombat): el indicador rojo que parpadea
                              String engineName,
@@ -335,6 +336,16 @@ public record BattleView(
             return modes.stream().filter(m -> m.code().equals(mode)).findFirst()
                     .orElse(modes.isEmpty() ? null : modes.get(0));
         }
+
+        /** Contactos cuya inteligencia recolecta este grupo (es su mejor observador). */
+        public List<SensorContact> gathering() {
+            return contacts.stream().filter(SensorContact::gathering).toList();
+        }
+
+        /** Contactos cuya inteligencia le llega de otros grupos del bando. */
+        public List<SensorContact> sharing() {
+            return contacts.stream().filter(k -> !k.gathering()).toList();
+        }
     }
 
     /**
@@ -349,9 +360,12 @@ public record BattleView(
     /**
      * Un enemigo que detectan los sensores del grupo: su código, la inteligencia (0-100), su nivel (IntelLevel) y su
      * tarjeta con lo que ese nivel deja ver (la del mapa; se abre al pulsar el contacto). id: el grupo enemigo (null en
-     * las muestras); priority: es el blanco prioritario del grupo (se elige desde la tarjeta del contacto).
+     * las muestras); priority: es el blanco prioritario del grupo (se elige desde la tarjeta del contacto); gathering:
+     * este grupo es quien recolecta su inteligencia (el mejor observador del bando: BattleVisibility.bestObserverId);
+     * si no, la comparte de otro.
      */
-    public record SensorContact(Long id, String name, int intel, Exposure level, UnitCard card, boolean priority) {
+    public record SensorContact(Long id, String name, int intel, Exposure level, UnitCard card, boolean priority,
+                                boolean gathering) {
     }
 
     /**

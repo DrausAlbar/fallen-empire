@@ -105,6 +105,15 @@ class IntelFormulasTest {
     }
 
     @Test
+    void theTargetSaysWhichObservationWasTheBest() {
+        Observation weak = new Observation(0.5, 1, 9, 1, 0);
+        Observation perfect = new Observation(1, 1, 3, 1, 0);
+        assertEquals(1, IntelFormulas.target(List.of(weak, perfect), 0).bestIndex());
+        assertEquals(0, IntelFormulas.target(List.of(perfect, weak), 0).bestIndex());
+        assertEquals(IntelFormulas.NO_OBSERVER, IntelFormulas.target(List.of(), 0).bestIndex());
+    }
+
+    @Test
     void aWeakDetectionStaysOutOfTheRadarAndTheTargetNeverPassesTheMaximum() {
         assertEquals(0, IntelFormulas.target(List.of(new Observation(0.1, 1, 3, 1, 0)), 0).target(), 1e-12);
         assertSame(IntelTarget.NONE, IntelFormulas.target(List.of(), 0));
