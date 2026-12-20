@@ -65,7 +65,8 @@ Código, comentarios, UI y commits en **español**.
 - **Partidas** (`BATTLE_TEST`, "Partida normal"): al mejor de 5 (`BattleSeriesService`), pantalla previa
   (`battle-ready.html`), historial `PlayerStatsService`. Borrado por el personal en `GameDeletionService`: **si se añade
   una tabla que cuelgue de una partida, añadirla ahí**.
-- **Seguridad**: `/sso` canjea el token (UPDATE atómico), sesión propia `FESESSION`; sin sesión → `/play/resume` de la
+- **Seguridad**: `/sso` canjea el token (UPDATE atómico), sesión propia `FESESSION` (en local
+  `FE_DEV_SESSION`, para no pisar la del Tomcat: las cookies no distinguen puertos); sin sesión → `/play/resume` de la
   web. `SsoController.safeNext` solo admite rutas del juego. URLs de la web vía `PublicUrls.forRequest`.
 - **Barra y emisiones**: `fe_fr.html`, `fe-bar.css/js`, `Broadcast` (`/admin/broadcast`).
 
