@@ -11,6 +11,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
@@ -103,6 +104,16 @@ public class OrderValidator {
             return Optional.of(OrderRejection.DETECTED);
         }
 
+        // 5c'. Reconocimiento: sale solo si el enemigo no lo ve y con combustible para escapar (Reconnaissance).
+        if (Reconnaissance.is(type)) {
+            if (!Reconnaissance.hidden(exposure)) {
+                return Optional.of(OrderRejection.EXPOSED);
+            }
+            if (!Reconnaissance.enoughFuel(stack)) {
+                return Optional.of(OrderRejection.LOW_FUEL);
+            }
+        }
+
         // 5d. Las órdenes que atacan en destino (bombardeo) esperan a que el arma de distancia (torpedos) esté lista:
         //     el enfriamiento de la orden es el de esa arma.
         if (type.isCovertStrike() && stack.getSlot2ReadyAtTurn() > ctx.currentTurn()) {
@@ -132,6 +143,11 @@ public class OrderValidator {
         if (!fallBack && StackManeuvers.hasDestinationChoice(type) && targetZone != null
                 && !StackManeuvers.missionDestinations(stack, type).contains(targetZone)) {
             return Optional.of(OrderRejection.INVALID_DESTINATION);
+        }
+        // El reconocimiento llega, como mucho, a la zona del primer contacto enemigo.
+        if (Reconnaissance.is(type) && targetZone != null
+                && !Reconnaissance.destinations(stack, ctx.knownEnemyZones()).contains(targetZone)) {
+            return Optional.of(OrderRejection.BEYOND_CONTACT);
         }
 
         // 9. Reforzar: el receptor debe ser un grupo propio, de la misma clase y zona, libre y sin más orden que HOLD.
@@ -202,5 +218,15 @@ public class OrderValidator {
                 && !StackManeuvers.effectActive(target, ctx.currentTurn())
                 && !ctx.reinforcingStackIds().contains(target.getId())
                 && !ctx.committedStackIds().contains(target.getId());
+    }
+
+    /**
+     * Zonas objetivo que puede elegir el grupo para la orden: las del reconocimiento hasta el primer contacto
+     * (Reconnaissance.destinations) o, en las demás, las de su desplazamiento (StackManeuvers.missionDestinations).
+     */
+    public static java.util.List<Integer> destinations(BattleStack stack, OrderType type, OrderContext ctx) {
+        return Reconnaissance.is(type)
+                ? Reconnaissance.destinations(stack, ctx == null ? java.util.Set.of() : ctx.knownEnemyZones())
+                : StackManeuvers.missionDestinations(stack, type);
     }
 }

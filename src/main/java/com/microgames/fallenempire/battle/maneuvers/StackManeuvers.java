@@ -246,6 +246,10 @@ public final class StackManeuvers {
      * encendió a mano (botón PQ) o los pide la orden en curso.
      */
     public static boolean afterburnersWanted(BattleStack s) {
+        if (Reconnaissance.controlsLocked(s)) {
+            // Controles de la misión: apagados, salvo la vuelta de un reconocimiento cumplido al que le disparan.
+            return Reconnaissance.successReturn(s) && s.getAfterburnerFromTurn() != null;
+        }
         if (s.isAfterburners()) {
             return true;   // encendidos a mano
         }
@@ -260,9 +264,24 @@ public final class StackManeuvers {
                 && (!stealthyReturn(s.getMissionOrder()) || s.getAfterburnerFromTurn() != null);
     }
 
-    /** Orden encubierta que vuelve sigilosa (el reconocimiento; el bombardeo vuelve a la vista, con postquemadores). */
+    /**
+     * Orden que vuelve sigilosa, a su marcha (el reconocimiento y la orden encubierta antigua; el bombardeo vuelve a la
+     * vista, con postquemadores).
+     */
     public static boolean stealthyReturn(OrderType order) {
-        return order != null && order.isCovert() && !order.isCovertStrike();
+        return Reconnaissance.is(order) || order != null && order.isCovert() && !order.isCovertStrike();
+    }
+
+    /**
+     * La situación del grupo pide las maniobras de emergencia (las tenga o no por su propulsión y su combustible:
+     * combat.EmergencyManeuvers.active): el jugador las encendió, va en retirada o es la vuelta de un reconocimiento
+     * al que le dispararon. Con los controles fijados por una misión, lo que elija el jugador no cuenta.
+     */
+    public static boolean emergencyManeuversWanted(BattleStack s) {
+        if (Reconnaissance.controlsLocked(s)) {
+            return Reconnaissance.successReturn(s) && s.getAfterburnerFromTurn() != null;
+        }
+        return s.isEmergencyManeuvers() || inEmergencyWithdrawal(s);
     }
 
     /**
@@ -394,6 +413,12 @@ public final class StackManeuvers {
         if (s.getBarrageTurn() != null) {
             return MOBILE_ARTILLERY_THROTTLE;
         }
+        if (cancelled(s)) {
+            return CANCELLED_THROTTLE;   // misión cancelada: vuelve a su origen a esta marcha
+        }
+        if (Reconnaissance.returnThrottle(s) > 0) {
+            return Reconnaissance.returnThrottle(s);   // el reconocimiento vuelve a la marcha de la misión
+        }
         boolean outboundOrStation = s.getMissionPhase() == MissionPhase.OUTBOUND
                 || s.getMissionPhase() == MissionPhase.ON_STATION;
         if (s.getMissionThrottle() != null && outboundOrStation) {
@@ -427,7 +452,7 @@ public final class StackManeuvers {
      * postquemadores ya encendidos a mano, la de ellos.
      */
     public static int missionSpeed(BattleStack s, OrderType type, Integer choice) {
-        if (choice != null && choice == AFTERBURNER_CHOICE || manualAfterburners(s)) {
+        if (choice != null && choice == AFTERBURNER_CHOICE || manualAfterburners(s) && !Reconnaissance.is(type)) {
             return afterburnerSpeed(s);   // elegidos en la orden o ya encendidos a mano
         }
         if (choice == null) {
@@ -442,7 +467,7 @@ public final class StackManeuvers {
      * postquemadores encendidos a mano, la de ellos.
      */
     public static int missionSpeed(BattleStack s, OrderType type) {
-        if (manualAfterburners(s)) {
+        if (manualAfterburners(s) && !Reconnaissance.is(type)) {   // el reconocimiento los apaga al salir
             return afterburnerSpeed(s);
         }
         if (type == null || type.getThrottle() <= 0) {
@@ -570,12 +595,44 @@ public final class StackManeuvers {
         return s.getMissionPhase() == MissionPhase.OUTBOUND || s.getMissionPhase() == MissionPhase.ON_STATION;
     }
 
+    // ---------- Misión cancelada (estado común a todas las misiones) ----------
+
+    /** Marcha a la que vuelve a su origen un grupo con la misión cancelada. */
+    public static final int CANCELLED_THROTTLE = 100;
+
+    /** El grupo vuelve a su origen con la misión cancelada (MissionPhase.CANCELLED). */
+    public static boolean cancelled(BattleStack s) {
+        return s.getMissionPhase() == MissionPhase.CANCELLED;
+    }
+
+    /**
+     * Cancela la misión de un grupo en la ida o en destino: vuelve a su zona de origen desde donde está, en tránsito,
+     * a CANCELLED_THROTTLE. Conserva la orden: su enfriamiento empieza al llegar (advance). Si ya está en su origen,
+     * termina en el tick siguiente.
+     */
+    public static void cancelToOrigin(BattleStack s, int currentTurn, ZoneGeometry geometry) {
+        if (!canCancelMission(s) || s.getOriginZone() == null) {
+            return;
+        }
+        int pos = positionAt(s, currentTurn, geometry);
+        s.setZoneIndex(geometry.zoneOf(pos));
+        s.setPosition(pos);
+        s.setMissionPhase(MissionPhase.CANCELLED);
+        s.setStatus(StackStatus.IN_TRANSIT);
+        s.setDestinationZone(null);
+        s.setReturnAtTurn(null);
+        s.setAfterburnerFromTurn(null);
+        int back = Math.max(0, geometry.travelTurnsFrom(pos, s.getOriginZone(), speed(s)));
+        s.setMissionTravelTurns(back);
+        s.setArrivesAtTurn(currentTurn + back);
+    }
+
     /**
      * Zona de repliegue más adelantada que se puede elegir: en misión (también de vuelta), la anterior a su origen; en posición, la
      * anterior a la suya (si ya está en su reserva, la propia reserva, que no es un repliegue válido).
      */
     public static int defaultRetreatZone(BattleStack s) {
-        boolean inMission = canCancelMission(s) || s.getMissionPhase() == MissionPhase.RETURNING;
+        boolean inMission = canCancelMission(s) || s.getMissionPhase() == MissionPhase.RETURNING || cancelled(s);
         int reference = inMission && s.getOriginZone() != null ? s.getOriginZone() : s.getZoneIndex();
         return fallbackZone(s.getSide().getSideRole(), reference);
     }
@@ -643,7 +700,7 @@ public final class StackManeuvers {
         }
         Integer to = switch (s.getMissionPhase()) {
             case OUTBOUND -> s.getDestinationZone();
-            case RETURNING -> s.getOriginZone();
+            case RETURNING, CANCELLED -> s.getOriginZone();
             default -> null;
         };
         int travel = s.getMissionTravelTurns();
@@ -678,7 +735,7 @@ public final class StackManeuvers {
         }
         return switch (s.getMissionPhase()) {
             case OUTBOUND -> s.getDestinationZone();
-            case RETURNING -> s.getOriginZone();
+            case RETURNING, CANCELLED -> s.getOriginZone();
             default -> null;
         };
     }
@@ -762,6 +819,7 @@ public final class StackManeuvers {
                 return MissionOutcome.none();
 
             case RETURNING:
+            case CANCELLED:   // la misión cancelada termina al llegar a su origen (con el enfriamiento de su orden)
                 if (nextTurn >= s.getArrivesAtTurn()) {
                     s.setZoneIndex(s.getOriginZone());
                     return finish(s);

@@ -33,7 +33,11 @@ import com.microgames.fallenempire.battle.combat.Fuel;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.orders.KnownContacts;
 import com.microgames.fallenempire.battle.orders.OrderContext;
+import com.microgames.fallenempire.battle.repository.BattleContactRepository;
+import com.microgames.fallenempire.battle.repository.BattleGhostRepository;
 import com.microgames.fallenempire.battle.orders.OrderRejection;
 import com.microgames.fallenempire.battle.orders.OrderValidator;
 import com.microgames.fallenempire.battle.orders.SplitRules;
@@ -72,13 +76,18 @@ public class BattleOrderService {
     private final OrderExecutionService executor;
     private final BattleTacticService tactics;
     private final TacticRepository tacticTypes;
+    private final BattleContactRepository contacts;
+    private final BattleGhostRepository ghosts;
 
     public BattleOrderService(GameRepository games, BattleSideRepository sides, BattleStackRepository stacks,
                               BattleOrderRepository orders, BattleCooldownRepository cooldowns,
                               OrderTypeRepository orderTypes, OrderValidator validator,
                               BattleVisibilityRepository visibilities,
                               OrderExecutionService executor,
-                              BattleTacticService tactics, TacticRepository tacticTypes) {
+                              BattleTacticService tactics, TacticRepository tacticTypes,
+                              BattleContactRepository contacts, BattleGhostRepository ghosts) {
+        this.contacts = contacts;
+        this.ghosts = ghosts;
         this.games = games;
         this.sides = sides;
         this.stacks = stacks;
@@ -141,7 +150,13 @@ public class BattleOrderService {
                 .orElseThrow(() -> new IllegalStateException("Falta la orden " + HOLD_CODE + " en el catálogo"));
         return new OrderContext(turn, cooldownsByStack, reinforcing, ownStacks.size(), hold, List.of(),
                 enemyIntel(side.getId()), OrderContext.committed(requested), OrderContext.reinforced(requested),
-                exposureInfo(side));
+                exposureInfo(side), knownEnemyZones(side.getId(), turn));
+    }
+
+    /** Zonas donde el bando tiene contactos enemigos: vistos, recordados y fantasmas (alcance del reconocimiento). */
+    public Set<Integer> knownEnemyZones(Long observerSideId, int turn) {
+        return KnownContacts.zones(visibilities.findByObserverSideId(observerSideId),
+                contacts.findByObserverSideId(observerSideId), ghosts.findByObserverSideId(observerSideId), turn);
     }
 
     /** Lo que el enemigo sabe de cada grupo de este bando (stackId propio -> inteligencia 0-100). */
@@ -305,7 +320,21 @@ public class BattleOrderService {
         if (!StackManeuvers.THROTTLE_CHOICES.contains(throttle)) {
             return List.of("Esa marcha no existe.");
         }
-        return changeOwnStack(gameId, userId, stackId, s -> s.setThrottle(throttle));
+        return changeFreeControls(gameId, userId, stackId, s -> s.setThrottle(throttle));
+    }
+
+    /** Aviso cuando los controles del grupo los fija su misión (Reconnaissance.controlsLocked). */
+    static final String CONTROLS_LOCKED = "Los controles de este grupo los fija su misión hasta que termine.";
+
+    /** Cambia un control del grupo si no lo fija su misión. */
+    private List<String> changeFreeControls(Long gameId, Long userId, Long stackId, Consumer<BattleStack> change) {
+        return tryChangeOwnStack(gameId, userId, stackId, s -> {
+            if (Reconnaissance.controlsLocked(s)) {
+                return List.of(CONTROLS_LOCKED);
+            }
+            change.accept(s);
+            return List.of();
+        });
     }
 
     /** Modo de los sensores del grupo (activos o pasivos): vale desde el próximo tick. */
@@ -317,7 +346,10 @@ public class BattleOrderService {
         } catch (IllegalArgumentException | NullPointerException e) {
             return List.of("Ese modo de sensores no existe.");
         }
-        return changeOwnStack(gameId, userId, stackId, s -> s.setSensorMode(chosen));
+        if (!chosen.selectable()) {
+            return List.of("Ese modo de sensores solo lo fijan las misiones.");
+        }
+        return changeFreeControls(gameId, userId, stackId, s -> s.setSensorMode(chosen));
     }
 
     /**
@@ -332,7 +364,7 @@ public class BattleOrderService {
         } catch (IllegalArgumentException | NullPointerException e) {
             return List.of("Esa potencia de sensores no existe.");
         }
-        return changeOwnStack(gameId, userId, stackId, s -> s.setSensorPower(chosen));
+        return changeFreeControls(gameId, userId, stackId, s -> s.setSensorPower(chosen));
     }
 
     /**
@@ -342,6 +374,9 @@ public class BattleOrderService {
     @Transactional
     public List<String> setEmergencyManeuvers(Long gameId, Long userId, Long stackId, boolean on) {
         return tryChangeOwnStack(gameId, userId, stackId, s -> {
+            if (Reconnaissance.controlsLocked(s)) {
+                return List.of(CONTROLS_LOCKED);
+            }
             if (!EmergencyManeuvers.available(s.getShipClass())) {
                 return List.of("Sus propulsores no permiten maniobras de emergencia.");
             }
@@ -361,6 +396,9 @@ public class BattleOrderService {
     @Transactional
     public List<String> setAfterburners(Long gameId, Long userId, Long stackId, boolean on) {
         return tryChangeOwnStack(gameId, userId, stackId, s -> {
+            if (Reconnaissance.controlsLocked(s)) {
+                return List.of(CONTROLS_LOCKED);
+            }
             if (s.getShipClass().getAfterburnerSpeed() <= 0) {
                 return List.of("Sus propulsores no tienen postquemadores.");
             }
@@ -374,16 +412,8 @@ public class BattleOrderService {
 
     /**
      * Cambia un ajuste de un grupo propio vivo (marcha, sensores...), con la partida bloqueada, si la batalla está en
-     * marcha. Devuelve los errores (vacío si se guardó).
+     * marcha; el cambio puede rechazarse: si devuelve errores, no se guarda nada.
      */
-    private List<String> changeOwnStack(Long gameId, Long userId, Long stackId, Consumer<BattleStack> change) {
-        return tryChangeOwnStack(gameId, userId, stackId, s -> {
-            change.accept(s);
-            return List.of();
-        });
-    }
-
-    /** Igual, con un cambio que puede rechazarse: si devuelve errores, no se guarda nada. */
     private List<String> tryChangeOwnStack(Long gameId, Long userId, Long stackId,
                                            java.util.function.Function<BattleStack, List<String>> change) {
         Game game = games.findByIdForUpdate(gameId).orElse(null);

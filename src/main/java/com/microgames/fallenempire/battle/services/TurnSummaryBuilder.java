@@ -115,7 +115,8 @@ public final class TurnSummaryBuilder {
                 case MISSION_ENDED -> g.actions.add("completa su misión");
                 case MISSION_CANCELLED -> g.actions.add("cancela la misión y se retira");
                 case RETREAT_STARTED -> g.actions.add("se repliega");
-                case MISSION_FAILED -> g.actions.add("detectado: la misión fracasa y se retira");
+                case MISSION_FAILED -> g.actions.add("la misión fracasa y se retira");
+                case MISSION_ABORTED -> g.actions.add("detectado: cancela la misión y vuelve a su origen");
                 default -> { }
             }
         }

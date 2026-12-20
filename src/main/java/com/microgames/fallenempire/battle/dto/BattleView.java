@@ -75,7 +75,26 @@ public record BattleView(
     /** Zonas ordenadas desde tu reserva hasta la reserva enemiga. */
     /** ownGroups y enemyGroups: las mismas tarjetas, agrupadas por clase (o tamaño) y ordenadas para el mapa. */
     public record ZoneView(String name, List<UnitCard> own, List<UnitCard> enemy,
-                           List<CardGroup> ownGroups, List<CardGroup> enemyGroups) {
+                           List<CardGroup> ownGroups, List<CardGroup> enemyGroups,
+                           ZoneRuler ruler) {             // regla de distancias de la zona (ZoneRulers); null si no hay
+        public ZoneView(String name, List<UnitCard> own, List<UnitCard> enemy,
+                        List<CardGroup> ownGroups, List<CardGroup> enemyGroups) {
+            this(name, own, enemy, ownGroups, enemyGroups, null);
+        }
+    }
+
+    /**
+     * Regla de una zona del mapa, en unidades del eje medidas desde la reserva propia (el borde izquierdo del mapa):
+     * dónde empieza, su centro y dónde acaba, su ancho, la distancia de su centro al de la zona de atrás (toRear) y al
+     * de la de delante (toFront; null en los extremos) y las marcas de la regla (ticks, en % del ancho de la zona).
+     * last: la última zona, que también rotula su final.
+     */
+    public record ZoneRuler(int start, int center, int end, int width, Integer toRear, Integer toFront,
+                            List<RulerTick> ticks, boolean last) {
+    }
+
+    /** Marca de la regla: pct, posición en % del ancho de la zona; major, marca larga. */
+    public record RulerTick(double pct, boolean major) {
     }
 
     /** Tarjetas de una zona del mismo tipo: label ("Crucero", "Grupo pequeño", "Últimos contactos") y cuántas naves suman (0 si no se sabe). */
@@ -299,8 +318,25 @@ public record BattleView(
         }
     }
 
-    /** Una orden de la tarjeta grande: su icono (Font Awesome) y sus datos (los mismos que el menú de la batalla). */
-    public record PanelOrder(String icon, OrderOption option) {
+    /**
+     * Una orden de la tarjeta grande: su icono (Font Awesome), sus datos (los mismos que el menú de la batalla) y, si
+     * la orden deja elegir el destino, las zonas que se pueden elegir antes de darla (vacío si no; la marcada por
+     * defecto es la preferred, o la primera).
+     */
+    public record PanelOrder(String icon, OrderOption option, List<TargetOption> zones) {
+        public PanelOrder {
+            zones = zones == null ? List.of() : List.copyOf(zones);
+        }
+
+        public PanelOrder(String icon, OrderOption option) {
+            this(icon, option, List.of());
+        }
+
+        /** Zona marcada al abrir la ficha: la preferida, o la primera. */
+        public Long defaultZone() {
+            return zones.stream().filter(TargetOption::preferred).map(TargetOption::id).findFirst()
+                    .orElse(zones.isEmpty() ? null : zones.get(0).id());
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
 /**
@@ -25,6 +26,7 @@ public final class ZoneControl {
         return s.getShipCount() > 0
                 && !StackManeuvers.traveling(s)
                 && !CombatEngine.onCovertMission(s)
+                && !Reconnaissance.controlsLocked(s)
                 && st.zoneOf(s) == zone;
     }
 

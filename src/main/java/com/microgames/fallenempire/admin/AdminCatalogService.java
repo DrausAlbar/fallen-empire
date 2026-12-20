@@ -35,6 +35,7 @@ import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepositor
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.objective.ObjectiveRules;
 import com.microgames.fallenempire.battle.rules.BattleRules;
@@ -715,7 +716,9 @@ public class AdminCatalogService {
                         "Inteligencia: cada bando calcula el objetivo y la velocidad de su inteligencia sobre cada "
                                 + "grupo enemigo (sensores, naves, actividad de la zona, misiones) y se acerca a él.",
                         "Fijación: cada computadora de tiro elige blancos para sus canales y sube sus barras.",
-                        "Disparo: disparan los grupos que pueden combatir (también de viaje; las misiones encubiertas "
+                        "Disparo: disparan los grupos que pueden combatir (también de viaje; no los que tienen las armas "
+                                + "bloqueadas: reconocimiento, misión cancelada y retirada; el reconocimiento en misión "
+                                + "responde si le disparan ese tick; las misiones encubiertas antiguas "
                                 + "solo si les dispararon). Primero los misiles (intercepción y defensa propia), luego "
                                 + "las armas de más daño esperado; cada montura de cada nave tira su dado.",
                         "Daño: fuego focalizado y disperso sobre naves virtuales; escudo, penetración y blindaje. "
@@ -1010,8 +1013,15 @@ public class AdminCatalogService {
                         rule("Movimientos", "Mantener posición · Avanzar · Repliegue · Retirada",
                                 "El repliegue va a la retaguardia que se elija a velocidad normal; la retirada cancela "
                                         + "la misión y vuelve con postquemadores, en tránsito. Ninguno se cancela."),
-                        rule("Misiones", "Patrullar", "El grupo se queda donde está, en misión y combatiendo; se "
-                                + "cancela con la Retirada."),
+                        rule("Misiones", "Patrullar · Reabastecimiento · Reconocimiento", "Patrullar: el grupo se "
+                                + "queda donde está, en misión y combatiendo; se cancela con la Retirada. "
+                                + "Reconocimiento: ver su sección."),
+                        rule("Misión cancelada", "vuelve a su origen al " + StackManeuvers.CANCELLED_THROTTLE
+                                + " % de marcha", "Estado común a todas las misiones: todo bloqueado (solo las "
+                                + "bengalas); si le disparan, fracasa y se retira. Al llegar empieza el enfriamiento."),
+                        rule("Retirada", "zona anterior a su origen, con postquemadores y maniobras de emergencia",
+                                "En tránsito y con las armas bloqueadas (solo las bengalas); lo mismo al fracasar una "
+                                        + "misión."),
                         rule("Tácticas", "Combate estándar", "Bonificaciones constantes del grupo; al cambiarla tarda "
                                 + "sus ticks de activación."),
                         rule("Enfriamiento", "empieza al terminar la orden", "Tras una retirada de emergencia, +"
@@ -1024,6 +1034,31 @@ public class AdminCatalogService {
                                 + "más orden que mantener posición; se suman naves, casco y escudo."),
                         rule("Grupos", "hasta " + BattleRules.MAX_GROUPS_PER_SIDE + " por bando", "Dividir no se "
                                 + "puede con el tope alcanzado.")),
+                null));
+        s.add(section("reconocimiento", "fa-binoculars", "Misión: Reconocimiento (caza ligero)",
+                "Va sin dejarse ver a una zona, escucha allí y vuelve. Reglas en Reconnaissance; las armas, en "
+                        + "FireControl.",
+                List.of(
+                        rule("Requisitos", "exposición por debajo de " + Reconnaissance.EXPOSED_LEVEL.display()
+                                + " · combustible ≥ " + num(Reconnaissance.MIN_FUEL) + " %", "Además, en espera de "
+                                + "órdenes: en posición, sin misión, sin artillería ni efecto en curso, sin recibir "
+                                + "refuerzos y sin el enfriamiento."),
+                        rule("Zona objetivo", "la suya o delante, hasta el primer contacto", "Contactos con al menos "
+                                + Reconnaissance.CONTACT_LEVEL.display() + ", recordados y fantasmas; sin contactos "
+                                + "delante, hasta el final del campo."),
+                        rule("Duración", Reconnaissance.STATION_TICKS + " ticks en destino", "Enfriamiento "
+                                + Reconnaissance.COOLDOWN_TICKS + " ticks desde que termina la misión, acabe como acabe."),
+                        rule("Controles", "marcha " + Reconnaissance.MISSION_THROTTLE + " % · sensores "
+                                + Reconnaissance.TRAVEL_SENSOR_MODE.getLabel() + " a potencia "
+                                + Reconnaissance.SENSOR_POWER.getLabel() + " · armas bloqueadas", "En destino, sensores "
+                                + "en " + Reconnaissance.STATION_SENSOR_MODE.getLabel() + ": ven como activos a esa "
+                                + "potencia sin emitir. Postquemadores y maniobras apagados; el jugador no los cambia."),
+                        rule("Cancelación", "el enemigo llega a " + Reconnaissance.CANCEL_LEVEL.display(),
+                                "En la ida o en destino: misión cancelada, vuelve a su origen."),
+                        rule("Fracaso", "le disparan (también misiles) en misión o cancelada", "En misión responde "
+                                + "ese tick; después, retirada."),
+                        rule("Misión cumplida", "vuelve a la marcha de la misión", "Si le disparan, enciende "
+                                + "postquemadores y maniobras de emergencia, sin retirarse.")),
                 null));
         s.add(section("objetivo", "fa-flag", "Objetivo de la batalla",
                 "Las reglas son del tipo de partida (ObjectiveSettings en fe_game_type): la partida las copia al "

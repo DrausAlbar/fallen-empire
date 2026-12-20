@@ -43,6 +43,8 @@ import com.microgames.fallenempire.battle.repository.WeaponRepository;
 import com.microgames.fallenempire.battle.repository.EquipmentRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
  * Datos iniciales del catálogo de batalla. Todos los números son PROVISIONALES:
@@ -57,11 +59,7 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
 public class SeederBattleCatalog {
 
     /** Órdenes que aparecen en el menú del jugador (el resto, sin terminar, quedan ocultas). */
-    private static final List<String> PLAYER_ORDER_CODES = List.of("HOLD", "ADVANCE", "RECON", "FALL_BACK", "REINFORCE");
-
-
-    /** El reconocimiento va de 1 a RECON_MAX_ZONE_OFFSET zonas adelante (elige el jugador). */
-    private static final int RECON_MAX_ZONE_OFFSET = 2;
+    private static final List<String> PLAYER_ORDER_CODES = List.of("HOLD", "ADVANCE", "FALL_BACK", "REINFORCE");
 
     /**
      * Perfil de disparo de cada arma (valores de referencia del sistema de puntería): resolución (firma del blanco
@@ -150,11 +148,9 @@ public class SeederBattleCatalog {
             ensureStructuralOrders(orders);
             ensureAdvanceOrder(orders, orderModifiers);
             ensureShipSizes(classes);
-            ensureReconCovert(orders);
             ensureWeaponProfiles(weapons);
             ensureLoadoutSlots(classes, weapons, loadouts);
             ensurePlayerOrders(orders);
-            ensureReconChoice(orders);
             ensureWeaponNamesAndCooldowns(weapons);
             ensureRevaluation(classes, weapons);
             ensureBombardOrder(orders, orderModifiers, classes);
@@ -206,12 +202,12 @@ public class SeederBattleCatalog {
             ensureGenericSensors(classes, equipment, classEquipment);
             ensureIntelSensors(equipment);
             ensureSensorPower(equipment);
-            ensureReconIntel(orders, orderModifiers);
             ensureGroupFireControl(classes, equipment, classEquipment);
             ensureFireControlProfiles(classes, equipment, classEquipment);
             ensureWeaponLocks(weapons);
             ensureServiceBays(weapons, classes, loadouts);
             ensureResupplyMission(orders);
+            ensureReconnaissanceMission(orders, classes);
             ensureServiceTactics(tactics, classes);
             ensureMissileSpeeds(weapons);
             ensureAmmoReserves(weapons);
@@ -695,22 +691,6 @@ public class SeederBattleCatalog {
         }
     }
 
-    /** Puntos de objetivo de inteligencia que suma el reconocimiento en destino (sustituye a su ganancia fija). */
-    private static final double RECON_INTEL_TARGET = 20.0;
-
-    /** El reconocimiento suma INTEL_TARGET en destino (si aún no lo tiene). */
-    private void ensureReconIntel(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
-        repo.findByCode("RECON").ifPresent(recon -> {
-            if (modRepo.findByOrderTypeId(recon.getId()).stream().anyMatch(m -> m.getStat() == ModifierStat.INTEL_TARGET)) {
-                return;
-            }
-            OrderTypeModifier m = modifier(modRepo, recon, null, ModifierStat.INTEL_TARGET, ModifierOperation.ADD,
-                    RECON_INTEL_TARGET);
-            m.setOnStation(true);
-            modRepo.save(m);
-        });
-    }
-
     /** Sensor genérico de cada clase; las clases nuevas llevan los de combate. */
     private static String genericSensor(String classCode) {
         return switch (classCode) {
@@ -1026,6 +1006,37 @@ public class SeederBattleCatalog {
     }
 
     /**
+     * Misión "Reconocimiento" del caza ligero (Reconnaissance): va a la zona objetivo a marcha 50, sin dejarse ver,
+     * pasa allí Reconnaissance.STATION_TICKS y vuelve. Enfriamiento Reconnaissance.COOLDOWN_TICKS desde que termina.
+     * La zona objetivo va de la suya (0) a la última (el alcance real lo limita el primer contacto enemigo). Solo la crea.
+     */
+    private void ensureReconnaissanceMission(OrderTypeRepository repo, ShipClassRepository classes) {
+        if (repo.existsByCode(Reconnaissance.ORDER_CODE)) {
+            return;
+        }
+        OrderType o = new OrderType();
+        o.setCode(Reconnaissance.ORDER_CODE);
+        o.setName("Reconocimiento");
+        o.setCategory(OrderCategory.MISSION);
+        o.setMenuOrder(3);
+        o.setBehavior(OrderBehavior.RECONNAISSANCE);
+        o.setMovementMode(MovementMode.TRANSIT);   // viaja sin combatir
+        o.setCommitmentPercent(100);
+        o.setDurationTurns(Reconnaissance.STATION_TICKS);
+        o.setCooldownTurns(Reconnaissance.COOLDOWN_TICKS);
+        o.setZoneOffset(0);
+        o.setMaxZoneOffset(BattleRules.LAST_ZONE);
+        o.setAutoReturn(true);
+        o.setThrottle(Reconnaissance.MISSION_THROTTLE);
+        o.setInRandomPool(false);
+        o.setPlayerSelectable(true);
+        o.setCommandPointCost(0);
+        o.setSideWide(false);
+        classes.findByCode("LIGHT_FIGHTER").ifPresent(c -> o.getAllowedClasses().add(c));
+        repo.save(o);
+    }
+
+    /**
      * Tácticas de las naves con bahías: qué hacen primero, reparar (la de por defecto) o dar munición. Al crearlas,
      * "Combate estándar" deja de ser la de por defecto de esas clases.
      */
@@ -1248,8 +1259,12 @@ public class SeederBattleCatalog {
         }));
     }
 
-    /** Órdenes que ya no se usan: las tres de las primeras pruebas y la Incursión, que nunca llegó al menú. */
-    private static final List<String> OBSOLETE_ORDERS = List.of("STRIKE", "ARTILLERY_MISSION", "ASSAULT", "COVER");
+    /**
+     * Órdenes que ya no se usan: las tres de las primeras pruebas, la Incursión, que nunca llegó al menú, y el
+     * reconocimiento antiguo (RECON), sustituido por la misión nueva (Reconnaissance.ORDER_CODE).
+     */
+    private static final List<String> OBSOLETE_ORDERS = List.of("STRIKE", "ARTILLERY_MISSION", "ASSAULT", "COVER",
+            "RECON");
 
     /**
      * Borra las órdenes obsoletas con sus modificadores y sus clases permitidas. Si alguna batalla aún la usa (una
@@ -1603,20 +1618,6 @@ public class SeederBattleCatalog {
     }
 
     /**
-     * Reconocimiento: el jugador elige cuántas naves envía (hasta el 100 %) y si va 1 o 2 zonas adelante. Se aplica
-     * una vez, mientras la orden no deje elegir destino.
-     */
-    private void ensureReconChoice(OrderTypeRepository repo) {
-        repo.findByCode("RECON").ifPresent(o -> {
-            if (o.getMaxZoneOffset() <= o.getZoneOffset()) {
-                o.setMaxZoneOffset(RECON_MAX_ZONE_OFFSET);
-                o.setCommitmentPercent(100);
-                repo.save(o);
-            }
-        });
-    }
-
-    /**
      * Defensa propia contra misiles (probabilidad máxima, con el misil lanzado desde lejos): los cazas esquivan, los
      * cruceros, acorazados y la capital los derriban. El destructor protege la zona con su antiaéreo. Solo se aplica
      * mientras ninguna clase tenga valor, así no pisa ajustes hechos en la BD.
@@ -1895,10 +1896,6 @@ public class SeederBattleCatalog {
     private static final double BOMBARD_SIGNATURE_MULTIPLIER = 0.7;
     /** Solo en destino: con la posición fijada torpedea un destructor en su único turno; un caza ligero, apenas. */
     private static final double BOMBARD_ACQUISITION_MULTIPLIER = 2.5;
-    private static final int RECON_COOLDOWN_TURNS = 1;
-    /** Reconocimiento en destino: potencia y alcance de los sensores ×1,5. */
-    private static final double RECON_SENSORS = 1.5;
-    private static final double RECON_SENSOR_RANGE = 1.5;
     private static final int BOMBARD_MAX_ZONE_OFFSET = 3;
 
     /**
@@ -1934,31 +1931,8 @@ public class SeederBattleCatalog {
         ensureCovertMissionTuning(repo, modRepo);
     }
 
-    /**
-     * Ajuste de las misiones encubiertas: el reconocimiento con enfriamiento 1 y sin la mitad de daño; el bombardeo
-     * con firma ×0,7 y la adquisición ×2,5 solo en destino. Idempotente.
-     */
+    /** Ajuste del bombardeo (encubierto): firma ×0,7 y la adquisición ×2,5 solo en destino. Idempotente. */
     private void ensureCovertMissionTuning(OrderTypeRepository repo, OrderTypeModifierRepository modRepo) {
-        repo.findByCode("RECON").ifPresent(recon -> {
-            if (recon.getCooldownTurns() != RECON_COOLDOWN_TURNS) {
-                recon.setCooldownTurns(RECON_COOLDOWN_TURNS);
-                repo.save(recon);
-            }
-            modRepo.findByOrderTypeId(recon.getId()).stream()
-                    .filter(m -> m.getStat() == ModifierStat.DAMAGE)
-                    .forEach(modRepo::delete);
-            // En destino, sensores más potentes y de más alcance.
-            if (modRepo.findByOrderTypeId(recon.getId()).stream()
-                    .noneMatch(m -> m.getStat() == ModifierStat.SENSOR_RANGE)) {
-                for (OrderTypeModifier m : List.of(
-                        modifier(modRepo, recon, null, ModifierStat.SENSORS, ModifierOperation.MULTIPLY, RECON_SENSORS),
-                        modifier(modRepo, recon, null, ModifierStat.SENSOR_RANGE, ModifierOperation.MULTIPLY,
-                                RECON_SENSOR_RANGE))) {
-                    m.setOnStation(true);
-                    modRepo.save(m);
-                }
-            }
-        });
         repo.findByCode("BOMBARD").ifPresent(bombard -> {
             for (OrderTypeModifier m : modRepo.findByOrderTypeId(bombard.getId())) {
                 boolean changed = false;
@@ -1994,21 +1968,6 @@ public class SeederBattleCatalog {
                 repo.save(c);
             }
         }));
-    }
-
-    /**
-     * Reconocimiento encubierto: no inicia ataques y fracasa si lo detectan. Se aplica una vez
-     * (mientras no sea encubierta). El compromiso pasa de 20 a 25 %: 20 no es una de las opciones (25/50/75/100),
-     * así que la orden nunca se podía elegir.
-     */
-    private void ensureReconCovert(OrderTypeRepository repo) {
-        repo.findByCode("RECON").ifPresent(o -> {
-            if (!o.isCovert()) {
-                o.setCovert(true);
-                o.setCommitmentPercent(Math.max(o.getCommitmentPercent(), 25));
-                repo.save(o);
-            }
-        });
     }
 
     /**
@@ -2649,11 +2608,6 @@ public class SeederBattleCatalog {
 
         // Mantener posición: orden predeterminada neutra, cualquier clase
         order(repo, "HOLD", "Mantener posición", 100, 1, 0, 0, true, true);
-
-        OrderType recon = order(repo, "RECON", "Reconocimiento", 100, 2, RECON_COOLDOWN_TURNS, 1, true, false);
-        recon.getAllowedClasses().add(byCode.get("LIGHT_FIGHTER"));
-        repo.save(recon);
-        modifier(modRepo, recon, byCode.get("LIGHT_FIGHTER"), ModifierStat.SIGNATURE, ModifierOperation.MULTIPLY, 0.5);
 
         order(repo, "FALL_BACK", "Repliegue", 100, 1, 0, -1, false, false);   // la Retirada se crea en ensureStructuralOrders
     }

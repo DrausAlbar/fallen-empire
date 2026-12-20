@@ -9,7 +9,8 @@ public record ManeuverEvent(Type type, Long stackId, Long otherStackId) {
         MISSION_STARTED,
         MISSION_CANCELLED,  // repliegue de un grupo en misión
         RETREAT_STARTED,    // repliegue de un grupo en posición
-        MISSION_FAILED,     // misión encubierta detectada: se repliega tras el combate
+        MISSION_FAILED,     // misión fracasada (encubierta detectada, reconocimiento atacado): se retira tras el combate
+        MISSION_ABORTED,    // misión cancelada al detectarla (reconocimiento): vuelve a su origen
         ARRIVED,
         RETURN_STARTED,
         MISSION_ENDED,

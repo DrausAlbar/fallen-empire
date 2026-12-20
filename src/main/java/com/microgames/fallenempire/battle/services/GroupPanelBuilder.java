@@ -22,6 +22,7 @@ import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
@@ -42,6 +43,10 @@ public class GroupPanelBuilder {
     public static final List<SensorPower> POWER_BUTTONS = List.of(SensorPower.LOW, SensorPower.NORMAL, SensorPower.HIGH);
     /** Tipo de destino de la orden Reforzar en las opciones del menú (BattleViewService.optionsFor). */
     static final String REINFORCE_TARGET_KIND = "ALLY";
+    /** Tipos de objetivo de las órdenes que eligen zona (BattleViewService: retreatTargets y destinationKind). */
+    static final String ZONE_TARGET_KIND = "ZONE";
+    static final String AHEAD_TARGET_PREFIX = "AHEAD-";
+    static final String AIM_TARGET_PREFIX = "AIM-";
 
     private final ShipClassWeaponRepository loadouts;
     private final ShipClassEquipmentRepository equipment;
@@ -77,7 +82,7 @@ public class GroupPanelBuilder {
      */
     BattleView.SensorPanel sensors(BattleStack s, StatResolver stats, List<BattleView.SensorContact> contacts) {
         ShipClass c = s.getShipClass();
-        SensorPower chosen = s.getSensorPower();
+        SensorPower chosen = Reconnaissance.sensorPower(s);   // la del jugador o la que fija su misión
         List<BattleView.SensorReading> modes = SENSOR_BUTTONS.stream()
                 .map(m -> reading(c, m, chosen, m.name(), m.getShortLabel(), m.getDescription(),
                         CombatEngine.detectionSignature(stats, s, m, chosen)))
@@ -86,7 +91,7 @@ public class GroupPanelBuilder {
                 .map(p -> reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(),
                         CombatEngine.detectionSignature(stats, s, SensorMode.ACTIVE, p)))
                 .toList();
-        return sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, s.getSensorMode(), modes, chosen,
+        return sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, Reconnaissance.sensorMode(s), modes, chosen,
                 powers, contacts);
     }
 
@@ -211,10 +216,25 @@ public class GroupPanelBuilder {
                 continue;
             }
             list.add(new BattleView.PanelOrder(icons.getOrDefault(o.orderTypeId(),
-                    OrderIcons.DEFAULT), o));
+                    OrderIcons.DEFAULT), o, zonesFor(o, v.targets())));
         }
         return new BattleView.OrderPanel(v.statusLabel(), v.missionLabel(), open, open ? null : closedReason,
                 v.tactic(), list, groups(v.ships(), open, closedReason, splitBlocked, reinforce, reinforceCandidates, zone));
+    }
+
+
+    /** Tipo de objetivo de las órdenes que eligen zona: repliegue (ZONE) o destino de misión (AHEAD-id, AIM-id). */
+    static boolean choosesZone(String targetKind) {
+        return targetKind != null && (ZONE_TARGET_KIND.equals(targetKind)
+                || targetKind.startsWith(AHEAD_TARGET_PREFIX) || targetKind.startsWith(AIM_TARGET_PREFIX));
+    }
+
+    /** Zonas que la orden deja elegir antes de darla (las del grupo con su mismo tipo de objetivo); vacío si ninguna. */
+    static List<BattleView.TargetOption> zonesFor(BattleView.OrderOption o, List<BattleView.TargetOption> targets) {
+        if (!choosesZone(o.targetKind()) || targets == null) {
+            return List.of();
+        }
+        return targets.stream().filter(t -> o.targetKind().equals(t.kind())).toList();
     }
 
     /** Sección Grupos: dividir (si se puede ahora) y reforzar (la orden del menú y los grupos a los que unirse). */

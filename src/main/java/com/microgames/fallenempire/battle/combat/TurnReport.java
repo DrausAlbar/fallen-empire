@@ -24,7 +24,16 @@ public record TurnReport(
         SideRole winner,
         List<AmmoWarning> outOfAmmo,        // armas sin munición (ni cargador ni reserva), para avisar al jugador
         List<Long> afterburnerReturnStackIds, // reconocimientos detectados en la vuelta: encienden los postquemadores
-        ObjectiveReport objective) {        // control de Tierra de nadie y moral tras el tick (null en informes de prueba)
+        ObjectiveReport objective,          // control de Tierra de nadie y moral tras el tick (null en informes de prueba)
+        List<Long> cancelledMissionStackIds) { // misiones canceladas al detectarlas (reconocimiento): vuelven al origen
+
+    public TurnReport(int turn, List<VolleyReport> volleys, List<StackLoss> losses, List<Long> destroyedStackIds,
+                      List<Long> failedMissionStackIds, List<RepairReport> repairs, List<SideStatus> sides,
+                      BattleEndReason endReason, SideRole winner, List<AmmoWarning> outOfAmmo,
+                      List<Long> afterburnerReturnStackIds, ObjectiveReport objective) {
+        this(turn, volleys, losses, destroyedStackIds, failedMissionStackIds, repairs, sides, endReason, winner,
+                outOfAmmo, afterburnerReturnStackIds, objective, List.of());
+    }
 
     public TurnReport(int turn, List<VolleyReport> volleys, List<StackLoss> losses, List<Long> destroyedStackIds,
                       List<Long> failedMissionStackIds, List<RepairReport> repairs, List<SideStatus> sides,
@@ -36,6 +45,7 @@ public record TurnReport(
 
     public TurnReport {
         afterburnerReturnStackIds = afterburnerReturnStackIds == null ? List.of() : afterburnerReturnStackIds;
+        cancelledMissionStackIds = cancelledMissionStackIds == null ? List.of() : cancelledMissionStackIds;
         repairs = repairs == null ? List.of() : repairs;   // informes guardados antes de existir las reparaciones
         outOfAmmo = outOfAmmo == null ? List.of() : outOfAmmo;
     }

@@ -16,7 +16,14 @@ public enum SensorMode {
             "Los sensores emiten: actúa su potencia (más frecuencia y ven blancos más débiles), pero la emisión sube "
             + "la firma del grupo.", 1.0, 1.0, true),
     PASSIVE("Pasivos", "Pasivo",
-            "Solo escuchan: no emiten (la firma no sube), pero ven peor y su potencia no actúa.", 0.5, 0.0, false);
+            "Solo escuchan: no emiten (la firma no sube), pero ven peor y su potencia no actúa.", 0.5, 0.0, false),
+    /**
+     * Solo lo fijan las misiones (el reconocimiento en destino), el jugador no lo puede elegir: ven como en Activo a la
+     * potencia que fije la misión, pero sin emitir.
+     */
+    LISTENING("Escucha", "Escucha",
+            "Solo en misiones: ven como los activos, a la potencia que fija la misión, pero sin emitir (la firma no "
+            + "sube).", 1.0, 0.0, true, false);
 
     /** Modo con el que empiezan los grupos: en pasivo, sin delatarse. */
     public static final SensorMode INITIAL = PASSIVE;
@@ -28,15 +35,26 @@ public enum SensorMode {
     private final double quality;
     private final double emission;
     private final boolean powered;
+    /** El jugador lo puede elegir en la tarjeta grande (los modos de misión, no). */
+    private final boolean selectable;
 
     SensorMode(String label, String shortLabel, String description, double quality, double emission, boolean powered) {
+        this(label, shortLabel, description, quality, emission, powered, true);
+    }
+
+    SensorMode(String label, String shortLabel, String description, double quality, double emission, boolean powered,
+               boolean selectable) {
         this.label = label;
         this.shortLabel = shortLabel;
         this.description = description;
         this.quality = quality;
         this.emission = emission;
         this.powered = powered;
+        this.selectable = selectable;
     }
+
+    /** El jugador lo puede elegir (los modos que solo fijan las misiones, no). */
+    public boolean selectable() { return selectable; }
 
     public String getLabel() { return label; }
     public String getShortLabel() { return shortLabel; }

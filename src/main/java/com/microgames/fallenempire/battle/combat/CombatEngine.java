@@ -30,6 +30,7 @@ import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Tactic;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.objective.Morale;
 import com.microgames.fallenempire.battle.objective.ObjectiveControl;
@@ -49,8 +50,10 @@ import com.microgames.fallenempire.battle.rules.BattleRules;
  * bando con la moral a 0 pierde (BattleEndReason.MORALE).
  * Qué NO hace todavía: regenerar casco en Retaguardia, bufos de mando de la clase Capital ni la moral de cada clase
  * y grupo (el valor existe, pero aún no se usa).
- * Los grupos en misión encubierta (reconocimiento) no inician ataques: si el enemigo les fija la posición devuelven
- * el fuego y el informe los marca como misión fracasada (el servicio los repliega tras el combate).
+ * Los grupos con las armas bloqueadas (FireControl: reconocimiento, misión cancelada, retirada) no disparan; el
+ * reconocimiento en misión responde el mismo tick en que le disparan. Tras el combate, Reconnaissance.outcome decide
+ * si su misión fracasa (retirada), se cancela (vuelve al origen) o enciende los postquemadores. Las misiones
+ * encubiertas antiguas (bombardeo) no inician ataques: si el enemigo les fija la posición devuelven el fuego y fracasan.
  */
 @Component
 public class CombatEngine {
@@ -100,7 +103,15 @@ public class CombatEngine {
         }
         List<Long> failed = new ArrayList<>();
         List<Long> afterburnerReturns = new ArrayList<>();
+        List<Long> cancelled = new ArrayList<>();
         for (BattleStack s : st.allStacks()) {
+            // Reconocimiento y misión cancelada: fracasa si le dispararon, se cancela si lo detectan (Reconnaissance).
+            switch (Reconnaissance.outcome(s, links.intel(st.enemyOf(s.getSide()), s), attacked.contains(s.getId()))) {
+                case FAIL -> failed.add(s.getId());
+                case CANCEL -> cancelled.add(s.getId());
+                case AFTERBURNERS -> afterburnerReturns.add(s.getId());
+                default -> { }
+            }
             boolean strike = s.getMissionOrder() != null && s.getMissionOrder().isCovertStrike();
             if (compromised.contains(s.getId()) && s.getMissionPhase() == MissionPhase.RETURNING) {
                 if (s.getAfterburnerFromTurn() == null) {
@@ -113,7 +124,7 @@ public class CombatEngine {
             }
         }
         return new TurnReport(st.turn(), volleyReports, losses, destroyedIds, failed, repairs, statuses,
-                outcome.reason(), outcome.winner(), outOfAmmo, afterburnerReturns, objective);
+                outcome.reason(), outcome.winner(), outOfAmmo, afterburnerReturns, objective, cancelled);
     }
 
     // ---------- Misiones encubiertas ----------
@@ -154,6 +165,9 @@ public class CombatEngine {
     static boolean canEngage(BattleStack s, int turn) {
         if (s.getShipCount() <= 0 || silentReturn(s)) {
             return false;
+        }
+        if (FireControl.weaponsLocked(s)) {
+            return false;   // reconocimiento, misión cancelada o retirada: solo las bengalas (y devolver el fuego: fire)
         }
         if (onCovertMission(s)) {
             return s.getLastAttackedTurn() != null && s.getLastAttackedTurn() >= turn - 1;
@@ -223,8 +237,8 @@ public class CombatEngine {
             ShipClass c = o.getShipClass();
             int distance = Math.abs(st.positionOf(o) - targetPosition);
             int zones = Math.abs(st.zoneOf(o) - targetZone);
-            SensorMode mode = o.getSensorMode();
-            double power = sensorPower(o, mode, o.getSensorPower());
+            SensorMode mode = Reconnaissance.sensorMode(o);   // el del jugador o el que fija su misión
+            double power = sensorPower(o, mode, Reconnaissance.sensorPower(o));
             double frequency = IntelFormulas.poweredFrequency(stats.apply(ModifierStat.SENSORS, o, c.getSensorFrequency())
                     * scanFactor(stats, o, zones), power);
             double mission = Math.max(0, stats.apply(ModifierStat.INTEL_TARGET, o, 0.0));
@@ -285,7 +299,7 @@ public class CombatEngine {
      * (IntelFormulas.poweredEmission).
      */
     static double emissionFactor(BattleStack s) {
-        return emissionFactor(s, s.getSensorMode(), s.getSensorPower());
+        return emissionFactor(s, Reconnaissance.sensorMode(s), Reconnaissance.sensorPower(s));
     }
 
     /** Lo mismo con un modo y una potencia dados (para mostrar lo que delataría cada uno). */
@@ -344,8 +358,11 @@ public class CombatEngine {
      */
     private void updateTracking(CombatState st, CombatCatalog cat, StatResolver stats, Links links) {
         for (BattleStack shooter : st.allStacks()) {
-            // Rastrea quien puede entrar en combate (canEngage): la misión encubierta no, salvo que le disparen.
-            if (!canEngage(shooter, st.turn())) {
+            // Rastrea quien puede entrar en combate (canEngage): la misión encubierta no, salvo que le disparen. El
+            // reconocimiento en misión sigue rastreando con las armas bloqueadas, para poder devolver el fuego.
+            boolean tracks = canEngage(shooter, st.turn())
+                    || (shooter.getShipCount() > 0 && FireControl.keepsTracking(shooter));
+            if (!tracks) {
                 continue;
             }
             List<ShipClassWeapon> weapons = cat.loadout(shooter.getShipClass().getId()).stream()
@@ -753,10 +770,29 @@ public class CombatEngine {
         Map<Long, Double> interceptLeft = new HashMap<>();   // misiles que aún puede atacar cada grupo este turno
         Map<Long, Long> interceptsMade = new HashMap<>();    // intentos de intercepción: cada uno ocupa un arma antiaérea
 
+        // 1. Disparan los grupos que pueden combatir.
+        shoot(fireTasks(st, cat, stats, links, s -> canEngage(s, st.turn())), st, cat, stats, links, rng, volleys,
+                interceptLeft, interceptsMade);
+        // 2. Devolver el fuego: los grupos con las armas bloqueadas que responden (FireControl.returnsFire) disparan en
+        //    el mismo tick en que les han disparado. Es simultáneo: el daño se aplica después de todos los disparos.
+        Set<Long> attacked = new HashSet<>();
+        for (Volley v : volleys) {
+            attacked.add(v.target().getId());
+        }
+        shoot(fireTasks(st, cat, stats, links, s -> s.getShipCount() > 0 && !canEngage(s, st.turn())
+                        && FireControl.returnsFire(s) && attacked.contains(s.getId())),
+                st, cat, stats, links, rng, volleys, interceptLeft, interceptsMade);
+        reveal(volleys, links, stats);
+        return volleys;
+    }
+
+    /** Armas listas de los grupos que disparan en esta pasada, ordenadas para disparar (fireOrder). */
+    private List<FireTask> fireTasks(CombatState st, CombatCatalog cat, StatResolver stats, Links links,
+                                     java.util.function.Predicate<BattleStack> shooters) {
         // Las armas listas disparan de una en una (fireOrder): primero los misiles, luego las que más daño esperan hacer.
         List<FireTask> tasks = new ArrayList<>();
         for (BattleStack shooter : st.allStacks()) {
-            if (!canEngage(shooter, st.turn())) {
+            if (!shooters.test(shooter)) {
                 continue;
             }
             for (ShipClassWeapon slot : cat.loadout(shooter.getShipClass().getId())) {
@@ -775,7 +811,13 @@ public class CombatEngine {
             }
         }
         tasks.sort(fireOrder());
+        return tasks;
+    }
 
+    /** Dispara las armas de la pasada, en su orden, y añade sus andanadas a volleys. */
+    private void shoot(List<FireTask> tasks, CombatState st, CombatCatalog cat, StatResolver stats, Links links,
+                       RandomGenerator rng, List<Volley> volleys, Map<Long, Double> interceptLeft,
+                       Map<Long, Long> interceptsMade) {
         for (FireTask task : tasks) {
             BattleStack shooter = task.shooter();
             ShipClassWeapon slot = task.slot();
@@ -869,8 +911,6 @@ public class CombatEngine {
                 shooter.setReadyAt(slotNo, next);
             }
         }
-        reveal(volleys, links, stats);
-        return volleys;
     }
 
     /**

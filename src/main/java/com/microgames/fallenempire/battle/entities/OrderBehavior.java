@@ -17,5 +17,6 @@ public enum OrderBehavior {
                  // es sideWide, a todos los grupos del bando (órdenes de la nave capital); el grupo sigue en posición
     BARRAGE,     // artillería: deja de disparar hasta que sus dos armas estén listas y entonces dispara todas a la vez
                  // (BattleStack.barrageTurn); mientras espera solo admite la retirada
-    ENERGY_TRANSFER  // transfiere escudo a un grupo aliado de su zona (BattleOrder.targetStack)
+    ENERGY_TRANSFER, // transfiere escudo a un grupo aliado de su zona (BattleOrder.targetStack)
+    RECONNAISSANCE   // misión de reconocimiento (caza ligero): reglas, controles y estados en maneuvers.Reconnaissance
 }

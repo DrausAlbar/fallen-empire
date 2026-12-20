@@ -25,6 +25,8 @@ import com.microgames.fallenempire.battle.entities.OrderType;
  * @param committedStackIds    grupos con una orden pedida este turno distinta de HOLD (no pueden recibir refuerzos)
  * @param reinforcedStackIds   grupos a los que otro pidió reforzar este turno (solo pueden mantener posición)
  * @param exposureInfo         stackId propio -> inteligencia (0-100) que tiene el ENEMIGO de él
+ * @param knownEnemyZones      zonas donde este bando tiene contactos enemigos (vistos, recordados y fantasmas):
+ *                             el alcance del reconocimiento (KnownContacts)
  */
 public record OrderContext(
         int currentTurn,
@@ -36,7 +38,20 @@ public record OrderContext(
         Map<Long, Double> enemyIntel,
         Set<Long> committedStackIds,
         Set<Long> reinforcedStackIds,
-        Map<Long, Double> exposureInfo) {
+        Map<Long, Double> exposureInfo,
+        Set<Integer> knownEnemyZones) {
+
+    public OrderContext {
+        knownEnemyZones = knownEnemyZones == null ? Set.of() : knownEnemyZones;
+    }
+
+    public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
+                        int sideGroupCount, OrderType hold, List<OrderType> randomPool,
+                        Map<Long, Double> enemyIntel, Set<Long> committedStackIds, Set<Long> reinforcedStackIds,
+                        Map<Long, Double> exposureInfo) {
+        this(currentTurn, cooldownsByStack, reinforcingStackIds, sideGroupCount, hold, randomPool, enemyIntel,
+                committedStackIds, reinforcedStackIds, exposureInfo, Set.of());
+    }
 
     public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
                         int sideGroupCount, OrderType hold, List<OrderType> randomPool,

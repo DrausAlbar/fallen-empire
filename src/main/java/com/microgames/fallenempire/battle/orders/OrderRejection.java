@@ -21,7 +21,10 @@ public enum OrderRejection {
     TRANSFER_TARGET_INVALID("El destino debe ser otro grupo propio de la misma zona y en posición."),
     DETECTED("El enemigo tiene fijada la posición de este grupo: una misión encubierta fracasaría al salir."),
     NOT_HIDDEN("El enemigo ve este grupo: el bombardeo solo sale con el grupo furtivo."),
-    WEAPON_RELOADING("El arma de distancia del grupo está recargando.");
+    WEAPON_RELOADING("El arma de distancia del grupo está recargando."),
+    EXPOSED("El enemigo ve este grupo: el reconocimiento solo sale con la exposición en «Furtivo»."),
+    LOW_FUEL("No le queda combustible suficiente para la misión."),
+    BEYOND_CONTACT("La zona objetivo queda más allá del primer contacto enemigo.");
 
     private final String message;
 

@@ -35,6 +35,26 @@
     .obj-enemy { color:#F87171; }
     .rep-objective { color:#FBBF24; }
     .zone-enemy .zone-head { background:rgba(248,113,113,.15); }
+    /* reglas de distancias (ZoneRulers): arriba, la posición en el eje desde la reserva propia; abajo, la distancia
+       del centro a los de las zonas vecinas. Las zonas se dibujan iguales: las marcas van según el ancho real */
+    .zr { position:relative; height:20px; margin:0 6px; color:#94A3B8; font-size:.6rem; line-height:1;
+          font-variant-numeric:tabular-nums; pointer-events:auto; }
+    .zr-top { border-bottom:1px solid rgba(148,163,184,.45); }
+    .zr-bottom { margin-top:auto; border-top:1px solid rgba(148,163,184,.45); }
+    .zr-tick { position:absolute; width:1px; height:4px; background:rgba(148,163,184,.5); transform:translateX(-50%); }
+    .zr-tick.major { height:7px; background:rgba(148,163,184,.8); }
+    .zr-tick.zr-edge { height:10px; background:#CBD5E1; }
+    .zr-tick.zr-mid { height:10px; background:var(--mg-accent, #38BDF8); }
+    .zr-top .zr-tick { bottom:0; }
+    .zr-bottom .zr-tick { top:0; }
+    .zr-lbl { position:absolute; white-space:nowrap; }
+    .zr-top .zr-lbl { top:2px; }
+    .zr-bottom .zr-lbl { bottom:2px; }
+    .zr-start { left:2px; }
+    .zr-center { left:50%; transform:translateX(-50%); color:var(--mg-accent, #38BDF8); font-weight:bold; }
+    .zr-end { right:2px; }
+    .zr-rear { right:calc(50% + 5px); }
+    .zr-front { left:calc(50% + 5px); }
     .zone-unknown { border-style:dashed; min-width:140px; }
     .zone-unknown .zone-head { background:rgba(148,163,184,.10); }
     /* en cada zona, los bloques por tipo de grupo uno debajo de otro, y en cada bloque sus tarjetas */
@@ -115,7 +135,7 @@
 
     /* ---------- Tarjeta grande del grupo pulsado (groupPanel): se abre sobre su tarjeta ---------- */
     /* La ventana solo la coloca: sin fondo, borde ni desplazamiento propios (la tarjeta se arrastra libre por la página
-       y las tarjetas de los contactos pueden salirse). Ancha: 1080 px, o menos si la
+       y las tarjetas de los contactos pueden salirse). Ancha: 1290 px, o menos si la
        pantalla no da (la tarjeta pasa a dos columnas o a una). */
     .order-popup { position:absolute; z-index:1050; width:max-content; max-width:calc(100vw - 16px); overflow:visible;
                    font-size:.82rem; animation:op-in .15s ease-out; }
@@ -472,6 +492,18 @@
                                th:title="${ob.ownHolds() ? 'Objetivo: lo controlas tú' : (ob.enemyHolds() ? 'Objetivo: lo controla el enemigo' : 'Objetivo: sin control')}"></i>
                             <span th:text="${z.name()}">Tierra de nadie</span></div>
                         </th:block>
+                        <!-- regla de arriba: posición en el eje desde tu reserva (inicio, centro y, en la última, el final) -->
+                        <div th:if="${z.ruler() != null}" th:with="r=${z.ruler()}" class="zr zr-top"
+                             th:title="${'Desde tu reserva: empieza en ' + r.start() + ', centro en ' + r.center() + ', acaba en ' + r.end() + ' (ancho ' + r.width() + ')'}">
+                            <i th:each="t : ${r.ticks()}" class="zr-tick" th:classappend="${t.major()} ? 'major'"
+                               th:style="${'left:' + t.pct() + '%'}"></i>
+                            <i class="zr-tick zr-edge" style="left:0"></i>
+                            <i th:if="${r.last()}" class="zr-tick zr-edge" style="left:100%"></i>
+                            <i class="zr-tick zr-mid" style="left:50%"></i>
+                            <span class="zr-lbl zr-start" th:text="${r.start()}">0</span>
+                            <span class="zr-lbl zr-center" th:text="${r.center()}">125</span>
+                            <span th:if="${r.last()}" class="zr-lbl zr-end" th:text="${r.end()}">3000</span>
+                        </div>
                         <div class="zone-body">
 
                             <!-- grupos enemigos de esta zona, agrupados por clase (o tamaño), con lo que permite la inteligencia -->
@@ -490,6 +522,18 @@
                                 </div>
                                 <th:block th:each="u : ${g.cards()}"><div th:replace="~{fragments/battle_cards.html :: ownCard(${u})}"></div></th:block>
                             </div>
+                        </div>
+                        <!-- regla de abajo: distancia del centro de la zona a los centros de sus vecinas -->
+                        <div th:if="${z.ruler() != null}" th:with="r=${z.ruler()}" class="zr zr-bottom"
+                             th:title="${'Del centro de ' + z.name() + ' al de la zona de atrás: ' + (r.toRear() != null ? r.toRear() : '—')
+                                        + '; al de la de delante: ' + (r.toFront() != null ? r.toFront() : '—')}">
+                            <i th:each="t : ${r.ticks()}" class="zr-tick" th:classappend="${t.major()} ? 'major'"
+                               th:style="${'left:' + t.pct() + '%'}"></i>
+                            <i class="zr-tick zr-edge" style="left:0"></i>
+                            <i th:if="${r.last()}" class="zr-tick zr-edge" style="left:100%"></i>
+                            <i class="zr-tick zr-mid" style="left:50%"></i>
+                            <span th:if="${r.toRear() != null}" class="zr-lbl zr-rear" th:text="${'← ' + r.toRear()}">← 325</span>
+                            <span th:if="${r.toFront() != null}" class="zr-lbl zr-front" th:text="${r.toFront() + ' →'}">350 →</span>
                         </div>
                     </div>
 
@@ -641,6 +685,7 @@
                         <span class="st-returning">Volviendo</span>
                         <span class="st-fallback">Replegándose</span>
                         <span class="st-retreat">En retirada</span>
+                        <span class="st-cancelled">Misión cancelada</span>
                     </div>
                 </div>
                 <div class="lg-block">
@@ -895,7 +940,7 @@
             if (!id) { return; }
             if (d.order === 'split') { cardPost('split', id, { ships: d.ships }); }
             else if (d.order === 'reinforce') { cardPost('orders', id, { orderTypeId: d.orderType, targetStackId: d.target }); }
-            else { cardPost('orders', id, { orderTypeId: d.order }); }
+            else { cardPost('orders', id, { orderTypeId: d.order, targetZone: d.zone }); }
         });
         // su X cierra la ventana (no solo oculta la tarjeta)
         popup.addEventListener('gp-close', function (e) { e.preventDefault(); close(); });

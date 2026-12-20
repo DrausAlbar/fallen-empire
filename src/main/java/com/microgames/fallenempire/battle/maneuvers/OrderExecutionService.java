@@ -293,6 +293,11 @@ public class OrderExecutionService {
     private void startMission(BattleStack stack, OrderType type, int percent, BattleStack target, Integer chosenZone,
                               Integer chosenThrottle, int currentTurn, ZoneGeometry geometry, List<ManeuverEvent> events) {
         BattleStack mover = splitOff(stack, percent, events);   // el padre se queda en HOLD
+        if (Reconnaissance.is(type)) {
+            // Controles de la misión: postquemadores y maniobras de emergencia apagados (viaja a la marcha de la orden).
+            mover.setAfterburners(false);
+            mover.setEmergencyManeuvers(false);
+        }
 
         BattleStack strikeTarget = type.getBehavior() == OrderBehavior.STRIKE ? target : null;
         // Incursión: va a la zona donde está ahora su objetivo. El resto: la zona elegida o el desplazamiento de la orden.
@@ -338,6 +343,25 @@ public class OrderExecutionService {
             withdrawPenaltyIfStopped(s, currentTurn);
             activeModifiers.deleteByStackIdAndModifierSource(s.getId(), ModifierSource.ORDER);
             events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_FAILED, s.getId(), null));
+        }
+        return events;
+    }
+
+    /**
+     * Misiones canceladas (el reconocimiento detectado): vuelven a su origen a la marcha de la cancelación, con todo
+     * bloqueado (StackManeuvers.cancelToOrigin). Conservan la orden: su enfriamiento empieza al llegar.
+     */
+    @Transactional
+    public List<ManeuverEvent> cancelMissions(Collection<BattleStack> cancelled, int currentTurn,
+                                              ZoneGeometry geometry) {
+        List<ManeuverEvent> events = new ArrayList<>();
+        for (BattleStack s : cancelled) {
+            if (!StackManeuvers.canCancelMission(s)) {
+                continue;
+            }
+            StackManeuvers.cancelToOrigin(s, currentTurn, geometry);
+            activeModifiers.deleteByStackIdAndModifierSource(s.getId(), ModifierSource.ORDER);
+            events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_ABORTED, s.getId(), null));
         }
         return events;
     }

@@ -45,6 +45,7 @@ import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService.Assignment;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.orders.KnownContacts;
 import com.microgames.fallenempire.battle.orders.OrderContext;
 import com.microgames.fallenempire.battle.orders.OrderResolver;
 import com.microgames.fallenempire.battle.orders.ResolvedOrder;
@@ -244,6 +245,10 @@ public class BattleTurnService {
         Set<Long> failedIds = new HashSet<>(report.failedMissionStackIds());
         maneuvers.addAll(execution.failMissions(
                 survivors.stream().filter(s -> failedIds.contains(s.getId())).toList(), turn, geometry));
+        // Misiones canceladas al detectarlas (reconocimiento): vuelven a su origen.
+        Set<Long> cancelledIds = new HashSet<>(report.cancelledMissionStackIds());
+        maneuvers.addAll(execution.cancelMissions(
+                survivors.stream().filter(s -> cancelledIds.contains(s.getId())).toList(), turn, geometry));
         // Reconocimientos detectados en la vuelta: no fracasan, encienden los postquemadores.
         Set<Long> afterburnerIds = new HashSet<>(report.afterburnerReturnStackIds());
         survivors.stream().filter(s -> afterburnerIds.contains(s.getId()))
@@ -345,10 +350,14 @@ public class BattleTurnService {
 
         // Lo que cada bando sabe de los grupos enemigos (para las órdenes con objetivo enemigo).
         Map<Long, Map<Long, Double>> intelBySide = new HashMap<>();
-        for (BattleVisibility v : visibilities.findByObserverSideBattleId(battleId)) {
+        List<BattleVisibility> allVisibility = visibilities.findByObserverSideBattleId(battleId);
+        for (BattleVisibility v : allVisibility) {
             intelBySide.computeIfAbsent(v.getObserverSide().getId(), k -> new HashMap<>())
                     .put(v.getTargetStack().getId(), v.getIntel());
         }
+        // Zonas con contactos enemigos de cada bando (vistos, recordados y fantasmas): alcance del reconocimiento.
+        List<BattleContact> allContacts = contacts.findByObserverSideBattleId(battleId);
+        List<BattleGhost> allGhosts = ghosts.findByObserverSideBattleId(battleId);
 
         List<Assignment> result = new ArrayList<>();
         for (BattleSide side : battleSides) {
@@ -362,8 +371,12 @@ public class BattleTurnService {
                     exposure.putAll(levels);
                 }
             });
+            Set<Integer> knownZones = KnownContacts.zones(
+                    allVisibility.stream().filter(v -> v.getObserverSide().getId().equals(side.getId())).toList(),
+                    allContacts.stream().filter(c -> c.getObserverSide().getId().equals(side.getId())).toList(),
+                    allGhosts.stream().filter(g -> g.getObserverSide().getId().equals(side.getId())).toList(), turn);
             OrderContext ctx = new OrderContext(turn, cooldownsByStack, reinforcing, own.size(), hold, pool,
-                    intelBySide.getOrDefault(side.getId(), Map.of()), committed, reinforced, exposure);
+                    intelBySide.getOrDefault(side.getId(), Map.of()), committed, reinforced, exposure, knownZones);
 
             for (BattleStack s : own) {
                 ResolvedOrder resolved = resolver.resolve(s, requested.get(s.getId()), ctx, rng);

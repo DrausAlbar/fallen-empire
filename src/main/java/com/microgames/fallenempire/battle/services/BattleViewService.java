@@ -64,6 +64,7 @@ import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
+import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
 import com.microgames.fallenempire.battle.entities.BattleGoal;
@@ -356,7 +357,7 @@ public class BattleViewService {
                 targets.addAll(retreatTargets(s, turn, geometry, zoneNames));
                 for (OrderType type : types) {
                     if (StackManeuvers.hasDestinationChoice(type)) {
-                        targets.addAll(destinationTargets(s, type, geometry, zoneNames));
+                        targets.addAll(destinationTargets(s, type, ctx, geometry, zoneNames));
                     }
                 }
             }
@@ -460,7 +461,8 @@ public class BattleViewService {
                 }
             }
             zoneViews.add(new BattleView.ZoneView(zoneNames.get(z.getAxisIndex()), ownCards, enemyCards,
-                    cardGroups(ownGroups, true), cardGroups(enemyGroups, false)));
+                    cardGroups(ownGroups, true), cardGroups(enemyGroups, false),
+                    ZoneRulers.of(geometry, z.getAxisIndex(), ownSide.getSideRole())));
         }
         // El eje es absoluto: el defensor lo ve de su reserva a la enemiga, es decir, al revés.
         if (ownSide.getSideRole() == SideRole.DEFENDER) {
@@ -644,7 +646,8 @@ public class BattleViewService {
     /** Aviso si una orden fija la marcha: al terminar, el grupo vuelve a la elegida. */
     /** Modos de los sensores que se pueden elegir, en el orden de la tabla. */
     private static final List<BattleView.SensorModeOption> SENSOR_MODES = java.util.Arrays.stream(SensorMode.values())
-            .map(m -> new BattleView.SensorModeOption(m.name(), m.getLabel(), m.getDescription())).toList();
+            .filter(SensorMode::selectable)   // los modos que solo fijan las misiones no se ofrecen
+            .map(m ->new BattleView.SensorModeOption(m.name(), m.getLabel(), m.getDescription())).toList();
 
     private static String throttleNote(BattleStack s) {
         if (StackManeuvers.manualAfterburners(s)) {
@@ -765,6 +768,9 @@ public class BattleViewService {
                         + stack.getSide().getCommandPoints() + ".";
             } else if (rejection.get() == OrderRejection.NOT_HIDDEN) {
                 reason = "Visible: el enemigo ve este grupo. El bombardeo solo sale con la exposición en «Furtivo».";
+            } else if (rejection.get() == OrderRejection.LOW_FUEL) {
+                reason = "Combustible: necesita " + Math.round(Reconnaissance.MIN_FUEL) + " % y le queda "
+                        + Math.round(stack.getFuel()) + " %.";
             } else if (rejection.get() == OrderRejection.DETECTED) {
                 reason = "Detectado: el enemigo tiene fijada la posición del grupo. Espera a que la exposición baje"
                         + " de «Posición fijada».";
@@ -860,6 +866,28 @@ public class BattleViewService {
         };
     }
 
+    /** Fichas de la misión de reconocimiento: requisitos, controles y estados (Reconnaissance). */
+    private static List<BattleView.Fact> reconnaissanceFacts(OrderType type) {
+        List<BattleView.Fact> f = new ArrayList<>();
+        f.add(new BattleView.Fact("Naves", "grupo entero", "Para mandar solo una parte, antes divide el grupo."));
+        f.add(new BattleView.Fact("Requisitos", "exposición en «" + IntelLevel.STEALTH.label() + "» y "
+                + Math.round(Reconnaissance.MIN_FUEL) + " % de combustible",
+                "El enemigo no debe verlo y necesita combustible para escapar si lo atacan. Debe estar en espera de órdenes."));
+        f.add(new BattleView.Fact("Zona objetivo", "la suya o hacia delante, hasta el primer contacto enemigo",
+                "Cuentan los contactos que ves, los recordados y los fantasmas. Sin contactos delante, hasta el final."));
+        f.add(new BattleView.Fact("En destino", turnsLabel(type.getDurationTurns()),
+                "Sus sensores escuchan: ven como activos a potencia baja, sin emitir."));
+        f.add(new BattleView.Fact("Controles", "marcha " + type.getThrottle() + " %, sensores en pasivo a potencia"
+                + " baja, armas bloqueadas", "Los fija la misión hasta que termina; las bengalas defienden siempre."));
+        f.add(new BattleView.Fact("Si lo detectan", "con «" + Reconnaissance.CANCEL_LEVEL.label() + "» se cancela",
+                "Vuelve a su origen al " + StackManeuvers.CANCELLED_THROTTLE + " % de marcha, con todo bloqueado."));
+        f.add(new BattleView.Fact("Si le disparan", "responde esa UT y se retira",
+                "Retirada: a la zona anterior a su origen, con postquemadores y maniobras de emergencia, solo bengalas."
+                        + " Volviendo de una misión cumplida, solo enciende postquemadores y maniobras."));
+        f.add(new BattleView.Fact("Enfriamiento", turnsLabel(type.getCooldownTurns()) + ", desde que termina", null));
+        return f;
+    }
+
     /** Qué hará la orden: destino y duración. */
     private static String orderHint(BattleStack stack, OrderType type, int turn, ZoneGeometry geometry,
                                     Map<Integer, String> zoneNames) {
@@ -909,6 +937,12 @@ public class BattleViewService {
                     + " UT, su cañón de asalto pasa del 35 % al 70 % de eficacia a 1 zona, a cambio de esquivar menos"
                     + " (evasión ×0,8) y delatarse más al disparar el cañón (×1,5). Después vuelve a su zona sin ellas.";
         }
+        if (Reconnaissance.is(type)) {
+            return "Vuela sin dejarse ver a la zona objetivo (marcha " + type.getThrottle() + " %, sensores en pasivo,"
+                    + " armas bloqueadas), escucha allí " + turnsLabel(type.getDurationTurns()) + " y vuelve. Si el"
+                    + " enemigo llega a «" + Reconnaissance.CANCEL_LEVEL.label() + "» sobre él, cancela y vuelve; si le"
+                    + " disparan, responde esa UT y se retira.";
+        }
         if (type.getZoneOffset() == 0 || type.getBehavior() == OrderBehavior.STRIKE) {
             return null;
         }
@@ -956,10 +990,10 @@ public class BattleViewService {
 
     /** Destinos que puede elegir el grupo para la orden, con lo que tarda en llegar a cada uno. */
     private static List<BattleView.TargetOption> destinationTargets(BattleStack stack, OrderType type,
-                                                                    ZoneGeometry geometry,
+                                                                    OrderContext ctx, ZoneGeometry geometry,
                                                                     Map<Integer, String> zoneNames) {
         List<BattleView.TargetOption> result = new ArrayList<>();
-        List<Integer> zones = StackManeuvers.missionDestinations(stack, type);
+        List<Integer> zones = OrderValidator.destinations(stack, type, ctx);   // el reconocimiento, hasta el 1.er contacto
         // El fuego de apoyo sale marcado a la zona más lejana que permite (la vecina); el resto, a la más cercana.
         boolean aim = type.isModifiersOnStation();
         Integer preferred = aim && !zones.isEmpty() ? zones.get(zones.size() - 1) : null;
@@ -1674,6 +1708,9 @@ public class BattleViewService {
 
     /** Datos de una orden para la ventana (y la tarjeta de muestra de la administración): naves, destino, duración, enfriamiento, coste y efectos. */
     public List<BattleView.Fact> orderFacts(OrderType type) {
+        if (Reconnaissance.is(type)) {
+            return reconnaissanceFacts(type);
+        }
         List<BattleView.Fact> f = new ArrayList<>();
         OrderBehavior b = type.getBehavior();
         f.add(new BattleView.Fact("Naves", "grupo entero", "Para mandar solo una parte, antes divide el grupo."));
@@ -1811,6 +1848,9 @@ public class BattleViewService {
      * (misión cancelada o fracasada, sin disparar).
      */
     private static String statusKind(BattleStack s) {
+        if (s.getMissionPhase() == MissionPhase.CANCELLED) {
+            return "cancelled";
+        }
         if (s.getMissionPhase() == MissionPhase.RETURNING) {
             if (s.getMissionOrder() != null) {
                 return "returning";
@@ -1839,6 +1879,7 @@ public class BattleViewService {
             case "returning" -> "Volviendo";
             case "fallback" -> "Replegándose";
             case "retreat" -> "En retirada";
+            case "cancelled" -> "Misión cancelada";
             default -> "En tránsito";
         };
         return s.getMissionOrder() != null ? base + ": " + s.getMissionOrder().getName() : base;
@@ -1869,6 +1910,7 @@ public class BattleViewService {
             case OUTBOUND -> "en camino, llega en la UT " + s.getArrivesAtTurn();
             case ON_STATION -> "en destino hasta la UT " + (s.getReturnAtTurn() != null ? s.getReturnAtTurn() - 1 : s.getArrivesAtTurn());
             case RETURNING -> (s.getMissionOrder() == null ? "" : "de vuelta, ") + "llega en la UT " + s.getArrivesAtTurn();
+            case CANCELLED -> "vuelve a su origen, llega en la UT " + s.getArrivesAtTurn();
         };
     }
 

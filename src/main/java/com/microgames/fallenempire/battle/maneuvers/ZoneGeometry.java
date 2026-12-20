@@ -62,6 +62,16 @@ public final class ZoneGeometry {
         return center.length;
     }
 
+    /** Inicio de la zona en el eje (su frontera con la anterior). */
+    public int start(int zone) {
+        return start[zone];
+    }
+
+    /** Fin de la zona en el eje (su frontera con la siguiente). */
+    public int end(int zone) {
+        return start[zone + 1];
+    }
+
     /** Centro de la zona: donde terminan los viajes. */
     public int center(int zone) {
         return center[zone];

@@ -1,0 +1,203 @@
+package com.microgames.fallenempire.battle.maneuvers;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
+import com.microgames.fallenempire.battle.entities.BattleSide;
+import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.entities.MissionPhase;
+import com.microgames.fallenempire.battle.entities.OrderBehavior;
+import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.entities.SensorMode;
+import com.microgames.fallenempire.battle.entities.SensorPower;
+import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.SideRole;
+import com.microgames.fallenempire.battle.entities.StackStatus;
+
+/** Misión de reconocimiento: alcance, controles fijados, estados y la misión cancelada (Reconnaissance). */
+class ReconnaissanceTest {
+
+    private final OrderType recon = recon();
+
+    // ---------- Alcance ----------
+
+    @Test
+    void withoutContactsAheadItReachesTheEndOfTheField() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        assertEquals(List.of(2, 3, 4, 5, 6, 7, 8), Reconnaissance.destinations(s, Set.of()));
+        assertEquals(List.of(2, 3, 4, 5, 6, 7, 8), Reconnaissance.destinations(s, Set.of(1)), "un contacto detrás no limita");
+    }
+
+    @Test
+    void itReachesUpToTheZoneOfTheFirstContact() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        assertEquals(List.of(2, 3, 4, 5), Reconnaissance.destinations(s, Set.of(7, 5)));
+        assertEquals(List.of(2), Reconnaissance.destinations(s, Set.of(2)), "con un contacto en su zona, solo la suya");
+    }
+
+    @Test
+    void theDefenderLooksTowardsTheLowerZones() {
+        BattleStack s = stack(SideRole.DEFENDER, 6);
+        assertEquals(List.of(6, 5, 4, 3), Reconnaissance.destinations(s, Set.of(3, 8)));
+    }
+
+    // ---------- Requisitos ----------
+
+    @Test
+    void itLeavesOnlyHiddenAndWithHalfItsFuel() {
+        assertTrue(Reconnaissance.hidden(19.9));
+        assertFalse(Reconnaissance.hidden(20), "en Contacto ya lo ven");
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        s.setFuel(50);
+        assertTrue(Reconnaissance.enoughFuel(s));
+        s.setFuel(49);
+        assertFalse(Reconnaissance.enoughFuel(s));
+    }
+
+    // ---------- Controles ----------
+
+    @Test
+    void theMissionSetsTheSensorsWhateverThePlayerChose() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        s.setSensorMode(SensorMode.ACTIVE);
+        s.setSensorPower(SensorPower.HIGH);
+        assertEquals(SensorMode.ACTIVE, Reconnaissance.sensorMode(s), "sin misión, los del jugador");
+
+        start(s, MissionPhase.OUTBOUND);
+        assertEquals(SensorMode.PASSIVE, Reconnaissance.sensorMode(s));
+        assertEquals(SensorPower.LOW, Reconnaissance.sensorPower(s));
+
+        s.setMissionPhase(MissionPhase.ON_STATION);
+        assertEquals(SensorMode.LISTENING, Reconnaissance.sensorMode(s), "en destino escucha: ve como activo sin emitir");
+        assertEquals(0.0, SensorMode.LISTENING.emission());
+        assertTrue(SensorMode.LISTENING.powered());
+        assertFalse(SensorMode.LISTENING.selectable(), "el jugador no lo puede elegir");
+    }
+
+    @Test
+    void theMissionKeepsAfterburnersAndEmergencyManeuversOffAndSetsTheThrottle() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        s.setAfterburners(true);
+        s.setEmergencyManeuvers(true);
+        start(s, MissionPhase.ON_STATION);
+        assertFalse(StackManeuvers.afterburnersWanted(s));
+        assertFalse(StackManeuvers.emergencyManeuversWanted(s));
+        assertEquals(Reconnaissance.MISSION_THROTTLE, StackManeuvers.throttle(s));
+
+        s.setMissionPhase(MissionPhase.RETURNING);   // misión cumplida: vuelve a la marcha de la misión
+        assertEquals(Reconnaissance.MISSION_THROTTLE, StackManeuvers.throttle(s));
+        s.setAfterburnerFromTurn(7);                 // le dispararon volviendo: postquemadores y maniobras
+        assertTrue(StackManeuvers.afterburnersWanted(s));
+        assertTrue(EmergencyManeuvers.active(s));
+    }
+
+    // ---------- Estados ----------
+
+    @Test
+    void attackedInMissionOrCancelledItFails() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        start(s, MissionPhase.OUTBOUND);
+        assertEquals(Reconnaissance.Outcome.FAIL, Reconnaissance.outcome(s, 0, true));
+        s.setMissionPhase(MissionPhase.CANCELLED);
+        assertEquals(Reconnaissance.Outcome.FAIL, Reconnaissance.outcome(s, 0, true));
+    }
+
+    @Test
+    void detectedToAnalyzingInMissionItIsCancelled() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        start(s, MissionPhase.ON_STATION);
+        assertEquals(Reconnaissance.Outcome.NONE, Reconnaissance.outcome(s, 59, false));
+        assertEquals(Reconnaissance.Outcome.CANCEL, Reconnaissance.outcome(s, 60, false));
+        assertEquals(Reconnaissance.Outcome.FAIL, Reconnaissance.outcome(s, 60, true), "si además le disparan, fracasa");
+    }
+
+    @Test
+    void attackedOnItsWayBackAfterSucceedingItOnlyBurnsAfterburners() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        start(s, MissionPhase.RETURNING);
+        assertEquals(Reconnaissance.Outcome.NONE, Reconnaissance.outcome(s, 90, false), "verlo de vuelta no hace nada");
+        assertEquals(Reconnaissance.Outcome.AFTERBURNERS, Reconnaissance.outcome(s, 90, true));
+        s.setAfterburnerFromTurn(3);
+        assertEquals(Reconnaissance.Outcome.NONE, Reconnaissance.outcome(s, 90, true), "solo la primera vez");
+    }
+
+    @Test
+    void aCancelledMissionGoesBackToItsOriginAndEndsWithTheCooldownOfItsOrder() {
+        BattleStack s = stack(SideRole.ATTACKER, 2);
+        StackManeuvers.startMission(s, recon, 4, 3, 1);
+        StackManeuvers.advance(s, 4);                       // llega a la zona 4
+        assertEquals(MissionPhase.ON_STATION, s.getMissionPhase());
+
+        StackManeuvers.cancelToOrigin(s, 5, ZoneGeometry.STANDARD);
+        assertEquals(MissionPhase.CANCELLED, s.getMissionPhase());
+        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
+        assertEquals(StackManeuvers.CANCELLED_THROTTLE, StackManeuvers.throttle(s));
+        assertTrue(Reconnaissance.controlsLocked(s));
+        assertEquals(1, StackManeuvers.defaultRetreatZone(s), "si fracasa, se retira a la zona anterior a su origen");
+
+        MissionOutcome end = StackManeuvers.advance(s, s.getArrivesAtTurn());
+        assertEquals(MissionOutcome.Kind.FINISHED, end.kind());
+        assertEquals(recon, end.finishedOrder(), "el enfriamiento de la orden empieza al llegar");
+        assertEquals(2, s.getZoneIndex());
+        assertEquals(MissionPhase.NONE, s.getMissionPhase());
+    }
+
+    @Test
+    void theWithdrawalUsesAfterburnersAndEmergencyManeuvers() {
+        BattleStack s = stack(SideRole.ATTACKER, 4);
+        s.setMissionPhase(MissionPhase.RETURNING);
+        s.setStatus(StackStatus.IN_TRANSIT);   // retirada: vuelve en tránsito y sin orden
+        assertTrue(StackManeuvers.afterburnersWanted(s));
+        assertTrue(StackManeuvers.emergencyManeuversWanted(s));
+        assertTrue(EmergencyManeuvers.active(s));
+    }
+
+    // ---------- Ayudas ----------
+
+    private void start(BattleStack s, MissionPhase phase) {
+        s.setMissionOrder(recon);
+        s.setMissionPhase(phase);
+        s.setOriginZone(s.getZoneIndex());
+        s.setStatus(phase == MissionPhase.ON_STATION ? StackStatus.ON_MISSION : StackStatus.IN_TRANSIT);
+    }
+
+    private static OrderType recon() {
+        OrderType t = new OrderType();
+        ReflectionTestUtils.setField(t, "id", 30L);
+        t.setCode(Reconnaissance.ORDER_CODE);
+        t.setBehavior(OrderBehavior.RECONNAISSANCE);
+        t.setDurationTurns(Reconnaissance.STATION_TICKS);
+        t.setCooldownTurns(Reconnaissance.COOLDOWN_TICKS);
+        t.setThrottle(Reconnaissance.MISSION_THROTTLE);
+        t.setAutoReturn(true);
+        return t;
+    }
+
+    private static BattleStack stack(SideRole role, int zone) {
+        BattleSide side = new BattleSide();
+        ReflectionTestUtils.setField(side, "id", role == SideRole.ATTACKER ? 1L : 2L);
+        side.setSideRole(role);
+        ShipClass c = new ShipClass();
+        ReflectionTestUtils.setField(c, "id", 1L);
+        c.setCode("LIGHT_FIGHTER");
+        c.setSpeed(100);
+        c.setAfterburnerSpeed(150);
+        c.setEmergencyManeuvers(true);
+        BattleStack s = new BattleStack();
+        ReflectionTestUtils.setField(s, "id", 10L);
+        s.setSide(side);
+        s.setShipClass(c);
+        s.setZoneIndex(zone);
+        s.setShipCount(6);
+        s.setStatus(StackStatus.IN_POSITION);
+        return s;
+    }
+}

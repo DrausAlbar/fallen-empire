@@ -382,7 +382,7 @@ class CombatEngineTest {
     }
 
     @Test
-    void aControlledRetreatAndAWithdrawalBothFire() {
+    void aControlledRetreatFiresButAWithdrawalDoesNot() {
         BattleStack a = stack(10L, attacker, ship, 4, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         // Repliegue controlado de la 4 a la 3 (en misión, sin orden de misión): sigue combatiendo
@@ -391,7 +391,7 @@ class CombatEngineTest {
         TurnReport fighting = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
         assertTrue(fighting.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
 
-        // Retirada (en tránsito): también dispara (no es una misión encubierta)
+        // Retirada (en tránsito, sin orden): las armas quedan bloqueadas, solo defienden las bengalas (FireControl)
         BattleStack b = stack(11L, attacker, ship, 4, 5);
         b.setStatus(StackStatus.IN_TRANSIT);
         b.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.RETURNING);
@@ -399,7 +399,7 @@ class CombatEngineTest {
         b.setArrivesAtTurn(3);
         BattleStack e = stack(21L, defender, ship, 4, 5);
         TurnReport withdrawing = engine.resolve(state(1, b, e), catalog(List.of(gunSlot)), new FixedRandom());
-        assertTrue(withdrawing.volleys().stream().anyMatch(v -> v.shooterStackId() == 11L));
+        assertTrue(withdrawing.volleys().stream().noneMatch(v -> v.shooterStackId() == 11L));
     }
 
     private static com.microgames.fallenempire.battle.maneuvers.ZoneGeometry geometryOneTurn() {

@@ -94,7 +94,7 @@
     .gp-lab-controls label { display: flex; flex-direction: column; gap: 3px; }
     .gp-lab-controls .gp-lab-check { flex-direction: row; align-items: center; gap: 6px; }
     .gp-lab-stage { min-height: 170px; }
-    .gp-samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(0, 1080px)); gap: 12px; align-items: start; }
+    .gp-samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(0, 1290px)); gap: 12px; align-items: start; }
 
     /* ---- Estado frente al objetivo: verde 85-115 %, ámbar 65-135 %, rojo fuera ---- */
     .st-ok { color: #4ADE80; } .st-warn { color: #FBBF24; } .st-bad { color: #F87171; }
@@ -1002,6 +1002,7 @@
                             <option value="returning" data-label="Volviendo: Patrulla" data-detail="de vuelta, llega en la UT 60">Misión: volviendo</option>
                             <option value="fallback" data-label="Replegándose" data-detail="llega en la UT 41">Repliegue</option>
                             <option value="retreat" data-label="En retirada" data-detail="llega en la UT 41">Retirada</option>
+                            <option value="cancelled" data-label="Misión cancelada: Reconocimiento" data-detail="vuelve a su origen, llega en la UT 41">Misión cancelada</option>
                             <option value="mission" data-label="Artillería: andanada en la UT 44" data-detail="">Artillería</option>
                             <option value="mission" data-label="Orden de ataque: hasta la UT 50" data-detail="">Orden con efecto</option>
                         </select>
@@ -1021,7 +1022,7 @@
                         <i class="fa-solid fa-window-restore"></i> Mostrar las tarjetas cerradas</button>
                     <label class="gp-lab-check"><input type="checkbox" class="form-check-input" data-lab="auto">
                         Simular la actualización de la página cada 2 s</label>
-                    <span class="adm-note">Pulsa la potencia, PQ y ME; arrastra la cabecera (doble clic: a su sitio).
+                    <span class="adm-note">Pulsa la potencia, PQ y ME; arrastra la tarjeta desde cualquier parte que no sea un control (doble clic en la cabecera: a su sitio).
                         La actualización rehace la tarjeta entera, como el sondeo de la batalla: no debe parpadear ni
                         saltar.</span>
                 </div>

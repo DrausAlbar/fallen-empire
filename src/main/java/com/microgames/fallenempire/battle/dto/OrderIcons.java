@@ -18,8 +18,7 @@ public final class OrderIcons {
     private static final Map<String, String> BY_CODE = Map.of(
             "ADVANCE", "fa-solid fa-angles-right",
             "PATROL", "fa-solid fa-route",
-            CombatEngine.RESUPPLY_ORDER_CODE, "fa-solid fa-boxes-stacked",
-            "RECON", "fa-solid fa-binoculars");
+            CombatEngine.RESUPPLY_ORDER_CODE, "fa-solid fa-boxes-stacked");
 
     private static final Map<OrderBehavior, String> BY_BEHAVIOR = Map.of(
             OrderBehavior.HOLD, "fa-solid fa-anchor",
@@ -29,7 +28,8 @@ public final class OrderIcons {
             OrderBehavior.STRIKE, "fa-solid fa-crosshairs",
             OrderBehavior.EFFECT, "fa-solid fa-bolt",
             OrderBehavior.BARRAGE, "fa-solid fa-explosion",
-            OrderBehavior.ENERGY_TRANSFER, "fa-solid fa-shield-heart");
+            OrderBehavior.ENERGY_TRANSFER, "fa-solid fa-shield-heart",
+            OrderBehavior.RECONNAISSANCE, "fa-solid fa-binoculars");
 
     private OrderIcons() {
     }
