@@ -266,20 +266,22 @@ public class OrderExecutionService {
     }
 
     /**
-     * Separa ya, al dar la orden, la parte comprometida en un grupo nuevo, para que el resto quede libre y pueda
-     * recibir otra orden en el mismo turno. Devuelve el grupo que se separa (el mismo si va el grupo entero).
+     * Dividir (BattleOrderService.splitGroup): separa ya 'ships' naves en un grupo nuevo, libre, en la misma zona, con
+     * la táctica, la munición, el combustible, los enfriamientos y lo que el enemigo sabe del grupo. Devuelve el nuevo.
      */
     @Transactional
-    public BattleStack detach(BattleStack stack, int percent) {
-        return splitOff(stack, percent, new ArrayList<>());
+    public BattleStack splitShips(BattleStack stack, int ships) {
+        return separate(stack, ships, new ArrayList<>());
     }
 
     /** Separa las naves comprometidas en un grupo nuevo (el resto se queda en HOLD). Sin división, el mismo grupo. */
     private BattleStack splitOff(BattleStack stack, int percent, List<ManeuverEvent> events) {
         int sent = BattleRules.shipsSent(stack.getShipCount(), percent);
-        if (sent >= stack.getShipCount()) {
-            return stack;
-        }
+        return sent >= stack.getShipCount() ? stack : separate(stack, sent, events);
+    }
+
+    /** Crea el grupo nuevo con 'sent' naves del grupo y le copia enfriamientos y visibilidad. */
+    private BattleStack separate(BattleStack stack, int sent, List<ManeuverEvent> events) {
         BattleStack child = StackManeuvers.split(stack, sent);
         stacks.save(child);
         copyCooldowns(stack, child);
@@ -297,9 +299,9 @@ public class OrderExecutionService {
         int destination = strikeTarget != null
                 ? strikeTarget.getZoneIndex()
                 : StackManeuvers.missionDestination(mover, type, chosenZone);
-        int travel = destination == mover.getZoneIndex()
+        int travel = destination == mover.getZoneIndex() && StackManeuvers.position(mover, geometry) == geometry.center(destination)
                 ? 0
-                : geometry.travelTurns(mover.getZoneIndex(), destination,
+                : geometry.travelTurnsFrom(StackManeuvers.position(mover, geometry), destination,
                         StackManeuvers.missionSpeed(mover, type, chosenThrottle));
 
         StackManeuvers.startMission(mover, type, destination, travel, currentTurn);
@@ -409,8 +411,6 @@ public class OrderExecutionService {
                 }
                 default -> { }
             }
-            // Mientras la misión sigue, la recarga de sus armas está en pausa: empieza al terminar.
-            StackManeuvers.holdWeaponReloads(s, nextTurn);
         }
         return events;
     }
@@ -556,9 +556,7 @@ public class OrderExecutionService {
             BattleVisibility copy = new BattleVisibility();
             copy.setObserverSide(v.getObserverSide());
             copy.setTargetStack(child);
-            copy.setVisibilityLevel(v.getVisibilityLevel());
-            copy.setInfo(v.getInfo());
-            copy.setLastZone(v.getLastZone());
+            copy.setIntel(v.getIntel());
             copy.setRevealedUntilTurn(v.getRevealedUntilTurn());
             visibilities.save(copy);
         }
@@ -573,7 +571,7 @@ public class OrderExecutionService {
     }
 
     /**
-     * Al unir, el enemigo conserva lo que mejor conocía de los dos grupos: la mayor información y el revelado más
+     * Al unir, el enemigo conserva lo que mejor conocía de los dos grupos: la mayor inteligencia y el revelado más
      * largo (el grupo unido es más grande, no más difícil de ver).
      */
     private void mergeVisibility(BattleStack contributor, BattleStack receptor) {
@@ -587,12 +585,8 @@ public class OrderExecutionService {
                 r = new BattleVisibility();
                 r.setObserverSide(c.getObserverSide());
                 r.setTargetStack(receptor);
-                r.setLastZone(receptor.getZoneIndex());
             }
-            if (c.getInfo() > r.getInfo()) {
-                r.setInfo(c.getInfo());
-                r.setVisibilityLevel(c.getVisibilityLevel());
-            }
+            r.setIntel(Math.max(r.getIntel(), c.getIntel()));
             r.setRevealedUntilTurn(Math.max(r.getRevealedUntilTurn(), c.getRevealedUntilTurn()));
             visibilities.save(r);
         }

@@ -3,21 +3,22 @@ package com.microgames.fallenempire.battle.config;
 import java.util.List;
 
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
+import com.microgames.fallenempire.battle.combat.Fuel;
+import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
-import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 
 /**
- * Valores de la clase que salen de su equipamiento montado: la velocidad, de la propulsión (empuje total contra la
- * firma, CombatFormulas.speedFromThrust), y la potencia, el alcance y el tipo de onda de los sensores, de su sensor. Se guardan en la clase (los canales y la
- * adquisición de cada computadora de tiro, en su ranura de armas: applyFireControl),
- * que es lo que lee el combate; hay que volver a aplicarlo al cambiar la firma o el equipamiento (seeder y
+ * Valores de la clase que salen de su equipamiento montado: la velocidad y el coste del depósito de combustible, de la
+ * propulsión (empuje total contra la firma, CombatFormulas.speedFromThrust; Fuel.tankCost); el foco, la amplitud, la frecuencia y la emisión de los sensores, de su sensor;
+ * y las pistas y la adquisición del rastreo, de su computadora de tiro (una por grupo). Se guardan en la clase, que es lo
+ * que lee el combate; hay que volver a aplicarlo al cambiar la firma o el equipamiento (seeder y
  * herramienta de administración). Puro: sin repositorios.
  */
 public final class ShipComponents {
 
-    /** Una pieza montada, cuántas lleva la nave y, en las computadoras de tiro, la ranura del arma a la que sirve. */
+    /** Una pieza montada, cuántas lleva la nave y su ranura (las antiguas computadoras de tiro por arma). */
     public record Mount(Equipment equipment, int quantity, Integer slot) {
         public Mount(Equipment equipment, int quantity) {
             this(equipment, quantity, null);
@@ -39,6 +40,12 @@ public final class ShipComponents {
                 .mapToDouble(m -> m.equipment().getThrust() * m.equipment().getAfterburnerThrust() * m.quantity()).sum();
     }
 
+    /** Algún propulsor montado permite las maniobras de emergencia (los ligeros y medios). */
+    public static boolean emergencyManeuvers(List<Mount> mounts) {
+        return mounts.stream().anyMatch(m -> m.equipment().getType() == EquipmentType.PROPULSION
+                && m.equipment().isEmergencyManeuvers());
+    }
+
     /** Multiplicador de la firma con los postquemadores: la media de la propulsión montada, ponderada por su empuje. */
     public static double afterburnerSignature(List<Mount> mounts) {
         double thrust = thrust(mounts);
@@ -51,8 +58,9 @@ public final class ShipComponents {
     }
 
     /**
-     * Fija en la clase la velocidad y los sensores según lo montado. Sin propulsión, la velocidad no cambia (clases
-     * aún sin equipar); sin sensor, la clase queda sin sensores.
+     * Fija en la clase la velocidad y los sensores según lo montado, y su valor (ShipValue: firma, velocidad y
+     * maniobrabilidad). Sin propulsión, la velocidad no cambia (clases aún sin equipar); sin sensor, la clase queda sin
+     * sensores.
      */
     public static void apply(ShipClass c, List<Mount> mounts) {
         boolean propelled = mounts.stream().anyMatch(m -> m.equipment().getType() == EquipmentType.PROPULSION);
@@ -60,34 +68,28 @@ public final class ShipComponents {
             c.setSpeed(CombatFormulas.speedFromThrust(thrust(mounts), c.getSignature()));
             c.setAfterburnerSpeed(CombatFormulas.speedFromThrust(afterburnerThrust(mounts), c.getSignature()));
             c.setAfterburnerSignature(afterburnerSignature(mounts));
+            c.setFuelTankCost(Fuel.tankCost(thrust(mounts)));
+            c.setEmergencyManeuvers(emergencyManeuvers(mounts));
         }
         Equipment sensor = mounts.stream().map(Mount::equipment)
                 .filter(e -> e.getType() == EquipmentType.SENSOR).findFirst().orElse(null);
-        c.setSensors(sensor == null ? 0 : (int) Math.round(sensor.getPower()));
-        c.setSensorType(sensor == null ? null : sensor.getSensorType());
-        c.setWaveType(sensor == null ? null : sensor.getWaveType());
+        c.setSensorFocus(sensor == null ? 0 : sensor.getSensorFocus());
+        c.setSensorAmplitude(sensor == null ? 0 : sensor.getSensorAmplitude());
+        c.setSensorFrequency(sensor == null ? 0 : sensor.getSensorFrequency());
+        c.setSensorEmission(sensor == null ? 0 : sensor.getSensorEmission());
+        Equipment computer = fireControl(mounts);
+        c.setTrackChannels(computer == null ? 0 : computer.getChannels());
+        c.setTrackAcquisition(computer == null ? 0 : computer.getAcquisition());
+        c.setTrackRetention(computer == null ? TrackingFormulas.DEFAULT_RETENTION : computer.getRetention());
+        c.setTrackOpportunityBonus(computer == null ? TrackingFormulas.DEFAULT_OPPORTUNITY_BONUS
+                : computer.getOpportunityBonus());
+        c.setValue(ShipValue.of(c));
     }
 
-    /**
-     * Copia a cada ranura de armas los canales y la adquisición de su computadora de tiro (la montada con esa ranura).
-     * Sin computadora, la ranura no cambia. Devuelve las ranuras que han cambiado.
-     */
-    public static List<ShipClassWeapon> applyFireControl(List<ShipClassWeapon> slots, List<Mount> mounts) {
-        List<ShipClassWeapon> changed = new java.util.ArrayList<>();
-        for (ShipClassWeapon s : slots) {
-            Equipment computer = mounts.stream()
-                    .filter(m -> m.equipment().getType() == EquipmentType.FIRE_CONTROL && m.slot() != null
-                            && m.slot() == s.getSlot())
-                    .map(Mount::equipment).findFirst().orElse(null);
-            if (computer == null) {
-                continue;
-            }
-            if (s.getAcquisition() != computer.getAcquisition() || s.getChannels() != computer.getChannels()) {
-                s.setAcquisition(computer.getAcquisition());
-                s.setChannels(computer.getChannels());
-                changed.add(s);
-            }
-        }
-        return changed;
+    /** La computadora de tiro del grupo: la montada sin ranura o, si no hay, la primera. null si no lleva ninguna. */
+    public static Equipment fireControl(List<Mount> mounts) {
+        return mounts.stream().filter(m -> m.equipment().getType() == EquipmentType.FIRE_CONTROL)
+                .sorted(java.util.Comparator.comparing((Mount m) -> m.slot() != null))
+                .map(Mount::equipment).findFirst().orElse(null);
     }
 }

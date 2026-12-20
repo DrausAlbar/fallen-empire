@@ -46,7 +46,7 @@ class ContactMemoryTest {
         assertEquals(ShipSize.MEDIUM, c.getSize());
         assertNull(c.getKnownClass());
 
-        ContactMemory.record(c, s, 80, 4, 2);       // estado: clase, naves, casco y escudo
+        ContactMemory.record(c, s, 90, 4, 2);       // evaluando: clase, naves, casco y escudo
         assertSame(s.getShipClass(), c.getKnownClass());
         assertEquals(5, c.getCountSeen());
         assertEquals(70, c.getHullPercent());
@@ -63,13 +63,13 @@ class ContactMemoryTest {
     }
 
     @Test
-    void theLostContactStaysTenTurns() {
+    void theLostContactStaysTwentyTicks() {
         BattleContact c = new BattleContact();
         ContactMemory.record(c, cruisers(5), 40, 3, 5);
         assertFalse(ContactMemory.showsGhost(c, true, 6));   // aún se le ve
         assertTrue(ContactMemory.showsGhost(c, false, 6));
-        assertTrue(ContactMemory.showsGhost(c, false, 15));
-        assertFalse(ContactMemory.showsGhost(c, false, 16));
+        assertTrue(ContactMemory.showsGhost(c, false, 25));
+        assertFalse(ContactMemory.showsGhost(c, false, 26));
         assertFalse(ContactMemory.showsGhost(new BattleContact(), false, 6));   // nunca visto: no existe
     }
 }

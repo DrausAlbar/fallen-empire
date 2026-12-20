@@ -19,9 +19,9 @@ comparte la base de datos y recibe a los usuarios mediante un token de un solo u
    DB_NAME=mg_website
    DB_USERNAME=...
    DB_PASSWORD=...
-   WEB_URL=http://localhost:8080
+   WEB_URL=http://localhost:8090
    ```
-3. Arranca primero la web (crea la tabla `login_token`) y luego el juego (puerto 8081, ruta `/game`).
+3. Arranca primero la web (crea la tabla `login_token`) y luego el juego (puerto 8091, ruta `/game`; en Tomcat, 8081).
 4. Entra en la web, inicia sesión y pulsa "Jugar Fallen Empire".
 
 ## Producción (Tomcat)

@@ -9,12 +9,34 @@
 <header th:replace="~{fragments/fe_fr.html :: fe_header}"></header>
 
 <style th:replace="~{fragments/battle_cards.html :: cardStyles}"></style>
+<style th:replace="~{fragments/battle_cards.html :: groupPanelStyles}"></style>
 <style>
-    .adm-tabs a { text-decoration: none; padding: .45rem .9rem; border-radius: 8px 8px 0 0; color: #CBD5E1;
-        border: 1px solid transparent; }
-    .adm-tabs a.active { color: var(--mg-accent); border-color: color-mix(in srgb, var(--mg-accent) 30%, #475569);
-        border-bottom-color: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); background: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); font-weight: bold; }
-    .adm-box { background: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); border: 1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569); border-radius: 0 10px 10px 10px; padding: 1rem; }
+    /* ---- Estructura: barra lateral y contenido ---- */
+    .adm-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    @media (max-width: 991px) { .adm-layout { grid-template-columns: 1fr; } .adm-side { position: static !important; } }
+    .adm-side { position: sticky; top: 1rem; background: #0F172A; border: 1px solid #1E293B; border-radius: 12px;
+        padding: .9rem .6rem; }
+    .adm-brand { display: flex; align-items: center; gap: .5rem; font-weight: bold; color: #F1F5F9; padding: 0 .5rem .7rem;
+        border-bottom: 1px solid #1E293B; margin-bottom: .6rem; }
+    .adm-brand i { color: var(--mg-accent); }
+    .adm-nav-group { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: #64748B;
+        padding: .6rem .6rem .25rem; }
+    .adm-nav a { display: flex; align-items: center; gap: .55rem; text-decoration: none; color: #CBD5E1;
+        padding: .4rem .6rem; border-radius: 8px; font-size: .9rem; border-left: 3px solid transparent; }
+    .adm-nav a i { width: 1.1rem; text-align: center; color: #64748B; }
+    .adm-nav a:hover { background: #1E293B; color: #F1F5F9; }
+    .adm-nav a.active { background: color-mix(in srgb, var(--mg-accent) 14%, #0F172A); color: #F1F5F9; font-weight: bold;
+        border-left-color: var(--mg-accent); }
+    .adm-nav a.active i { color: var(--mg-accent); }
+    .adm-live { font-size: .72rem; color: #64748B; padding: .8rem .6rem 0; border-top: 1px solid #1E293B; margin-top: .6rem; }
+    .adm-live .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; margin-right: .3rem; }
+    .adm-head { margin-bottom: 1rem; }
+    .adm-head h3 { margin: 0; font-size: 1.4rem; }
+    .adm-head p { margin: .2rem 0 0; color: #94A3B8; font-size: .88rem; max-width: 920px; }
+    .adm-box { background: color-mix(in srgb, var(--mg-accent) 4%, #1E293B); border: 1px solid #334155;
+        border-radius: 12px; padding: 1rem; }
+
+    /* ---- Piezas comunes ---- */
     .adm-table { font-size: .85rem; white-space: nowrap; }
     .adm-table th.adm-field { position: sticky; left: 0; background: #0F172A; z-index: 1; min-width: 190px; }
     .adm-table th small, .adm-note { color: #94A3B8; font-weight: normal; }
@@ -23,7 +45,9 @@
     .adm-list { margin: 0; padding-left: 1rem; white-space: normal; min-width: 170px; }
     .adm-off { color: #475569; }
     .adm-hit { font-weight: bold; }
-    .adm-card { background: #0F172A; border: 1px solid #334155; border-radius: 8px; padding: .8rem; }
+    .adm-card { background: #0F172A; border: 1px solid #334155; border-radius: 10px; padding: .8rem; }
+    .adm-card-title { font-weight: bold; color: #F1F5F9; display: flex; align-items: center; gap: .45rem; margin-bottom: .2rem; }
+    .adm-card-title i { color: var(--mg-accent); }
     .adm-rule td { white-space: normal; }
     code { color: #FBBF24; }
     .adm-bc-off { opacity: .6; }
@@ -64,25 +88,229 @@
     .adm-cards-narrow { grid-template-columns: repeat(auto-fill, 175px); }
     .adm-cards-wide { grid-template-columns: repeat(auto-fill, 250px); }
     .adm-card-label { font-size: .68rem; color: #64748B; margin-top: 2px; }
+    /* tarjeta grande en pruebas: controles a la izquierda, la tarjeta a la derecha; debajo, las muestras */
+    .gp-lab { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .gp-lab-controls { display: flex; flex-direction: column; gap: .6rem; font-size: .8rem; color: #CBD5E1; }
+    .gp-lab-controls label { display: flex; flex-direction: column; gap: 3px; }
+    .gp-lab-controls .gp-lab-check { flex-direction: row; align-items: center; gap: 6px; }
+    .gp-lab-stage { min-height: 170px; }
+    .gp-samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(0, 1080px)); gap: 12px; align-items: start; }
+
+    /* ---- Estado frente al objetivo: verde 85-115 %, ámbar 65-135 %, rojo fuera ---- */
+    .st-ok { color: #4ADE80; } .st-warn { color: #FBBF24; } .st-bad { color: #F87171; }
+    .adm-meter { height: 4px; border-radius: 2px; background: #1E293B; margin-top: 3px; position: relative; overflow: hidden; }
+    .adm-meter span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: currentColor; }
+
+    /* ---- Escala de firmas: eje logarítmico ---- */
+    .sig-axis { position: relative; height: 118px; margin: .4rem 1.2rem 0; }
+    .sig-axis .line { position: absolute; left: 0; right: 0; top: 70px; height: 2px; background: #334155; }
+    .sig-axis .tick { position: absolute; top: 66px; width: 1px; height: 10px; background: #475569; }
+    .sig-axis .tick span { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: .7rem;
+        color: #64748B; white-space: nowrap; }
+    .sig-axis .pt { position: absolute; top: 0; transform: translateX(-50%); text-align: center; cursor: default; }
+    .sig-axis .pt .lbl { font-size: .74rem; color: #E2E8F0; white-space: nowrap; line-height: 1.15; }
+    .sig-axis .pt .lbl b { display: block; color: #94A3B8; font-weight: normal; font-size: .68rem; }
+    .sig-axis .pt .stem { width: 1px; background: #475569; margin: 2px auto 0; }
+    .sig-axis .pt .mk { width: 12px; height: 12px; border-radius: 50%; background: var(--mg-accent);
+        border: 2px solid #0F172A; margin: 0 auto; }
+    .sig-axis .pt.low .lbl { margin-top: 0; }
+    .adm-class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
+    .adm-class { background: #0F172A; border: 1px solid #334155; border-radius: 10px; padding: .6rem .7rem;
+        text-decoration: none; color: inherit; display: block; }
+    .adm-class:hover { border-color: var(--mg-accent); }
+    .adm-class .nm { font-weight: bold; color: #F1F5F9; }
+    .adm-class .kv { display: flex; justify-content: space-between; font-size: .78rem; color: #94A3B8; }
+    .adm-class .kv b { color: #E2E8F0; font-weight: normal; }
+
+    /* ---- Matrices: mapa de calor de un solo tono (más opaco = más alto) ---- */
+    .heat td { text-align: center; min-width: 64px; }
+    .heat td.cell { position: relative; }
+    .heat td.cell.hl { outline: 1px solid color-mix(in srgb, var(--mg-accent) 70%, transparent); outline-offset: -2px; }
+    .heat th.rowh { text-align: left; white-space: normal; min-width: 170px; }
+    .heat th.rowh small { display: block; color: #64748B; font-weight: normal; font-size: .7rem; }
+
+    /* ---- Mecánicas ---- */
+    .adm-toc { display: flex; flex-wrap: wrap; gap: .35rem; }
+    .adm-toc a { text-decoration: none; font-size: .8rem; color: #CBD5E1; border: 1px solid #334155; border-radius: 999px;
+        padding: .2rem .65rem; background: #0F172A; }
+    .adm-toc a:hover { border-color: var(--mg-accent); color: #F1F5F9; }
+    .adm-toc a i { color: var(--mg-accent); margin-right: .25rem; }
+    .mech { columns: 2 520px; column-gap: 1rem; }
+    .mech .adm-card { break-inside: avoid; margin-bottom: 1rem; scroll-margin-top: 1rem; }
+    .mech ol { font-size: .85rem; color: #CBD5E1; padding-left: 1.2rem; margin: .4rem 0 0; }
+    .mech ol li { margin-bottom: .2rem; }
+    .mech table th { color: #E2E8F0; font-weight: 600; }
 </style>
 
 <main>
-    <div class="d-flex justify-content-between align-items-end mb-0">
-        <h3 class="mb-2"><i class="fa-solid fa-screwdriver-wrench"></i> Administración</h3>
-        <span class="adm-note mb-2">Valores actuales de la base de datos · los cambios se aplican al momento, también en las batallas en curso</span>
-    </div>
+<div class="adm-layout">
+    <aside class="adm-side">
+        <div class="adm-brand"><i class="fa-solid fa-screwdriver-wrench"></i> Administración</div>
+        <nav class="adm-nav">
+            <div class="adm-nav-group">Análisis</div>
+            <a th:href="@{/admin/balance}" th:classappend="${tab == 'balance' ? 'active' : ''}"><i class="fa-solid fa-scale-balanced"></i> Resumen y equilibrio</a>
+            <a th:href="@{/admin/matrix}" th:classappend="${tab == 'matrix' ? 'active' : ''}"><i class="fa-solid fa-table-cells"></i> Matriz de combate</a>
+            <a th:href="@{/admin/mechanics}" th:classappend="${tab == 'mechanics' ? 'active' : ''}"><i class="fa-solid fa-book-open"></i> Mecánicas</a>
+            <div class="adm-nav-group">Catálogo</div>
+            <a th:href="@{/admin/ships}" th:classappend="${tab == 'ships' ? 'active' : ''}"><i class="fa-solid fa-shuttle-space"></i> Naves</a>
+            <a th:href="@{/admin/weapons}" th:classappend="${tab == 'weapons' ? 'active' : ''}"><i class="fa-solid fa-crosshairs"></i> Armas</a>
+            <a th:href="@{/admin/equipment}" th:classappend="${tab == 'equipment' ? 'active' : ''}"><i class="fa-solid fa-satellite-dish"></i> Equipamiento</a>
+            <div class="adm-nav-group">Contenido</div>
+            <a th:href="@{/admin/cards}" th:classappend="${tab == 'cards' ? 'active' : ''}"><i class="fa-solid fa-id-card"></i> Tarjetas</a>
+            <a th:href="@{/admin/broadcast}" th:classappend="${tab == 'broadcast' ? 'active' : ''}"><i class="fa-solid fa-tower-broadcast"></i> Emisiones</a>
+        </nav>
+        <div class="adm-live"><span class="dot"></span>Valores en vivo de la base de datos: los cambios se aplican al momento, también en las batallas en curso.</div>
+    </aside>
 
-    <nav class="adm-tabs d-flex flex-wrap gap-1">
-        <a th:href="@{/admin/ships}" th:classappend="${tab == 'ships' ? 'active' : ''}"><i class="fa-solid fa-shuttle-space"></i> Naves</a>
-        <a th:href="@{/admin/balance}" th:classappend="${tab == 'balance' ? 'active' : ''}"><i class="fa-solid fa-scale-balanced"></i> Valor y equilibrio</a>
-        <a th:href="@{/admin/weapons}" th:classappend="${tab == 'weapons' ? 'active' : ''}"><i class="fa-solid fa-crosshairs"></i> Armas</a>
-        <a th:href="@{/admin/equipment}" th:classappend="${tab == 'equipment' ? 'active' : ''}"><i class="fa-solid fa-satellite-dish"></i> Equipamiento</a>
-        <a th:href="@{/admin/mechanics}" th:classappend="${tab == 'mechanics' ? 'active' : ''}"><i class="fa-solid fa-calculator"></i> Mecánicas</a>
-        <a th:href="@{/admin/cards}" th:classappend="${tab == 'cards' ? 'active' : ''}"><i class="fa-solid fa-id-card"></i> Tarjetas</a>
-        <a th:href="@{/admin/broadcast}" th:classappend="${tab == 'broadcast' ? 'active' : ''}"><i class="fa-solid fa-tower-broadcast"></i> Emisiones</a>
-    </nav>
+    <section>
+    <header class="adm-head" th:switch="${tab}">
+        <th:block th:case="'balance'"><h3>Resumen y equilibrio</h3>
+            <p>La firma es la referencia de todo: el valor (coste) es proporcional a ella y cada clase lo reparte entre
+                ataque, resistencia y utilidad. Aquí se compara lo que cada clase tiene con lo que le toca.</p></th:block>
+        <th:block th:case="'matrix'"><h3>Matriz de combate</h3>
+            <p>Quién acierta a quién y cuánto tarda cada clase en destruir a cada otra, con las fórmulas del motor y
+                los valores actuales.</p></th:block>
+        <th:block th:case="'mechanics'"><h3>Mecánicas de la batalla</h3>
+            <p>Todas las reglas, en el orden en que se aplican, con sus constantes actuales. Debajo de la calculadora,
+                el índice.</p></th:block>
+        <th:block th:case="'ships'"><h3>Naves</h3>
+            <p>Todos los valores de cada clase. La velocidad y los sensores salen de su equipamiento.</p></th:block>
+        <th:block th:case="'weapons'"><h3>Armas</h3>
+            <p>Cada arma con su daño, su puntería, su munición y quién la monta. La resolución está en unidades de
+                firma: la del blanco para el que está hecha.</p></th:block>
+        <th:block th:case="'equipment'"><h3>Equipamiento</h3>
+            <p>Sensores, propulsión y computadoras de tiro. Al guardar una pieza se recalculan las naves que la llevan.</p></th:block>
+        <th:block th:case="'cards'"><h3>Tarjetas</h3>
+            <p>Las tarjetas del mapa de la batalla con datos de ejemplo.</p></th:block>
+        <th:block th:case="'broadcast'"><h3>Emisiones</h3>
+            <p>Mensajes de la línea de emisiones de la barra fija.</p></th:block>
+    </header>
 
     <div class="adm-box mb-4">
+
+        <!-- ================= Resumen y equilibrio ================= -->
+        <div th:if="${tab == 'balance'}">
+            <div class="adm-card mb-3">
+                <div class="adm-card-title"><i class="fa-solid fa-signal"></i> Escala de firmas</div>
+                <div class="adm-note">Eje logarítmico. Pasa el ratón por cada clase para ver su valor y su velocidad.</div>
+                <div class="sig-axis">
+                    <div class="line"></div>
+                    <div class="tick" style="left:0%"><span>100</span></div>
+                    <div class="tick" style="left:43.46%"><span>1 000</span></div>
+                    <div class="tick" style="left:86.91%"><span>10 000</span></div>
+                    <div class="pt" th:each="v, it : ${values}" th:style="${'left:' + v.signatureAxis() + '%'}"
+                         th:title="${v.name() + ' · firma ' + v.signature() + ' · valor ' + v.value() + ' · velocidad ' + v.speed() + ' · agilidad ' + v.agility()}">
+                        <div class="lbl" th:style="${it.even ? '' : 'margin-top:26px'}"><span th:text="${v.name()}"></span><b th:text="${v.signature()}"></b></div>
+                        <div class="stem" th:style="${'height:' + (it.even ? 34 : 8) + 'px'}"></div>
+                        <div class="mk"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="adm-class-grid mb-3">
+                <a class="adm-class" th:each="v : ${values}" th:href="@{/admin/ships/{c}(c=${v.code()})}">
+                    <div class="d-flex justify-content-between align-items-baseline">
+                        <span class="nm" th:text="${v.name() + (v.reference() ? ' ★' : '')}"></span>
+                        <span class="adm-note small" th:text="${v.size()}"></span>
+                    </div>
+                    <div class="adm-note small mb-1" th:text="${v.role()}"></div>
+                    <div class="kv"><span>Firma</span><b th:text="${v.signature()}"></b></div>
+                    <div class="kv"><span>Valor</span><b th:text="${v.value() + ' (×' + v.valuePerSignature() + ')'}"></b></div>
+                    <div class="kv"><span>Casco por firma</span><b th:text="${v.hullPerSignature()}"></b></div>
+                    <div class="kv"><span>Velocidad · agilidad</span><b th:text="${v.speed() + ' · ' + v.agility()}"></b></div>
+                    <div class="kv mt-1"><span>Ataque</span>
+                        <b th:text="${v.killPercent() + ' %'}" th:class="${v.killPercent() >= 85 and v.killPercent() <= 115 ? 'st-ok' : (v.killPercent() >= 65 and v.killPercent() <= 135 ? 'st-warn' : 'st-bad')}"></b></div>
+                    <div class="adm-meter" th:class="${'adm-meter ' + (v.killPercent() >= 85 and v.killPercent() <= 115 ? 'st-ok' : (v.killPercent() >= 65 and v.killPercent() <= 135 ? 'st-warn' : 'st-bad'))}"><span th:style="${'width:' + (v.killPercent() > 200 ? 100 : v.killPercent() / 2) + '%'}"></span></div>
+                    <div class="kv mt-1"><span>Resistencia</span>
+                        <b th:text="${v.survivePercent() + ' %'}" th:class="${v.survivePercent() >= 85 and v.survivePercent() <= 115 ? 'st-ok' : (v.survivePercent() >= 65 and v.survivePercent() <= 135 ? 'st-warn' : 'st-bad')}"></b></div>
+                    <div class="adm-meter" th:class="${'adm-meter ' + (v.survivePercent() >= 85 and v.survivePercent() <= 115 ? 'st-ok' : (v.survivePercent() >= 65 and v.survivePercent() <= 135 ? 'st-warn' : 'st-bad'))}"><span th:style="${'width:' + (v.survivePercent() > 200 ? 100 : v.survivePercent() / 2) + '%'}"></span></div>
+                </a>
+            </div>
+            <div class="adm-note mb-2 small">Las barras llegan a la mitad con el 100 %. Verde 85-115 %, ámbar 65-135 %, rojo fuera.</div>
+
+            <div class="adm-card">
+                <div class="adm-card-title"><i class="fa-solid fa-table"></i> Tabla de equilibrio</div>
+                <div class="adm-note mb-2">Grupos de igual valor (30 000 puntos, unos dos acorazados): tantas naves de cada
+                    clase como quepan. El valor sale de la firma, corregida por la velocidad y la maniobrabilidad. Destruye en =
+                    ticks que tarda su grupo en destruir un grupo de igual valor de las clases que prefieren sus armas (media
+                    de las velocidades); aguanta = ticks que resiste frente a un grupo de igual valor de cada clase con armas
+                    hechas para su tamaño. Cada disparo con su acierto a la mejor distancia (firma del grupo entero) y el daño
+                    útil de un impacto (escudo, dureza y blindaje); inteligencia ×1. Lo que le toca sale de su reparto con las
+                    tasas del crucero (★, 100 %).</div>
+                <div class="table-responsive">
+                    <table class="table table-dark table-sm table-bordered adm-table mb-0">
+                        <thead>
+                        <tr>
+                            <th>Clase</th><th>Firma</th><th>Valor</th><th>Ataque / Resist. / Util.</th>
+                            <th>Naves</th><th>Casco/firma</th><th>Destruye en</th><th>Objetivo</th><th>%</th>
+                            <th>Acierto recibido</th><th>Aguanta</th><th>Objetivo</th><th>%</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="v : ${values}">
+                            <th><a th:href="@{/admin/ships/{c}(c=${v.code()})}" th:text="${v.name() + (v.reference() ? ' ★' : '')}"></a></th>
+                            <td th:text="${v.signature()}"></td>
+                            <td class="adm-hit" th:text="${v.value()}"></td>
+                            <td th:text="${v.offenseShare() + ' / ' + v.defenseShare() + ' / ' + v.utilityShare() + ' %'}"></td>
+                            <td th:text="${v.groupShips()}"></td>
+                            <td th:text="${v.hullPerSignature()}"></td>
+                            <td th:text="${v.killTicks()}"></td>
+                            <td th:text="${v.killTarget()}"></td>
+                            <td class="adm-hit" th:text="${v.killPercent() + ' %'}"
+                                th:classappend="${v.killPercent() >= 85 and v.killPercent() <= 115 ? 'st-ok' : (v.killPercent() >= 65 and v.killPercent() <= 135 ? 'st-warn' : 'st-bad')}"></td>
+                            <td th:text="${v.avgHit()}"></td>
+                            <td th:text="${v.surviveTicks()}"></td>
+                            <td th:text="${v.surviveTarget()}"></td>
+                            <td class="adm-hit" th:text="${v.survivePercent() + ' %'}"
+                                th:classappend="${v.survivePercent() >= 85 and v.survivePercent() <= 115 ? 'st-ok' : (v.survivePercent() >= 65 and v.survivePercent() <= 135 ? 'st-warn' : 'st-bad')}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= Matriz de combate ================= -->
+        <div th:if="${tab == 'matrix'}">
+            <div class="adm-card mb-3">
+                <div class="adm-card-title"><i class="fa-solid fa-bullseye"></i> Puntería: mejor probabilidad de impacto</div>
+                <div class="adm-note mb-2">Con inteligencia "Evaluando", sin modificadores, a la mejor distancia dentro de su
+                    alcance (en la celda, al pasar el ratón). Los misiles: lo que pasa la defensa propia del blanco (antes,
+                    el antiaéreo). Recuadro: el tamaño preferido del arma.</div>
+                <div class="table-responsive">
+                    <table class="table table-dark table-sm table-bordered adm-table heat mb-0">
+                        <thead><tr><th>Arma</th><th th:each="c : ${columns}"><span th:text="${c.label()}"></span><br><small class="adm-note" th:text="${'firma ' + c.value()}"></small></th></tr></thead>
+                        <tbody>
+                        <tr th:each="r : ${hitMatrix}">
+                            <th class="rowh"><span th:text="${r.name()}"></span><small th:text="${r.detail()}"></small></th>
+                            <td th:each="c : ${r.cells()}" class="cell" th:classappend="${c.highlight() ? 'hl' : ''}"
+                                th:title="${c.note()}" th:text="${c.value() + ' %'}"
+                                th:style="${'background:color-mix(in srgb, var(--mg-accent) ' + (c.heat() * 0.55) + '%, #0F172A)'}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="adm-card">
+                <div class="adm-card-title"><i class="fa-solid fa-skull"></i> Ticks para destruir un grupo de igual valor</div>
+                <div class="adm-note mb-2">Cuánto tarda un grupo de la fila (30 000 puntos; junto al nombre, sus naves), con
+                    todas sus armas a su mejor distancia, en destruir un grupo de igual valor de la columna. Sin regeneración,
+                    intercepción ni modificadores. Más intenso = más rápido. Un tick son 5 s.</div>
+                <div class="table-responsive">
+                    <table class="table table-dark table-sm table-bordered adm-table heat mb-0">
+                        <thead><tr><th>Atacante</th><th th:each="c : ${columns}" th:text="${c.label()}"></th></tr></thead>
+                        <tbody>
+                        <tr th:each="r : ${killMatrix}">
+                            <th class="rowh"><span th:text="${r.name()}"></span><small th:text="${r.detail()}"></small></th>
+                            <td th:each="c : ${r.cells()}" class="cell" th:classappend="${c.highlight() ? 'hl' : ''}"
+                                th:title="${c.note()}" th:text="${c.value() < 0 ? '—' : (c.value() >= 9999 ? '∞' : c.value())}"
+                                th:style="${'background:color-mix(in srgb, var(--mg-accent) ' + (c.heat() * 0.55) + '%, #0F172A)'}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
 
         <!-- ================= Naves ================= -->
         <div th:if="${tab == 'ships'}">
@@ -97,12 +325,12 @@
                     <code th:text="${ship.code()}"></code>
                     <span class="adm-badge" th:each="d : ${ship.derived()}" th:text="${d}"></span>
                     <th:block th:if="${shipValue}">
-                        <span class="adm-badge">Daño/turno <b th:text="${shipValue.dps()}"></b>
-                            (<b th:text="${shipValue.dpsPercent() + ' %'}"
-                                th:style="${shipValue.dpsPercent() >= 85 and shipValue.dpsPercent() <= 115 ? 'color:#4ADE80' : (shipValue.dpsPercent() >= 65 and shipValue.dpsPercent() <= 135 ? 'color:#FBBF24' : 'color:#F87171')}"></b>)</span>
-                        <span class="adm-badge">Vida efectiva <b th:text="${shipValue.effectiveLife()}"></b>
-                            (<b th:text="${shipValue.effectivePercent() + ' %'}"
-                                th:style="${shipValue.effectivePercent() >= 85 and shipValue.effectivePercent() <= 115 ? 'color:#4ADE80' : (shipValue.effectivePercent() >= 65 and shipValue.effectivePercent() <= 135 ? 'color:#FBBF24' : 'color:#F87171')}"></b>)</span>
+                        <span class="adm-badge">Destruye en <b th:text="${shipValue.killTicks()}"></b>
+                            (<b th:text="${shipValue.killPercent() + ' %'}"
+                                th:style="${shipValue.killPercent() >= 85 and shipValue.killPercent() <= 115 ? 'color:#4ADE80' : (shipValue.killPercent() >= 65 and shipValue.killPercent() <= 135 ? 'color:#FBBF24' : 'color:#F87171')}"></b>)</span>
+                        <span class="adm-badge">Aguanta <b th:text="${shipValue.surviveTicks()}"></b>
+                            (<b th:text="${shipValue.survivePercent() + ' %'}"
+                                th:style="${shipValue.survivePercent() >= 85 and shipValue.survivePercent() <= 115 ? 'color:#4ADE80' : (shipValue.survivePercent() >= 65 and shipValue.survivePercent() <= 135 ? 'color:#FBBF24' : 'color:#F87171')}"></b>)</span>
                     </th:block>
                 </div>
                 <div class="row g-2">
@@ -124,14 +352,6 @@
                                            step="1" title="Monturas" th:name="${'slot' + sl.slot() + '.mounts'}"
                                            th:value="${sl.mounts()}">
                                 </span>
-                            </div>
-                            <div class="adm-row" th:each="sl : ${ship.slots()}"
-                                 th:title="${'Computadora de tiro del arma ' + sl.slot() + ': sus canales y su adquisición'}">
-                                <label th:text="${'Computadora ' + sl.slot()}"></label>
-                                <select class="form-select adm-wide" th:name="${'slot' + sl.slot() + '.computer'}">
-                                    <option th:each="o : ${sl.computers()}" th:value="${o.value()}"
-                                            th:text="${o.label()}" th:selected="${o.selected()}"></option>
-                                </select>
                             </div>
                         </div>
                     </div>
@@ -162,45 +382,6 @@
                     <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
                 </div>
             </form>
-        </div>
-
-        <!-- ================= Valor de las naves ================= -->
-        <div th:if="${tab == 'balance'}">
-            <b>Valor de las naves y equilibrio</b>
-            <div class="adm-note mb-2">Valor guardado en cada clase (se sembró como firma<sup>0,8</sup>; servirá de coste). El rol lo reparte en
-                ataque, resistencia y utilidad. Daño por turno = monturas × daño / (recarga + 1), sin puntería. Vida =
-                casco + escudo + 4 turnos de regeneración; vida efectiva = vida / acierto medio que recibe (información
-                "estado", mejor distancia de cada arma), así la firma baja y la agilidad cuentan como defensa. Las tasas
-                salen del crucero (100 %). Verde: 85-115 %; amarillo: 65-135 %; rojo: más lejos.</div>
-            <div class="table-responsive">
-                <table class="table table-dark table-sm table-bordered adm-table mb-0">
-                    <thead>
-                    <tr>
-                        <th>Clase</th><th>Rol</th><th>Valor</th><th>Ataque / Resist. / Util.</th>
-                        <th>Daño/turno</th><th>Objetivo</th><th>%</th>
-                        <th>Vida</th><th>Acierto medio</th><th>Vida efectiva</th><th>Objetivo</th><th>%</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="v : ${values}">
-                        <th th:text="${v.name() + (v.reference() ? ' ★' : '')}"></th>
-                        <td class="adm-note" style="white-space:normal; min-width:160px" th:text="${v.role()}"></td>
-                        <td class="adm-hit" th:text="${v.value()}"></td>
-                        <td th:text="${v.offenseShare() + ' / ' + v.defenseShare() + ' / ' + v.utilityShare() + ' %'}"></td>
-                        <td th:text="${v.dps()}"></td>
-                        <td th:text="${v.dpsTarget()}"></td>
-                        <td class="adm-hit" th:text="${v.dpsPercent() + ' %'}"
-                            th:style="${v.dpsPercent() >= 85 and v.dpsPercent() <= 115 ? 'color:#4ADE80' : (v.dpsPercent() >= 65 and v.dpsPercent() <= 135 ? 'color:#FBBF24' : 'color:#F87171')}"></td>
-                        <td th:text="${v.life()}"></td>
-                        <td th:text="${v.avgHit()}"></td>
-                        <td th:text="${v.effectiveLife()}"></td>
-                        <td th:text="${v.effectiveTarget()}"></td>
-                        <td class="adm-hit" th:text="${v.effectivePercent() + ' %'}"
-                            th:style="${v.effectivePercent() >= 85 and v.effectivePercent() <= 115 ? 'color:#4ADE80' : (v.effectivePercent() >= 65 and v.effectivePercent() <= 135 ? 'color:#FBBF24' : 'color:#F87171')}"></td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
         </div>
 
         <!-- ================= Armas ================= -->
@@ -238,16 +419,17 @@
                 <tr class="adm-group"><th class="adm-field">Daño</th><td th:each="w : ${weapons}"></td></tr>
                 <tr><th class="adm-field">Daño por impacto</th><td th:each="w : ${weapons}" th:text="${w.damage()}"></td></tr>
                 <tr><th class="adm-field">Penetración</th><td th:each="w : ${weapons}" th:text="${w.penetration()}"></td></tr>
-                <tr><th class="adm-field">Paso mínimo del escudo</th><td th:each="w : ${weapons}" th:text="${w.minBleed()}"></td></tr>
                 <tr><th class="adm-field">Recarga <small>turnos</small></th><td th:each="w : ${weapons}" th:text="${w.cooldownTurns()}"></td></tr>
                 <tr class="adm-group"><th class="adm-field">Puntería</th><td th:each="w : ${weapons}"></td></tr>
                 <tr><th class="adm-field">Resolución <small>75 % con firma igual</small></th><td th:each="w : ${weapons}" th:text="${w.resolution()}"></td></tr>
                 <tr><th class="adm-field">Velocidad del proyectil <small>V</small></th><td th:each="w : ${weapons}" th:text="${w.projectileSpeed()}"></td></tr>
                 <tr><th class="adm-field">Seguimiento <small>T</small></th><td th:each="w : ${weapons}" th:text="${w.tracking()}"></td></tr>
-                <tr><th class="adm-field">Giro <small>W</small></th><td th:each="w : ${weapons}" th:text="${w.traverse()}"></td></tr>
-                <tr><th class="adm-field">Distancia ideal <small>√(V·T/W) - 1</small></th><td th:each="w : ${weapons}" class="adm-hit" th:text="${w.idealDistance()}"></td></tr>
-                <tr><th class="adm-field">Alcance máximo <small>zonas</small></th><td th:each="w : ${weapons}" th:text="${w.rangeZones()}"></td></tr>
-                <tr><th class="adm-field">Información mínima <small>nivel</small></th><td th:each="w : ${weapons}" th:text="${w.minVisibility()}"></td></tr>
+                <tr><th class="adm-field">Firma mínima</th><td th:each="w : ${weapons}" th:text="${w.minSignature()}"></td></tr>
+                <tr><th class="adm-field">Distancia ideal <small>unidades</small></th><td th:each="w : ${weapons}" class="adm-hit" th:text="${w.idealDistance()}"></td></tr>
+                <tr><th class="adm-field">Alcance máximo <small>unidades</small></th><td th:each="w : ${weapons}" th:text="${w.rangeUnits()}"></td></tr>
+                <tr><th class="adm-field">Velocidad del misil</th><td th:each="w : ${weapons}" th:text="${w.missileSpeed()}"></td></tr>
+                <tr><th class="adm-field">Suministros por bahía <small>por nave</small></th><td th:each="w : ${weapons}" th:text="${w.resupplyBudget()}"></td></tr>
+                <tr><th class="adm-field">Inteligencia mínima</th><td th:each="w : ${weapons}" th:text="${w.minIntel()}"></td></tr>
                 <tr><th class="adm-field">Umbral de fijación</th><td th:each="w : ${weapons}" th:text="${w.lockThreshold()}"></td></tr>
                 <tr><th class="adm-field">Blanco preferido</th><td th:each="w : ${weapons}" th:text="${w.preferredSize()}"></td></tr>
                 <tr class="adm-group"><th class="adm-field">Misiles</th><td th:each="w : ${weapons}"></td></tr>
@@ -283,10 +465,10 @@
             </nav>
             <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
             <div th:unless="${equipmentEdit}" class="adm-note mb-3" th:switch="${equipmentType}">
-                <span th:case="'SENSOR'">Sensores: la potencia es la velocidad a la que se gana información; el alcance,
-                    lo que se conserva por cada zona de distancia; y la onda, el tamaño de firma que ve bien (ve bien las
-                    de su tamaño o mayores). La tabla es el equilibrio de información de un grupo de 5 naves con ese
-                    sensor contra cada blanco, sin bonificaciones.</span>
+                <span th:case="'SENSOR'">Sensores: el foco de potencia es la distancia del eje a la que ven mejor; la
+                    amplitud modulada, la firma que necesitan en su foco (más firma, más señal; más lejos, necesitan más); la frecuencia de onda, la velocidad de escaneo; y la emisión, cuánto suben la firma de quien los lleva. La tabla es el objetivo de
+                    inteligencia de un grupo de 5 naves con ese sensor contra un grupo de referencia de cada clase, sin
+                    otros observadores, actividad ni misiones.</span>
                 <span th:case="'PROPULSION'">Propulsión: la velocidad de la clase es 100 × √(empuje total / firma). Los
                     postquemadores multiplican el empuje y la firma.</span>
                 <span th:case="'FIRE_CONTROL'">Computadoras de tiro: una por arma. Cada canal sigue un blanco distinto y
@@ -326,12 +508,12 @@
                         <div class="adm-note mb-1">Montado en:
                             <span th:text="${#lists.isEmpty(e.mountedOn()) ? 'ninguna clase' : #strings.listJoin(e.mountedOn(), ', ')}"></span></div>
                         <table th:unless="${#lists.isEmpty(e.sensorCaps())}" class="table table-dark table-sm table-bordered adm-table mb-0">
-                            <thead><tr><th>Equilibrio de información</th><th>Su zona</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+                            <thead><tr><th>Objetivo de inteligencia</th><th>Misma zona</th><th>400</th><th>Frente a frente (800)</th><th>Línea a línea (1400)</th><th>Retaguardias (2100)</th></tr></thead>
                             <tbody>
                             <tr th:each="r : ${e.sensorCaps()}">
                                 <th th:text="${r.target()}"></th>
                                 <td th:each="c : ${r.caps()}" th:text="${c}"
-                                    th:style="${c >= 90 ? 'color:#4ADE80' : (c >= 60 ? 'color:#A3E635' : (c >= 30 ? 'color:#FBBF24' : 'color:#64748B'))}"></td>
+                                    th:style="${c >= 90 ? 'color:#4ADE80' : (c >= 80 ? 'color:#A3E635' : (c >= 60 ? 'color:#FBBF24' : (c >= 20 ? 'color:#94A3B8' : 'color:#475569')))}"></td>
                             </tr>
                             </tbody>
                         </table>
@@ -401,8 +583,58 @@
         <div th:if="${tab == 'cards'}">
             <p class="adm-note">Las tarjetas del mapa de la batalla, con las clases y las armas actuales y datos de
                 ejemplo que recorren los estados (borde: estado u orden del grupo; armas: disparando, apuntando,
-                recargando, sin blanco y sin munición; casco, escudo y munición; exposición e información). Son las
+                recargando, sin blanco y sin munición; casco, escudo y munición; exposición e inteligencia). Son las
                 mismas plantillas que la batalla: cualquier cambio en ellas sale aquí. Pasa el ratón por los datos.</p>
+
+            <!-- Rediseño de la tarjeta grande (la que se abre al pulsar un grupo): aún no está en la batalla -->
+            <h6 class="adm-card-label text-uppercase mb-2" style="font-size:.75rem">Tarjeta grande · rediseño (solo aquí, en pruebas)</h6>
+            <div th:unless="${#lists.isEmpty(groupPanels)}" class="gp-lab adm-card mb-3">
+                <div class="gp-lab-controls">
+                    <label>Situación (orden actual)
+                        <select class="form-select form-select-sm" data-lab="status">
+                            <option value="position" data-label="En posición" data-detail="Espera órdenes">En posición</option>
+                            <option value="ordered" data-label="Orden: Avance" data-detail="Se ejecuta en la próxima UT">Orden dada</option>
+                            <option value="ordered" data-label="Recibe refuerzos de CL-4" data-detail="Se unen en la próxima UT">Recibe refuerzos</option>
+                            <option value="combat" data-label="En posición" data-detail="Combatiendo en su zona">En combate</option>
+                            <option value="transit" data-label="En tránsito: Avance" data-detail="en camino, llega en la UT 38">Misión: ida</option>
+                            <option value="mission" data-label="En misión: Patrulla" data-detail="en destino hasta la UT 52">Misión: en destino</option>
+                            <option value="returning" data-label="Volviendo: Patrulla" data-detail="de vuelta, llega en la UT 60">Misión: volviendo</option>
+                            <option value="fallback" data-label="Replegándose" data-detail="llega en la UT 41">Repliegue</option>
+                            <option value="retreat" data-label="En retirada" data-detail="llega en la UT 41">Retirada</option>
+                            <option value="mission" data-label="Artillería: andanada en la UT 44" data-detail="">Artillería</option>
+                            <option value="mission" data-label="Orden de ataque: hasta la UT 50" data-detail="">Orden con efecto</option>
+                        </select>
+                    </label>
+                    <label>Combustible <b data-lab="fuel-text">100 %</b>
+                        <input type="range" class="form-range" min="0" max="100" value="100" data-lab="fuel">
+                    </label>
+                    <label class="gp-lab-check"><input type="checkbox" class="form-check-input" data-lab="combat">
+                        Combate activo</label>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-lab="hit">
+                            <i class="fa-solid fa-burst"></i> Impacto</button>
+                        <button type="button" class="btn btn-sm btn-outline-success" data-lab="repair">
+                            <i class="fa-solid fa-screwdriver-wrench"></i> Reparar</button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-lab="reopen">
+                        <i class="fa-solid fa-window-restore"></i> Mostrar las tarjetas cerradas</button>
+                    <label class="gp-lab-check"><input type="checkbox" class="form-check-input" data-lab="auto">
+                        Simular la actualización de la página cada 2 s</label>
+                    <span class="adm-note">Pulsa la potencia, PQ y ME; arrastra la cabecera (doble clic: a su sitio).
+                        La actualización rehace la tarjeta entera, como el sondeo de la batalla: no debe parpadear ni
+                        saltar.</span>
+                </div>
+                <div class="gp-lab-stage">
+                    <div th:replace="~{fragments/battle_cards.html :: groupPanel(${groupPanels[0]})}"></div>
+                </div>
+            </div>
+            <div class="gp-samples mb-4">
+                <div th:each="p : ${groupPanels}">
+                    <div th:replace="~{fragments/battle_cards.html :: groupPanel(${p})}"></div>
+                    <div class="adm-card-label" th:text="${p.statusLabel() + ' · combustible ' + p.fuelPercent() + ' %'}"></div>
+                </div>
+            </div>
+
             <h6 class="adm-card-label text-uppercase mb-2" style="font-size:.75rem">Tus grupos · estrechas (zona con muchas columnas)</h6>
             <div class="adm-cards adm-cards-narrow mb-3">
                 <th:block th:each="u : ${ownCards}"><div th:replace="~{fragments/battle_cards.html :: ownCard(${u})}"></div></th:block>
@@ -411,41 +643,200 @@
             <div class="adm-cards adm-cards-wide mb-4">
                 <th:block th:each="u : ${ownCards}"><div th:replace="~{fragments/battle_cards.html :: ownCard(${u})}"></div></th:block>
             </div>
-            <h6 class="adm-card-label text-uppercase mb-2" style="font-size:.75rem">Enemigos · de solo contacto a información completa, y un contacto perdido</h6>
+            <h6 class="adm-card-label text-uppercase mb-2" style="font-size:.75rem">Enemigos · de contacto a inteligencia completa, y un contacto perdido</h6>
             <div class="adm-cards adm-cards-narrow mb-3">
                 <th:block th:each="u : ${enemyCards}"><div th:replace="~{fragments/battle_cards.html :: enemyCard(${u})}"></div></th:block>
             </div>
             <div class="adm-cards adm-cards-wide">
                 <th:block th:each="u : ${enemyCards}"><div th:replace="~{fragments/battle_cards.html :: enemyCard(${u})}"></div></th:block>
             </div>
+            <script th:replace="~{fragments/battle_cards.html :: groupPanelScript}"></script>
+            <script>
+            // Zona de pruebas de la tarjeta grande: todo en el navegador, no envía nada. fuelState repite
+            // BattleView.GroupPanel.fuelState (solo para esta demostración).
+            (function () {
+                const lab = document.querySelector('.gp-lab');
+                feGroupPanel.bind(document);
+                if (!lab) { return; }
+                const LOW = 10;
+                const ui = {
+                    status: lab.querySelector('[data-lab="status"]'),
+                    fuel: lab.querySelector('[data-lab="fuel"]'),
+                    fuelText: lab.querySelector('[data-lab="fuel-text"]'),
+                    auto: lab.querySelector('[data-lab="auto"]'),
+                    combat: lab.querySelector('[data-lab="combat"]')
+                };
+                const card = function () { return lab.querySelector('.gp'); };
+                const state = { on: { afterburner: false, emergency: false } };
+
+                function fuelState(available, on, fuel) {
+                    if (!available) { return 'off'; }
+                    if (fuel <= 0) { return 'empty'; }
+                    if (fuel <= LOW) { return 'low'; }
+                    return on ? 'on' : 'ready';
+                }
+                // Lo que dice la tarjeta al cargar: situación, combustible y botones encendidos.
+                (function read() {
+                    const c = card();
+                    const st = Array.from(c.classList).find(function (k) { return k.indexOf('gp-st-') === 0; });
+                    if (st) { ui.status.value = st.substring(6); }
+                    ui.fuel.value = c.querySelector('.gp-engine').dataset.fuel;
+                    ui.combat.checked = c.querySelector('.gp-combat').classList.contains('on');
+                    // velocidad de la clase al 100 %, sacada de la inicial (la muestra va sin postquemadores); con
+                    // postquemadores, ×1,5 (aproximado: empuje ×2,25 de los propulsores estándar)
+                    const thr = c.querySelector('[data-throttle].active');
+                    state.base = parseInt(c.querySelector('.gp-speed span').textContent, 10) * 100 / (thr ? parseInt(thr.dataset.throttle, 10) : 75);
+                    c.querySelectorAll('[data-fuel-btn]').forEach(function (b) {
+                        b.dataset.available = !b.classList.contains('fs-off');
+                        state.on[b.dataset.fuelBtn] = b.classList.contains('fs-on');
+                    });
+                })();
+                function render() {
+                    const c = card();
+                    const fuel = parseInt(ui.fuel.value, 10);
+                    ui.fuelText.textContent = fuel + ' %';
+                    c.className = c.className.replace(/\bgp-st-\S+/g, '').trim() + ' gp-st-' + ui.status.value;
+                    // orden actual: el texto de la situación elegida (los estados de BattleViewService.statusLabel)
+                    const opt = ui.status.selectedOptions[0];
+                    const now = c.querySelector('.gp-now');
+                    if (now && opt) {
+                        now.querySelector('b').textContent = opt.dataset.label;
+                        let small = now.querySelector('small');
+                        if (!small) { small = document.createElement('small'); now.appendChild(small); }
+                        small.textContent = opt.dataset.detail;
+                        small.hidden = !opt.dataset.detail;
+                    }
+                    c.querySelector('.gp-combat').classList.toggle('on', ui.combat.checked);
+                    c.querySelectorAll('[data-fuel-btn]').forEach(function (b) {
+                        const s = fuelState(b.dataset.available === 'true', state.on[b.dataset.fuelBtn], fuel);
+                        b.className = 'gp-fbtn fs-' + s;
+                        b.disabled = s === 'off' || s === 'empty';
+                        if (s === 'empty') { state.on[b.dataset.fuelBtn] = false; }
+                    });
+                    // barra: fuelLevel y fuelBurning de BattleView.GroupPanel (verde 66-100, amarilla 33-65, roja 0-32)
+                    const burning = fuel > 0 && Array.from(c.querySelectorAll('[data-fuel-btn]')).some(function (b) {
+                        return b.dataset.available === 'true' && state.on[b.dataset.fuelBtn];
+                    });
+                    const row = c.querySelector('.gp-fuelrow');
+                    row.className = 'gp-fuelrow fuel-' + (fuel <= 0 ? 'empty' : fuel < 33 ? 'low' : fuel < 66 ? 'mid' : 'ok')
+                            + (burning ? ' burning' : '');
+                    row.title = 'Combustible ' + fuel + ' %' + (burning ? ' · gastándose' : '');
+                    row.querySelector('.gp-fb-track > span').style.width = fuel + '%';
+                    row.querySelector('.gp-fb-pct').textContent = fuel + ' %';
+                    const active = c.querySelector('[data-throttle].active');
+                    const ab = fuel > 0 && state.on.afterburner && c.querySelector('[data-fuel-btn="afterburner"]').dataset.available === 'true';
+                    const speed = Math.max(1, Math.floor(state.base * (ab ? 1.5 : parseInt(active.dataset.throttle, 10) / 100)));
+                    const sp = c.querySelector('.gp-speed');
+                    const spNum = sp.querySelector('span');
+                    spNum.textContent = speed;
+                    sp.title = 'Velocidad actual: ' + speed + ' unidades por UT';
+                    feGroupPanel.bind(lab);
+                }
+                lab.addEventListener('click', function (e) {
+                    const t = e.target.closest('[data-throttle]');
+                    if (t) {
+                        t.parentElement.querySelectorAll('[data-throttle]').forEach(function (b) {
+                            b.classList.toggle('active', b === t);
+                        });
+                        render();
+                    }
+                    const f = e.target.closest('[data-fuel-btn]');
+                    if (f && !f.disabled) {
+                        state.on[f.dataset.fuelBtn] = !state.on[f.dataset.fuelBtn];
+                        render();
+                    }
+                });
+                // Impacto: quita el 18 % del máximo, primero al escudo y lo que sobra al casco; reparar los llena.
+                const HIT = 18;
+                function vital(kind) {
+                    const row = card().querySelector('.gp-' + kind);
+                    const nums = row.querySelectorAll('.gp-num b, .gp-num > span');
+                    const max = parseInt(nums[1].textContent.replace(/\D/g, ''), 10) || 0;
+                    const pct = parseFloat(row.querySelector('.gp-bar > span').style.width) || 0;
+                    return {
+                        pct: pct,
+                        set: function (p) {
+                            p = Math.max(0, Math.min(100, p));
+                            row.querySelector('.gp-bar > span').style.width = p + '%';
+                            row.querySelector('.gp-bar-ghost').style.width = p + '%';
+                            nums[0].textContent = String(Math.round(max * p / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                            if (kind === 'hull') {
+                                row.classList.remove('hull-ok', 'hull-mid', 'hull-low');
+                                row.classList.add(p < 30 ? 'hull-low' : p < 60 ? 'hull-mid' : 'hull-ok');
+                            }
+                        }
+                    };
+                }
+                lab.querySelector('[data-lab="hit"]').addEventListener('click', function () {
+                    const shield = vital('shield'), hull = vital('hull');
+                    const rest = Math.max(0, HIT - shield.pct);
+                    shield.set(shield.pct - HIT);
+                    if (rest > 0) { hull.set(hull.pct - rest); }
+                    feGroupPanel.bind(lab);
+                });
+                lab.querySelector('[data-lab="repair"]').addEventListener('click', function () {
+                    vital('shield').set(100);
+                    vital('hull').set(100);
+                    feGroupPanel.bind(lab);
+                });
+                lab.querySelector('[data-lab="reopen"]').addEventListener('click', function () {
+                    document.querySelectorAll('.gp[hidden]').forEach(function (g) { g.hidden = false; });
+                });
+                ui.status.addEventListener('change', render);
+                ui.combat.addEventListener('change', render);
+                ui.fuel.addEventListener('input', render);
+                // Como el sondeo de la batalla: la tarjeta se rehace entera con el mismo HTML.
+                setInterval(function () {
+                    if (!ui.auto.checked) { return; }
+                    const c = card();
+                    const box = document.createElement('div');
+                    box.innerHTML = c.outerHTML;
+                    c.replaceWith(box.firstElementChild);
+                    feGroupPanel.bind(lab);
+                }, 2000);
+                render();
+            })();
+            </script>
         </div>
 
         <!-- ================= Mecánicas ================= -->
         <div th:if="${tab == 'mechanics'}">
             <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
-            <form method="post" th:action="@{/admin/settings}" class="adm-form d-flex flex-wrap gap-2 align-items-end mb-3">
-                <div>
-                    <label class="form-label mb-0 adm-note" for="f-initialSupplies">Suministros iniciales de cada bando</label>
-                    <input class="form-control form-control-sm bg-dark text-light" type="text" id="f-initialSupplies"
-                           name="initialSupplies" th:value="${initialSupplies}" required>
+            <div class="row g-3 mb-3">
+                <div class="col-lg-4">
+                    <div class="adm-card h-100">
+                        <div class="adm-card-title"><i class="fa-solid fa-sliders"></i> Ajustes de las batallas</div>
+                        <form method="post" th:action="@{/admin/settings}" class="adm-form d-flex flex-wrap gap-2 align-items-end mt-2">
+                            <div>
+                                <label class="form-label mb-0 adm-note" for="f-initialSupplies">Suministros iniciales de cada bando</label>
+                                <input class="form-control form-control-sm" type="text" id="f-initialSupplies"
+                                       name="initialSupplies" th:value="${initialSupplies}" required>
+                            </div>
+                            <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+                        </form>
+                    </div>
                 </div>
-                <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
-            </form>
-            <form method="get" th:action="@{/admin/mechanics}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
-                <div>
-                    <label class="form-label mb-0 adm-note">Arma</label>
-                    <select name="weapon" class="form-select form-select-sm bg-dark text-light">
-                        <option th:each="o : ${weaponOptions}" th:value="${o.value()}" th:text="${o.label()}" th:selected="${o.selected()}"></option>
-                    </select>
+                <div class="col-lg-8">
+                    <div class="adm-card h-100">
+                        <div class="adm-card-title"><i class="fa-solid fa-calculator"></i> Calculadora de un arma</div>
+                        <form method="get" th:action="@{/admin/mechanics}" class="adm-form d-flex flex-wrap gap-2 align-items-end mt-2">
+                            <div>
+                                <label class="form-label mb-0 adm-note">Arma</label>
+                                <select name="weapon" class="form-select form-select-sm">
+                                    <option th:each="o : ${weaponOptions}" th:value="${o.value()}" th:text="${o.label()}" th:selected="${o.selected()}"></option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label mb-0 adm-note">Inteligencia sobre el blanco</label>
+                                <select name="info" class="form-select form-select-sm">
+                                    <option th:each="o : ${infoOptions}" th:value="${o.value()}" th:text="${o.label()}" th:selected="${o.selected()}"></option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-sm fe-btn">Calcular</button>
+                        </form>
+                    </div>
                 </div>
-                <div>
-                    <label class="form-label mb-0 adm-note">Información sobre el blanco</label>
-                    <select name="info" class="form-select form-select-sm bg-dark text-light">
-                        <option th:each="o : ${infoOptions}" th:value="${o.value()}" th:text="${o.label()}" th:selected="${o.selected()}"></option>
-                    </select>
-                </div>
-                <button type="submit" class="btn btn-sm fe-btn">Calcular</button>
-            </form>
+            </div>
 
             <div class="row g-3 mb-3" th:if="${weapon != null}">
                 <div class="col-xl-6">
@@ -453,7 +844,7 @@
                         <b>Probabilidad de impacto: <span th:text="${weapon.name}"></span></b>
                         <div class="adm-note mb-2" th:text="${weapon.interceptable ? 'Misil: si pasa la intercepción y la defensa propia, impacta.' : 'Sin modificadores de órdenes ni estrategias. — = fuera de alcance.'}"></div>
                         <table class="table table-dark table-sm table-bordered adm-table mb-0">
-                            <thead><tr><th>Blanco</th><th>Firma</th><th>Agilidad</th><th>F_firma</th><th>Su zona</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+                            <thead><tr><th>Blanco</th><th>Firma</th><th>Agilidad</th><th>F_tamaño</th><th>0 u</th><th>400 u</th><th>800 u</th><th>1200 u</th><th>1600 u</th></tr></thead>
                             <tbody>
                             <tr th:each="r : ${hitRows}">
                                 <th th:text="${r.target()}"></th>
@@ -472,10 +863,10 @@
                     <div class="adm-card h-100">
                         <b>Daño de un impacto con el escudo lleno: <span th:text="${weapon.name}"></span></b>
                         <div class="adm-note mb-2">Daño <span th:text="${#numbers.formatDecimal(weapon.damage, 1, 0)}"></span>, penetración
-                            <span th:text="${#numbers.formatDecimal(weapon.penetration, 1, 0)}"></span>, sin la variación del ±10 %. Impactos para destruir
+                            <span th:text="${#numbers.formatDecimal(weapon.penetration, 1, 0)}"></span>. Un 20 % del impacto pasa siempre al casco. Impactos para destruir
                             una nave: seguidos y contra la misma, con el escudo desgastándose.</div>
                         <table class="table table-dark table-sm table-bordered adm-table mb-0">
-                            <thead><tr><th>Blanco</th><th>Escudo</th><th>Casco</th><th>Dureza</th><th>Blindaje</th><th>Atraviesa</th><th>Al escudo</th><th>Al casco</th><th>Impactos</th></tr></thead>
+                            <thead><tr><th>Blanco</th><th>Escudo</th><th>Casco</th><th>Dureza</th><th>Blindaje</th><th>Pasa la dureza</th><th>Al escudo</th><th>Al casco</th><th>Impactos</th></tr></thead>
                             <tbody>
                             <tr th:each="r : ${damageRows}">
                                 <th th:text="${r.target()}"></th>
@@ -494,24 +885,29 @@
                 </div>
             </div>
 
-            <div class="row g-3">
-                <div class="col-xl-6" th:each="sec : ${sections}">
-                    <div class="adm-card h-100">
-                        <b th:text="${sec.title()}"></b>
-                        <div class="adm-note mb-2" th:if="${sec.text() != null}" th:text="${sec.text()}"></div>
-                        <table class="table table-dark table-sm adm-table mb-0">
-                            <tr class="adm-rule" th:each="r : ${sec.rules()}">
-                                <th style="width:30%" th:text="${r.name()}"></th>
-                                <td style="width:30%"><code th:text="${r.value()}"></code></td>
-                                <td class="adm-note" th:text="${r.note()}"></td>
-                            </tr>
-                        </table>
-                    </div>
+            <nav class="adm-toc mb-3">
+                <a th:each="sec : ${sections}" th:href="${'#m-' + sec.id()}"><i th:class="${'fa-solid ' + sec.icon()}"></i><span th:text="${sec.title()}"></span></a>
+            </nav>
+            <div class="mech">
+                <div class="adm-card" th:each="sec : ${sections}" th:id="${'m-' + sec.id()}">
+                    <div class="adm-card-title"><i th:class="${'fa-solid ' + sec.icon()}"></i><span th:text="${sec.title()}"></span></div>
+                    <div class="adm-note mb-2" th:if="${sec.text() != null}" th:text="${sec.text()}"></div>
+                    <ol th:unless="${#lists.isEmpty(sec.steps())}"><li th:each="st : ${sec.steps()}" th:text="${st}"></li></ol>
+                    <table th:unless="${#lists.isEmpty(sec.rules())}" class="table table-dark table-sm adm-table mb-0">
+                        <tr class="adm-rule" th:each="r : ${sec.rules()}">
+                            <th style="width:28%" th:text="${r.name()}"></th>
+                            <td style="width:32%"><code th:text="${r.value()}"></code></td>
+                            <td class="adm-note" th:text="${r.note()}"></td>
+                        </tr>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
+    </section>
+</div>
 </main>
+
 
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>
 </body>

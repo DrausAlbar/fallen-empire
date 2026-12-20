@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.rules.BattleRules;
 import com.microgames.fallenempire.battle.combat.CombatCatalog;
 import com.microgames.fallenempire.battle.combat.CombatEngine;
 import com.microgames.fallenempire.battle.combat.CombatState;
@@ -22,7 +23,6 @@ import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleCooldown;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
-import com.microgames.fallenempire.battle.combat.InfoFormulas;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.rules.GroupNames;
@@ -56,7 +56,6 @@ import com.microgames.fallenempire.battle.repository.BattleStackRepository;
 import com.microgames.fallenempire.battle.repository.BattleTurnLogRepository;
 import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
-import com.microgames.fallenempire.battle.repository.DamageMultiplierRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.util.SimpleJson;
@@ -90,23 +89,24 @@ public class BattleTurnService {
     private final BattleTurnLogRepository logs;
     private final BattleZoneRepository zones;
     private final ShipClassWeaponRepository loadouts;
-    private final DamageMultiplierRepository multipliers;
     private final OrderTypeRepository orderTypes;
     private final OrderResolver resolver;
     private final OrderExecutionService execution;
     private final CombatEngine engine;
     private final BattleStrategyService strategies;
     private final BattleContactRepository contacts;
+    private final BattleTacticService tactics;
 
     public BattleTurnService(BattleRepository battles, BattleSideRepository sides, BattleStackRepository stacks,
                              BattleOrderRepository orders, BattleCooldownRepository cooldowns,
                              BattleVisibilityRepository visibilities, BattleAcquisitionRepository acquisitions,
                              BattleActiveModifierRepository modifiers, BattleTurnLogRepository logs,
                              BattleZoneRepository zones, ShipClassWeaponRepository loadouts,
-                             DamageMultiplierRepository multipliers,
                              OrderTypeRepository orderTypes,
                              OrderResolver resolver, OrderExecutionService execution, CombatEngine engine,
-                             BattleStrategyService strategies, BattleContactRepository contacts) {
+                             BattleStrategyService strategies, BattleContactRepository contacts,
+                             BattleTacticService tactics) {
+        this.tactics = tactics;
         this.strategies = strategies;
         this.contacts = contacts;
         this.battles = battles;
@@ -120,7 +120,6 @@ public class BattleTurnService {
         this.logs = logs;
         this.zones = zones;
         this.loadouts = loadouts;
-        this.multipliers = multipliers;
         this.orderTypes = orderTypes;
         this.resolver = resolver;
         this.execution = execution;
@@ -156,11 +155,19 @@ public class BattleTurnService {
         List<BattleZone> zoneList = zones.findAllByOrderByAxisIndex();
 
         // 0. Estrategias: al empezar cada ciclo se aplica la elegida (o se mantiene la actual).
-        strategies.startCycles(battleSides, turn, battle.getStrategyEveryTurns());
+        if (battle.getStrategyEveryTurns() != BattleRules.TICKS_PER_PHASE) {
+            battle.setStrategyEveryTurns(BattleRules.TICKS_PER_PHASE);   // la estrategia se elige por fase
+        }
+        if (BattleRules.STRATEGIES_ENABLED) {
+            strategies.startCycles(battleSides, turn, battle.getStrategyEveryTurns());
+        }
 
         // Velocidad de cada grupo con sus modificadores (estrategias): la usan los viajes de las órdenes.
-        StatResolver speedStats = new StatResolver(modifiers.findBySideBattleId(battleId), turn);
+        // Tácticas: se activan las que ya tocan (y la de por defecto en los grupos sin ninguna).
         List<BattleStack> beforeOrders = stacks.findBySideBattleId(battleId);
+        tactics.activateDue(beforeOrders, turn);
+        StatResolver speedStats = new StatResolver(
+                tactics.withTactics(modifiers.findBySideBattleId(battleId), beforeOrders), turn);
         for (BattleStack s : beforeOrders) {
             s.setSpeedFactor(speedStats.apply(ModifierStat.SPEED, s, 1.0));
         }
@@ -169,7 +176,7 @@ public class BattleTurnService {
         List<BattleTurnLogData.OrderLine> orderLines = new ArrayList<>();
         List<Assignment> assignments = resolveOrders(battleId, battleSides, beforeOrders,
                 turn, rng, orderLines);
-        ZoneGeometry geometry = new ZoneGeometry(zoneList);
+        ZoneGeometry geometry = ZoneGeometry.STANDARD;
         List<ManeuverEvent> maneuvers = new ArrayList<>();
         maneuvers.addAll(execution.applyReinforcements(assignments));
         maneuvers.addAll(execution.applyOrders(assignments, turn, geometry));
@@ -185,11 +192,11 @@ public class BattleTurnService {
         }
 
         // 4. Combate
-        CombatCatalog catalog = new CombatCatalog(loadouts.findAll(), multipliers.findAll(), zoneList);
+        CombatCatalog catalog = new CombatCatalog(loadouts.findAll());
         CombatState state = new CombatState(turn, battle.getStrategyEveryTurns(), battleSides, liveStacks,
                 visibilities.findByObserverSideBattleId(battleId),
                 acquisitions.findByAttackerStackSideBattleId(battleId),
-                modifiers.findBySideBattleId(battleId));
+                tactics.withTactics(modifiers.findBySideBattleId(battleId), liveStacks));
         TurnReport report = engine.resolve(state, catalog, rng);
         recordContacts(battleId, state, turn);
 
@@ -197,7 +204,7 @@ public class BattleTurnService {
         // que sabe de él el enemigo al terminar el combate (identificado, se ve su clase).
         Map<Long, Double> infoSeenByEnemy = new HashMap<>();
         for (BattleVisibility v : state.visibilities()) {
-            infoSeenByEnemy.put(v.getTargetStack().getId(), v.getInfo());
+            infoSeenByEnemy.put(v.getTargetStack().getId(), v.getIntel());
         }
         List<ShipClassWeapon> allLoadouts = loadouts.findAll();
         Map<Long, List<ShipClassWeapon>> loadoutByClass = new HashMap<>();
@@ -210,18 +217,16 @@ public class BattleTurnService {
                     .findFirst().map(BattleSide::getId).orElse(0L);
             List<TurnSummaryBuilder.SlotInfo> slots = new ArrayList<>();
             for (ShipClassWeapon w : loadoutByClass.getOrDefault(s.getShipClass().getId(), List.of())) {
-                boolean first = w.getSlot() == 1;
-                slots.add(new TurnSummaryBuilder.SlotInfo(w.getSlot(), w.getWeapon().getCode(), w.getMounts(),
-                        first ? s.getSlot1ReadyAtTurn() : s.getSlot2ReadyAtTurn(),
-                        first ? s.getSlot1FiredTurn() : s.getSlot2FiredTurn(),
-                        first ? s.getSlot1TargetId() : s.getSlot2TargetId()));
+                int n = w.getSlot();
+                slots.add(new TurnSummaryBuilder.SlotInfo(n, w.getWeapon().getCode(), w.getMounts(),
+                        s.readyAt(n), s.firedTurn(n), s.targetId(n)));
             }
             slots.sort(Comparator.comparingInt(TurnSummaryBuilder.SlotInfo::slot));
             stackInfo.put(s.getId(), new TurnSummaryBuilder.StackInfo(s.getSide().getSideRole(),
                     s.getShipClass().getName(), GroupNames.own(s),
                     GroupNames.enemy(battle.getSeed(), observerSideId, s.getId()),
                     shipsBefore.getOrDefault(s.getId(), s.getShipCount()),
-                    infoSeenByEnemy.getOrDefault(s.getId(), InfoFormulas.INFO_FLOOR),
+                    infoSeenByEnemy.getOrDefault(s.getId(), 0.0),
                     s.getMissionOrder() != null ? s.getMissionOrder().getName() : null, slots));
         }
 
@@ -238,6 +243,8 @@ public class BattleTurnService {
         Set<Long> afterburnerIds = new HashSet<>(report.afterburnerReturnStackIds());
         survivors.stream().filter(s -> afterburnerIds.contains(s.getId()))
                 .forEach(s -> StackManeuvers.igniteAfterburners(s, turn, geometry));
+        // Combustible del tick con los postquemadores encendidos; al acabarse, siguen a su velocidad normal.
+        survivors.forEach(s -> StackManeuvers.burnFuel(s, turn, geometry));
         maneuvers.addAll(execution.advanceMissions(survivors, turn + 1, geometry));
         execution.finishBarrages(survivors, turn + 1);
         for (BattleStack s : survivors) {
@@ -276,15 +283,25 @@ public class BattleTurnService {
             }
         }
 
-        BattleTurnLog row = new BattleTurnLog();
-        row.setBattle(battle);
-        row.setTurnNumber(turn);
+        // El informe es por ronda: cada tick se suma al de su ronda (turnNumber del registro = número de ronda).
+        int round = BattleRules.roundOfTick(turn);
+        BattleTurnLog row = logs.findByBattleIdAndTurnNumber(battle.getId(), round).orElse(null);
+        TurnSummaryBuilder.SideTurnReport attacker =
+                TurnSummaryBuilder.build(SideRole.ATTACKER, stackInfo, orderNames, weaponNames, missileCodes, serviceCodes, data);
+        TurnSummaryBuilder.SideTurnReport defender =
+                TurnSummaryBuilder.build(SideRole.DEFENDER, stackInfo, orderNames, weaponNames, missileCodes, serviceCodes, data);
+        if (row == null) {
+            row = new BattleTurnLog();
+            row.setBattle(battle);
+            row.setTurnNumber(round);
+        } else {
+            attacker = TurnSummaryBuilder.merge(TurnReportJson.read(row.getSummaryAttacker()), attacker);
+            defender = TurnSummaryBuilder.merge(TurnReportJson.read(row.getSummaryDefender()), defender);
+        }
         row.setGameSeconds(turnGameSeconds);
-        row.setSummary(SimpleJson.toJson(data));
-        row.setSummaryAttacker(TurnReportJson.write(
-                TurnSummaryBuilder.build(SideRole.ATTACKER, stackInfo, orderNames, weaponNames, missileCodes, serviceCodes, data)));
-        row.setSummaryDefender(TurnReportJson.write(
-                TurnSummaryBuilder.build(SideRole.DEFENDER, stackInfo, orderNames, weaponNames, missileCodes, serviceCodes, data)));
+        row.setSummary(SimpleJson.toJson(data));   // datos en bruto: los del último tick de la ronda
+        row.setSummaryAttacker(TurnReportJson.write(attacker));
+        row.setSummaryDefender(TurnReportJson.write(defender));
         logs.save(row);
     }
 
@@ -320,13 +337,10 @@ public class BattleTurnService {
                 .sorted(Comparator.comparing(OrderType::getId)).toList();
 
         // Lo que cada bando sabe de los grupos enemigos (para las órdenes con objetivo enemigo).
-        Map<Long, Map<Long, Integer>> levelsBySide = new HashMap<>();
-        Map<Long, Map<Long, Double>> infoBySide = new HashMap<>();
+        Map<Long, Map<Long, Double>> intelBySide = new HashMap<>();
         for (BattleVisibility v : visibilities.findByObserverSideBattleId(battleId)) {
-            levelsBySide.computeIfAbsent(v.getObserverSide().getId(), k -> new HashMap<>())
-                    .put(v.getTargetStack().getId(), v.getVisibilityLevel());
-            infoBySide.computeIfAbsent(v.getObserverSide().getId(), k -> new HashMap<>())
-                    .put(v.getTargetStack().getId(), v.getInfo());
+            intelBySide.computeIfAbsent(v.getObserverSide().getId(), k -> new HashMap<>())
+                    .put(v.getTargetStack().getId(), v.getIntel());
         }
 
         List<Assignment> result = new ArrayList<>();
@@ -336,13 +350,13 @@ public class BattleTurnService {
                     .sorted(Comparator.comparing(BattleStack::getId)).toList();
             // Lo que el enemigo sabe de los grupos de este bando: las misiones encubiertas no salen si los ve.
             Map<Long, Double> exposure = new HashMap<>();
-            infoBySide.forEach((observer, levels) -> {
+            intelBySide.forEach((observer, levels) -> {
                 if (!observer.equals(side.getId())) {
                     exposure.putAll(levels);
                 }
             });
             OrderContext ctx = new OrderContext(turn, cooldownsByStack, reinforcing, own.size(), hold, pool,
-                    levelsBySide.getOrDefault(side.getId(), Map.of()), committed, reinforced, exposure);
+                    intelBySide.getOrDefault(side.getId(), Map.of()), committed, reinforced, exposure);
 
             for (BattleStack s : own) {
                 ResolvedOrder resolved = resolver.resolve(s, requested.get(s.getId()), ctx, rng);
@@ -376,7 +390,7 @@ public class BattleTurnService {
         List<BattleContact> changed = new ArrayList<>();
         for (BattleVisibility v : state.visibilities()) {
             BattleStack target = v.getTargetStack();
-            if (deadIds.contains(target.getId()) || !ContactMemory.visible(v.getInfo())) {
+            if (deadIds.contains(target.getId()) || !ContactMemory.visible(v.getIntel())) {
                 continue;
             }
             BattleContact c = byKey.get(v.getObserverSide().getId() + ":" + target.getId());
@@ -385,7 +399,7 @@ public class BattleTurnService {
                 c.setObserverSide(v.getObserverSide());
                 c.setTargetStackId(target.getId());
             }
-            ContactMemory.record(c, target, v.getInfo(), StackManeuvers.zoneAt(target, turn), turn);
+            ContactMemory.record(c, target, v.getIntel(), StackManeuvers.zoneAt(target, turn), turn);
             changed.add(c);
         }
         contacts.saveAll(changed);

@@ -101,9 +101,6 @@ public class OrderType {
     public boolean isCovertStrike() { return covertStrike; }
     public void setCovertStrike(boolean covertStrike) { this.covertStrike = covertStrike; }
 
-    /** Multiplica la información que gana el enemigo sobre el grupo mientras dura la misión (menor = más sigiloso). */
-    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
-    private double detectionFactor = 1.0;
 
     /** Vuelve sola a la zona de origen al terminar. */
     @Column(nullable = false)
@@ -112,6 +109,20 @@ public class OrderType {
     /** Puede elegirse al azar si el jugador no da orden. */
     @Column(nullable = false)
     private boolean inRandomPool = false;
+
+    /** Tipo de orden y sección del menú (movimiento o misión). null = orden antigua, en rediseño: no se ofrece. */
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "VARCHAR(20) NULL")
+    private OrderCategory category;
+
+    /** Posición dentro de su sección del menú (de menor a mayor). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int menuOrder = 0;
+
+    public OrderCategory getCategory() { return category; }
+    public void setCategory(OrderCategory category) { this.category = category; }
+    public int getMenuOrder() { return menuOrder; }
+    public void setMenuOrder(int menuOrder) { this.menuOrder = menuOrder; }
 
     /** Aparece en el menú de órdenes del jugador. Las órdenes aún sin terminar quedan ocultas. */
     @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
@@ -136,13 +147,7 @@ public class OrderType {
     @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
     private boolean sideWide = false;
 
-    /** Información por turno, en destino, sobre cada grupo enemigo de su misma zona (reconocimiento). */
-    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double reconZoneInfo = 0.0;
 
-    /** Información por turno, en destino, sobre los grupos de la zona siguiente hacia el enemigo (escalada por su firma). */
-    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double reconNextZoneInfo = 0.0;
 
     /** Clases que pueden recibirla. Vacío = cualquiera. */
     @ManyToMany(fetch = FetchType.LAZY)
@@ -162,10 +167,6 @@ public class OrderType {
     public void setMovementMode(MovementMode movementMode) { this.movementMode = movementMode; }
     public int getCommitmentPercent() { return commitmentPercent; }
     public void setCommitmentPercent(int commitmentPercent) { this.commitmentPercent = commitmentPercent; }
-    public double getReconZoneInfo() { return reconZoneInfo; }
-    public void setReconZoneInfo(double reconZoneInfo) { this.reconZoneInfo = reconZoneInfo; }
-    public double getReconNextZoneInfo() { return reconNextZoneInfo; }
-    public void setReconNextZoneInfo(double reconNextZoneInfo) { this.reconNextZoneInfo = reconNextZoneInfo; }
     public int getDurationTurns() { return durationTurns; }
     public void setDurationTurns(int durationTurns) { this.durationTurns = durationTurns; }
     public int getCooldownTurns() { return cooldownTurns; }
@@ -189,8 +190,6 @@ public class OrderType {
 
     public boolean isCovert() { return covert; }
     public void setCovert(boolean covert) { this.covert = covert; }
-    public double getDetectionFactor() { return detectionFactor; }
-    public void setDetectionFactor(double detectionFactor) { this.detectionFactor = detectionFactor; }
     public boolean isSpeedChoice() { return speedChoice; }
     public void setSpeedChoice(boolean speedChoice) { this.speedChoice = speedChoice; }
     public boolean isAutoReturn() { return autoReturn; }

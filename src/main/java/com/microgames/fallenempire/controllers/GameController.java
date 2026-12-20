@@ -3,6 +3,7 @@ package com.microgames.fallenempire.controllers;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -11,10 +12,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.game.dto.CreateGameDTO;
 import com.microgames.fallenempire.game.dto.GameView;
+import com.microgames.fallenempire.game.services.GameDeletionService;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.security.GamePrincipal;
 
@@ -24,8 +27,10 @@ import jakarta.validation.Valid;
 public class GameController {
 
     private final GameService gameService;
+    private final GameDeletionService gameDeletionService;
 
-    public GameController(GameService gameService) {
+    public GameController(GameService gameService, GameDeletionService gameDeletionService) {
+        this.gameDeletionService = gameDeletionService;
         this.gameService = gameService;
     }
 
@@ -91,6 +96,22 @@ public class GameController {
             redirectAttributes.addFlashAttribute("message", "Te has unido a la partida.");
         } else {
             redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games";
+    }
+
+    /** Borra la partida entera (solo el personal; a los demás, 404). */
+    @PostMapping("/games/{id}/delete")
+    public String delete(@PathVariable Long id,
+            @AuthenticationPrincipal GamePrincipal principal,
+            RedirectAttributes redirectAttributes) {
+        if (principal == null || !principal.isStaff()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (gameDeletionService.delete(id)) {
+            redirectAttributes.addFlashAttribute("message", "Partida borrada.");
+        } else {
+            redirectAttributes.addFlashAttribute("errors", List.of("La partida ya no existe."));
         }
         return "redirect:/games";
     }

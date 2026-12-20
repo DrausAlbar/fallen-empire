@@ -1,0 +1,21 @@
+# DBHub (MCP) para que Claude Code consulte la BD LOCAL de desarrollo en solo lectura.
+# - Usuario con solo SELECT (fe_readonly). Nunca apuntar esto a producción.
+# - La contraseña NO va aquí: se lee de la variable FE_RO_DB_PASSWORD,
+#   guardada en la configuración local de Claude Code (~/.claude.json).
+
+[[sources]]
+id = "fallen_empire_local"
+description = "BD local mg_website (compartida con la web). El juego solo usa tablas fe_*."
+dsn = "mariadb://fe_readonly:${FE_RO_DB_PASSWORD}@localhost:3306/mg_website"
+connection_timeout = 10
+query_timeout = 30
+
+[[tools]]
+name = "execute_sql"
+source = "fallen_empire_local"
+readonly = true
+max_rows = 500
+
+[[tools]]
+name = "search_objects"
+source = "fallen_empire_local"

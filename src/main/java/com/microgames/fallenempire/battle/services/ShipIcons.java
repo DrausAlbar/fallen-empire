@@ -25,6 +25,9 @@ public final class ShipIcons {
         return "silueta-" + slug(c);
     }
 
+    /** Contacto del que aún no se sabe el tamaño. */
+    public static final String UNKNOWN_CONTACT = "contacto-medium";
+
     public static String contact(ShipClass c) {
         ShipSize size = c.getSize() == null ? ShipSize.MEDIUM : c.getSize();
         return "contacto-" + size.name().toLowerCase(Locale.ROOT);

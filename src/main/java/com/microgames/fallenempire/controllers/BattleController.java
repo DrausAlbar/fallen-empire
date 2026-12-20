@@ -61,6 +61,7 @@ public class BattleController {
         model.addAttribute("game", game.get());
         model.addAttribute("battle", battle);
         model.addAttribute("stamp", battleViewService.stateStamp(id, principal.getUserId(), principal.isStaff()));
+        model.addAttribute("ticksPerRound", com.microgames.fallenempire.battle.rules.BattleRules.TICKS_PER_ROUND);   // th:data-* no admite T(...)
         // Pantalla previa: los dos jugadores pulsan "Empezar" antes de que corra la batalla.
         return battle != null && battle.waitingStart() ? "battle-ready" : "battle";
     }
@@ -111,16 +112,15 @@ public class BattleController {
         return "redirect:/games/" + id + "/battle";
     }
 
-    /** Blanco que pide el jugador para un arma de su grupo (pasa al canal Sostenido al resolver el turno). */
+    /** Blanco prioritario de un grupo propio (la computadora de tiro lo sigue en su pista prioritaria). */
     @PostMapping("/games/{id}/battle/target")
     public String target(@PathVariable Long id,
                          @RequestParam Long stackId,
-                         @RequestParam int slot,
                          @RequestParam(required = false) Long targetStackId,
                          @AuthenticationPrincipal GamePrincipal principal,
                          RedirectAttributes redirectAttributes) {
-        List<String> errors = battleOrderService.requestTarget(id, principal.getUserId(), stackId, slot, targetStackId);
-        if (!errors.isEmpty()) {            // el blanco pedido ya se ve en la lista: sin aviso de éxito
+        List<String> errors = battleOrderService.setPriorityTarget(id, principal.getUserId(), stackId, targetStackId);
+        if (!errors.isEmpty()) {            // el blanco prioritario ya se ve en la tarjeta: sin aviso de éxito
             redirectAttributes.addFlashAttribute("errors", errors);
         }
         return "redirect:/games/" + id + "/battle";
@@ -140,11 +140,52 @@ public class BattleController {
         return "redirect:/games/" + id + "/battle";
     }
 
+    /** Modo de los sensores de un grupo propio: activos o pasivos. */
+    @PostMapping("/games/{id}/battle/sensors")
+    public String sensors(@PathVariable Long id,
+                          @RequestParam Long stackId,
+                          @RequestParam String mode,
+                          @AuthenticationPrincipal GamePrincipal principal,
+                          RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.setSensorMode(id, principal.getUserId(), stackId, mode);
+        if (!errors.isEmpty()) {            // el modo elegido ya sale resaltado: sin aviso de éxito
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    /** Maniobras de emergencia de un grupo propio: encender (on = true) o apagar. */
+    @PostMapping("/games/{id}/battle/emergency-maneuvers")
+    public String emergencyManeuvers(@PathVariable Long id,
+                                     @RequestParam Long stackId,
+                                     @RequestParam boolean on,
+                                     @AuthenticationPrincipal GamePrincipal principal,
+                                     RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.setEmergencyManeuvers(id, principal.getUserId(), stackId, on);
+        if (!errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    /** Táctica elegida para un grupo propio. */
+    @PostMapping("/games/{id}/battle/tactic")
+    public String tactic(@PathVariable Long id,
+                         @RequestParam Long stackId,
+                         @RequestParam Long tacticId,
+                         @AuthenticationPrincipal GamePrincipal principal,
+                         RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.chooseTactic(id, principal.getUserId(), stackId, tacticId);
+        if (!errors.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
     @PostMapping("/games/{id}/battle/orders")
     public String order(@PathVariable Long id,
                         @RequestParam Long stackId,
                         @RequestParam Long orderTypeId,
-                        @RequestParam(required = false) Integer percent,
                         @RequestParam(required = false) Long targetStackId,
                         @RequestParam(required = false) Integer targetZone,
                         @RequestParam(required = false) Integer throttle,
@@ -152,8 +193,22 @@ public class BattleController {
                         RedirectAttributes redirectAttributes) {
 
         List<String> errors = battleOrderService.submit(id, principal.getUserId(), stackId, orderTypeId,
-                percent, targetStackId, targetZone, throttle);
+                targetStackId, targetZone, throttle);
         if (!errors.isEmpty()) {            // la orden dada ya se ve en la tarjeta: sin aviso de éxito
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
+    /** Dividir un grupo propio: 'ships' naves pasan a un grupo nuevo en la misma zona. */
+    @PostMapping("/games/{id}/battle/split")
+    public String split(@PathVariable Long id,
+                        @RequestParam Long stackId,
+                        @RequestParam int ships,
+                        @AuthenticationPrincipal GamePrincipal principal,
+                        RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.splitGroup(id, principal.getUserId(), stackId, ships);
+        if (!errors.isEmpty()) {
             redirectAttributes.addFlashAttribute("errors", errors);
         }
         return "redirect:/games/" + id + "/battle";

@@ -25,7 +25,7 @@
 
     <p th:if="${#lists.isEmpty(games)}">No hay partidas disponibles. ¡Crea la primera!</p>
 
-    <div th:unless="${#lists.isEmpty(games)}" class="table-responsive p-3 fe-panel">
+    <div th:unless="${#lists.isEmpty(games)}" class="table-responsive fe-plain">
         <table class="table table-dark align-middle mb-0">
             <thead>
             <tr>
@@ -57,11 +57,62 @@
                     <a th:if="${game.canSpectate()}" th:href="@{/games/{id}(id=${game.id()})}"
                        class="btn btn-sm fe-btn-outline" title="Ver la partida sin jugar (personal)">
                         <i class="fa-solid fa-eye"></i> Espectar</a>
+                    <button th:if="${currentStaff}" type="button" class="btn btn-sm btn-outline-danger fe-del-btn"
+                            th:data-action="@{/games/{id}/delete(id=${game.id()})}" th:data-name="${game.name()}"
+                            title="Borrar la partida (personal)"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>
             </tbody>
         </table>
     </div>
+
+    <!-- Confirmación para borrar una partida (personal) -->
+    <dialog th:if="${currentStaff}" id="fe-del-dlg" class="fe-del-dlg">
+        <form th:action="@{/games/0/delete}" method="post" id="fe-del-form">
+            <div class="fe-del-head"><i class="fa-solid fa-triangle-exclamation"></i> Borrar partida</div>
+            <div class="fe-del-body">
+                <p class="mb-2">Vas a borrar <strong id="fe-del-name"></strong> con todas sus batallas.</p>
+                <p class="small text-secondary mb-2">No se puede deshacer. Los jugadores conservan su historial.</p>
+                <label class="small" for="fe-del-confirm">Escribe <strong>BORRAR</strong> para confirmar:</label>
+                <input id="fe-del-confirm" class="form-control form-control-sm mt-1" autocomplete="off">
+            </div>
+            <div class="fe-del-foot">
+                <button type="button" class="btn btn-sm fe-btn-outline" id="fe-del-cancel">Cancelar</button>
+                <button type="submit" class="btn btn-sm btn-danger" id="fe-del-ok" disabled>
+                    <i class="fa-solid fa-trash"></i> Borrar</button>
+            </div>
+        </form>
+    </dialog>
+    <style>
+        .fe-del-dlg { padding:0; border:1px solid #F87171; border-radius:12px; background:rgba(15,23,42,.98); color:#E2E8F0;
+                      width:min(420px, calc(100vw - 24px)); box-shadow:0 10px 40px rgba(0,0,0,.7); }
+        .fe-del-dlg::backdrop { background:rgba(2,6,23,.7); backdrop-filter:blur(2px); }
+        .fe-del-head { padding:10px 14px; font-weight:bold; color:#FCA5A5; background:rgba(248,113,113,.12);
+                       border-bottom:1px solid rgba(248,113,113,.4); }
+        .fe-del-body { padding:12px 14px; }
+        .fe-del-foot { display:flex; justify-content:flex-end; gap:8px; padding:10px 14px; border-top:1px solid rgba(51,65,85,.9); }
+    </style>
+    <script th:if="${currentStaff}">
+        (function () {
+            const dlg = document.getElementById('fe-del-dlg');
+            const form = document.getElementById('fe-del-form');
+            const input = document.getElementById('fe-del-confirm');
+            const ok = document.getElementById('fe-del-ok');
+            document.querySelectorAll('.fe-del-btn').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    form.action = b.dataset.action;
+                    document.getElementById('fe-del-name').textContent = b.dataset.name;   // texto, nunca HTML
+                    input.value = '';
+                    ok.disabled = true;
+                    dlg.showModal();
+                    input.focus();
+                });
+            });
+            input.addEventListener('input', function () { ok.disabled = input.value.trim().toUpperCase() !== 'BORRAR'; });
+            form.addEventListener('submit', function (e) { if (ok.disabled) { e.preventDefault(); } });
+            document.getElementById('fe-del-cancel').addEventListener('click', function () { dlg.close(); });
+        })();
+    </script>
 </main>
 
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>

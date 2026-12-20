@@ -18,27 +18,19 @@ public final class Ammo {
     }
 
     public static double magazine(BattleStack s, int slot) {
-        return slot == 1 ? s.getSlot1Magazine() : s.getSlot2Magazine();
+        return s.magazine(slot);
     }
 
     public static double reserve(BattleStack s, int slot) {
-        return slot == 1 ? s.getSlot1Ammo() : s.getSlot2Ammo();
+        return s.ammo(slot);
     }
 
     public static void setMagazine(BattleStack s, int slot, double v) {
-        if (slot == 1) {
-            s.setSlot1Magazine(v);
-        } else {
-            s.setSlot2Magazine(v);
-        }
+        s.setMagazine(slot, v);
     }
 
     public static void setReserve(BattleStack s, int slot, double v) {
-        if (slot == 1) {
-            s.setSlot1Ammo(v);
-        } else {
-            s.setSlot2Ammo(v);
-        }
+        s.setAmmo(slot, v);
     }
 
     /** Sin contar todavía (grupo nuevo): cargador lleno y reserva completa. */
@@ -46,6 +38,26 @@ public final class Ammo {
         if (magazine(s, slot) < 0 || reserve(s, slot) < 0) {
             setMagazine(s, slot, Math.max(1, w.getMagazineSize()));
             setReserve(s, slot, Math.max(0, w.getAmmoCapacity()));
+        }
+    }
+
+    /**
+     * Munición que le falta por nave y que se puede reponer: la reserva hasta su capacidad o, en un arma sin reserva
+     * (bengalas), el cargador hasta lleno.
+     */
+    public static double missing(BattleStack s, int slot, Weapon w) {
+        if (w.getAmmoCapacity() > 0) {
+            return Math.max(0, w.getAmmoCapacity() - Math.max(0, reserve(s, slot)));
+        }
+        return Math.max(0, Math.max(1, w.getMagazineSize()) - Math.max(0, magazine(s, slot)));
+    }
+
+    /** Repone munición por nave: a la reserva o, sin reserva, al cargador. */
+    public static void refill(BattleStack s, int slot, Weapon w, double add) {
+        if (w.getAmmoCapacity() > 0) {
+            setReserve(s, slot, Math.max(0, reserve(s, slot)) + add);
+        } else {
+            setMagazine(s, slot, Math.max(0, magazine(s, slot)) + add);
         }
     }
 
@@ -69,18 +81,51 @@ public final class Ammo {
         return shotsPerTurn(w.getCadence());
     }
 
-    /** Disparos por turno con una cadencia dada (la del arma con sus modificadores). */
-    public static int shotsPerTurn(double c) {
+    /** Decimales con los que se cuenta la cadencia (con modificadores puede quedar 0,30000001...). */
+    public static final int CADENCE_DECIMALS = 2;
+
+    /** La cadencia redondeada a CADENCE_DECIMALS, nunca negativa: evita los errores de las cuentas con decimales. */
+    public static double normalizedCadence(double c) {
+        double scale = Math.pow(10, CADENCE_DECIMALS);
+        return Math.max(0, Math.round(c * scale) / scale);
+    }
+
+    /**
+     * Disparos por tick con una cadencia dada (la del arma con sus modificadores): con cadencia menor que 1, los que
+     * caben enteros (hacia abajo: 0,3 → 3, 0,4 → 2); si no, uno.
+     */
+    public static int shotsPerTurn(double cadence) {
+        double c = normalizedCadence(cadence);
         return c > EPS && c < 1 ? Math.max(1, (int) Math.floor(1 / c + EPS)) : 1;
     }
 
-    /** Turnos hasta el siguiente disparo con cargador: la cadencia redondeada, como mínimo el turno siguiente. */
+    /**
+     * Ticks hasta el siguiente disparo con cargador: la cadencia redondeada hacia arriba (1,5 → 2: nunca da más disparos
+     * de los que toca), como mínimo el tick siguiente.
+     */
     public static int interval(Weapon w) {
         return interval(w.getCadence());
     }
 
     public static int interval(double cadence) {
-        return Math.max(1, (int) Math.round(cadence));
+        return Math.max(1, (int) Math.ceil(normalizedCadence(cadence) - EPS));
+    }
+
+    /**
+     * Disparos por turno sostenidos (sin quedarse sin reserva): un cargador entero dividido entre lo que dura su ciclo.
+     * Con cadencia menor que 1 dispara varias veces por turno y vacía el cargador en ⌈cargador / disparos por turno⌉
+     * turnos; si no, uno cada intervalo, (cargador - 1) × intervalo turnos. Después, la recarga: cooldownTurns turnos
+     * sin disparar (vuelve a disparar el turno cooldownTurns + 1 tras vaciarse).
+     */
+    public static double sustainedShotsPerTurn(Weapon w) {
+        int magazine = Math.max(1, w.getMagazineSize());
+        int cooldown = Math.max(0, w.getCooldownTurns());
+        double cadence = normalizedCadence(w.getCadence());
+        if (cadence > EPS && cadence < 1) {
+            int perTurn = shotsPerTurn(cadence);
+            return magazine / (double) ((magazine + perTurn - 1) / perTurn + cooldown);
+        }
+        return magazine / (double) ((magazine - 1) * interval(cadence) + cooldown + 1);
     }
 
     /**

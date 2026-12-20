@@ -36,17 +36,31 @@ public class Weapon {
 
 
     /**
-     * Alcance máximo en zonas (distancia efectiva): 0 misma, 1 vecina, 2 ..., 4 línea a línea. Dentro del alcance la
-     * distancia solo cuenta en el esquive (tiempo de vuelo y giro).
+     * Alcance máximo en unidades del eje (0-3000): distancia entre las posiciones de los dos grupos. Dentro del alcance
+     * la distancia cuenta en el esquive (tiempo de vuelo y giro) y en la defensa contra misiles.
      */
-    @Column(nullable = false)
-    private int rangeZones;
+    @Column(name = "range_units", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int rangeUnits;
+
+    /**
+     * Solo misiles (interceptable): velocidad frente a las defensas. MISSILE_REFERENCE_SPEED (la del torpedo) = ×1; más
+     * rápido, más difícil de derribar (CombatFormulas.missileSpeedFactor). 0 = la de referencia.
+     */
+    @Column(name = "missile_speed", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double missileSpeed = 0;
+
+    /**
+     * Solo bahías: suministros que reparte por tick cada montura de cada nave para reponer munición a otro grupo
+     * (CombatEngine.resupply). > 0 = arma de servicio (no dispara).
+     */
+    @Column(name = "resupply_budget", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double resupplyBudget = 0;
 
     /** Resolución: firma del blanco contra la que el arma acierta el 75 % (más firma, más fácil; menos, más difícil). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double resolution = 0.0;
 
-    /** Seguimiento: corrige la trayectoria contra lo que el blanco esquiva mientras el proyectil vuela. */
+    /** Seguimiento de la montura: cuanto más sigue, mejor acierta de cerca a un blanco que cruza el visor deprisa. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double trackingSpeed = 0.0;
 
@@ -54,13 +68,26 @@ public class Weapon {
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double projectileSpeed = 0.0;
 
-    /** Giro de la montura: cuanto más gira, mejor sigue a un blanco ágil de cerca. 0 = sin perfil (no apunta). */
+    /**
+     * Firma mínima: la firma del grupo blanco que el arma necesita; con más acierta más y con menos, menos
+     * (CombatFormulas.signatureBonus). 0 = no cuenta.
+     */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double traverse = 0.0;
+    private double minSignature = 0.0;
 
-    /** Progreso de adquisición (0-1) que necesita para disparar: las armas ligeras disparan antes. */
+    /**
+     * Umbral de pista (0-1): barra de la pista del grupo sobre el blanco que necesita para dispararle. Las armas
+     * ligeras disparan con una pista a medias; las pesadas necesitan la pista completa (TrackingFormulas).
+     */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
     private double lockThreshold = 1.0;
+
+    /**
+     * Fijación propia (misiles y torpedos): ticks que tarda en fijar su blanco con la pista completa (con media pista,
+     * el doble). Se gasta al disparar. 0 = sin fijación propia: basta con el umbral de pista.
+     */
+    @Column(name = "lock_ticks", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double lockTicks = 0;
 
     /** Tamaño de blanco preferido (prioridad de objetivo); null = sin preferencia. */
     @Enumerated(EnumType.STRING)
@@ -75,9 +102,20 @@ public class Weapon {
     @Column(nullable = false)
     private boolean interceptable = false;
 
-    /** Visibilidad mínima del objetivo: 1 = solo posición, 2 = identificado. */
-    @Column(nullable = false)
-    private int minVisibility = 2;
+    /**
+     * Inteligencia mínima sobre el blanco para seguirlo y dispararle (0-100; ver IntelLevel: 60 Analizando, 80
+     * Escaneando...). Es la única regla de cuándo se puede disparar: la decide cada arma.
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 60")
+    private double minIntel = 60;
+
+    /**
+     * Contramedida (bengalas): probabilidad de desviar cada misil o torpedo lanzado contra su propio grupo, 0-1, antes
+     * de la distancia y la velocidad del misil (CombatFormulas.missileStopChance). Cada misil desviado gasta 1 bengala
+     * de una nave. Nunca dispara. 0 = no es contramedida.
+     */
+    @Column(name = "self_defense", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double selfDefense = 0;
 
     /** Disparos interceptables por montaje y turno (antiaéreo). */
     @Column(nullable = false)
@@ -121,8 +159,8 @@ public class Weapon {
     public double getTrackingSpeed() { return trackingSpeed; }
     public void setTrackingSpeed(double trackingSpeed) { this.trackingSpeed = trackingSpeed; }
     /**
-     * Delación: información que gana el bando enemigo sobre el grupo cada vez que dispara esta arma, sin pasar de
-     * revealCap. Calculada con la recarga: un arma lenta delata más por disparo para delatar parecido por turno.
+     * Delación por disparo (0-100): cada disparo de esta arma (una montura de una nave) cierra este % de lo que le
+     * falta a la inteligencia del enemigo sobre el grupo para llegar a revealCap (IntelFormulas.revealed).
      */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double revealGain = 0;
@@ -145,8 +183,18 @@ public class Weapon {
     public void setRepairHull(double repairHull) { this.repairHull = repairHull; }
     public double getRepairShield() { return repairShield; }
     public void setRepairShield(double repairShield) { this.repairShield = repairShield; }
-    /** Un arma de servicio (repara) nunca dispara. */
-    public boolean isService() { return repairHull > 0 || repairShield > 0; }
+    public double getMissileSpeed() { return missileSpeed; }
+    public void setMissileSpeed(double missileSpeed) { this.missileSpeed = missileSpeed; }
+    public double getResupplyBudget() { return resupplyBudget; }
+    public void setResupplyBudget(double resupplyBudget) { this.resupplyBudget = resupplyBudget; }
+    /** Un arma de servicio (repara o reabastece) nunca dispara. */
+    public boolean isService() { return repairHull > 0 || repairShield > 0 || resupplyBudget > 0; }
+    public double getSelfDefense() { return selfDefense; }
+    public void setSelfDefense(double selfDefense) { this.selfDefense = selfDefense; }
+    /** Contramedida (bengalas): solo desvía misiles lanzados contra su grupo. */
+    public boolean isCountermeasure() { return selfDefense > 0; }
+    /** No dispara a blancos: servicio o contramedida. */
+    public boolean isPassive() { return isService() || isCountermeasure(); }
 
     public double getRevealGain() { return revealGain; }
     public void setRevealGain(double revealGain) { this.revealGain = revealGain; }
@@ -155,18 +203,20 @@ public class Weapon {
 
     public double getLockThreshold() { return lockThreshold; }
     public void setLockThreshold(double lockThreshold) { this.lockThreshold = lockThreshold; }
+    public double getLockTicks() { return lockTicks; }
+    public void setLockTicks(double lockTicks) { this.lockTicks = lockTicks; }
     public double getProjectileSpeed() { return projectileSpeed; }
     public void setProjectileSpeed(double projectileSpeed) { this.projectileSpeed = projectileSpeed; }
-    public double getTraverse() { return traverse; }
-    public void setTraverse(double traverse) { this.traverse = traverse; }
-    public int getRangeZones() { return rangeZones; }
-    public void setRangeZones(int rangeZones) { this.rangeZones = rangeZones; }
+    public double getMinSignature() { return minSignature; }
+    public void setMinSignature(double minSignature) { this.minSignature = minSignature; }
+    public int getRangeUnits() { return rangeUnits; }
+    public void setRangeUnits(int rangeUnits) { this.rangeUnits = rangeUnits; }
     public int getCooldownTurns() { return cooldownTurns; }
     public void setCooldownTurns(int cooldownTurns) { this.cooldownTurns = cooldownTurns; }
     public boolean isInterceptable() { return interceptable; }
     public void setInterceptable(boolean interceptable) { this.interceptable = interceptable; }
-    public int getMinVisibility() { return minVisibility; }
-    public void setMinVisibility(int minVisibility) { this.minVisibility = minVisibility; }
+    public double getMinIntel() { return minIntel; }
+    public void setMinIntel(double minIntel) { this.minIntel = minIntel; }
     public int getInterceptCapacity() { return interceptCapacity; }
     public void setInterceptCapacity(int interceptCapacity) { this.interceptCapacity = interceptCapacity; }
     public int getAmmoCapacity() { return ammoCapacity; }

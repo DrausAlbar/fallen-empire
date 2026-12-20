@@ -38,9 +38,6 @@ public class BattleSide {
     private Long userId;
 
     @Column(nullable = false)
-    private double morale = 100.0;
-
-    @Column(nullable = false)
     private double supplies = 0.0;
 
     /** Se generan cada 4 turnos y se gastan en estrategias. */
@@ -73,8 +70,6 @@ public class BattleSide {
     public void setSideRole(SideRole sideRole) { this.sideRole = sideRole; }
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
-    public double getMorale() { return morale; }
-    public void setMorale(double morale) { this.morale = morale; }
     public double getSupplies() { return supplies; }
     public void setSupplies(double supplies) { this.supplies = supplies; }
     public int getCommandPoints() { return commandPoints; }

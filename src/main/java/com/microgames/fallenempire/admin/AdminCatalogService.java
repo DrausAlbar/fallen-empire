@@ -10,13 +10,21 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.combat.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatEngine;
+import com.microgames.fallenempire.battle.combat.ActiveCombat;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
-import com.microgames.fallenempire.battle.combat.InfoFormulas;
+import com.microgames.fallenempire.battle.combat.Countermeasures;
+import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
+import com.microgames.fallenempire.battle.combat.Fuel;
+import com.microgames.fallenempire.battle.combat.ContactMemory;
+import com.microgames.fallenempire.battle.combat.IntelFormulas;
+import com.microgames.fallenempire.battle.combat.IntelLevel;
+import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
-import com.microgames.fallenempire.battle.entities.WaveType;
-import com.microgames.fallenempire.battle.entities.SensorType;
+import com.microgames.fallenempire.battle.entities.SensorMode;
+import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassEquipment;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
@@ -26,6 +34,7 @@ import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepositor
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
+import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -36,30 +45,11 @@ import com.microgames.fallenempire.battle.rules.BattleRules;
 public class AdminCatalogService {
 
     /** Distancias que se muestran en las tablas (línea a línea son 4 zonas). */
-    private static final int MAX_DISTANCE = 4;
-    /** Firmas de referencia para la tabla de los sensores. */
-    private static final int[][] SENSOR_REFERENCES = { { 6 }, { 25 }, { 40 }, { 100 } };
-    private static final String[] SENSOR_REFERENCE_NAMES = { "Firma 6 (caza ligero)", "Firma 25 (destructor)",
-            "Firma 40 (crucero)", "Firma 100 (acorazado)" };
-
-    /** Niveles de información desde los que se dispara, para el selector de la tabla de impacto. */
-    public enum InfoLevel {
-        POSITION("Posición fijada (30)", InfoFormulas.POSITION_INFO),
-        IDENTIFIED("Identificado (60)", InfoFormulas.IDENTIFIED_INFO),
-        STATUS("Estado (75)", InfoFormulas.STATUS_INFO),
-        FULL("Información completa (90)", InfoFormulas.FULL_INFO);
-
-        private final String label;
-        private final double info;
-
-        InfoLevel(String label, double info) {
-            this.label = label;
-            this.info = info;
-        }
-
-        public String getLabel() { return label; }
-        public double getInfo() { return info; }
-    }
+    // Tabla de acierto por distancia: columnas cada HIT_TABLE_STEP unidades hasta HIT_TABLE_MAX
+    private static final int HIT_TABLE_STEP = 400;
+    private static final int HIT_TABLE_MAX = 1600;
+    // Paso con el que se busca la mejor distancia de un arma dentro de su alcance
+    private static final int BEST_DISTANCE_STEP = 50;
 
     private final ShipClassRepository classes;
     private final WeaponRepository weapons;
@@ -77,98 +67,317 @@ public class AdminCatalogService {
         this.classEquipment = classEquipment;
     }
 
-    // ---------- Naves ----------
-
     // ---------- Valor de las naves ----------
 
-    /** Turnos de regeneración de escudo que cuentan en la vida. */
-    public static final int VALUE_REGEN_TURNS = 4;
     /** Clase de referencia: las tasas de puntos a daño y a vida salen de ella, que queda al 100 %. */
     public static final String VALUE_REFERENCE = "CRUISER";
+    /** Eje de la escala de firmas (logarítmico): de esta firma a la siguiente. */
+    private static final double SIGNATURE_AXIS_MIN = 100;
+    private static final double SIGNATURE_AXIS_MAX = 20000;
 
     /**
-     * Valor de cada clase para equilibrar: el guardado en la clase (ShipClass.value, sembrado como firma^0,8),
-     * repartido según su rol (offenseShare, defenseShare y utilityShare). Las clases sin valor no salen. Daño por turno = monturas ×
-     * daño / (recarga + 1) de sus armas (sin puntería). Vida = casco + escudo + 4 turnos de regeneración; vida
-     * efectiva = vida / acierto medio que recibe (media, entre las armas con puntería montadas en alguna clase, de su
-     * mejor probabilidad de impacto con información "estado"), así la firma baja y la agilidad cuentan como defensa. Las
-     * tasas de puntos a daño y a vida salen del crucero.
+     * Equilibrio entre grupos de igual valor (BALANCE_BUDGET puntos: tantas naves de cada clase como quepan). El valor
+     * de cada clase lo calcula ShipValue (firma, velocidad y maniobrabilidad).
+     * <ul>
+     * <li>Ataque: ticks que tarda su grupo en destruir un grupo de igual valor de cada clase de los tamaños que prefieren
+     *     sus armas (media de las velocidades de destrucción).</li>
+     * <li>Resistencia: ticks que aguanta su grupo frente a un grupo de igual valor de cada clase que lleva armas hechas
+     *     para su tamaño.</li>
+     * </ul>
+     * Cada disparo cuenta su acierto a la mejor distancia (con la firma del grupo entero, así un grupo más numeroso es
+     * más fácil de acertar) y el daño útil de un impacto (escudo, dureza y blindaje). Lo que le toca a cada clase sale de
+     * su reparto (ataque y resistencia) con las tasas del crucero (★, 100 %).
      */
     @Transactional(readOnly = true)
     public List<AdminView.ValueRow> values() {
-        List<ShipClassWeapon> all = loadouts.findAll();
-        Map<Long, Double> dpsByClass = new HashMap<>();
-        Map<Long, Weapon> aimed = new HashMap<>();
-        for (ShipClassWeapon l : all) {
-            Weapon w = l.getWeapon();
-            if (w.isService()) {
-                continue;
-            }
-            dpsByClass.merge(l.getShipClass().getId(), l.getMounts() * w.getDamage() / (w.getCooldownTurns() + 1.0),
-                    Double::sum);
-            if (!w.isInterceptable()) {
-                aimed.put(w.getId(), w);
-            }
-        }
-        List<ShipClass> list = sortedClasses().stream().filter(c -> c.getValue() > 0).toList();
-        Map<Long, double[]> raw = new HashMap<>();   // { valor, dps, vida, acierto medio, vida efectiva }
+        List<ShipClass> all = sortedClasses();
+        Map<Long, List<ShipClassWeapon>> armed = armedLoadouts(loadouts.findAll());
+        Map<Long, Double> flares = flareChances(loadouts.findAll());
+        List<ShipClass> list = all.stream().filter(c -> c.getValue() > 0).toList();
+        Map<Long, double[]> raw = new HashMap<>();   // { ataque (1/ticks), resistencia (ticks), acierto recibido }
         for (ShipClass c : list) {
-            double hit = averageHitOn(c, aimed.values());
-            double life = c.getHull() + c.getShield() + VALUE_REGEN_TURNS * (double) c.getShieldRegen();
-            raw.put(c.getId(), new double[] { c.getValue(),
-                    dpsByClass.getOrDefault(c.getId(), 0.0), life, hit, hit > 0 ? life / hit : life });
+            raw.put(c.getId(), new double[] { equalValueOffense(c, list, armed, flares), equalValueDefense(c, list, armed, flares),
+                    equalValueHitReceived(c, list, armed) });
         }
         ShipClass ref = list.stream().filter(c -> VALUE_REFERENCE.equals(c.getCode())).findFirst().orElse(null);
-        double dpsRate = 0;
-        double lifeRate = 0;
+        double offRate = 0;
+        double defRate = 0;
         if (ref != null && ref.getOffenseShare() > 0 && ref.getDefenseShare() > 0) {
             double[] r = raw.get(ref.getId());
-            dpsRate = r[1] / (r[0] * ref.getOffenseShare() / 100.0);
-            lifeRate = r[4] / (r[0] * ref.getDefenseShare() / 100.0);
+            offRate = r[0] / ref.getOffenseShare();
+            defRate = r[1] / ref.getDefenseShare();
         }
         List<AdminView.ValueRow> rows = new ArrayList<>();
         for (ShipClass c : list) {
             double[] r = raw.get(c.getId());
-            double dpsTarget = r[0] * c.getOffenseShare() / 100.0 * dpsRate;
-            double lifeTarget = r[0] * c.getDefenseShare() / 100.0 * lifeRate;
-            rows.add(new AdminView.ValueRow(c.getName(), c.getRole() == null ? "—" : c.getRole(), num(r[0]),
-                    c.getOffenseShare(), c.getDefenseShare(), c.getUtilityShare(), pct(r[3]),
-                    (int) Math.round(r[1]), (int) Math.round(dpsTarget), percentOf(r[1], dpsTarget),
-                    (int) Math.round(r[2]), (int) Math.round(r[4]), (int) Math.round(lifeTarget),
-                    percentOf(r[4], lifeTarget), ref != null && c.getId().equals(ref.getId())));
+            double offTarget = c.getOffenseShare() * offRate;
+            double defTarget = c.getDefenseShare() * defRate;
+            rows.add(new AdminView.ValueRow(c.getCode(), c.getName(), c.getRole() == null ? "—" : c.getRole(),
+                    c.getSize() == null ? "—" : c.getSize().getLabel(), c.getSignature(),
+                    signatureAxisPercent(c.getSignature()), c.getSpeed(), num(agility(c)), num(c.getValue()),
+                    num(c.getSignature() > 0 ? c.getValue() / c.getSignature() : 0),
+                    c.getOffenseShare(), c.getDefenseShare(), c.getUtilityShare(), pct(r[2]),
+                    num(Math.round(groupShips(c) * 10) / 10.0), num(c.getSignature() > 0
+                            ? Math.round(100.0 * c.getHull() / c.getSignature()) / 100.0 : 0),
+                    ticksText(r[0] > 0 ? 1 / r[0] : -1), ticksText(offTarget > 0 ? 1 / offTarget : -1),
+                    percentOf(r[0], offTarget), ticksText(r[1]), ticksText(defTarget), percentOf(r[1], defTarget),
+                    ref != null && c.getId().equals(ref.getId())));
         }
         return rows;
     }
 
-    /** Media, entre las armas dadas, de su mejor probabilidad de impacto contra la clase (información "estado"). */
-    private static double averageHitOn(ShipClass c, java.util.Collection<Weapon> aimed) {
-        if (aimed.isEmpty()) {
-            return 1.0;
-        }
-        double sum = 0;
-        for (Weapon w : aimed) {
-            double best = 0;
-            for (int d = 0; d <= w.getRangeZones(); d++) {
-                best = Math.max(best, CombatFormulas.hitChance(
-                        CombatFormulas.signatureFactor(c.getSignature(), w.getResolution()),
-                        CombatFormulas.infoLevelFactor(InfoFormulas.STATUS_INFO),
-                        CombatFormulas.dodgeFactor(agility(c), d, w.getProjectileSpeed(), w.getTrackingSpeed(),
-                                w.getTraverse()), 1.0));
-            }
-            sum += best;
-        }
-        return sum / aimed.size();
+    /** Valor de cada grupo en el equilibrio (≈ dos acorazados). */
+    public static final double BALANCE_BUDGET = 30_000;
+    /** Tope de los ticks que se cuentan (un grupo que no le hace daño a otro). */
+    private static final double MAX_BALANCE_TICKS = 100_000;
+
+    /** Naves de la clase que caben en un grupo de BALANCE_BUDGET puntos (no entero). */
+    static double groupShips(ShipClass c) {
+        return c.getValue() > 0 ? BALANCE_BUDGET / c.getValue() : 0;
     }
 
-    private static String shares(ShipClass c) {
-        if (c.getOffenseShare() + c.getDefenseShare() + c.getUtilityShare() == 0) {
+    /** Armas que disparan de cada clase (sin las bahías de servicio). */
+    private static Map<Long, List<ShipClassWeapon>> armedLoadouts(List<ShipClassWeapon> mounted) {
+        Map<Long, List<ShipClassWeapon>> armed = new HashMap<>();
+        for (ShipClassWeapon l : mounted) {
+            if (!l.getWeapon().isPassive()) {
+                armed.computeIfAbsent(l.getShipClass().getId(), k -> new ArrayList<>()).add(l);
+            }
+        }
+        return armed;
+    }
+
+    /** Defensa de bengalas de cada clase (0 si no lleva). */
+    static Map<Long, Double> flareChances(List<ShipClassWeapon> mounted) {
+        Map<Long, List<ShipClassWeapon>> byClass = new HashMap<>();
+        mounted.forEach(l -> byClass.computeIfAbsent(l.getShipClass().getId(), k -> new ArrayList<>()).add(l));
+        Map<Long, Double> flares = new HashMap<>();
+        byClass.forEach((id, list) -> flares.put(id, Countermeasures.baseChance(list)));
+        return flares;
+    }
+
+    /** Acierto de un arma contra un grupo de igual valor de la clase, a su mejor distancia (misiles: sus bengalas). */
+    static double groupHit(Weapon w, ShipClass c, double flares) {
+        if (w.isInterceptable()) {
+            return bestHit(w, c, flares);
+        }
+        double signature = c.getSignature() * (1 + c.getSensorEmission() / 100.0)
+                * (c.getSize() == null ? 1 : IntelFormulas.groupSignatureFactor(c.getSize(), groupShips(c)));
+        double best = 0;
+        for (int u = 0; u <= Math.max(0, w.getRangeUnits()); u += BEST_DISTANCE_STEP) {
+            best = Math.max(best, CombatFormulas.hitChance(
+                    CombatFormulas.sizeFactor(c.getSignature(), w.getResolution()),
+                    CombatFormulas.signatureBonus(signature, w.getMinSignature()), REFERENCE_INTEL_ACCURACY,
+                    CombatFormulas.dodgeFactor(agility(c), CombatFormulas.distanceSteps(u),
+                            w.getProjectileSpeed(), w.getTrackingSpeed()), 1.0));
+        }
+        return best;
+    }
+
+    /** Ticks que tarda un grupo de igual valor de la clase a en destruir uno de la clase b (MAX_BALANCE_TICKS si nunca). */
+    static double equalValueTicks(ShipClass a, List<ShipClassWeapon> weaponsOfA, ShipClass b) {
+        return equalValueTicks(a, weaponsOfA, b, 0);
+    }
+
+    /** Igual, con las bengalas de b (probabilidad base de desviar un misil). */
+    static double equalValueTicks(ShipClass a, List<ShipClassWeapon> weaponsOfA, ShipClass b, double flaresOfB) {
+        double rate = 0;
+        for (ShipClassWeapon l : weaponsOfA) {
+            Weapon w = l.getWeapon();
+            rate += l.getMounts() * Ammo.sustainedShotsPerTurn(w) * groupHit(w, b, flaresOfB) * usefulDamage(w, b);
+        }
+        rate *= groupShips(a);
+        double life = groupShips(b) * (b.getHull() + b.getShield());
+        return rate <= 1e-12 ? MAX_BALANCE_TICKS : Math.min(MAX_BALANCE_TICKS, life / rate);
+    }
+
+    /** Ataque: media de 1 / ticks contra las clases de los tamaños que prefieren sus armas. */
+    private static double equalValueOffense(ShipClass c, List<ShipClass> classes, Map<Long, List<ShipClassWeapon>> armed,
+                                            Map<Long, Double> flares) {
+        List<ShipClassWeapon> own = armed.getOrDefault(c.getId(), List.of());
+        java.util.Set<ShipSize> sizes = new java.util.HashSet<>();
+        own.forEach(l -> {
+            if (l.getWeapon().getPreferredSize() != null) {
+                sizes.add(l.getWeapon().getPreferredSize());
+            }
+        });
+        List<ShipClass> targets = classes.stream().filter(t -> sizes.isEmpty() || sizes.contains(t.getSize())).toList();
+        if (own.isEmpty() || targets.isEmpty()) {
+            return 0;
+        }
+        return targets.stream().mapToDouble(t -> 1 / equalValueTicks(c, own, t, flares.getOrDefault(t.getId(), 0.0))).average().orElse(0);
+    }
+
+    /** Clases con alguna arma de cañón hecha para el tamaño de c (si no hay, todas las armadas). */
+    private static List<ShipClass> countersOf(ShipClass c, List<ShipClass> classes,
+                                              Map<Long, List<ShipClassWeapon>> armed) {
+        List<ShipClass> counters = classes.stream().filter(a -> armed.getOrDefault(a.getId(), List.of()).stream()
+                .anyMatch(l -> !l.getWeapon().isInterceptable() && l.getWeapon().getPreferredSize() == c.getSize()))
+                .toList();
+        return counters.isEmpty() ? classes.stream().filter(a -> armed.containsKey(a.getId())).toList() : counters;
+    }
+
+    /** Resistencia: media de los ticks que aguanta frente a sus contrarias. */
+    private static double equalValueDefense(ShipClass c, List<ShipClass> classes, Map<Long, List<ShipClassWeapon>> armed,
+                                            Map<Long, Double> flares) {
+        return countersOf(c, classes, armed).stream()
+                .mapToDouble(a -> equalValueTicks(a, armed.get(a.getId()), c, flares.getOrDefault(c.getId(), 0.0))).average().orElse(MAX_BALANCE_TICKS);
+    }
+
+    /** Acierto medio que recibe de las armas de cañón hechas para su tamaño (grupo de igual valor). */
+    private static double equalValueHitReceived(ShipClass c, List<ShipClass> classes,
+                                                Map<Long, List<ShipClassWeapon>> armed) {
+        return countersOf(c, classes, armed).stream().flatMap(a -> armed.get(a.getId()).stream())
+                .map(ShipClassWeapon::getWeapon)
+                .filter(w -> !w.isInterceptable() && w.getPreferredSize() == c.getSize())
+                .mapToDouble(w -> groupHit(w, c, 0)).average().orElse(1.0);
+    }
+
+    /** Ticks con su equivalencia en minutos ("—" si nunca). */
+    static String ticksText(double ticks) {
+        if (ticks < 0 || ticks >= MAX_BALANCE_TICKS) {
             return "—";
         }
-        return c.getOffenseShare() + " / " + c.getDefenseShare() + " / " + c.getUtilityShare() + " %";
+        return num(Math.round(ticks)) + " (" + num(Math.round(ticks * BattleRules.TICK_SECONDS / 6.0) / 10.0) + " min)";
+    }
+
+    /** Posición (0-100 %) de una firma en el eje logarítmico de la escala de firmas. */
+    static int signatureAxisPercent(double signature) {
+        double t = Math.log(Math.max(SIGNATURE_AXIS_MIN, signature) / SIGNATURE_AXIS_MIN)
+                / Math.log(SIGNATURE_AXIS_MAX / SIGNATURE_AXIS_MIN);
+        return (int) Math.round(100 * CombatFormulas.clamp(t, 0, 1));
+    }
+
+    /** Puntería por inteligencia de referencia para el equilibrio: ×1 (sin bonificación ni penalización). */
+    private static final double REFERENCE_INTEL_ACCURACY = 1.0;
+
+    /** Acierto de un arma de cañón contra una clase a una distancia en unidades, con ese factor de inteligencia. */
+    static double hitAt(Weapon w, ShipClass c, int distanceUnits, double intelFactor) {
+        return CombatFormulas.hitChance(
+                CombatFormulas.sizeFactor(c.getSignature(), w.getResolution()),
+                CombatFormulas.signatureBonus(c.getSignature() * (1 + c.getSensorEmission() / 100.0),
+                        w.getMinSignature()),
+                intelFactor,
+                CombatFormulas.dodgeFactor(agility(c), CombatFormulas.distanceSteps(distanceUnits),
+                        w.getProjectileSpeed(), w.getTrackingSpeed()), 1.0);
+    }
+
+    static double bestHit(Weapon w, ShipClass c, double flares) {
+        if (w.isInterceptable()) {   // lo que pasa las bengalas del blanco a su mejor distancia (sin antiaéreos)
+            return CombatFormulas.MISSILE_HIT_CHANCE * (1 - CombatFormulas.missileStopChance(flares,
+                    CombatFormulas.MISSILE_DEFENSE_FULL_DISTANCE, w.getMissileSpeed()));
+        }
+        double best = 0;
+        for (int u = 0; u <= Math.max(0, w.getRangeUnits()); u += BEST_DISTANCE_STEP) {
+            best = Math.max(best, hitAt(w, c, u, REFERENCE_INTEL_ACCURACY));
+        }
+        return best;
+    }
+
+    /** Daño útil de un impacto contra una nave de la clase: su vida / impactos para destruirla (escudo, dureza, blindaje). */
+    static double usefulDamage(Weapon w, ShipClass c) {
+        int hits = hitsToKill(w.getDamage(), w.getPenetration(),
+                CombatFormulas.armorFactor(w.getPenetration(), c.getArmor()), c);
+        return (c.getHull() + c.getShield()) / (double) hits;
     }
 
     private static int percentOf(double actual, double target) {
         return target <= 0 ? 0 : (int) Math.round(100 * actual / target);
+    }
+
+    // ---------- Matriz de combate ----------
+
+    /**
+     * Mejor probabilidad de impacto (inteligencia "Evaluando") de cada arma montada contra cada clase, y la distancia a la
+     * que la consigue. Los misiles salen aparte: impactan si pasan el antiaéreo y la defensa propia del blanco.
+     */
+    @Transactional(readOnly = true)
+    public List<AdminView.MatrixRow> hitMatrix() {
+        List<ShipClass> all = sortedClasses();
+        Map<Long, Double> flares = flareChances(loadouts.findAll());
+        Map<Long, List<String>> usedBy = new HashMap<>();
+        for (ShipClassWeapon l : loadouts.findAll()) {
+            usedBy.computeIfAbsent(l.getWeapon().getId(), k -> new ArrayList<>()).add(l.getShipClass().getName());
+        }
+        List<AdminView.MatrixRow> rows = new ArrayList<>();
+        for (Weapon w : sortedWeapons()) {
+            if (w.isPassive() || !usedBy.containsKey(w.getId())) {
+                continue;
+            }
+            List<AdminView.MatrixCell> cells = new ArrayList<>();
+            for (ShipClass c : all) {
+                if (w.isInterceptable()) {
+                    double through = 1 - CombatFormulas.missileStopChance(flares.getOrDefault(c.getId(), 0.0),
+                            CombatFormulas.MISSILE_DEFENSE_FULL_DISTANCE, w.getMissileSpeed());
+                    int value = (int) Math.round(100 * through);
+                    cells.add(new AdminView.MatrixCell(value, "pasa sus bengalas",
+                            w.getPreferredSize() == c.getSize(), value));
+                    continue;
+                }
+                int bestD = 0;
+                double best = -1;
+                for (int d = 0; d <= Math.max(0, w.getRangeUnits()); d += BEST_DISTANCE_STEP) {
+                    double p = hitAt(w, c, d, REFERENCE_INTEL_ACCURACY);
+                    if (p > best + 1e-9) {
+                        best = p;
+                        bestD = d;
+                    }
+                }
+                int value = (int) Math.round(100 * best);
+                cells.add(new AdminView.MatrixCell(value,
+                        bestD == 0 ? "a quemarropa" : "a " + bestD + " u",
+                        w.getPreferredSize() == c.getSize(), value));
+            }
+            rows.add(new AdminView.MatrixRow(w.getName() + (w.isInterceptable() ? " (misil)" : ""),
+                    "res. " + num(w.getResolution()) + " · " + String.join(", ", usedBy.get(w.getId())), cells));
+        }
+        return rows;
+    }
+
+    /**
+     * Ticks que tarda un grupo de cada clase (fila) en destruir un grupo de igual valor (BALANCE_BUDGET) de cada clase
+     * (columna), con todas sus armas a su mejor distancia (equalValueTicks). Sin regeneración, intercepción ni
+     * modificadores: sirve para comparar.
+     */
+    @Transactional(readOnly = true)
+    public List<AdminView.MatrixRow> killMatrix() {
+        List<ShipClass> all = sortedClasses().stream().filter(c -> c.getValue() > 0).toList();
+        Map<Long, List<ShipClassWeapon>> armed = armedLoadouts(loadouts.findAll());
+        Map<Long, Double> flares = flareChances(loadouts.findAll());
+        List<AdminView.MatrixRow> rows = new ArrayList<>();
+        for (ShipClass a : all) {
+            List<ShipClassWeapon> own = armed.get(a.getId());
+            if (own == null) {
+                continue;
+            }
+            List<AdminView.MatrixCell> cells = new ArrayList<>();
+            for (ShipClass b : all) {
+                double t = equalValueTicks(a, own, b, flares.getOrDefault(b.getId(), 0.0));
+                int ticks = t >= MAX_BALANCE_TICKS ? -1 : (int) Math.min(9999, Math.round(t));
+                cells.add(new AdminView.MatrixCell(ticks, ticks < 0 ? "no le hace daño" : "≈ " + ticks
+                        + " ticks (" + num(Math.round(ticks * BattleRules.TICK_SECONDS / 6.0) / 10.0) + " min)",
+                        a.getId().equals(b.getId()), killHeat(ticks)));
+            }
+            rows.add(new AdminView.MatrixRow(a.getName() + " ×" + num(Math.round(groupShips(a) * 10) / 10.0),
+                    own.stream().map(l -> l.getMounts() + "× " + l.getWeapon().getName())
+                            .reduce((x, y) -> x + ", " + y).orElse(""), cells));
+        }
+        return rows;
+    }
+
+    /** Intensidad del mapa de calor de un tiempo de destrucción: 1 turno = 100, 1000 turnos o nunca = 0 (logarítmica). */
+    static int killHeat(int ticks) {
+        if (ticks <= 0) {
+            return 0;
+        }
+        return (int) Math.round(100 * CombatFormulas.clamp(1 - Math.log(ticks) / Math.log(1000), 0, 1));
+    }
+
+    /** Nombres de las clases, en el orden de las columnas de las matrices. */
+    @Transactional(readOnly = true)
+    public List<AdminView.Option> classColumns() {
+        return sortedClasses().stream()
+                .map(c -> new AdminView.Option(String.valueOf(c.getSignature()), c.getName(), false)).toList();
     }
 
     // ---------- Armas ----------
@@ -183,12 +392,13 @@ public class AdminCatalogService {
         List<AdminView.WeaponRow> rows = new ArrayList<>();
         for (Weapon w : sortedWeapons()) {
             rows.add(new AdminView.WeaponRow(w.getCode(), w.getName(), num(w.getValue()), num(w.getDamage()), num(w.getPenetration()),
-                    pct(CombatFormulas.minShieldBleed(w.getPenetration())), num(w.getResolution()),
-                    num(w.getProjectileSpeed()), num(w.getTrackingSpeed()), num(w.getTraverse()),
-                    w.isService() || w.isInterceptable() ? "—" : num(CombatFormulas.idealDistance(
-                            w.getProjectileSpeed(), w.getTrackingSpeed(), w.getTraverse())),
-                    w.getRangeZones(), num(w.getLockThreshold()), w.getCooldownTurns(), w.isInterceptable(),
-                    w.getInterceptCapacity(), w.getMinVisibility(),
+                    num(w.getResolution()),
+                    num(w.getProjectileSpeed()), num(w.getTrackingSpeed()), num(w.getMinSignature()),
+                    w.isService() || w.isInterceptable() ? "—" : num(CombatFormulas.DISTANCE_STEP_UNITS
+                            * CombatFormulas.idealDistance(w.getProjectileSpeed(), w.getTrackingSpeed())),
+                    w.getRangeUnits(), w.isInterceptable() ? num(w.getMissileSpeed()) : "—",
+                    w.getResupplyBudget() > 0 ? num(w.getResupplyBudget()) : "—", num(w.getLockThreshold()), w.getCooldownTurns(), w.isInterceptable(),
+                    w.getInterceptCapacity(), IntelLevel.of(w.getMinIntel()).display(),
                     w.getPreferredSize() == null ? "—" : w.getPreferredSize().getLabel(),
                     num(w.getRevealGain()), num(w.getRevealCap()), num(w.getRepairHull()), num(w.getRepairShield()),
                     w.getAmmoCapacity(), w.getMagazineSize(), num(w.getCadence()), num(w.getAmmoCost()), w.isService(), usedBy.getOrDefault(w.getId(), List.of())));
@@ -207,29 +417,37 @@ public class AdminCatalogService {
                             ? " ×" + m.getQuantity() + " → velocidad " + m.getShipClass().getSpeed()
                             : m.getSlot() != null ? " · arma " + m.getSlot() : ""));
         }
+        List<ShipClass> targets = sortedClasses();
         List<AdminView.EquipmentRow> rows = new ArrayList<>();
         for (Equipment e : equipment.findAll().stream()
                 .sorted(Comparator.comparing(Equipment::getType).thenComparing(Equipment::getId)).toList()) {
-            SensorType st = e.getSensorType();
             List<AdminView.SensorCapRow> caps = new ArrayList<>();
-            if (st != null) {
-                for (int i = 0; i < SENSOR_REFERENCES.length; i++) {
-                    int sig = SENSOR_REFERENCES[i][0];
+            if (e.getType() == EquipmentType.SENSOR) {
+                for (ShipClass target : targets) {
+                    int sig = target.getSignature();   // un grupo del número de naves de referencia de su tamaño
                     List<Integer> byDistance = new ArrayList<>();
-                    for (int d = 0; d <= MAX_DISTANCE; d++) {
-                        byDistance.add((int) Math.round(
-                                InfoFormulas.equilibrium(InfoFormulas.passiveGain(e.getPower(), st.getFalloff(),
-                                        e.getWaveType() == null ? WaveType.LONG.getWavelength()
-                                                : e.getWaveType().getWavelength(), sig, d),
-                                        InfoFormulas.INFO_LOSS_RATE)));
+                    for (int d : SENSOR_DISTANCES) {
+                        byDistance.add((int) Math.round(sensorTarget(e, d, sig)));
                     }
-                    caps.add(new AdminView.SensorCapRow(SENSOR_REFERENCE_NAMES[i], sig, byDistance));
+                    caps.add(new AdminView.SensorCapRow(target.getName(), sig, byDistance));
                 }
             }
             rows.add(new AdminView.EquipmentRow(e.getCode(), e.getName(), e.getType().name(), e.getType().getLabel(),
                     e.getDescription(), equipmentStats(e), mountedOn.getOrDefault(e.getId(), List.of()), caps));
         }
         return rows;
+    }
+
+    /** Distancias de referencia (unidades del eje) de la tabla de los sensores: misma zona … retaguardias. */
+    public static final int[] SENSOR_DISTANCES = { 0, 400, 800, 1400, 2100 };
+    /** Naves del grupo observador en la tabla de los sensores. */
+    private static final int SENSOR_TABLE_SHIPS = 5;
+
+    /** Objetivo de inteligencia de un grupo de 5 naves con ese sensor, solo, sin actividad ni modificadores. */
+    static double sensorTarget(Equipment e, double distance, double groupSignature) {
+        IntelFormulas.Observation o = IntelFormulas.observe(distance, e.getSensorFocus(), e.getSensorAmplitude(), 1.0,
+                groupSignature, e.getSensorFrequency(), SENSOR_TABLE_SHIPS, 0, 1.0);
+        return IntelFormulas.target(List.of(o), 0).target();
     }
 
     /** Pestañas del equipamiento: un tipo por pestaña, con su número de piezas (los tipos sin piezas, al final). */
@@ -252,21 +470,24 @@ public class AdminCatalogService {
         List<AdminView.Stat> stats = new ArrayList<>();
         switch (e.getType()) {
             case SENSOR -> {
-                SensorType st = e.getSensorType();
-                stats.add(new AdminView.Stat("Potencia", num(e.getPower())));
-                stats.add(new AdminView.Stat("Alcance", st == null ? "—" : st.getLabel()));
-                stats.add(new AdminView.Stat("Conserva por zona", st == null ? "—" : pct(st.getFalloff())));
-                stats.add(new AdminView.Stat("Onda", e.getWaveType() == null ? "—"
-                        : e.getWaveType().getLabel() + " (" + num(e.getWaveType().getWavelength()) + ")"));
+                stats.add(new AdminView.Stat("Foco de potencia", num(e.getSensorFocus())));
+                stats.add(new AdminView.Stat("Amplitud modulada", num(e.getSensorAmplitude())));
+                stats.add(new AdminView.Stat("Frecuencia de onda", num(e.getSensorFrequency()) + " % por tick"));
+                stats.add(new AdminView.Stat("Emisión", "+" + num(e.getSensorEmission()) + " % de firma"));
             }
             case PROPULSION -> {
                 stats.add(new AdminView.Stat("Empuje por propulsor", num(e.getThrust())));
                 stats.add(new AdminView.Stat("Postquemadores: empuje", "×" + num(e.getAfterburnerThrust())));
                 stats.add(new AdminView.Stat("Postquemadores: firma", "×" + num(e.getAfterburnerSignature())));
+                stats.add(new AdminView.Stat("Maniobras de emergencia", e.isEmergencyManeuvers() ? "Sí" : "No"));
             }
             case FIRE_CONTROL -> {
-                stats.add(new AdminView.Stat("Canales de seguimiento", String.valueOf(e.getChannels())));
-                stats.add(new AdminView.Stat("Adquisición por turno", num(e.getAcquisition())));
+                stats.add(new AdminView.Stat("Pistas", String.valueOf(e.getChannels())));
+                stats.add(new AdminView.Stat("Adquisición (subida por tick × " + num(TrackingFormulas.TRACK_RATE_SCALE) + ")", num(e.getAcquisition())));
+                stats.add(new AdminView.Stat("Retención", pct(e.getRetention()) + " por tick · se suelta en "
+                        + TrackingFormulas.ticksToDrop(e.getRetention()) + " ticks"));
+                stats.add(new AdminView.Stat("Bonificación de oportunidad", "×" + num(e.getOpportunityBonus())
+                        + (e.getChannels() < TrackingFormulas.MAX_TRACKS ? " (sin pista de oportunidad)" : "")));
             }
             default -> {
             }
@@ -284,10 +505,12 @@ public class AdminCatalogService {
                 .map(w -> new AdminView.Option(w.getCode(), w.getName(), w.getCode().equals(selected))).toList();
     }
 
-    public List<AdminView.Option> infoOptions(InfoLevel selected) {
+    public List<AdminView.Option> infoOptions(IntelLevel selected) {
         List<AdminView.Option> options = new ArrayList<>();
-        for (InfoLevel l : InfoLevel.values()) {
-            options.add(new AdminView.Option(l.name(), l.getLabel(), l == selected));
+        for (IntelLevel l : IntelLevel.values()) {
+            if (l != IntelLevel.STEALTH) {
+                options.add(new AdminView.Option(l.name(), l.label() + " (" + num(l.threshold()) + ")", l == selected));
+            }
         }
         return options;
     }
@@ -300,23 +523,20 @@ public class AdminCatalogService {
 
     /** Probabilidad de impacto del arma contra cada clase, por distancia, con ese nivel de información. */
     @Transactional(readOnly = true)
-    public List<AdminView.HitRow> hitTable(Weapon w, InfoLevel level) {
+    public List<AdminView.HitRow> hitTable(Weapon w, IntelLevel level) {
         List<AdminView.HitRow> rows = new ArrayList<>();
         if (w == null) {
             return rows;
         }
         for (ShipClass c : sortedClasses()) {
-            double sig = CombatFormulas.signatureFactor(c.getSignature(), w.getResolution());
+            double sig = CombatFormulas.sizeFactor(c.getSignature(), w.getResolution());
             List<Integer> byDistance = new ArrayList<>();
-            for (int d = 0; d <= MAX_DISTANCE; d++) {
-                if (d > w.getRangeZones()) {
+            for (int d = 0; d <= HIT_TABLE_MAX; d += HIT_TABLE_STEP) {
+                if (d > w.getRangeUnits()) {
                     byDistance.add(-1);
                     continue;
                 }
-                double p = w.isInterceptable() ? CombatFormulas.MISSILE_HIT_CHANCE
-                        : CombatFormulas.hitChance(sig, CombatFormulas.infoLevelFactor(level.getInfo()),
-                                CombatFormulas.dodgeFactor(agility(c), d, w.getProjectileSpeed(),
-                                        w.getTrackingSpeed(), w.getTraverse()), 1.0);
+                double p = w.isInterceptable() ? CombatFormulas.MISSILE_HIT_CHANCE : hitAt(w, c, d, CombatFormulas.intelAccuracyFactor(level.threshold()));
                 byDistance.add((int) Math.round(100 * p));
             }
             rows.add(new AdminView.HitRow(c.getName(), c.getSignature(), num(agility(c)),
@@ -339,11 +559,11 @@ public class AdminCatalogService {
         double pen = w.getPenetration();
         for (ShipClass c : sortedClasses()) {
             double armor = CombatFormulas.armorFactor(pen, c.getArmor());
-            double bleed = CombatFormulas.shieldBleed(pen, c.getShieldHardness(), c.getShield() > 0 ? 1.0 : 0.0);
-            double toShield = Math.min(c.getShield(), w.getDamage() * (1 - bleed));
-            double toHull = (w.getDamage() - toShield) * armor;
+            CombatFormulas.Impact hit = CombatFormulas.impact(w.getDamage(), pen, c.getShieldHardness(), c.getShield(),
+                    c.getShield(), armor, Double.MAX_VALUE);
             rows.add(new AdminView.DamageRow(c.getName(), c.getShield(), c.getHull(), (int) Math.round(c.getShieldHardness()),
-                    c.getArmor(), pct(bleed), num(Math.round(toShield)), num(Math.round(toHull)),
+                    c.getArmor(), c.getShield() > 0 ? pct(CombatFormulas.shieldHardnessFactor(pen, c.getShieldHardness(), 1.0)) : "—",
+                    num(Math.round(hit.shield())), num(Math.round(hit.hull())),
                     hitsToKill(w.getDamage(), pen, armor, c)));
         }
         return rows;
@@ -354,13 +574,10 @@ public class AdminCatalogService {
         double shield = c.getShield();
         double hull = c.getHull();
         for (int hits = 1; hits < 10_000; hits++) {
-            boolean shielded = shield > 1e-9;
-            double bleed = shielded
-                    ? CombatFormulas.shieldBleed(pen, c.getShieldHardness(), c.getShield() > 0 ? shield / c.getShield() : 1.0)
-                    : 1.0;
-            double absorbed = Math.min(shield, damage * (1 - bleed));
-            shield -= absorbed;
-            hull -= (damage - absorbed) * armorFactor;
+            CombatFormulas.Impact hit = CombatFormulas.impact(damage, pen, c.getShieldHardness(), shield, c.getShield(),
+                    armorFactor, hull);
+            shield -= hit.shield();
+            hull -= hit.hull();
             if (hull <= 1e-9) {
                 return hits;
             }
@@ -368,106 +585,354 @@ public class AdminCatalogService {
         return 9999;
     }
 
-    /** Las reglas del combate con sus constantes actuales. */
+    /** Todas las mecánicas de la batalla con sus constantes actuales, en el orden en que conviene leerlas. */
     public List<AdminView.Section> mechanics() {
         List<AdminView.Section> s = new ArrayList<>();
-        s.add(new AdminView.Section("Puntería",
-                "Probabilidad de impacto de cada disparo = F_firma × F_info × F_esquive × modificador de precisión "
-                        + "(órdenes y estrategias), con tope y sin suelo. Cada montura tira su dado.",
+        s.add(section("tiempo", "fa-clock", "Tiempo: tick, ronda y fase",
+                "El tick es la unidad mínima: todo lo que va \"por turno\" (velocidad, inteligencia, recargas, "
+                        + "enfriamientos, regeneración) va por tick, sea cual sea la velocidad de la partida.",
                 List.of(
-                        new AdminView.Rule("F_firma", "1 / (1 + ⅓ × (resolución / firma)²)",
-                                "75 % con firma = resolución del arma; 43 % con la mitad; 92 % con el doble."),
-                        new AdminView.Rule("F_info (en saltos)", "×" + num(CombatFormulas.INFO_HIT_POSITION) + " / ×"
-                                + num(CombatFormulas.INFO_HIT_IDENTIFIED) + " / ×" + num(CombatFormulas.INFO_HIT_STATUS)
-                                + " / ×" + num(CombatFormulas.INFO_HIT_FULL),
-                                "Posición fijada (30), identificado (60), estado (75) e información completa (90). "
-                                        + "Con solo contacto (<30) no se dispara."),
-                        new AdminView.Rule("Agilidad del blanco (G)", "velocidad / 100 × maniobrabilidad",
-                                "Con los modificadores de velocidad y evasión; ×"
-                                        + num(CombatFormulas.TRANSIT_AGILITY_MULTIPLIER) + " en tránsito."),
-                        new AdminView.Rule("F_esquive", "1 / (1 + (G·(d+1) / (V·T))²) × 1 / (1 + (G / ((d+1)·W))²)",
-                                "d = distancia en zonas; V = velocidad del proyectil, T = seguimiento, W = giro. De lejos "
-                                        + "el blanco se aparta mientras vuela el proyectil; de cerca cruza el visor."),
-                        new AdminView.Rule("Distancia ideal", "√(V·T / W) - 1",
-                                "Donde el arma esquiva menos: la distancia media es la más peligrosa."),
-                        new AdminView.Rule("Tope", pct(CombatFormulas.MAX_HIT_CHANCE), "Nunca se acierta seguro."),
-                        new AdminView.Rule("Distancia", "zonas + 1 por cada Reserva implicada",
-                                "Dentro de la misma zona es 0. El arma dispara hasta su alcance máximo."))));
-        s.add(new AdminView.Section("Fijación de blancos (Computadora de tiro)",
-                "Cada arma de cada grupo tiene su computadora de tiro, con sus canales: cada canal sigue un blanco distinto"
-                        + " y solo hay barra sobre los blancos seguidos. El arma dispara a uno de ellos cuando su barra llega"
-                        + " a su umbral.",
+                        rule("Tick", BattleRules.TICK_SECONDS + " s reales", "Cada tick se resuelve entero en el servidor."),
+                        rule("Ronda", BattleRules.TICKS_PER_ROUND + " ticks (" + BattleRules.TICKS_PER_ROUND
+                                * BattleRules.TICK_SECONDS / 60 + " min)", "El informe de batalla es por ronda."),
+                        rule("Fase", BattleRules.ROUNDS_PER_PHASE + " rondas (" + BattleRules.TICKS_PER_PHASE
+                                + " ticks)", "La estrategia del bando se elige por fase y da 1 punto de mando."),
+                        rule("Límite", BattleRules.MAX_ROUNDS + " rondas (" + BattleRules.MAX_TICKS + " ticks)",
+                                "Ver \"Fin de la batalla\"."),
+                        rule("Determinismo", "Random(semilla × 1 000 003 + tick)",
+                                "Un único generador por tick para órdenes y combate: mismo estado y semilla, mismo "
+                                        + "resultado.")),
+                null));
+        s.add(section("tick", "fa-list-ol", "Qué pasa en cada tick",
+                "El orden importa: lo que se decide en un paso lo ven los siguientes.", List.of(),
+                List.of("Estrategias: al empezar cada fase se aplica la elegida; se activan las tácticas pendientes.",
+                        "Órdenes: se valida la de cada grupo en posición; si no vale, la de por defecto y, si "
+                                + "tampoco, una al azar. Los grupos en misión siguen con ella.",
+                        "Maniobras: refuerzos (uniones), divisiones, cancelaciones e inicio de misiones; cada viaje "
+                                + "avanza según la velocidad del grupo.",
+                        "Inteligencia: cada bando calcula el objetivo y la velocidad de su inteligencia sobre cada "
+                                + "grupo enemigo (sensores, naves, actividad de la zona, misiones) y se acerca a él.",
+                        "Fijación: cada computadora de tiro elige blancos para sus canales y sube sus barras.",
+                        "Disparo: disparan los grupos que pueden combatir (también de viaje; las misiones encubiertas "
+                                + "solo si les dispararon). Primero los misiles (intercepción y defensa propia), luego "
+                                + "las armas de más daño esperado; cada montura de cada nave tira su dado.",
+                        "Daño: fuego focalizado y disperso sobre naves virtuales; escudo, penetración y blindaje. "
+                                + "Quien dispara y quien recibe quedan en combate activo.",
+                        "Delación: cada disparo acerca la inteligencia del enemigo sobre quien dispara a su tope.",
+                        "Después del combate: regeneración de escudos, servicio de las bahías (reparar o reabastecer "
+                                + "a los grupos sin combate activo) y recargas.",
+                        "Fin: aniquilación o límite de rondas. El tick se suma al informe de su ronda.")));
+        s.add(section("firma", "fa-signal", "La firma como referencia",
+                "La firma es el tamaño de la nave y la medida de todo lo demás: lo que cuesta, lo rápida que es, lo "
+                        + "fácil que es acertarle y lo fácil que es verla. Escala actual: caza ligero 120, pesado 600, "
+                        + "destructor 2400, crucero 4800, nave de apoyo 8000, acorazado 14600, capital 15000.",
                 List.of(
-                        new AdminView.Rule("Canales (en orden)", "Prioritario · Oportunidad · Sostenido",
-                                "Prioritario: más daño esperado del arma. Oportunidad: el que se fija antes (subida × onda"
-                                        + " del sensor frente a la firma del grupo). Los dos solo cambian si el nuevo es ×"
-                                        + num(CombatEngine.CHANNEL_SWITCH_MARGIN) + " mejor. Sostenido: mantiene su blanco;"
-                                        + " libre, adopta el de más barra de los otros dos."),
-                        new AdminView.Rule("Subida por turno", "adquisición de la computadora × EXPOSURE × F_info de fijación",
-                                "F_info de fijación lineal: ×" + num(CombatFormulas.MIN_INFO_ACCURACY) + " en el suelo a ×"
-                                        + num(CombatFormulas.MAX_INFO_ACCURACY) + " con 100."),
-                        new AdminView.Rule("Pérdida", "al soltar el blanco: deja de verse (posición fijada) o de estar a"
-                                + " alcance del arma, o el canal cambia de blanco", "La barra se pierde entera."),
-                        new AdminView.Rule("Elección de blanco", "mayor daño esperado entre los fijados",
-                                "Sin mirar lo que disparan las demás armas: el daño de sobra lo reparten el fuego"
-                                        + " concentrado y el disperso. El tamaño preferido pesa ×"
-                                        + num(CombatFormulas.PREFERRED_TARGET_WEIGHT) + "."))));
-        s.add(new AdminView.Section("Daño, escudo y blindaje",
-                "Cada impacto se aplica a una nave del grupo (las naves virtuales tienen la vida media del grupo).",
+                        rule("Valor (coste)", "≈ 1,15 × firma", "Se guarda en cada clase y se ajusta a mano; reparte "
+                                + "puntos entre ataque, resistencia y utilidad (pestaña Resumen)."),
+                        rule("Velocidad", "100 × √(empuje total / firma)", "El doble de velocidad pide 4 veces el "
+                                + "empuje; los propulsores van en unidades de firma."),
+                        rule("Puntería", "resolución del arma frente a la firma", "La resolución es la firma del "
+                                + "blanco para el que está hecha el arma: contra él, 75 % de base."),
+                        rule("Detección", "señal: firma del grupo frente a la que necesita el sensor", "La amplitud "
+                                + "modulada va en unidades de firma: es la firma que el sensor necesita en su foco."),
+                        rule("Firma efectiva", "firma × marcha / " + StackManeuvers.CRUISE_THROTTLE
+                                + " × postquemadores × modificadores", "En tránsito ×"
+                                + num(CombatFormulas.TRANSIT_SIGNATURE_MULTIPLIER) + "."),
+                        rule("Firma del grupo (solo detección)", "firma × (naves / referencia)^"
+                                + num(IntelFormulas.GROUP_SIGNATURE_EXPONENT), "Referencia: pequeñas "
+                                + IntelFormulas.GROUP_REFERENCE_SMALL + ", medianas " + IntelFormulas.GROUP_REFERENCE_MEDIUM
+                                + ", grandes " + IntelFormulas.GROUP_REFERENCE_LARGE + " naves. 40 cazas se ven como "
+                                + "el doble que 10.")),
+                null));
+        s.add(section("movimiento", "fa-route", "Zonas y movimiento",
+                "El campo es un eje continuo partido en 9 zonas; cada grupo tiene su posición exacta. Armas y sensores "
+                        + "cuentan la distancia en zonas.",
                 List.of(
-                        new AdminView.Rule("Paso del escudo", "1 - dureza × fracción de escudo / penetración",
-                                "Con un mínimo del arma y un tope de " + pct(CombatFormulas.MAX_SHIELD_BLEED)
-                                        + ". Un escudo desgastado deja pasar más."),
-                        new AdminView.Rule("Paso mínimo", num(CombatFormulas.MIN_BLEED_MAX) + " × pen / (pen + "
-                                + num(CombatFormulas.MIN_BLEED_HALF_PENETRATION) + ")", null),
-                        new AdminView.Rule("Blindaje", "penetración / blindaje",
-                                "Multiplica lo que llega al casco; entre " + pct(CombatFormulas.MIN_PENETRATION_FACTOR)
-                                        + " y 100 %."),
-                        new AdminView.Rule("Variación", "±" + pct(CombatFormulas.DAMAGE_VARIANCE) + " por andanada", null),
-                        new AdminView.Rule("Fuego focalizado", pct(CombatFormulas.FOCUS_FRACTION) + " de las naves",
-                                "Redondeando hacia arriba: sus impactos van en paquete contra una nave; lo que sobra se "
-                                        + "pierde. El resto dispara cada impacto a una nave al azar."))));
-        s.add(new AdminView.Section("Misiles",
-                "Los misiles y torpedos no usan la puntería: si pasan las defensas, impactan.",
+                        rule("Eje", BattleRules.AXIS_LENGTH + " unidades", "Anchos de zona: "
+                                + java.util.Arrays.toString(BattleRules.ZONE_WIDTHS) + " (Tierra de nadie y las "
+                                + "retaguardias, más anchas)."),
+                        rule("Avance por tick", "velocidad × " + num(BattleRules.TRAVEL_SPEED_FACTOR) + " unidades",
+                                "Cada flota empieza en el centro de su retaguardia; los viajes van en línea recta al "
+                                        + "centro de la zona de destino."),
+                        rule("Marcha", StackManeuvers.THROTTLE_CHOICES + " %", "Velocidad × marcha / 100, agilidad × "
+                                + "marcha / " + StackManeuvers.CRUISE_THROTTLE + " y firma × marcha / "
+                                + StackManeuvers.CRUISE_THROTTLE + " (crucero = " + StackManeuvers.CRUISE_THROTTLE
+                                + " %)."),
+                        rule("Postquemadores", "empuje × postquemador, firma × postquemador",
+                                "Al volver de una misión cumplida y en la retirada; la marcha no cuenta."),
+                        rule("Combustible", "−" + num(Fuel.BURN_PER_TICK) + " % por tick con postquemadores (0-"
+                                        + num(Fuel.FULL) + " %)",
+                                "A 0 no se encienden: el grupo viaja a su velocidad normal (si se acaba a mitad de "
+                                        + "viaje, sigue a esa velocidad). Lo recargan las bahías de servicio a quien "
+                                        + "reparan o reabastecen y, si no tienen nada que hacer, a quien le falte."),
+                        rule("Depósito lleno", "empuje total × " + num(Fuel.COST_PER_THRUST)
+                                        + " suministros por nave",
+                                "Nº de propulsores × empuje / 100: caza ligero 3, acorazado 20. Se paga con el "
+                                        + "presupuesto de las bahías que sobre y los suministros del bando."),
+                        rule("Maniobras de emergencia", "maniobrabilidad ×"
+                                        + num(EmergencyManeuvers.MANEUVERABILITY_FACTOR) + ", −"
+                                        + num(EmergencyManeuvers.FUEL_PER_TICK) + " % de combustible por tick",
+                                "Las enciende el jugador en grupos con propulsores que las permiten (ligeros y "
+                                        + "medios). Se suman al gasto de los postquemadores y se apagan solas sin "
+                                        + "combustible."),
+                        rule("Zona de un grupo en viaje", "pasa a la siguiente a mitad del tramo",
+                                "Los grupos en viaje cuentan en la zona por la que pasan: reciben fuego de paso."),
+                        rule("Distancia de disparo", "zonas + 1 por cada Reserva implicada",
+                                "Dentro de la misma zona es 0.")),
+                null));
+        s.add(section("informacion", "fa-eye", "Inteligencia",
+                "Cada bando tiene un valor 0-100 por grupo enemigo. Cada tick se calcula por separado un objetivo y una "
+                        + "velocidad de escaneo, y la inteligencia se acerca al objetivo: sube a la velocidad de escaneo "
+                        + "del mejor observador o "
+                        + "baja al ritmo de pérdida. Lo que se sabe decide lo que se ve, si cada arma puede disparar y con "
+                        + "qué puntería. Valores provisionales.",
                 List.of(
-                        new AdminView.Rule("Impacto", pct(CombatFormulas.MISSILE_HIT_CHANCE), null),
-                        new AdminView.Rule("Intercepción del antiaéreo", pct(CombatFormulas.INTERCEPT_MAX_CHANCE),
-                                "Cubre su zona y la siguiente hacia el enemigo; cada intento ocupa un arma."),
-                        new AdminView.Rule("Defensa según distancia de lanzamiento",
-                                pct(CombatFormulas.MISSILE_DEFENSE_CLOSE_FACTOR) + " desde la misma zona → 100 % a "
-                                        + CombatFormulas.MISSILE_DEFENSE_FULL_DISTANCE + " zonas", null))));
-        s.add(new AdminView.Section("Información",
-                "Cada bando tiene un valor 0-100 por grupo enemigo. Cada turno gana lo que da su mejor observador (más el "
-                        + "reconocimiento) y pierde una fracción de lo que sabe: si nada cambia, se equilibra.",
+                        rule("Niveles", intelLevels(), "Todos empiezan en 0 (furtivos): no salen en el mapa."),
+                        rule("Objetivo", "puntos × calidad − " + num(IntelFormulas.COUNTERWEIGHT),
+                                "Puntos = base " + num(IntelFormulas.BASE_TARGET) + " + naves + otros observadores + misión "
+                                        + "+ actividad. Calidad = foco × señal × modo de los sensores (del mejor observador). El "
+                                        + "contrapeso deja en 0 las detecciones flojas."),
+                        rule("Velocidad de escaneo", "frecuencia × " + num(IntelFormulas.FREQUENCY_SCALE)
+                                + " × señal × actividad por tick", "Frecuencia 3 = " + pct(3 * IntelFormulas.FREQUENCY_SCALE)
+                                        + " del camino al objetivo por tick."),
+                        rule("Pérdida", pct(IntelFormulas.DECAY_RATE) + " + " + pct(IntelFormulas.DECAY_LOST_RATE)
+                                        + " × parte perdida del exceso por tick (tope " + pct(IntelFormulas.MAX_DECAY_RATE) + ")",
+                                "Cuando el objetivo está por debajo (sale del radar o baja su firma). Parte perdida = 1 − "
+                                        + "objetivo / inteligencia: fuera del radar se pierde deprisa, pero nunca de golpe. "
+                                        + "INFO_LOSS del grupo la multiplica."),
+                        rule("Modo de los sensores", sensorModes(),
+                                "Lo elige el jugador en cada grupo. Pasivos: no emiten (su firma no sube), pero ven peor "
+                                        + "y más despacio."),
+                        rule("Naves del mejor observador", "+" + num(IntelFormulas.SHIPS_BONUS_MAX) + " × (1 - e^(-(n-1)/"
+                                + num(IntelFormulas.SHIPS_BONUS_SCALE) + "))", "1 nave +0, 5 naves +6, 10 naves +9."),
+                        rule("Otros observadores", "+" + num(IntelFormulas.SUPPORT_BONUS) + " × su calidad, la mitad, ...",
+                                "Lo que observan lo mismo suma poco."),
+                        rule("Actividad de la zona", "+" + num(IntelFormulas.ACTIVITY_TARGET_BONUS) + " puntos y velocidad de escaneo ×"
+                                + num(1 + IntelFormulas.ACTIVITY_SPEED_BONUS) + " al máximo",
+                                "Suma de las firmas de detección de todos los grupos de la zona del blanco: 1 - e^(-actividad / "
+                                        + num(IntelFormulas.ACTIVITY_SCALE) + ")."),
+                        rule("Misión (INTEL_TARGET)", "+ puntos", "El reconocimiento en destino suma puntos al objetivo."),
+                        rule("Disparar delata", "cada disparo cierra su % del hueco hasta el tope",
+                                "Inteligencia del enemigo sobre quien dispara: 40 cazas con autocañón (1 %) cierran un tercio "
+                                        + "del hueco por andanada; un caza solo, el 1 %. Tope: cañones 60, misiles 45."),
+                        rule("Último contacto", ContactMemory.GHOST_TURNS + " ticks",
+                                "Un grupo que vuelve a ser furtivo deja su último contacto en el mapa.")),
+                null));
+        s.add(section("sensores", "fa-satellite-dish", "Sensores",
+                "Cada sensor tiene foco de potencia (distancia), amplitud modulada (la firma que necesita), frecuencia de "
+                        + "onda (velocidad de escaneo) y emisión (firma propia). El foco premia la distancia justa; la "
+                        + "señal sube con lo que el blanco se deja ver y baja con la distancia.",
                 List.of(
-                        new AdminView.Rule("Suelo", num(InfoFormulas.INFO_FLOOR), null),
-                        new AdminView.Rule("Ganancia de un sensor", num(InfoFormulas.GAIN_SCALE)
-                                + " × potencia × factor de onda × alcance^distancia × cercanía",
-                                "Cercanía: ×" + num(Math.round(InfoFormulas.PROXIMITY_GAIN_SAME_ZONE * 100) / 100.0)
-                                        + " en la misma zona, ×" + num(InfoFormulas.PROXIMITY_GAIN_ADJACENT)
-                                        + " a 1 zona."),
-                        new AdminView.Rule("Factor de onda", "4/3 / (1 + onda / (3 × firma)), como mucho 1",
-                                "Onda corta 8, media 25, larga 40, profunda 60."),
-                        new AdminView.Rule("Firma del grupo (detección)", "firma de la nave × (naves / referencia)^"
-                                + num(InfoFormulas.GROUP_SIGNATURE_EXPONENT),
-                                "Referencia: pequeñas " + InfoFormulas.GROUP_REFERENCE_SMALL + ", medianas "
-                                        + InfoFormulas.GROUP_REFERENCE_MEDIUM + ", grandes "
-                                        + InfoFormulas.GROUP_REFERENCE_LARGE
-                                        + " naves. Solo para detectar el grupo; para acertar cuenta la de la nave. "
-                                        + "El enemigo no la ve."),
-                        new AdminView.Rule("Cada turno", "I + G × (1 - (I/100)²) - " + pct(InfoFormulas.INFO_LOSS_RATE)
-                                + " × I", "Pérdida base del 20 %; INFO_LOSS la multiplica."),
-                        new AdminView.Rule("Equilibrio", "G / (100 × pérdida) = 0,33 / 0,94 / 1,7 / 4,7",
-                                "Relación ganancia / pérdida que da posición fijada, identificado, estado y completa."),
-                        new AdminView.Rule("Niveles", num(InfoFormulas.POSITION_INFO) + " / "
-                                + num(InfoFormulas.IDENTIFIED_INFO) + " / " + num(InfoFormulas.STATUS_INFO) + " / "
-                                + num(InfoFormulas.FULL_INFO),
-                                "Posición fijada, identificado, estado e información completa."))));
-        s.add(new AdminView.Section("Fin de la batalla", null,
-                List.of(new AdminView.Rule("Límite de turnos", String.valueOf(BattleRules.MAX_TURNS),
-                        "Gana quien tenga al menos " + num(BattleRules.TURN_LIMIT_HULL_RATIO)
-                                + " veces el casco total del otro; si no, empate."))));
+                        rule("Foco de potencia", "campana sobre la distancia del eje", "Tolerancia "
+                                + num(IntelFormulas.FOCUS_TOLERANCE_NEAR) + " más cerca y "
+                                + num(IntelFormulas.FOCUS_TOLERANCE_FAR) + " más lejos (SENSOR_RANGE las ensancha). "
+                                + "Misma zona 0, frente a frente 800, línea a línea 1400, retaguardias 2100."),
+                        rule("Firma necesaria", "amplitud × 2^((distancia − foco) / "
+                                        + num(IntelFormulas.SIGNAL_DOUBLING_DISTANCE) + ")",
+                                "La amplitud modulada es la firma que el sensor necesita en su foco: el doble cada "
+                                        + num(IntelFormulas.SIGNAL_DOUBLING_DISTANCE) + " unidades más lejos y la mitad cada "
+                                        + "tanto más cerca (SENSOR_RANGE alarga esa distancia)."),
+                        rule("Señal", "(firma de detección / firma necesaria)^" + num(IntelFormulas.SIGNAL_EXPONENT)
+                                        + ", tope ×" + num(IntelFormulas.SIGNAL_MAX),
+                                "Multiplicador positivo o negativo: el doble de firma ×1,41, la mitad ×0,71. La firma de "
+                                        + "detección lleva el tamaño y el número de naves, la emisión, la marcha, los "
+                                        + "postquemadores, el tránsito y los modificadores. Bajarla no resta: baja el "
+                                        + "objetivo y la inteligencia cae hacia él."),
+                        rule("Frecuencia de onda", "velocidad de escaneo", "SENSORS la multiplica."),
+                        rule("Emisión", "% de firma propia", "Los sensores encendidos delatan a quien los lleva.")),
+                null));
+        s.add(section("fijacion", "fa-crosshairs", "Rastreo y fijación (computadora de tiro)",
+                "Cada grupo tiene una computadora de tiro con un pool de pistas: cada pista sigue un blanco distinto y "
+                        + "su barra sube cada tick. Las armas no rastrean: cada una dispara a una pista cuya barra llega "
+                        + "a su umbral. Los misiles y torpedos, además, fijan su blanco antes de cada lanzamiento.",
+                List.of(
+                        rule("Pistas (en orden)", "Principal · Prioritaria · Oportunidad",
+                                "Hasta " + TrackingFormulas.MAX_TRACKS + "; con menos pistas, las primeras. Solo "
+                                        + "se rastrea desde " + IntelLevel.of(TrackingFormulas.TRACK_MIN_INTEL).display()
+                                        + " y si alguna arma del grupo puede seguir al blanco."),
+                        rule("Valor de un blanco", "suma del daño esperado de las armas que le alcanzan",
+                                "El tamaño preferido de cada arma pesa ×"
+                                        + num(CombatFormulas.PREFERRED_TARGET_WEIGHT) + "."),
+                        rule("Prioritaria", "la que elige el jugador o la que más vale",
+                                "Sin elección del jugador, cambia si otro vale ×"
+                                        + num(TrackingFormulas.CHANNEL_SWITCH_MARGIN) + " más."),
+                        rule("Principal", "estable",
+                                "Solo la releva la prioritaria: cuando su barra la alcanza y su blanco vale ×"
+                                        + num(TrackingFormulas.PRINCIPAL_SWITCH_MARGIN) + " más (la del jugador, "
+                                        + "sin margen). Se cambian los papeles sin perder ninguna barra."),
+                        rule("Oportunidad", "valor × subida / (1 + distancia)",
+                                "Lo que se puede aprovechar ahora; cambia si otro es ×"
+                                        + num(TrackingFormulas.CHANNEL_SWITCH_MARGIN) + " mejor. Su barra sube con"
+                                        + " la bonificación de oportunidad de la computadora (por defecto ×"
+                                        + num(TrackingFormulas.DEFAULT_OPPORTUNITY_BONUS) + ")."),
+                        rule("Subida por tick", "adquisición × " + num(TrackingFormulas.TRACK_RATE_SCALE)
+                                        + " × facilidad de fijación (TRACKABILITY) × F_inteligencia",
+                                "F_inteligencia lineal: ×" + num(CombatFormulas.MIN_INTEL_LOCK) + " con 0 a ×"
+                                        + num(CombatFormulas.MAX_INTEL_LOCK) + " con Completado. Objetivo de una misión ×"
+                                        + num(TrackingFormulas.MISSION_TARGET_RATE_BONUS) + "."),
+                        rule("Pérdida", "conserva la retención de la computadora por tick (por defecto "
+                                        + pct(TrackingFormulas.DEFAULT_RETENTION) + ")",
+                                "Si ya no se puede rastrear (inteligencia o alcance). Por debajo de "
+                                        + pct(TrackingFormulas.TRACK_DROP_BELOW) + " se suelta. Disparar no la gasta."),
+                        rule("Umbral de pista del arma", "0-1",
+                                "Dispara a la pista lista de más daño esperado. Ligeras bajo, pesadas alto."),
+                        rule("Fijación propia (misiles y torpedos)", "sube pista / ticks de fijación por tick",
+                                "Con la pista completa tarda sus ticks; con media pista, el doble. Se gasta al "
+                                        + "disparar. Cambia de blanco solo si otro vale ×"
+                                        + num(TrackingFormulas.WEAPON_SWITCH_MARGIN) + " más. Corre a la vez que "
+                                        + "la cadencia: manda la más lenta.")),
+                null));
+        s.add(section("punteria", "fa-bullseye", "Puntería",
+                "Probabilidad de impacto de cada disparo = F_tamaño × F_firma × F_info × F_esquive × precisión, con tope "
+                        + "y sin suelo. Cada montura de cada nave tira su dado.",
+                List.of(
+                        rule("F_tamaño", "1 / (1 + ⅓ × (resolución / tamaño)²)",
+                                "Tamaño = firma de serie de la clase, por nave. 75 % con tamaño = resolución; 43 % con la "
+                                        + "mitad; con naves más grandes, hasta 100 %: solo resta."),
+                        rule("F_firma", "(firma del grupo / firma mínima del arma)^"
+                                        + num(CombatFormulas.SIGNATURE_BONUS_EXPONENT),
+                                "Entre ×" + num(CombatFormulas.SIGNATURE_BONUS_MIN) + " y ×"
+                                        + num(CombatFormulas.SIGNATURE_BONUS_MAX) + ". La firma del grupo es la de "
+                                        + "detección: marcha, postquemadores, emisión de los sensores y número de naves."),
+                        rule("F_inteligencia", "×" + num(CombatFormulas.MIN_INTEL_ACCURACY) + " en Posicionando → ×"
+                                        + num(CombatFormulas.MAX_INTEL_ACCURACY) + " en Completado, en línea recta",
+                                "Cada arma decide desde qué inteligencia dispara (inteligencia mínima)."),
+                        rule("Evasión del blanco (E)", "velocidad actual / 100 × maniobrabilidad",
+                                "La velocidad a la que va: la de su marcha (50, 75 o 100 % de la de la clase) o la de "
+                                        + "los postquemadores, con los modificadores de velocidad y evasión."),
+                        rule("F_esquive", "1 / (1 + (E·(d+1) / V)²) × 1 / (1 + (E / ((d+1)·T))²)",
+                                "d = distancia en unidades / " + num(CombatFormulas.DISTANCE_STEP_UNITS)
+                                        + ". V velocidad del proyectil (de lejos el blanco se aparta mientras vuela) y T "
+                                        + "seguimiento (de cerca cruza el visor)."),
+                        rule("Distancia ideal", "(√(V / T) - 1) × " + num(CombatFormulas.DISTANCE_STEP_UNITS) + " u",
+                                "Donde el arma esquiva menos, sea cual sea el blanco; V × T dice lo ágil que puede ser."),
+                        rule("Alcance", "unidades del mapa", "Distancia entre las posiciones de los dos grupos; el arma "
+                                + "llega hasta su alcance máximo."),
+                        rule("Tope", pct(CombatFormulas.MAX_HIT_CHANCE), "Nunca se acierta seguro.")),
+                null));
+        s.add(section("dano", "fa-burst", "Daño, escudo y blindaje",
+                "Cada grupo atacado se convierte en naves virtuales con la vida media del grupo; cada impacto cae en "
+                        + "una de ellas con el daño del arma, sin dado.",
+                List.of(
+                        rule("Fuego focalizado", pct(CombatFormulas.FOCUS_FRACTION) + " de las naves",
+                                "Redondeando hacia abajo: sus impactos van en paquete contra una nave; lo que sobra "
+                                        + "al destruirla se pierde. El resto, cada impacto a una nave al azar."),
+                        rule("Escudo", pct(CombatFormulas.SHIELD_AFFECTED_SHARE) + " del impacto × penetración / dureza",
+                                "Esa parte va al escudo, reducida por su dureza (tope 100 %; la dureza baja con el escudo "
+                                        + "que le queda). Si el escudo no la cubre entera, lo que falta pasa al casco."),
+                        rule("Paso al casco", pct(CombatFormulas.SHIELD_BLEED_SHARE) + " del impacto",
+                                "Siempre, aunque quede escudo; en el casco actúa el blindaje."),
+                        rule("Blindaje", pct(1 - CombatFormulas.ARMOR_AFFECTED_SHARE) + " + "
+                                        + pct(CombatFormulas.ARMOR_AFFECTED_SHARE) + " × penetración / blindaje",
+                                "Sobre lo que llega al casco: esa parte siempre entra; el blindaje solo reduce el resto.")),
+                null));
+        s.add(section("misiles", "fa-rocket", "Misiles",
+                "Misiles y torpedos no usan la puntería: si pasan las defensas, impactan. Se resuelven antes que las demás "
+                        + "armas.",
+                List.of(
+                        rule("Intercepción del antiaéreo", pct(CombatFormulas.INTERCEPT_MAX_CHANCE) + " por intento",
+                                "Lo intentan los antiaéreos del bando del blanco cuyo alcance llega al blanco, del más "
+                                        + "avanzado al más retrasado; cada intento gasta su munición y ocupa un arma ese tick."),
+                        rule("Bengalas", "Weapon.selfDefense de la contramedida del blanco",
+                                "Después de la intercepción, solo contra misiles lanzados a su propio grupo; cada misil "
+                                        + "gasta 1 bengala de una nave. Las clases ya no tienen defensa antimisil propia."),
+                        rule("Según la distancia", pct(CombatFormulas.MISSILE_DEFENSE_CLOSE_FACTOR) + " a quemarropa → 100 % a "
+                                        + num(CombatFormulas.MISSILE_DEFENSE_FULL_DISTANCE) + " u",
+                                "Distancia del lanzador al que intercepta. Multiplica las dos defensas."),
+                        rule("Según la velocidad del misil", num(CombatFormulas.MISSILE_REFERENCE_SPEED) + " / velocidad",
+                                "Tope ×" + num(CombatFormulas.MISSILE_SPEED_MAX_FACTOR)
+                                        + ": un torpedo lento es más fácil de derribar que un misil rápido."),
+                        rule("Impacto", pct(CombatFormulas.MISSILE_HIT_CHANCE), "El que pasa, impacta.")),
+                null));
+        s.add(section("municion", "fa-box-open", "Munición y suministros",
+                "Cada arma tiene cargador, cadencia, recarga y reserva por nave. El daño sostenido de la herramienta "
+                        + "usa el ciclo completo.",
+                List.of(
+                        rule("Cadencia", "ticks entre disparos", "Menor que 1: varios disparos por tick, redondeando "
+                                + "hacia abajo (0,5 = 2; 0,4 = 2). Mayor que 1, se redondea hacia arriba."),
+                        rule("Ciclo", "cargador / (vaciarlo + recarga + 1)", "Al vaciarse el cargador se llena desde la "
+                                + "reserva y el arma pasa su recarga sin disparar."),
+                        rule("Gasto", "1 por nave y disparo", "La recarga sale de la reserva de la nave; sin cargador ni "
+                                + "reserva no dispara ni intercepta. Los misiles además gastan su fijación."),
+                        rule("Combate activo", ActiveCombat.ACTIVE_COMBAT_TICKS + " ticks",
+                                "Desde que el grupo disparó o le dispararon por última vez: mientras dura no recibe "
+                                        + "munición ni reparaciones.")),
+                null));
+        s.add(section("reparacion", "fa-screwdriver-wrench", "Servicio: reparación y reabastecimiento",
+                "Las bahías de servicio (nave de apoyo y capital) atienden, tras la regeneración de escudos, a los "
+                        + "grupos propios sin combate activo a su alcance (él incluido). Cada tick, un grupo con bahías "
+                        + "repara o reabastece, no las dos cosas: su táctica decide qué hace primero.",
+                List.of(
+                        rule("Reparación", "bahías × naves × reparación del arma", "Casco al de menor porcentaje y lo "
+                                + "que sobra al siguiente; el escudo igual. No revive naves."),
+                        rule("Reabastecimiento", "bahías × naves × suministros de la bahía",
+                                "Primero a los grupos con la misión Reabastecimiento y luego al de menos munición. El "
+                                        + "coste de cada munición se descuenta de ese presupuesto y de los suministros "
+                                        + "del bando; se llena primero el arma más cara y lo que sobra pasa a la siguiente."),
+                        rule("Gasto", "1 munición por nave y bahía cada tick de servicio", null)),
+                null));
+        s.add(section("ordenes", "fa-flag", "Órdenes y tácticas",
+                "Movimientos, misiones, grupos y tácticas. Las órdenes van con el grupo entero: para mandar solo "
+                        + "una parte, antes se divide el grupo.",
+                List.of(
+                        rule("Movimientos", "Mantener posición · Avanzar · Repliegue · Retirada",
+                                "El repliegue va a la retaguardia que se elija a velocidad normal; la retirada cancela "
+                                        + "la misión y vuelve con postquemadores, en tránsito. Ninguno se cancela."),
+                        rule("Misiones", "Patrullar", "El grupo se queda donde está, en misión y combatiendo; se "
+                                + "cancela con la Retirada."),
+                        rule("Tácticas", "Combate estándar", "Bonificaciones constantes del grupo; al cambiarla tarda "
+                                + "sus ticks de activación."),
+                        rule("Enfriamiento", "empieza al terminar la orden", "Tras una retirada de emergencia, +"
+                                + StackManeuvers.WITHDRAW_ORDER_PENALTY_TURNS + " tick a las demás órdenes."),
+                        rule("Dividir", "de 1 nave a todas menos una", "Al momento, en posición y sin orden en curso: "
+                                + "las naves elegidas pasan a un grupo nuevo en la misma zona, con la táctica, la "
+                                + "munición, el combustible y los enfriamientos del original, y reciben sus propias "
+                                + "órdenes en la misma UT (SplitRules)."),
+                        rule("Reforzar", "a otro grupo de su clase y zona", "El otro debe estar en posición y sin "
+                                + "más orden que mantener posición; se suman naves, casco y escudo."),
+                        rule("Grupos", "hasta " + BattleRules.MAX_GROUPS_PER_SIDE + " por bando", "Dividir no se "
+                                + "puede con el tope alcanzado.")),
+                null));
+        s.add(section("fin", "fa-flag-checkered", "Fin de la batalla", null,
+                List.of(
+                        rule("Derrota", "sin naves", null),
+                        rule("Moral", "sin uso todavía", "Cada clase tiene su moral (100 por defecto) y cada grupo "
+                                + "empieza con la de su clase, pero aún no cambia ni decide nada."),
+                        rule("Límite de rondas", String.valueOf(BattleRules.MAX_ROUNDS),
+                                "Gana quien tenga al menos " + num(BattleRules.TURN_LIMIT_HULL_RATIO)
+                                        + " veces el casco total del otro; si no, empate.")),
+                null));
         return s;
+    }
+
+    private static AdminView.Section section(String id, String icon, String title, String text,
+                                             List<AdminView.Rule> rules, List<String> steps) {
+        return new AdminView.Section(id, icon, title, text, rules, steps == null ? List.of() : steps);
+    }
+
+    private static AdminView.Rule rule(String name, String value, String note) {
+        return new AdminView.Rule(name, value, note);
+    }
+
+    /** "Activos: calidad ×1, velocidad ×1, emisión ×1 · Pasivos: ...": la tabla de SensorMode. */
+    private static String sensorModes() {
+        List<String> parts = new ArrayList<>();
+        for (SensorMode m : SensorMode.values()) {
+            parts.add(m.getLabel() + ": calidad ×" + num(m.quality()) + ", velocidad ×" + num(m.speed()) + ", emisión ×"
+                    + num(m.emission()));
+        }
+        return String.join(" · ", parts);
+    }
+
+    /** "Contacto 20 · Posicionando 40 · ...": los niveles con su umbral. */
+    private static String intelLevels() {
+        List<String> parts = new ArrayList<>();
+        for (IntelLevel l : IntelLevel.values()) {
+            if (l != IntelLevel.STEALTH) {
+                parts.add(l.label() + " " + num(l.threshold()));
+            }
+        }
+        return String.join(" · ", parts);
     }
 
     // ---------- Ayudas ----------
@@ -481,8 +946,9 @@ public class AdminCatalogService {
     }
 
     /** Agilidad base de la clase: velocidad / 100 × maniobrabilidad (sin modificadores). */
+    /** Evasión de referencia de una clase: a su marcha de crucero, sin postquemadores. */
     private static double agility(ShipClass c) {
-        return c.getSpeed() / 100.0 * c.getManeuverability();
+        return CombatFormulas.evasion(c.getSpeed() * StackManeuvers.CRUISE_THROTTLE / 100.0, c.getManeuverability());
     }
 
     /** Número con hasta dos decimales y coma decimal. */

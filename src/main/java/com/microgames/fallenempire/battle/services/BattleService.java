@@ -108,6 +108,8 @@ public class BattleService {
         battle.setSeed(ThreadLocalRandom.current().nextLong());
         battle.setName(PlaceNames.sector(new java.util.Random(battle.getSeed())));
         battle.setStartedAtGameSeconds(nowGameSeconds);
+        battle.setTurnDurationSeconds(BattleRules.tickGameSeconds(game.getSpeedFactor()));   // un tick: 5 s reales
+        battle.setStrategyEveryTurns(BattleRules.TICKS_PER_PHASE);   // la estrategia se elige por fase
         battle.setNextTurnAtGameSeconds(nowGameSeconds + battle.getTurnDurationSeconds());
         battle = battles.save(battle);
 
@@ -182,6 +184,7 @@ public class BattleService {
         s.setShipCount(ships);
         s.setHullPool((double) ships * shipClass.getHull());
         s.setShieldPool((double) ships * shipClass.getShield());
+        s.setMorale(shipClass.getMorale());
         s.setDefaultOrder(hold);   // sin orden del jugador, el grupo mantiene posición
         GroupNames.assign(s);
         return s;

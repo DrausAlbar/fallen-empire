@@ -8,11 +8,11 @@ public final class AdminView {
     private AdminView() {
     }
 
-    /** Arma con todos sus valores guardados, los derivados (distancia ideal, paso mínimo del escudo) y quién la usa. */
-    public record WeaponRow(String code, String name, String value, String damage, String penetration, String minBleed,
-                            String resolution, String projectileSpeed, String tracking, String traverse,
-                            String idealDistance, int rangeZones, String lockThreshold, int cooldownTurns,
-                            boolean interceptable, int interceptCapacity, int minVisibility, String preferredSize,
+    /** Arma con todos sus valores guardados, los derivados (distancia ideal) y quién la usa. */
+    public record WeaponRow(String code, String name, String value, String damage, String penetration,
+                            String resolution, String projectileSpeed, String tracking, String minSignature,
+                            String idealDistance, int rangeUnits, String missileSpeed, String resupplyBudget, String lockThreshold, int cooldownTurns,
+                            boolean interceptable, int interceptCapacity, String minIntel, String preferredSize,
                             String revealGain, String revealCap, String repairHull, String repairShield,
                             int ammoCapacity, int magazineSize, String cadence, String ammoCost, boolean service,
                             List<String> usedBy) {
@@ -40,8 +40,8 @@ public final class AdminView {
     public record Rule(String name, String value, String note) {
     }
 
-    /** Sección de la ficha de mecánicas. */
-    public record Section(String title, String text, List<Rule> rules) {
+    /** Sección de la ficha de mecánicas: id para el índice, icono, título, texto, reglas y pasos (opcionales). */
+    public record Section(String id, String icon, String title, String text, List<Rule> rules, List<String> steps) {
     }
 
     /** Probabilidad de impacto de un arma contra una clase, por distancia (-1 fuera de alcance). */
@@ -54,12 +54,26 @@ public final class AdminView {
     }
 
     /**
-     * Valor de una clase (firma^0,8) repartido según su rol en ataque, resistencia y utilidad, y lo que tiene frente
-     * a lo que le correspondería. Los porcentajes son actual / objetivo.
+     * Valor de una clase (proporcional a su firma) repartido según su rol en ataque, resistencia y utilidad, y lo que
+     * tiene frente a lo que le correspondería. Los porcentajes son actual / objetivo. signatureAxis es la posición de
+     * su firma (0-100 %) en el eje logarítmico de la escala de firmas.
      */
-    public record ValueRow(String name, String role, String value, int offenseShare, int defenseShare, int utilityShare,
-                           String avgHit, int dps, int dpsTarget, int dpsPercent, int life, int effectiveLife,
-                           int effectiveTarget, int effectivePercent, boolean reference) {
+    public record ValueRow(String code, String name, String role, String size, int signature, int signatureAxis,
+                           int speed, String agility, String value, String valuePerSignature, int offenseShare,
+                           int defenseShare, int utilityShare, String avgHit, String groupShips, String hullPerSignature,
+                           String killTicks, String killTarget, int killPercent,
+                           String surviveTicks, String surviveTarget, int survivePercent, boolean reference) {
+    }
+
+    /** Fila de una matriz (arma o clase contra cada clase): nombre, detalle y una celda por clase. */
+    public record MatrixRow(String name, String detail, List<MatrixCell> cells) {
+    }
+
+    /**
+     * Celda de una matriz: valor (-1 = nada), su explicación, si es la pareja natural (tamaño preferido o la misma
+     * clase) e intensidad del mapa de calor (0-100).
+     */
+    public record MatrixCell(int value, String note, boolean highlight, int heat) {
     }
 
     /** Opción de un selector. */
@@ -75,7 +89,7 @@ public final class AdminView {
     }
 
     /** Ranura de armas de una clase en el formulario. */
-    public record SlotEdit(int slot, String role, int mounts, List<Option> weapons, List<Option> computers) {
+    public record SlotEdit(int slot, String role, int mounts, List<Option> weapons) {
     }
 
     /** Formulario de una clase de nave: sus campos por grupo, sus armas, su equipamiento y datos derivados. */

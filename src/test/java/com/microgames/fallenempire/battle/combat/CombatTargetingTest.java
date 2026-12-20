@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
@@ -103,12 +104,10 @@ class CombatTargetingTest {
         autocannon.setResolution(10);
         autocannon.setProjectileSpeed(10);
         autocannon.setTrackingSpeed(2);
-        autocannon.setTraverse(20);
         Weapon bigGun = weapon(5L, "BIG", 80, 120, 1);
         bigGun.setResolution(80);
         bigGun.setProjectileSpeed(2);
         bigGun.setTrackingSpeed(8);
-        bigGun.setTraverse(1);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, autocannon, 1), slot(ship, 2, bigGun, 1)));
 
         BattleStack a = stack(10L, attacker, ship, 3, 1);
@@ -182,19 +181,18 @@ class CombatTargetingTest {
     void aSlowHeavyGunHitsAnAgileTargetBestAtItsIdealDistance() {
         ShipClass agile = shipClass(9L, "AGILE", 100, 0, 10, 50, 1000, 1.0);
         agile.setSpeed(100);
-        agile.setManeuverability(2);                       // agilidad 2
-        Weapon gun = weapon(7L, "HEAVY", 10, 10, 4);       // alcance 4, distancia ideal 3
-        gun.setProjectileSpeed(2);
-        gun.setTrackingSpeed(8);
-        gun.setTraverse(1);
+        agile.setManeuverability(2);                       // a crucero (75), evasión 1,5
+        Weapon gun = weapon(7L, "HEAVY", 10, 10, 4);       // alcance 4 zonas (1700 u)
+        gun.setProjectileSpeed(16);                        // distancia ideal √(16 / 1) - 1 = 3 pasos (1000 u)
+        gun.setTrackingSpeed(1);
         CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
 
-        // Misma zona: el blanco cruza el visor más rápido de lo que gira la montura (0,2 x 0,985 x 1,2 = 0,24).
+        // Misma zona: el blanco cruza el visor más rápido de lo que la montura lo sigue (0,99 x 0,31 x 1,2 = 0,37).
         TurnReport near = engine.resolve(state(1, stack(10L, attacker, ship, 4, 5), stack(20L, defender, agile, 4, 5)),
                 cat, new FixedRandom(0.5));
         assertEquals(0, volleyOf(near, 10L).hits(), 1e-9);
 
-        // A 3 zonas: 0,8 x 0,8 x 1,2 = 0,77; con el dado de 0,5 impactan los 10 disparos.
+        // A 3 zonas (1050 u, 3,15 pasos): 0,87 x 0,89 x 1,2 = 0,92; con el dado de 0,5 impactan los 10 disparos.
         TurnReport ideal = engine.resolve(state(1, stack(11L, attacker, ship, 4, 5), stack(21L, defender, agile, 7, 5)),
                 cat, new FixedRandom(0.5));
         assertEquals(10, volleyOf(ideal, 11L).hits(), 1e-9);
@@ -217,30 +215,29 @@ class CombatTargetingTest {
     @Test
     void penetratingWeaponsHitTheHullOfSmallShipsThroughTheirShield() {
         ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 1000, 1.0);   // escudo 10 por nave, sin blindaje
-        Weapon cannon = weapon(8L, "CANNON", 8, 25, 1);                          // penetración 25: pasa el 60 %
+        Weapon cannon = weapon(8L, "CANNON", 8, 25, 1);                          // penetración 25 > dureza 10: el 80 % entero al escudo
         BattleStack a = stack(10L, attacker, ship, 3, 1);                        // 1 nave, 1 montura: 1 impacto
         BattleStack d = stack(20L, defender, fighter, 4, 5);
 
         engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, cannon, 1))), new FixedRandom());
 
-        // un impacto de 8 sobre un caza con 10 de escudo: el escudo absorbe 3,2 y 4,8 llegan al casco
-        assertEquals(50.0 - 3.2, d.getShieldPool(), 1e-9);
-        assertEquals(100.0 - 4.8, d.getHullPool(), 1e-9);
+        // un impacto de 8 sobre un caza con 10 de escudo: 6,4 al escudo y el 20 % (1,6) al casco
+        assertEquals(50.0 - 6.4, d.getShieldPool(), 1e-9);
+        assertEquals(100.0 - 1.6, d.getHullPool(), 1e-9);
     }
 
     @Test
     void weakWeaponsBarelyGetThroughTheShield() {
         ShipClass fighter = shipClass(8L, "FIGHTER", 20, 10, 0, 50, 1000, 1.0);
-        Weapon autocannon = weapon(9L, "AUTO", 8, 4, 1);                          // penetración 4: pasa el mínimo, 1,8 %
+        Weapon autocannon = weapon(9L, "AUTO", 8, 4, 1);                          // penetración 4 contra dureza 10: el escudo frena el 60 %
         BattleStack a = stack(10L, attacker, ship, 3, 1);
         BattleStack d = stack(20L, defender, fighter, 4, 5);
 
         engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, autocannon, 1))), new FixedRandom());
 
-        // el mismo impacto de 8 se queda casi entero en el escudo del caza: al casco llegan 8 x 0,2 x 4 / 44
-        double bleed = 8 * 0.2 * 4 / 44;
-        assertEquals(50.0 - 8.0 + bleed, d.getShieldPool(), 1e-9);
-        assertEquals(100.0 - bleed, d.getHullPool(), 1e-9);
+        // el mismo impacto de 8: al escudo 6,4 × 0,4 = 2,56; el 20 % (1,6) pasa igual al casco
+        assertEquals(50.0 - 2.56, d.getShieldPool(), 1e-9);
+        assertEquals(100.0 - 1.6, d.getHullPool(), 1e-9);
     }
 
     @Test
@@ -252,12 +249,12 @@ class CombatTargetingTest {
 
         engine.resolve(state(1, a, d), catalog(List.of(slot(ship, 1, cannon, 2))), new FixedRandom());
 
-        // Focalizado (2 naves, paquetes de 20): el primero deja un caza con 2 de escudo y 8 de casco; el segundo pasa
-        // el 80 % y lo destruye. Disperso (6 impactos de 10, con el dado fijo siempre en la nave del medio): cada caza
-        // cae al tercer impacto con escudo aún en pie. Quedan 2 cazas intactos.
-        assertEquals(2, d.getShipCount());
-        assertEquals(40.0, d.getHullPool(), 1e-9);
-        assertEquals(20.0, d.getShieldPool(), 1e-9);
+        // Focalizado (1 nave, paquete de 20): agota los 10 de escudo de un caza y le deja 10 de casco. Disperso (8
+        // impactos de 10, con el dado fijo siempre en la nave del medio): cada caza cae al tercero (8 al escudo y 2 al
+        // casco; luego 2 al escudo y 8 al casco; luego 10) y el último recibe 2, que le dejan sin escudo y con 10.
+        assertEquals(3, d.getShipCount());
+        assertEquals(10.0 + 10.0 + 20.0, d.getHullPool(), 1e-6);
+        assertEquals(0.0 + 0.0 + 10.0, d.getShieldPool(), 1e-6);
     }
 
     // ---------- Prioridad de objetivo ----------
@@ -310,6 +307,6 @@ class CombatTargetingTest {
 
     private CombatState state(int turn, BattleStack... stacks) {
         return new CombatState(turn, 4, List.of(attacker, defender), List.of(stacks), knownTo(List.of(stacks)),
-                new ArrayList<>(), List.of());
+                new ArrayList<>(), heldIntel(List.of(attacker, defender), List.of()));
     }
 }

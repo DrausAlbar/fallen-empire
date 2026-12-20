@@ -6,15 +6,17 @@
 </head>
 
 <body>
-<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
+<header th:replace="~{fragments/fe_fr.html :: fe_header_topbar}"></header>
 
 <style th:replace="~{fragments/battle_cards.html :: cardStyles}"></style>
+<style th:replace="~{fragments/battle_cards.html :: groupPanelStyles}"></style>
 <style>
     .panel-fe { background-color:color-mix(in srgb, var(--mg-accent) 6%, #1E293B); border-radius:10px;
                 border:1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569); }
 
     /* ---------- Gráfico de zonas ---------- */
     .battlefield-wrap { overflow-x:auto; padding-bottom:6px; }
+    /* las zonas son columnas: la retaguardia propia a la izquierda y la enemiga a la derecha */
     .battlefield { display:flex; gap:6px; min-width:1400px; }   /* en pantallas estrechas se desplaza en horizontal */
     /* el panel del mapa es transparente (se ve el fondo de la página; más adelante, una imagen del sector) y cada
        zona tiene un tinte translúcido de su bando: el propio, el color del tema del jugador */
@@ -31,13 +33,15 @@
     .zone-enemy .zone-head { background:rgba(248,113,113,.15); }
     .zone-unknown { border-style:dashed; min-width:140px; }
     .zone-unknown .zone-head { background:rgba(148,163,184,.10); }
-    .zone-body { padding:6px; display:flex; flex-direction:column; gap:6px; min-height:170px; }
+    /* en cada zona, los bloques por tipo de grupo uno debajo de otro, y en cada bloque sus tarjetas */
+    .zone-body { padding:6px; display:flex; flex-direction:column; gap:10px; min-height:170px; }
+    .zone-col { display:flex; flex-direction:column; gap:6px; }
     /* encabezado de cada tipo de grupo dentro de una zona */
     .zone-grp { display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin-top:4px;
                 padding:0 2px 2px; font-size:.64rem; font-weight:bold; letter-spacing:.07em; text-transform:uppercase;
                 color:var(--mg-accent, #38BDF8);
                 border-bottom:2px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 55%, transparent); }
-    .zone-grp:first-child { margin-top:0; }
+    .zone-grp { margin-top:0; }
     .zone-grp .zg-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .zone-grp .zg-count { flex:none; font-weight:normal; letter-spacing:.02em; text-transform:none; opacity:.8; }
     .zone-grp-enemy { color:#FCA5A5; border-bottom-color:rgba(248,113,113,.45); }
@@ -59,9 +63,11 @@
     .legend { font-size:.75rem; color:#94A3B8; }
     /* Informe de batalla: pestaña fija abajo; al abrirla, la tarjeta sube desde ella */
     main { padding-bottom:48px; }
-    .rep-drawer { position:fixed; left:50%; bottom:0; transform:translateX(-50%); z-index:1040;
-                  width:min(1400px, calc(100vw - 24px)); pointer-events:none; }
-    .rep-tab { list-style:none; cursor:pointer; pointer-events:auto; width:fit-content; margin:0 auto;
+    .bottom-dock { position:fixed; left:50%; bottom:0; transform:translateX(-50%); z-index:1040;
+                   width:min(1400px, calc(100vw - 24px)); pointer-events:none;
+                   display:flex; justify-content:center; align-items:flex-end; gap:6px; }
+    .rep-drawer { position:static; }
+    .rep-tab { list-style:none; cursor:pointer; pointer-events:auto; width:fit-content; margin:0;
                display:flex; align-items:center; gap:8px;
                padding:6px 18px; border-radius:10px 10px 0 0; font-weight:600; font-size:.85rem; color:#F8FAFC;
                background:color-mix(in srgb, var(--mg-accent) 30%, #0B1120);
@@ -71,167 +77,55 @@
     .rep-tab-turn { color:#CBD5E1; font-weight:normal; }
     .rep-tab-caret { font-size:.7rem; transition:transform .2s; }
     .rep-drawer[open] .rep-tab-caret { transform:rotate(180deg); }
+    .rep-drawer[open] > .rep-tab { background:color-mix(in srgb, var(--mg-accent) 45%, #0B1120); }
     .rep-card { position:absolute; left:0; right:0; bottom:100%; pointer-events:auto;
                 max-height:min(70vh, 720px); overflow:auto; border:1px solid var(--mg-accent); border-radius:12px;
                 background:color-mix(in srgb, var(--mg-accent) 6%, rgba(15,23,42,.97));
                 box-shadow:0 -10px 30px rgba(0,0,0,.6); animation:rep-up .22s ease-out; }
     @keyframes rep-up { from { transform:translateY(24px); opacity:0; } to { transform:none; opacity:1; } }
-    .legend-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px 18px;
-                   padding-top:10px; border-top:1px solid rgba(51,65,85,.9); }
+    .rep-tab-help { padding:6px 12px; }
+    /* sin espacio sobre la batalla: justo debajo de la barra fija */
+    body { margin-top:0 !important; }
+    .opt-card { left:calc(50% - 130px); right:auto; width:260px; padding:6px; }
+    .opt-item { display:block; padding:8px 12px; border-radius:8px; color:#E2E8F0; text-decoration:none; }
+    .opt-item:hover { background:color-mix(in srgb, var(--mg-accent) 18%, transparent); color:var(--mg-accent); }
+    .opt-item i { color:var(--mg-accent); margin-right:6px; }
+    .legend-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px 18px; }
+    /* enlace para volver, discreto */
+    .battle-back { font-size:.8rem; margin:0 0 6px; }
+    .battle-back a { color:#94A3B8; text-decoration:none; }
+    .battle-back a:hover { color:var(--mg-accent); }
+    /* cabecera fija pegada a la barra de emisiones, a lo ancho: no se mueve al desplazar el mapa
+       (la página reserva su alto: fitHead) */
+    .battle-head { position:fixed; left:0; right:0; top:var(--fe-topbar-h); z-index:1045; padding:6px 16px 8px;
+                   background:color-mix(in srgb, var(--mg-accent) 6%, rgba(11,17,32,.94));
+                   backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+                   border-bottom:2px solid color-mix(in srgb, var(--mg-accent) 45%, transparent);
+                   box-shadow:0 4px 14px rgba(0,0,0,.45); }
+    .battle-head > * { max-width:1400px; margin-left:auto; margin-right:auto; }
     .lg-block { display:flex; flex-direction:column; gap:3px; }
     .lg-title { font-size:.65rem; text-transform:uppercase; letter-spacing:.06em; color:#CBD5E1; font-weight:bold; }
     .lg-icons { display:flex; flex-wrap:wrap; gap:2px 10px; }
     .lg-icons > span { white-space:nowrap; }
     .lg-ico { color:#CBD5E1; }
 
-    /* ---------- Ventana de órdenes (vertical, junto al grupo) ---------- */
-    /* tarjeta grande del grupo pulsado: se abre sobre su tarjeta; la cabecera y el borde, el color de su estado */
-    .order-popup { position:absolute; z-index:1050; width:800px; max-width:calc(100vw - 16px);
-                   max-height:min(84vh, 760px); overflow-y:auto; padding:12px 12px 10px;
-                   background:color-mix(in srgb, var(--mg-accent, #38BDF8) 5%, #0F172A);
-                   border:2px solid var(--st, var(--mg-accent, #38BDF8)); border-radius:10px;
-                   box-shadow:0 12px 32px rgba(0,0,0,.6); font-size:.82rem; animation:op-in .15s ease-out; }
+    /* ---------- Tarjeta grande del grupo pulsado (groupPanel): se abre sobre su tarjeta ---------- */
+    /* La ventana solo la coloca: sin fondo, borde ni desplazamiento propios (la tarjeta se arrastra libre por la página
+       y las tarjetas de los contactos pueden salirse). Ancha: 1080 px, o menos si la
+       pantalla no da (la tarjeta pasa a dos columnas o a una). */
+    .order-popup { position:absolute; z-index:1050; width:max-content; max-width:calc(100vw - 16px); overflow:visible;
+                   font-size:.82rem; animation:op-in .15s ease-out; }
+    .order-popup .gp { max-width:100%; }
     @keyframes op-in { from { opacity:0; transform:translateY(4px) scale(.98); } to { opacity:1; transform:none; } }
-    .op-close { position:absolute; top:6px; right:8px; background:none; border:none; color:#94A3B8; font-size:1rem;
-                line-height:1; padding:4px; cursor:pointer; }
-    .op-close:hover { color:#F8FAFC; }
-    .op-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:-12px -12px 10px; padding:8px 40px 8px 12px;
-               border-radius:8px 8px 0 0; background:color-mix(in srgb, var(--st, #38BDF8) 30%, #0B1120); }
-    .op-title { font-weight:bold; color:#F1F5F9; font-size:.95rem; }
-    .op-zone { font-size:.72rem; color:#CBD5E1; }
-    .op-stats-btn { margin-left:auto; background:none; border:1px solid rgba(148,163,184,.35); border-radius:6px;
-                    color:#CBD5E1; padding:2px 7px; font-size:.75rem; cursor:pointer; }
-    .op-stats-btn:hover, .op-stats-btn.active { color:#F8FAFC; border-color:var(--mg-accent, #38BDF8); }
-    .op-back { background:none; border:none; color:var(--mg-accent, #38BDF8); font-size:.72rem; padding:0; margin-bottom:6px; cursor:pointer; }
-    .op-lines { display:flex; flex-direction:column; gap:2px; margin-bottom:8px; font-size:.74rem; }
-    .op-lines > div { display:grid; grid-template-columns:14px 78px 1fr; align-items:center; gap:4px; }
-    .op-lines span { color:#94A3B8; }
-    .op-throttle { display:flex; align-items:center; gap:4px; margin:2px 0 2px 18px; font-size:.7rem; }
-    .op-throttle > span { color:#94A3B8; margin-right:2px; }
-    .op-thr-btn { flex:1; padding:1px 4px; border:1px solid rgba(148,163,184,.35); border-radius:4px; background:rgba(15,23,42,.5); color:#CBD5E1; font-size:.68rem; line-height:1.4; }
-    .op-thr-btn:hover { border-color:var(--mg-accent, #38BDF8); }
-    .op-thr-btn.active { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 35%, #0F172A); border-color:var(--mg-accent, #38BDF8); color:#F8FAFC; font-weight:600; }
-    .op-thr-note { margin-left:18px; color:#FBBF24; font-size:.66rem; }
-    .op-lines b { color:#E2E8F0; font-weight:600; text-align:right; }
-    .op-lines i { color:var(--mg-accent, #38BDF8); text-align:center; }
-    .op-lines > div[class*="exp-"] i, .op-lines > div[class*="exp-"] b { color:inherit; }
-    .op-wpn { padding:5px 7px; margin-bottom:6px; border-radius:6px; background:rgba(30,41,59,.75); font-size:.74rem; }
-    .op-wpn-head { display:flex; align-items:center; gap:5px; }
-    .op-wpn-name { font-weight:bold; color:#E2E8F0; }
-    .op-wpn-role { font-size:.64rem; color:#64748B; text-transform:uppercase; letter-spacing:.04em; }
-    .op-wpn-ammo { margin-left:auto; font-size:.68rem; color:#94A3B8; font-variant-numeric:tabular-nums; }
-    .op-ammo { margin:3px 0 2px; }
-    .op-wpn-state { display:flex; align-items:center; gap:6px; }
-    .op-wpn-target { color:#CBD5E1; }
-    .op-wpn-cd { margin-left:auto; font-size:.68rem; color:#FBBF24; }
-    .op-wpn-cd.ready { color:#4ADE80; }
-    .op-fc { margin-top:4px; padding-top:4px; border-top:1px dashed rgba(71,85,105,.7); }
-    .op-fc-row { display:grid; grid-template-columns:76px 1fr 54px 62px; align-items:center; gap:6px; font-size:.7rem; }
-    .op-fc-ch { color:#94A3B8; }
-    .op-fc-target { color:#E2E8F0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .op-fc-row.free .op-fc-target { color:#64748B; }
-    .op-fc-bar { height:4px; background:#334155; border-radius:2px; overflow:hidden; }
-    .op-fc-bar i { display:block; height:100%; background:#FACC15; }
-    .op-fc-eta { text-align:right; color:#94A3B8; }
-    .op-choices { margin-top:4px; }
-    .op-choices > summary { cursor:pointer; font-size:.7rem; color:var(--mg-accent, #38BDF8); }
-    .op-choice { margin:3px 0 0 6px; border-left:2px solid #334155; padding-left:6px; }
-    .op-choice > summary { cursor:pointer; display:flex; flex-wrap:wrap; gap:2px 6px; align-items:baseline; font-size:.72rem; color:#CBD5E1; }
-    .op-choice[open] { border-left-color:var(--mg-accent, #38BDF8); }
-    .op-choice.requested { border-left-color:#FACC15; }
-    .op-choice-ch { font-size:.62rem; padding:0 5px; border-radius:999px; background:#334155; color:#E2E8F0; }
-    .op-choice-ch.req { background:#854D0E; }
-    .op-choice-body { padding:3px 0 4px; }
-    .op-choice-btn { margin-top:3px; padding:1px 8px; font-size:.72rem; font-weight:bold; color:#0F172A;
-                     background:var(--mg-accent, #38BDF8); border:none; }
-    .op-current { display:flex; flex-direction:column; gap:1px; padding:6px 8px; margin-bottom:8px; border-radius:8px;
-                  border:1px solid var(--st, #475569); background:rgba(30,41,59,.8); }
-    .op-comp-box { margin-top:8px; padding-top:6px; border-top:1px solid rgba(51,65,85,.9); }
-    .op-order-box { margin-top:8px; padding-top:6px; border-top:1px solid rgba(51,65,85,.9); }
-    .order-grp > summary { list-style:none; cursor:pointer; }
-    .order-grp > summary::-webkit-details-marker { display:none; }
-    .order-grp > summary.order-group::before { content:"▸"; background:none; flex:none; height:auto; opacity:1; }
-    .order-grp[open] > summary.order-group::before { content:"▾"; }
-    .order-grp > .order-option { margin-bottom:4px; }
-    .op-sub { font-size:.72rem; color:#94A3B8; }
-    .op-bars { display:flex; flex-direction:column; gap:3px; margin-bottom:6px; }
-    .op-bar { display:grid; grid-template-columns:48px 1fr 38px; align-items:center; gap:6px; font-size:.7rem; color:#94A3B8; }
-    .op-bar > div { height:6px; border-radius:4px; background:rgba(51,65,85,.7); overflow:hidden; }
-    .op-bar i { display:block; height:100%; border-radius:4px; }
-    .op-bar b { text-align:right; color:#CBD5E1; font-weight:normal; }
-    .op-hull { background:#4ADE80; }
-    .op-hull.hull-mid { background:#FACC15; }
-    .op-hull.hull-low { background:#F87171; }
-    .op-shield { background:#38BDF8; }
-    .op-weapons { display:flex; flex-direction:column; gap:4px; }
-    .op-weapon { padding:4px 6px; border-radius:6px; background:rgba(30,41,59,.8); }
-    .op-slot { font-size:.65rem; text-transform:uppercase; letter-spacing:.05em; color:#94A3B8; margin-right:4px; }
-    .op-ready { float:right; font-size:.7rem; color:#4ADE80; }
-    .op-cd { float:right; font-size:.7rem; color:#FBBF24; }
-    .op-cols { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:12px; }
-    .op-col { min-width:0; }
-    .op-col-2 { padding-left:12px; border-left:1px solid rgba(51,65,85,.9); }
-    .op-col-title { font-size:.65rem; text-transform:uppercase; letter-spacing:.06em; color:#94A3B8; margin-bottom:6px; }
-    @media (max-width: 640px) {
-        .op-cols { grid-template-columns:1fr; }
-        .op-col-2 { padding-left:0; border-left:none; padding-top:10px; border-top:1px solid rgba(51,65,85,.9); }
-    }
-    .op-bar { grid-template-columns:44px 1fr auto !important; }
-    .op-bar b { font-variant-numeric:tabular-nums; min-width:76px; }
-    .op-missile { color:#FBBF24; }
-    .op-range { display:grid; grid-template-columns:repeat(5, 1fr); gap:2px; margin:3px 0; }
-    .op-rc { --eff:100%; display:flex; flex-direction:column; align-items:center; padding:2px 0; border-radius:4px;
-             font-size:.62rem; line-height:1.15; color:#E2E8F0;
-             background:linear-gradient(to top, color-mix(in srgb, var(--mg-accent) 45%, transparent) var(--eff), rgba(51,65,85,.55) var(--eff)); }
-    .op-rc small { color:#CBD5E1; font-size:.58rem; }
-    .op-rc.off { background:rgba(51,65,85,.35); color:#64748B; }
-    .op-rc.off small { color:#64748B; }
-    /* casilla 1: lo básico y las órdenes, o la ficha; casilla 2: los dos botones y el detalle */
-    .op-wminis { display:flex; flex-direction:column; gap:3px; }
-    .op-wmini { padding:3px 6px; border-radius:6px; background:rgba(30,41,59,.8); font-size:.74rem; }
-    .op-lock { color:#64748B; font-size:.65rem; margin-left:4px; }
-    .op-tabs { display:grid; grid-template-columns:1fr 92px; gap:6px; margin-bottom:8px; }
-    .op-tab { display:flex; flex-direction:column; justify-content:center; gap:1px; min-height:58px; padding:6px 8px;
-              border-radius:8px; border:1px solid rgba(51,65,85,.9); background:rgba(30,41,59,.8); color:#E2E8F0;
-              text-align:left; cursor:pointer; transition:border-color .12s, background .12s; }
-    .op-tab:hover { border-color:#64748B; }
-    .op-tab.active { border-color:var(--mg-accent, #38BDF8); background:color-mix(in srgb, var(--mg-accent) 10%, transparent);
-                     box-shadow:inset 0 0 0 1px var(--mg-accent, #38BDF8); }
-    .op-tab-stats { align-items:center; text-align:center; }
-    .op-tab-stats i { font-size:1.1rem; color:var(--mg-accent, #38BDF8); }
-    .op-tab-cap { font-size:.62rem; text-transform:uppercase; letter-spacing:.06em; color:#94A3B8; }
-    .op-tab-main { font-size:.95rem; line-height:1.2; }
-    .op-tab-sub { font-size:.7rem; color:#94A3B8; }
-    .op-sheet { display:grid; grid-template-columns:1fr 1fr; gap:3px; margin-bottom:3px; }
-    .op-comp { display:flex; align-items:center; gap:5px; width:100%; padding:4px 6px; border-radius:6px; text-align:left;
-               border:1px solid transparent; background:rgba(30,41,59,.8); color:#94A3B8; font-size:.72rem; cursor:pointer; }
-    .op-comp i { color:var(--mg-accent, #38BDF8); width:12px; text-align:center; }
-    .op-comp b { margin-left:auto; color:#E2E8F0; font-weight:600; white-space:nowrap; }
-    .op-comp:hover { border-color:#64748B; }
-    .op-comp.active { border-color:var(--mg-accent, #38BDF8); color:#E2E8F0; }
-    .op-comp-wide { margin-top:3px; color:#E2E8F0; }
-    .op-comp-wide b { color:#94A3B8; font-weight:normal; }
-    .op-detail-title { font-weight:bold; color:#E2E8F0; margin-bottom:3px; }
-    .op-detail-text { font-size:.75rem; color:#CBD5E1; margin-bottom:6px; }
-    .op-detail-reason { font-size:.72rem; color:#FBBF24; margin-bottom:6px; }
-    .op-facts { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; margin:0 0 8px; font-size:.72rem; }
-    .op-facts dt { color:#94A3B8; font-weight:normal; }
-    .op-facts dd { margin:0; color:#E2E8F0; text-align:right; }
-    .op-sensor-table { width:100%; font-size:.72rem; text-align:center; border-collapse:collapse; }
-    .op-sensor-table th { color:#94A3B8; font-weight:normal; padding:2px; }
-    .op-sensor-table td { padding:2px; font-weight:600; background:rgba(30,41,59,.8); border:1px solid #0F172A; }
-    .order-popup .order-option { padding:5px 7px; }
-    .order-popup .order-option.viewing:not(.chosen) { outline:1px dashed #64748B; }
-    .order-popup label.small { color:#94A3B8; }
     @media (max-width: 767.98px) {
         .order-popup { position:fixed; left:0 !important; right:0; bottom:0; top:auto !important; width:auto;
-                       max-width:none; max-height:70vh; border-radius:12px 12px 0 0; }
+                       max-width:none; max-height:75vh; overflow:auto; }
     }
 
     /* ---------- Jugadores sobre sus bandos ---------- */
     /* Tres columnas: los lados ocupan lo mismo, así el tipo de batalla queda en el centro. */
     .players-bar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px;
-                   margin-bottom:10px; }
+                   margin-bottom:6px; }
     .players-bar .player-own { justify-self:start; }
     .players-bar .player-enemy { justify-self:end; }
     .player-tag { display:flex; align-items:center; gap:10px; min-width:0; }
@@ -247,11 +141,12 @@
     .player-record { display:block; font-size:.7rem; color:#CBD5E1; }
     .battle-type { display:flex; flex-direction:column; align-items:center; text-align:center; gap:2px;
                    padding:0 6px; }
-    .bt-name { color:#E2E8F0; font-weight:bold; font-size:1rem; letter-spacing:.04em; text-transform:uppercase;
+    .bt-name { color:#E2E8F0; font-weight:bold; font-size:.9rem; letter-spacing:.04em; text-transform:uppercase;
                white-space:nowrap; }
+    .bt-sep { color:var(--mg-accent, #A78BFA); margin:0 4px; }
     .bt-name i { color:var(--mg-accent, #A78BFA); margin-right:4px; }
     .bt-place { font-size:.8rem; color:var(--mg-accent, #A78BFA); font-weight:600; letter-spacing:.03em; }
-    .bt-objective { font-size:.72rem; color:#94A3B8; max-width:220px; }
+    .bt-objective { font-size:.72rem; color:#94A3B8; max-width:420px; }
     .bt-objective b { color:#CBD5E1; font-weight:600; }
     /* Estrategia del bando, al lado del nombre y el avatar */
     .player-info { display:flex; flex-direction:column; min-width:0; }
@@ -296,25 +191,28 @@
         .player-tag { flex-wrap:wrap; }
     }
     /* ---------- Franja del turno (debajo de los jugadores) ---------- */
-    .turn-strip { display:flex; align-items:stretch; gap:10px; margin:0 0 12px; padding:8px 12px;
+    .turn-strip { display:flex; align-items:center; justify-content:center; gap:10px; padding:2px 12px;
+                  width:fit-content; max-width:100%;
                   border:1px solid rgba(51,65,85,.9); border-radius:10px;
                   background:linear-gradient(180deg, rgba(30,41,59,.85), rgba(15,23,42,.85)); }
-    .ts-item { display:flex; flex-direction:column; justify-content:center; padding:0 10px;
-               border-left:1px solid rgba(51,65,85,.9); min-width:70px; }
+    .ts-item { display:flex; align-items:baseline; gap:6px; padding:0 10px;
+               border-left:1px solid rgba(51,65,85,.9); white-space:nowrap; }
     .ts-item:first-child { border-left:none; padding-left:0; }
     .ts-label { font-size:.65rem; text-transform:uppercase; letter-spacing:.06em; color:#94A3B8; white-space:nowrap; }
     .ts-label i { color:var(--mg-accent, #38BDF8); margin-right:3px; }
-    .ts-value { font-size:1.05rem; font-weight:bold; color:#E2E8F0; font-variant-numeric:tabular-nums; }
-    .ts-timer { flex:1 1 auto; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:0 12px;
-                border-left:1px solid rgba(51,65,85,.9); min-width:180px; }
-    .ts-timer-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-    .ts-bar { position:relative; height:8px; border-radius:6px; overflow:hidden; background:rgba(51,65,85,.6); }
+    .ts-sub { font-size:.7rem; color:#94A3B8; font-variant-numeric:tabular-nums; }
+    .ts-value { font-size:.95rem; font-weight:bold; color:#E2E8F0; font-variant-numeric:tabular-nums; }
+    .ts-timer { flex:0 1 520px; display:flex; align-items:center; gap:8px; padding:0 12px;
+                border-left:1px solid rgba(51,65,85,.9); min-width:200px; }
+    .ts-timer .ts-bar { flex:0 0 240px; }
+    .ts-timer .ts-value { min-width:3.6em; text-align:right; font-size:1.3rem; line-height:1.1; }
+    .ts-bar { position:relative; height:8px; border-radius:4px; overflow:hidden; background:rgba(51,65,85,.6); }
     .ts-bar-fill { position:absolute; left:0; top:0; bottom:0; width:100%; border-radius:6px;
                    background-color:var(--mg-accent, #38BDF8);
                    background-image:linear-gradient(45deg, rgba(255,255,255,.18) 25%, transparent 25%,
                        transparent 50%, rgba(255,255,255,.18) 50%, rgba(255,255,255,.18) 75%, transparent 75%);
                    background-size:16px 16px; animation:ts-stripes 1s linear infinite;
-                   transition:width .5s linear, background-color .4s; }
+                   transition:background-color .4s; }   /* sin transición del ancho: al llegar cada tick no salta */
     .ts-bar.ts-warn .ts-bar-fill { background-color:#FBBF24; }
     .ts-bar.ts-danger .ts-bar-fill { background-color:#F87171; }
     .ts-bar.ts-danger { animation:ts-pulse 1s ease-in-out infinite; }
@@ -325,7 +223,9 @@
     @keyframes ts-pulse { 0%, 100% { box-shadow:0 0 0 rgba(248,113,113,0); } 50% { box-shadow:0 0 8px rgba(248,113,113,.8); } }
     @keyframes ts-sweep { 0% { left:-35%; } 100% { left:100%; } }
     @media (max-width: 767.98px) {
-        .turn-strip { flex-wrap:wrap; }
+        .turn-strip { flex-wrap:wrap; width:auto; }
+        /* en el móvil la cabecera no es fija: se desplaza con la página para dejar sitio al mapa */
+        .battle-head { position:static; margin:0 0 8px; padding:6px 4px; box-shadow:none; }
         .ts-timer { order:-1; flex-basis:100%; border-left:none; padding:0 0 6px; }
         .ts-item:nth-child(2) { border-left:none; padding-left:0; }
     }
@@ -362,9 +262,8 @@
 </style>
 
 <main>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3 class="mb-0">Batalla · <span th:text="${game.name()}"></span></h3>
-        <a th:href="@{/games/{id}(id=${game.id()})}">Volver a la partida</a>
+    <div class="battle-back" th:if="${battle == null}">
+        <a th:href="@{/games/{id}(id=${game.id()})}"><i class="fa-solid fa-arrow-left"></i> Volver a la partida</a>
     </div>
 
     <!-- Espectador (personal): ve la batalla desde el bando elegido, con toda la información y sin órdenes -->
@@ -417,6 +316,8 @@
              th:data-open="${battle.ordersOpen()}"
              th:data-seconds="${battle.secondsToOrders()}"
              th:data-window="${battle.orderWindowSeconds()}"
+             th:data-ticks="${battle.turn()}"
+             th:data-per-round="${ticksPerRound}"
              th:data-stamp="${stamp}"
              th:data-state-url="@{/games/{id}/battle/state(id=${game.id()})}"></div>
 
@@ -435,132 +336,134 @@
         </div>
 
         <!-- ================= Gráfico central ================= -->
-        <div class="p-3 mb-2 panel-map">
-            <!-- jugadores: cada uno sobre su lado del campo (el propio a la izquierda) -->
-            <div class="players-bar">
-                <div class="player-tag player-own">
-                    <span class="player-avatar"><i class="fa-solid" th:classappend="${battle.ownPlayer().icon()}"></i></span>
-                    <span class="player-info">
-                        <span class="player-name" th:text="${battle.ownPlayer().name()}">Jugador</span>
-                        <span class="player-role" th:text="${battle.spectator()} ? ${battle.ownPlayer().role()} : ${battle.ownPlayer().role()} + ' · tú'">Atacante</span>
-                        <span class="player-record" th:if="${battle.ownPlayer().record()}" th:text="${battle.ownPlayer().record()}"
-                              title="Batallas ganadas (V), perdidas (D) y empatadas (E)">0 V · 0 D</span>
-                    </span>
-                    <!-- estrategia del bando: la actual, bien visible, y el selector del próximo ciclo -->
-                    <span class="player-strategy" th:if="${battle.strategy()}" th:with="st=${battle.strategy()}">
-                        <details th:if="${st.canChoose()}" class="ps-pick">
-                            <summary class="ps-current" title="Pulsa para elegir la estrategia del próximo ciclo">
-                                <i class="fa-solid fa-chess-knight"></i>
-                                <span th:text="${st.currentName() != null ? st.currentName() : 'Sin estrategia todavía'}">Patrullas de combate</span>
-                                <i class="fa-solid fa-caret-down ps-caret"></i>
-                            </summary>
-                            <div class="ps-menu">
-                                <div th:if="${st.currentDescription()}" class="ps-now">
-                                    <span class="ps-label">Ahora</span>
-                                    <span th:text="${st.currentDescription()}"></span>
-                                </div>
-                                <div class="ps-label" th:text="${st.currentName() != null ? 'Próximo ciclo (desde el turno ' + (st.endsAtTurn() + 1) + ')' : 'Próximo ciclo'}">Próximo ciclo</div>
-                                <form th:action="@{/games/{id}/battle/strategy(id=${battle.gameId()})}" method="post" class="ps-options">
-                                    <button th:each="o : ${st.options()}" type="submit" name="strategyId" th:value="${o.id()}"
-                                            class="ps-opt" th:classappend="${o.selected()} ? 'chosen'">
-                                        <b><span th:text="${o.name()}"></span><span th:if="${o.cost() > 0}" th:text="${' · ' + o.cost() + ' PM'}"></span>
-                                           <i th:if="${o.selected()}" class="fa-solid fa-check ms-1"></i></b>
-                                        <span th:text="${o.description()}"></span>
-                                    </button>
-                                </form>
-                            </div>
-                        </details>
-                        <span th:unless="${st.canChoose()}" class="ps-current" th:title="${st.currentDescription()}">
+        <!-- cabecera fija pegada a la barra de emisiones (no se mueve con el mapa): jugadores, batalla y franja del turno -->
+        <div class="battle-head">
+        <!-- jugadores: cada uno sobre su lado del campo (el propio a la izquierda) -->
+        <div class="players-bar">
+            <div class="player-tag player-own">
+                <span class="player-avatar"><i class="fa-solid" th:classappend="${battle.ownPlayer().icon()}"></i></span>
+                <span class="player-info">
+                    <span class="player-name" th:text="${battle.ownPlayer().name()}">Jugador</span>
+                    <span class="player-role" th:text="${battle.spectator()} ? ${battle.ownPlayer().role()} : ${battle.ownPlayer().role()} + ' · tú'">Atacante</span>
+                    <span class="player-record" th:if="${battle.ownPlayer().record()}" th:text="${battle.ownPlayer().record()}"
+                          title="Batallas ganadas (V), perdidas (D) y empatadas (E)">0 V · 0 D</span>
+                </span>
+                <!-- estrategia del bando: la actual, bien visible, y el selector del próximo ciclo -->
+                <span class="player-strategy" th:if="${T(com.microgames.fallenempire.battle.rules.BattleRules).STRATEGIES_ENABLED and battle.strategy() != null}" th:with="st=${battle.strategy()}">
+                    <details th:if="${st.canChoose()}" class="ps-pick">
+                        <summary class="ps-current" title="Pulsa para elegir la estrategia del próximo ciclo">
                             <i class="fa-solid fa-chess-knight"></i>
                             <span th:text="${st.currentName() != null ? st.currentName() : 'Sin estrategia todavía'}">Patrullas de combate</span>
-                        </span>
-                        <span class="ps-meta">
-                            <span class="ps-until" th:if="${st.currentName() != null}"
-                                  th:text="|hasta el turno ${st.endsAtTurn()}|">hasta el turno 4</span>
-                            <span class="ps-next" th:if="${st.pendingName() != null}"
-                                  th:text="|próximo ciclo: ${st.pendingName()}|">próximo ciclo: X</span>
-                        </span>
+                            <i class="fa-solid fa-caret-down ps-caret"></i>
+                        </summary>
+                        <div class="ps-menu">
+                            <div th:if="${st.currentDescription()}" class="ps-now">
+                                <span class="ps-label">Ahora</span>
+                                <span th:text="${st.currentDescription()}"></span>
+                            </div>
+                            <div class="ps-label" th:text="${st.currentName() != null ? 'Próximo ciclo (desde la UT ' + (st.endsAtTurn() + 1) + ')' : 'Próximo ciclo'}">Próximo ciclo</div>
+                            <form th:action="@{/games/{id}/battle/strategy(id=${battle.gameId()})}" method="post" class="ps-options">
+                                <button th:each="o : ${st.options()}" type="submit" name="strategyId" th:value="${o.id()}"
+                                        class="ps-opt" th:classappend="${o.selected()} ? 'chosen'">
+                                    <b><span th:text="${o.name()}"></span><span th:if="${o.cost() > 0}" th:text="${' · ' + o.cost() + ' PM'}"></span>
+                                       <i th:if="${o.selected()}" class="fa-solid fa-check ms-1"></i></b>
+                                    <span th:text="${o.description()}"></span>
+                                </button>
+                            </form>
+                        </div>
+                    </details>
+                    <span th:unless="${st.canChoose()}" class="ps-current" th:title="${st.currentDescription()}">
+                        <i class="fa-solid fa-chess-knight"></i>
+                        <span th:text="${st.currentName() != null ? st.currentName() : 'Sin estrategia todavía'}">Patrullas de combate</span>
                     </span>
-                </div>
-                <div class="battle-type">
-                    <span class="bt-name"><i class="fa-solid fa-meteor"></i><span th:text="${battle.battleType()}">Batalla espacial</span></span>
-                    <span class="bt-place" th:if="${battle.place()}" th:text="${battle.place()}">Sector Ardent</span>
-                    <span class="bt-objective"><b>Objetivo:</b> <span th:text="${battle.objective()}">Destruir la flota enemiga o quebrar su moral</span></span>
-                </div>
-                <div class="player-tag player-enemy">
-                    <span class="player-strategy" th:if="${battle.enemyStrategy() != null && battle.enemyStrategy().currentName() != null}">
-                        <span class="ps-current" th:title="${battle.enemyStrategy().currentDescription()}">
-                            <i class="fa-solid fa-chess-knight"></i>
-                            <span th:text="${battle.enemyStrategy().currentName()}">Patrullas de combate</span>
-                        </span>
+                    <span class="ps-meta">
+                        <span class="ps-until" th:if="${st.currentName() != null}"
+                              th:text="|hasta la UT ${st.endsAtTurn()}|">hasta la UT 4</span>
+                        <span class="ps-next" th:if="${st.pendingName() != null}"
+                              th:text="|próximo ciclo: ${st.pendingName()}|">próximo ciclo: X</span>
                     </span>
-                    <span class="player-info">
-                        <span class="player-name" th:text="${battle.enemyPlayer().name()}">Rival</span>
-                        <span class="player-role" th:text="${battle.enemyPlayer().role()}">Defensor</span>
-                        <span class="player-record" th:if="${battle.enemyPlayer().record()}" th:text="${battle.enemyPlayer().record()}"
-                              title="Batallas ganadas (V), perdidas (D) y empatadas (E)">0 V · 0 D</span>
-                    </span>
-                    <span class="player-avatar"><i class="fa-solid" th:classappend="${battle.enemyPlayer().icon()}"></i></span>
-                </div>
+                </span>
             </div>
-            <!-- turno, plazo de órdenes (con barra) y estado del bando -->
-            <div class="turn-strip">
-                <div class="ts-item">
-                    <span class="ts-label"><i class="fa-solid fa-hourglass-half"></i> Turno</span>
-                    <span class="ts-value" th:text="${battle.turn()}">1</span>
-                </div>
-                <div class="ts-timer" th:unless="${battle.finished()}">
-                    <div class="ts-timer-head">
-                        <span class="ts-label"><i class="fa-solid fa-satellite-dish"></i> Órdenes</span>
-                        <span class="ts-value" id="orders-timer">--</span>
-                    </div>
-                    <div class="ts-bar" id="orders-bar-wrap"><div class="ts-bar-fill" id="orders-bar"></div></div>
-                </div>
-                <div class="ts-item" th:if="${battle.finished()}">
-                    <span class="ts-label">Estado</span>
-                    <span class="ts-value">Terminada</span>
-                </div>
-                <div class="ts-item">
-                    <span class="ts-label"><i class="fa-solid fa-flag"></i> Moral</span>
-                    <span class="ts-value" th:text="${battle.own().morale()}">100</span>
-                </div>
-                <div class="ts-item">
-                    <span class="ts-label"><i class="fa-solid fa-box"></i> Suministros</span>
-                    <span class="ts-value" th:text="${battle.own().supplies()}">0</span>
-                </div>
-                <div class="ts-item">
-                    <span class="ts-label"><i class="fa-solid fa-star"></i> Mando</span>
-                    <span class="ts-value" th:text="${battle.own().commandPoints()}" title="Puntos de mando">0</span>
-                </div>
+            <div class="battle-type"
+                 th:with="sys=${#strings.contains(game.name(), ' en ') ? #strings.substringAfter(game.name(), ' en ') : game.name()}">
+                <span class="bt-name"><i class="fa-solid fa-meteor"></i><span th:text="${sys}">Sistema Vela</span>
+                    <span class="bt-sep">·</span>
+                    <span th:text="${battle.battleType()}">Batalla espacial</span><span th:if="${battle.place()}"
+                          th:text="${' en ' + battle.place()}"> en Sector Ardent</span></span>
+                <span class="bt-objective"><b>Objetivo:</b> <span th:text="${battle.objective()}">Destruir la flota enemiga</span></span>
             </div>
+            <div class="player-tag player-enemy">
+                <span class="player-strategy" th:if="${T(com.microgames.fallenempire.battle.rules.BattleRules).STRATEGIES_ENABLED and battle.enemyStrategy() != null and battle.enemyStrategy().currentName() != null}">
+                    <span class="ps-current" th:title="${battle.enemyStrategy().currentDescription()}">
+                        <i class="fa-solid fa-chess-knight"></i>
+                        <span th:text="${battle.enemyStrategy().currentName()}">Patrullas de combate</span>
+                    </span>
+                </span>
+                <span class="player-info">
+                    <span class="player-name" th:text="${battle.enemyPlayer().name()}">Rival</span>
+                    <span class="player-role" th:text="${battle.enemyPlayer().role()}">Defensor</span>
+                    <span class="player-record" th:if="${battle.enemyPlayer().record()}" th:text="${battle.enemyPlayer().record()}"
+                          title="Batallas ganadas (V), perdidas (D) y empatadas (E)">0 V · 0 D</span>
+                </span>
+                <span class="player-avatar"><i class="fa-solid" th:classappend="${battle.enemyPlayer().icon()}"></i></span>
+            </div>
+        </div>
+        <!-- turno, plazo de órdenes (con barra) y estado del bando -->
+        <div class="turn-strip">
+            <div class="ts-item">
+                <span class="ts-label"><i class="fa-solid fa-hourglass-half"></i> Ronda</span>
+                <span class="ts-value" th:text="${T(com.microgames.fallenempire.battle.rules.BattleRules).currentRound(battle.turn())}">1</span>
+                <span class="ts-sub" id="round-ticks"
+                      th:text="${'UT ' + T(com.microgames.fallenempire.battle.rules.BattleRules).ticksIntoRound(battle.turn()) + '/' + T(com.microgames.fallenempire.battle.rules.BattleRules).TICKS_PER_ROUND}">UT 0/60</span>
+            </div>
+            <div class="ts-timer" th:unless="${battle.finished()}">
+                <span class="ts-label"><i class="fa-solid fa-satellite-dish"></i> Fin de ronda</span>
+                <div class="ts-bar" id="orders-bar-wrap"><div class="ts-bar-fill" id="orders-bar"></div></div>
+                <span class="ts-value" id="orders-timer">--</span>
+            </div>
+            <div class="ts-item" th:if="${battle.finished()}">
+                <span class="ts-label">Estado</span>
+                <span class="ts-value">Terminada</span>
+            </div>
+            <div class="ts-item">
+                <span class="ts-label"><i class="fa-solid fa-box"></i> Suministros</span>
+                <span class="ts-value" th:text="${battle.own().supplies()}">0</span>
+            </div>
+            <div class="ts-item">
+                <span class="ts-label"><i class="fa-solid fa-star"></i> Mando</span>
+                <span class="ts-value" th:text="${battle.own().commandPoints()}" title="Puntos de mando">0</span>
+            </div>
+        </div>
+        </div>
+        <div class="p-3 mb-2 panel-map">
             <div class="battlefield-wrap">
                 <div class="battlefield">
 
                     <div th:each="z, st : ${battle.zones()}" class="zone"
-                         th:classappend="${st.index < 4 ? 'zone-own' : (st.index == 4 ? 'zone-mid' : 'zone-enemy')}">
+                         th:classappend="${(st.index < 4 ? 'zone-own' : (st.index == 4 ? 'zone-mid' : 'zone-enemy'))}">
                         <div class="zone-head" th:text="${z.name()}"></div>
                         <div class="zone-body">
 
-                            <!-- grupos enemigos de esta zona, agrupados por clase (o tamaño), con lo que permite la información -->
-                            <th:block th:each="g : ${z.enemyGroups()}">
+                            <!-- grupos enemigos de esta zona, agrupados por clase (o tamaño), con lo que permite la inteligencia -->
+                            <div th:each="g : ${z.enemyGroups()}" class="zone-col">
                                 <div class="zone-grp zone-grp-enemy">
                                     <span class="zg-label" th:text="${g.label()}">Crucero</span>
                                     <span class="zg-count" th:text="${g.cards().size() == 1 ? '1 grupo' : g.cards().size() + ' grupos'}">1 grupo</span>
                                 </div>
                                 <th:block th:each="u : ${g.cards()}"><div th:replace="~{fragments/battle_cards.html :: enemyCard(${u})}"></div></th:block>
-                            </th:block>
+                            </div>
                             <!-- tus grupos, agrupados por clase: el borde es el color de su estado u orden -->
-                            <th:block th:each="g : ${z.ownGroups()}">
+                            <div th:each="g : ${z.ownGroups()}" class="zone-col">
                                 <div class="zone-grp">
                                     <span class="zg-label" th:text="${g.label()}">Crucero</span>
                                     <span class="zg-count" th:text="${'×' + g.ships()}">×5</span>
                                 </div>
                                 <th:block th:each="u : ${g.cards()}"><div th:replace="~{fragments/battle_cards.html :: ownCard(${u})}"></div></th:block>
-                            </th:block>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- grupos enemigos sin información calculada (antes del primer turno) -->
+                    <!-- grupos enemigos sin inteligencia calculada (antes del primer turno) -->
                     <div th:if="${battle.undetectedEnemies() > 0}" class="zone zone-unknown">
                         <div class="zone-head">Sin localizar</div>
                         <div class="zone-body">
@@ -574,328 +477,42 @@
             </div>
         </div>
 
-        <!-- ================= Ventana de órdenes: aparece junto al grupo pulsado ================= -->
-        <!-- Tarjeta grande del grupo pulsado: su información y sus armas a la izquierda, las órdenes a la derecha -->
+        <!-- ================= Tarjeta grande del grupo pulsado: aparece junto a él ================= -->
+        <!-- Una por grupo propio (oculta); la página muestra la del pulsado. Se actualiza por trozos, sin rehacerse. -->
         <div id="order-popup" class="order-popup d-none" role="dialog" aria-label="Grupo seleccionado">
-                    <button type="button" class="op-close" id="order-popup-close" title="Cerrar (Esc)">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                    <div th:each="s : ${battle.stacks()}" class="order-panel d-none" th:data-stack="${s.id()}"
-                         th:classappend="${'bd-' + s.statusKind()}">
-                        <div class="op-head">
-                            <span th:if="${s.silhouette()}" class="ship-ico ship-ico-lg" aria-hidden="true"
-                                  th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${s.silhouette()})} + ')'"></span>
-                            <span class="op-title" th:text="${s.className() + ' ×' + s.ships()}"></span>
-                            <span class="unit-name" th:text="${s.name()}"></span>
-                            <span class="op-zone" th:text="${s.zoneName()}"></span>
-                            <button type="button" class="op-stats-btn" data-mode="stats" title="Estadísticas: la ficha de la nave">
-                                <i class="fa-solid fa-chart-simple"></i></button>
-                        </div>
-                        <div class="op-cols">
-                        <!-- ===== Izquierda: el grupo y sus armas, o la ficha de la nave ===== -->
-                        <div class="op-col op-col-1">
-                            <div class="op-view op-view-main">
-                                <div class="op-bars">
-                                    <div class="op-bar" th:title="'Casco ' + ${s.hullPercent()} + ' %'">
-                                        <span>Casco</span><div><i class="op-hull" th:classappend="${s.hullPercent() < 30 ? 'hull-low' : (s.hullPercent() < 60 ? 'hull-mid' : '')}" th:style="'width:' + ${s.hullPercent()} + '%'"></i></div>
-                                        <b th:text="${#numbers.formatInteger(s.details().hull(), 1, 'POINT')} + ' / ' + ${#numbers.formatInteger(s.details().hullMax(), 1, 'POINT')}"></b>
-                                    </div>
-                                    <div class="op-bar" th:title="'Escudo ' + ${s.shieldPercent()} + ' %'">
-                                        <span>Escudo</span><div><i class="op-shield" th:style="'width:' + ${s.shieldPercent()} + '%'"></i></div>
-                                        <b th:text="${#numbers.formatInteger(s.details().shield(), 1, 'POINT')} + ' / ' + ${#numbers.formatInteger(s.details().shieldMax(), 1, 'POINT')}"></b>
-                                    </div>
-                                </div>
-                                <div class="op-lines">
-                                    <div><i class="fa-solid fa-gauge-high"></i><span>Propulsores</span><b th:text="${s.throttle()}"></b></div>
-                                    <form th:if="${battle.ordersOpen() and !battle.spectator()}" method="post" class="op-throttle"
-                                          th:action="@{/games/{id}/battle/throttle(id=${battle.gameId()})}">
-                                        <input type="hidden" name="stackId" th:value="${s.id()}">
-                                        <span>Marcha</span>
-                                        <button th:each="t : ${ {50, 75, 100} }" type="submit" name="throttle" th:value="${t}"
-                                                class="op-thr-btn" th:classappend="${t == s.selectedThrottle()} ? 'active'"
-                                                th:title="${t == 50 ? 'Silenciosa: el 50 % de los propulsores, menos agilidad y menos firma' : (t == 75 ? 'Crucero: el 75 % de los propulsores, firma normal' : 'Máxima: el 100 % de los propulsores, más agilidad y más firma')}"
-                                                th:text="${(t == 50 ? 'Silenciosa' : (t == 75 ? 'Crucero' : 'Máxima')) + ' ' + t + ' %'}"></button>
-                                    </form>
-                                    <div th:if="${s.throttleNote()}" class="op-thr-note" th:text="${s.throttleNote()}"></div>
-                                    <div th:title="${s.details().sensorDescription()}"><i class="fa-solid fa-satellite-dish"></i><span>Sensores</span>
-                                        <b th:text="${s.details().sensorType() + ' · ' + s.details().wave() + ' · potencia ' + s.details().sensors()}"></b></div>
-                                    <div th:classappend="${'exp-' + s.exposure().kind()}" title="Exposición: lo que el enemigo sabe de este grupo">
-                                        <i class="fa-solid" th:classappend="${s.exposure().icon()}"></i><span>Exposición</span>
-                                        <b><span th:text="${s.exposure().label()}"></span>
-                                           <span class="exp-pips ms-1"><i th:each="n : ${#numbers.sequence(1, 5)}"
-                                                 th:classappend="${n <= s.exposure().level()} ? 'on'"></i></span></b></div>
-                                </div>
-                                <!-- armas: estado, munición y su computadora de tiro -->
-                                <div th:each="w : ${s.weapons()}" class="op-wpn" th:classappend="${'wk-' + w.stateKind()}">
-                                    <div class="op-wpn-head">
-                                        <span class="uc-slot" th:text="${w.slot()}"></span>
-                                        <span class="op-wpn-name" th:text="${w.name() + ' ×' + w.mounts()}"></span>
-                                        <span class="op-wpn-role" th:text="${w.service() ? 'servicio' : (w.slot() == 1 ? 'corta distancia' : 'distancia')}"></span>
-                                        <span class="op-wpn-ammo" th:title="${'Munición: cargador / tamaño · reserva por nave'}"
-                                              th:text="${w.ammo()}"></span>
-                                    </div>
-                                    <div th:if="${w.ammoPercent() >= 0}" class="uc-ammo op-ammo"
-                                         th:classappend="${w.ammoPercent() < 10 ? 'ammo-low' : (w.ammoPercent() < 30 ? 'ammo-mid' : '')}"><span
-                                         th:style="'width:' + ${w.ammoPercent()} + '%'"></span></div>
-                                    <div class="op-wpn-state">
-                                        <span class="uc-state"><i class="fa-solid"
-                                              th:classappend="${w.stateKind() == 'fire' ? 'fa-burst' : (w.stateKind() == 'reload' ? 'fa-rotate' : (w.stateKind() == 'aim' ? 'fa-crosshairs' : (w.stateKind() == 'dry' ? 'fa-ban' : (w.stateKind() == 'service' ? 'fa-screwdriver-wrench' : 'fa-circle-minus'))))}"></i>
-                                            <span th:text="${w.state()}"></span></span>
-                                        <span th:if="${w.target() != null}" class="op-wpn-target" th:text="${'→ ' + w.target()}"></span>
-                                        <span class="op-wpn-cd" th:text="${w.service() ? '' : (w.turnsToReady() == 0 ? 'lista' : 'recarga ' + w.turnsToReady() + ' t')}"
-                                              th:classappend="${w.turnsToReady() == 0 ? 'ready' : ''}"></span>
-                                    </div>
-                                    <!-- computadora de tiro: lo que sigue cada canal -->
-                                    <div th:unless="${#lists.isEmpty(w.channels())}" class="op-fc">
-                                        <div class="op-fc-row" th:each="c : ${w.channels()}" th:classappend="${c.target() == null ? 'free' : ''}">
-                                            <span class="op-fc-ch" th:text="${c.channel()}"></span>
-                                            <span class="op-fc-target" th:text="${c.target() == null ? 'libre' : c.target() + ' · ' + c.targetClass()}"></span>
-                                            <span class="op-fc-bar"><i th:style="'width:' + ${c.percent()} + '%'"></i></span>
-                                            <span class="op-fc-eta" th:text="${c.target() == null ? '' : c.eta()}"></span>
-                                        </div>
-                                        <!-- cambiar de blanco: pasa al canal Sostenido al resolver el turno -->
-                                        <details th:unless="${#lists.isEmpty(w.choices())}" class="op-choices">
-                                            <summary th:text="${'Blancos a su alcance (' + #lists.size(w.choices()) + ')'}"></summary>
-                                            <details th:each="t : ${w.choices()}" class="op-choice" th:classappend="${t.requested() ? 'requested' : ''}">
-                                                <summary>
-                                                    <b th:text="${t.name()}"></b>
-                                                    <span th:text="${t.targetClass()}"></span>
-                                                    <span class="op-sub" th:text="${t.distance()}"></span>
-                                                    <span th:if="${t.channel() != null}" class="op-choice-ch" th:text="${t.channel()}"></span>
-                                                    <span th:if="${t.requested()}" class="op-choice-ch req">pedido</span>
-                                                </summary>
-                                                <div class="op-choice-body">
-                                                    <div class="op-sub" th:text="${t.channel() != null
-                                                            ? 'Lo sigue el canal ' + t.channel() + ' (barra ' + t.percent() + ' %): pasa al Sostenido con su barra. Fijado en ' + t.eta() + '.'
-                                                            : 'Nadie lo sigue: el Sostenido suelta su blanco y empieza de cero. Fijado en ' + t.eta() + '.'}"></div>
-                                                    <form th:if="${battle.ordersOpen() and !battle.spectator()}" method="post"
-                                                          th:action="@{/games/{id}/battle/target(id=${battle.gameId()})}">
-                                                        <input type="hidden" name="stackId" th:value="${s.id()}">
-                                                        <input type="hidden" name="slot" th:value="${w.slot()}">
-                                                        <input type="hidden" name="targetStackId" th:value="${t.requested() ? '' : t.id()}">
-                                                        <button type="submit" class="btn btn-sm op-choice-btn"
-                                                                th:text="${t.requested() ? 'Cancelar el cambio' : 'Cambiar a este objetivo'}"></button>
-                                                    </form>
-                                                </div>
-                                            </details>
-                                        </details>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Estadísticas: la ficha de la nave; cada dato abre su explicación debajo -->
-                            <div class="op-view op-view-stats d-none">
-                                <button type="button" class="op-back" data-mode="main"><i class="fa-solid fa-arrow-left"></i> Volver al grupo</button>
-                                <div class="op-col-title">Ficha de la nave · pulsa un dato</div>
-                                <div class="op-sheet">
-                                    <button type="button" class="op-comp" data-show="regen"><i class="fa-solid fa-rotate"></i> Regeneración <b th:text="'+' + ${#numbers.formatInteger(s.details().shieldRegen(), 1, 'POINT')} + '/t'"></b></button>
-                                    <button type="button" class="op-comp" data-show="hardness"><i class="fa-solid fa-circle-half-stroke"></i> Dureza del escudo <b th:text="${s.details().shieldHardness()}"></b></button>
-                                    <button type="button" class="op-comp" data-show="armor"><i class="fa-solid fa-shield-halved"></i> Blindaje <b th:text="${s.details().armor()}"></b></button>
-                                    <button type="button" class="op-comp" data-show="evasion"><i class="fa-solid fa-wind"></i> Agilidad <b th:text="${s.details().agility()}"></b></button>
-                                    <button type="button" class="op-comp" data-show="signature"><i class="fa-solid fa-wave-square"></i> Firma <b th:text="${s.details().signature()}"></b></button>
-                                    <button type="button" class="op-comp" data-show="speed"><i class="fa-solid fa-gauge-high"></i> Velocidad <b th:text="${s.details().speed()}"></b></button>
-                                    <button type="button" class="op-comp" data-show="acquisition"><i class="fa-solid fa-crosshairs"></i> Adquisición <b th:text="${s.details().acquisition()}"></b></button>
-                                    <button type="button" class="op-comp" data-show="missile"><i class="fa-solid fa-shield-virus"></i> Defensa antimisil <b th:text="${s.details().missileDefense() + ' %'}"></b></button>
-                                </div>
-                                <button type="button" class="op-comp op-comp-wide" data-show="sensor">
-                                    <i class="fa-solid fa-satellite-dish"></i> <span th:text="${s.details().sensorType()}"></span>
-                                    <b th:text="${s.details().wave() + ' · potencia ' + s.details().sensors()}"></b>
-                                </button>
-                                <button th:each="w : ${s.weapons()}" type="button" class="op-comp op-comp-wide"
-                                        th:data-show="${'w' + w.slot()}">
-                                    <span class="op-slot" th:text="${w.service() ? 'Servicio' : (w.slot() == 1 ? 'Corta' : 'Dist.')}"></span>
-                                    <span th:text="${w.name() + ' ×' + w.mounts()}"></span>
-                                    <b th:text="${w.service() ? 'repara casco y escudo' : 'daño ' + w.damage() + ' · pen ' + w.penetration()}"></b>
-                                </button>
-                                <div class="op-comp-box">
-                                <div class="op-comp-empty small text-secondary">Pulsa un dato de la ficha (arriba) para ver qué significa y cómo influye en el combate.</div>
-                                <div class="op-comp-detail d-none" data-key="regen">
-                                    <div class="op-detail-title">Regeneración del escudo</div>
-                                    <div class="op-detail-text">Escudo que recupera el grupo al final de cada turno, sin pasar del máximo. Con todas sus naves: <b th:text="'+' + ${#numbers.formatInteger(s.details().shieldRegen(), 1, 'POINT')}"></b> por turno.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="hardness">
-                                    <div class="op-detail-title">Dureza del escudo</div>
-                                    <div class="op-detail-text">Cuánto frena el escudo las armas penetrantes. Cada impacto pasa al casco una parte: 1 − dureza × escudo que le queda / penetración del arma. Un escudo desgastado deja pasar más, y las armas débiles casi no lo atraviesan.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="armor">
-                                    <div class="op-detail-title">Blindaje</div>
-                                    <div class="op-detail-text">Frena el daño que llega al casco de las armas con poca penetración: con penetración menor que el blindaje, el daño al casco baja en proporción.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="evasion">
-                                    <div class="op-detail-title">Agilidad</div>
-                                    <div class="op-detail-text">Velocidad / 100 × maniobrabilidad: lo que la nave esquiva. De lejos se aparta mientras el proyectil vuela (lo corrige el seguimiento del arma); de cerca cruza el visor más deprisa de lo que gira la montura (lo corrige el giro). Cada arma tiene una distancia ideal, en medio. En tránsito se duplica.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="signature">
-                                    <div class="op-detail-title">Firma</div>
-                                    <div class="op-detail-text">Lo fácil que es ver y apuntar al grupo. Una firma alta hace que los sensores enemigos ganen más información sobre él (según su tipo de onda), y frente a la resolución de un arma, una firma pequeña hace que falle más. En tránsito se reduce a la mitad.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="speed">
-                                    <div class="op-detail-title">Velocidad</div>
-                                    <div class="op-detail-text">Unidades de viaje por turno, ya con los modificadores (estrategia). Cada zona cuesta de 100 a 200 unidades, así que marca cuántos turnos tarda en avanzar, ir y volver de una misión o retirarse.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="acquisition">
-                                    <div class="op-detail-title">Adquisición</div>
-                                    <div class="op-detail-text">Lo que sube cada turno la barra de fijación de la computadora de tiro de cada arma (arma 1 / arma 2), multiplicado por la exposición del blanco y la información que se tiene de él. Cada computadora sigue 3 blancos con sus canales (Prioritario, Oportunidad y Sostenido) y solo sobre ellos sube la barra; el arma dispara cuando llega a su umbral. Pulsa un arma para ver a quién sigue cada canal.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="missile">
-                                    <div class="op-detail-title">Defensa antimisil</div>
-                                    <div class="op-detail-text">Probabilidad de esquivar o derribar por sí mismo un misil que ha pasado a los antiaéreos. Rinde 2/3 si el misil se lanzó desde su misma zona y el máximo si se lanzó desde 2 zonas o más.</div>
-                                </div>
-                                <div class="op-comp-detail d-none" data-key="sensor">
-                                    <div class="op-detail-title" th:text="${s.details().sensorType()}"></div>
-                                    <div class="op-detail-text" th:if="${s.details().sensorDescription()}" th:text="${s.details().sensorDescription()}"></div>
-                                    <dl class="op-facts">
-                                        <dt>Potencia</dt><dd th:text="${s.details().sensors() + ' (velocidad de la información)'}"></dd>
-                                        <dt>Alcance</dt><dd th:text="${'conserva el ' + s.details().sensorFalloff() + ' % por zona'}"></dd>
-                                        <dt>Tipo de onda</dt><dd th:text="${s.details().wave()}"></dd>
-                                    </dl>
-                                    <div class="op-detail-text" th:if="${s.details().waveDescription()}" th:text="${s.details().waveDescription()}"></div>
-                                    <div class="op-col-title mt-2">Información en la que se equilibra</div>
-                                    <table class="op-sensor-table">
-                                        <thead><tr><th>Zonas</th><th>Pequeña</th><th>Mediana</th><th>Grande</th></tr></thead>
-                                        <tbody>
-                                            <tr th:each="r : ${s.details().sensorRanges()}">
-                                                <th th:text="${r.distance() == 0 ? 'Misma' : r.distance()}"></th>
-                                                <td th:each="c : ${r.caps()}" th:class="${'exp-' + c.kind()}" th:text="${c.value()}"></td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                    <div class="op-sub mt-1">Firma de referencia 10, 30 y 80. Con 15 aparece en el mapa, con 30 se fija la posición, con 60 se identifica, con 75 se ve su estado y con 90 todo. Cada turno se gana según los sensores y se pierde el 20 % de lo que se sabe: la información se acerca poco a poco a este valor. Otros grupos y el reconocimiento pueden subirlo.</div>
-                                </div>
-                                <div th:each="w : ${s.weapons()}" class="op-comp-detail d-none" th:data-key="${'w' + w.slot()}">
-                                    <div class="op-detail-title">
-                                        <span class="op-slot" th:text="${w.service() ? 'Servicio' : (w.slot() == 1 ? 'Corta distancia' : 'Distancia')}"></span>
-                                        <span th:text="${w.name()}"></span>
-                                    </div>
-                                    <div th:class="${'op-sub mb-1 wpn-' + w.stateKind()}"
-                                         th:text="${w.state() + (w.target() != null ? ' → ' + w.target() : '')}"></div>
-                                    <div class="op-range" th:unless="${#lists.isEmpty(w.ranges())}" th:title="${w.missile() ? 'Alcance: zonas a las que llega' : 'Esquive: lo que acierta contra un blanco de agilidad 1 según la distancia (antes de la firma y la información)'}">
-                                        <span th:each="c : ${w.ranges()}" class="op-rc" th:classappend="${c.percent() < 0 ? 'off' : ''}"
-                                              th:style="${c.percent() >= 0 and !w.missile() ? '--eff:' + c.percent() + '%' : null}">
-                                            <small th:text="${c.distance() == 0 ? 'Misma' : c.distance() + ' z'}"></small>
-                                            <b th:text="${c.percent() < 0 ? '—' : (w.missile() ? '✓' : c.percent() + '%')}"></b>
-                                        </span>
-                                    </div>
-                                    <dl class="op-facts">
-                                        <th:block th:each="f : ${w.facts()}">
-                                            <dt th:text="${f.label()}" th:title="${f.hint()}"></dt><dd th:text="${f.value()}" th:title="${f.hint()}"></dd>
-                                        </th:block>
-                                        <dt>Munición</dt><dd th:text="${w.ammo()}"></dd>
-                                    </dl>
-                                </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- ===== Derecha: la orden actual y las órdenes, desplegables por tipo ===== -->
-                        <div class="op-col op-col-2">
-                            <div class="op-current">
-                                <span class="op-tab-cap">Orden actual</span>
-                                <span class="op-tab-main st" th:classappend="'st-' + ${s.statusKind()}"
-                                      th:text="${s.statusKind() == 'position' ? 'Espera órdenes' : s.statusLabel()}"></span>
-                                <span th:if="${s.missionLabel()}" class="op-tab-sub" th:text="${s.missionLabel()}"></span>
-                            </div>
-                            <div th:if="${#lists.isEmpty(s.options()) and !battle.finished()}" class="small text-secondary mb-2">
-                                <span th:if="${battle.spectator()}">Modo espectador: no se pueden dar órdenes.</span>
-                                <span th:if="${battle.ordersOpen() and !battle.spectator()}">Este grupo no puede recibir órdenes ahora; continúa con lo que hace.</span>
-                                <span th:if="${!battle.ordersOpen() and !battle.spectator()}">Las órdenes de este turno están cerradas.</span>
-                            </div>
-                            <div th:unless="${#lists.isEmpty(s.options())}" class="order-list">
-                                <th:block th:each="o, it : ${s.options()}">
-                                <details th:if="${it.first or s.options()[it.index - 1].group() != o.group()}" class="order-grp"
-                                         th:open="${!#lists.isEmpty(s.options().?[group() == #root.o.group() and selected()])}">
-                                    <summary class="order-group" th:text="${o.group()}"></summary>
-                                    <label th:each="x : ${s.options().?[group() == #root.o.group()]}" class="order-option"
-                                           th:classappend="${!x.available()} ? 'unavailable'" th:data-order="${x.orderTypeId()}">
-                                        <input type="radio" name="orderTypeId" class="order-type"
-                                               th:attr="form=${'of-' + s.id()}"
-                                               th:value="${x.orderTypeId()}"
-                                               th:data-percents="${#strings.listJoin(x.percents(), ',')}"
-                                               th:data-scale="${#strings.listJoin(x.missionScale(), '|')}"
-                                               th:data-target="${x.targetKind() != null ? x.targetKind() : ''}"
-                                               th:data-speeds="${#strings.listJoin(x.speeds().![value() + ';' + label() + ';' + preferred()], '|')}"
-                                               th:disabled="${!x.available()}"
-                                               th:checked="${x.selected()}">
-                                        <span class="order-name" th:text="${x.name()}"></span>
-                                        <i th:unless="${x.available()}" class="fa-solid fa-lock op-lock" th:title="${x.reason()}"></i>
-                                    </label>
-                                </details>
-                                </th:block>
-                            </div>
-                            <!-- Detalle de la orden elegida y lo que hay que elegir para darla -->
-                            <div class="op-order-box">
-                                <div th:each="o : ${s.options()}" class="op-order-info d-none" th:data-order="${o.orderTypeId()}">
-                                    <div class="op-detail-title" th:text="${o.name()}"></div>
-                                    <div th:if="${o.hint()}" class="op-detail-text" th:text="${o.hint()}"></div>
-                                    <div th:unless="${o.available()}" class="op-detail-reason">
-                                        <i class="fa-solid fa-lock"></i> <span th:text="${o.reason()}"></span>
-                                    </div>
-                                    <dl class="op-facts" th:unless="${#lists.isEmpty(o.facts())}">
-                                        <th:block th:each="f : ${o.facts()}">
-                                            <dt th:text="${f.label()}"></dt><dd th:text="${f.value()}" th:title="${f.hint()}"></dd>
-                                        </th:block>
-                                    </dl>
-                                </div>
-                                <form th:unless="${#lists.isEmpty(s.options())}" th:id="${'of-' + s.id()}"
-                                      th:action="@{/games/{id}/battle/orders(id=${battle.gameId()})}" method="post"
-                                      class="order-form">
-                                    <input type="hidden" name="stackId" th:value="${s.id()}">
-                                    <div class="row g-2">
-                                        <div class="col-12">
-                                            <label class="small d-block">Naves</label>
-                                            <select name="percent" class="form-select form-select-sm order-percent" disabled></select>
-                                        </div>
-                                        <div class="col-12 order-speed-wrap d-none">
-                                            <label class="small d-block">Marcha</label>
-                                            <select class="form-select form-select-sm order-speed" disabled></select>
-                                        </div>
-                                        <div class="col-12 order-target-wrap d-none">
-                                            <label class="small d-block order-target-label">Objetivo</label>
-                                            <select class="form-select form-select-sm order-target" disabled>
-                                                <option th:each="t : ${s.targets()}" th:value="${t.id()}"
-                                                        th:data-kind="${t.kind()}"
-                                                        th:data-preferred="${t.preferred()}" th:selected="${t.preferred()}" th:text="${t.label()}"></option>
-                                            </select>
-                                        </div>
-                                        <div class="col-12 order-scale small d-none"
-                                             title="Valor: cuánta información consigue. Riesgo: lo fácil que es detectarlo (y que la misión fracase)."></div>
-                                        <div class="col-12">
-                                            <button type="submit" class="btn btn-sm w-100 order-submit fe-btn" disabled
-                                                    >
-                                                <span th:text="${#lists.size(s.options()) == 1 ? s.options()[0].name() : 'Dar orden'}"></span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                        </div>
-                    </div>
+            <!-- dirección y token de las peticiones de la tarjeta (/throttle, /sensors, /orders...): no se envía tal cual -->
+            <form th:unless="${battle.spectator()}" id="gp-action" class="d-none" method="post"
+                  th:action="@{/games/{id}/battle(id=${battle.gameId()})}"></form>
+            <div th:each="s : ${battle.stacks()}" class="order-panel d-none" th:data-stack="${s.id()}">
+                <th:block th:if="${s.panel() != null}"><div
+                     th:replace="~{fragments/battle_cards.html :: groupPanel(${s.panel()})}"></div></th:block>
+            </div>
         </div>
 
-        <!-- Informe de batalla: pestaña fija abajo que se abre hacia arriba como una tarjeta (cerrado al cargar) -->
+        <!-- Pestañas fijas abajo: informe de batalla y leyenda; se abren hacia arriba como una tarjeta (cerradas al cargar) -->
+        <div class="bottom-dock">
         <details id="rep-drawer" class="rep-drawer">
             <summary class="rep-tab">
                 <i class="fa-solid fa-scroll"></i>
                 <span>Informe de batalla</span>
                 <span class="rep-tab-turn" th:unless="${#lists.isEmpty(battle.reports())}"
-                      th:text="${'· turno ' + battle.reports()[0].turn()}"></span>
+                      th:text="${'· ronda ' + battle.reports()[0].turn()}"></span>
                 <i class="fa-solid fa-chevron-up rep-tab-caret"></i>
             </summary>
             <div class="rep-card">
                 <div class="p-3">
                     <p th:if="${#lists.isEmpty(battle.reports())}" class="small mb-0">
-                        Todavía no se ha resuelto ningún turno.
+                        Todavía no se ha resuelto ninguna UT.
                     </p>
                     <details th:each="r, st : ${battle.reports()}" th:open="${st.first}" th:data-turn="${r.turn()}" class="mb-2 rep-turn">
-                        <summary th:text="'Turno ' + ${r.turn()}"></summary>
+                        <summary th:text="'Ronda ' + ${r.turn()}"></summary>
                         <!-- turnos anteriores al resumen por grupos: texto -->
                         <ul th:if="${r.report() == null}" class="report-lines">
                             <li th:each="l : ${r.lines()}" th:text="${l}"></li>
                         </ul>
                         <th:block th:if="${r.report() != null}" th:with="rep=${r.report()}">
                             <p th:if="${#lists.isEmpty(rep.groups()) and #lists.isEmpty(rep.enemies())}"
-                               class="small mb-1 rep-sub">Turno sin combate ni órdenes.</p>
+                               class="small mb-1 rep-sub">UT sin combate ni órdenes.</p>
                             <div class="rep-mirror" th:unless="${#lists.isEmpty(rep.groups()) and #lists.isEmpty(rep.enemies())}">
                                 <!-- Tus grupos, alineados a la izquierda -->
                                 <div class="rep-side rep-own">
@@ -944,14 +561,23 @@
             </div>
         </details>
 
-        <!-- leyenda del mapa, al final de la página -->
-        <div class="p-3 panel-fe mt-3">
+        <details id="opt-drawer" class="rep-drawer">
+            <summary class="rep-tab"><i class="fa-solid fa-gear"></i><span>Opciones</span>
+                <i class="fa-solid fa-chevron-up rep-tab-caret"></i></summary>
+            <div class="rep-card opt-card">
+                <a class="opt-item" th:href="@{/games/{id}(id=${game.id()})}"><i class="fa-solid fa-arrow-left"></i> Volver a la partida</a>
+            </div>
+        </details>
+        <details id="legend-drawer" class="rep-drawer">
+            <summary class="rep-tab rep-tab-help" title="Leyenda del mapa"><i class="fa-solid fa-circle-question"></i></summary>
+            <div class="rep-card">
+            <div class="p-3">
             <div class="legend legend-grid">
                 <div class="lg-block">
                     <div class="lg-title">Grupos</div>
                     <div><span class="sw" style="background:var(--mg-accent)"></span>Tuyos: clic para ver sus datos y darles órdenes</div>
-                    <div><span class="sw" style="background:#F87171"></span>Enemigos: lo que ves depende de la información</div>
-                    <div><span class="sw" style="background:#94A3B8"></span>Sin información todavía (antes del primer turno)</div>
+                    <div><span class="sw" style="background:#F87171"></span>Enemigos: lo que ves depende de la inteligencia</div>
+                    <div><span class="sw" style="background:#94A3B8"></span>Sin inteligencia todavía (antes del primera UT)</div>
                     <div>Barras: <span style="color:#4ADE80">casco</span> (amarillo bajo el 60 %, rojo bajo el 30 %) / <span style="color:#38BDF8">escudo</span></div>
                     <div>Pasa el ratón por un dato para ver sus números.</div>
                 </div>
@@ -986,23 +612,24 @@
                     </div>
                 </div>
                 <div class="lg-block">
-                    <div class="lg-title">Información y exposición</div>
-                    <div>Información: lo que sabes de un enemigo. Exposición: lo que el enemigo sabe de tu grupo.</div>
+                    <div class="lg-title">Inteligencia y exposición</div>
+                    <div>Inteligencia: lo que sabes de un enemigo. Exposición: lo que el enemigo sabe de tu grupo.</div>
                     <div class="lg-icons">
-                        <span class="exp-stealth"><i class="fa-solid fa-user-secret"></i> Furtivo (&lt;15): no sale en el mapa</span>
+                        <span class="exp-stealth"><i class="fa-solid fa-user-secret"></i> Furtivo (&lt;20): no sale en el mapa</span>
                         <span class="exp-lost"><i class="fa-solid fa-ghost"></i> Contacto perdido: donde se le vio por última vez</span>
-                        <span class="exp-contact"><i class="fa-solid fa-eye-slash"></i> Solo contacto (15): tamaño</span>
-                        <span class="exp-position"><i class="fa-solid fa-location-crosshairs"></i> Posición fijada (30): naves aprox.</span>
-                        <span class="exp-identified"><i class="fa-solid fa-eye"></i> Identificado (60): clase</span>
-                        <span class="exp-status"><i class="fa-solid fa-magnifying-glass"></i> Estado (75): casco y escudo</span>
-                        <span class="exp-full"><i class="fa-solid fa-bullseye"></i> Completa (90): sus armas</span>
+                        <span class="exp-contact"><i class="fa-solid fa-eye-slash"></i> Contacto (20): aviso y firma aproximada</span>
+                        <span class="exp-analyzing"><i class="fa-solid fa-wave-square"></i> Posicionando (40): tamaño y firma</span>
+                        <span class="exp-position"><i class="fa-solid fa-location-crosshairs"></i> Analizando (60): naves aprox. y velocidad</span>
+                        <span class="exp-identified"><i class="fa-solid fa-eye"></i> Escaneando (80): clase</span>
+                        <span class="exp-status"><i class="fa-solid fa-magnifying-glass"></i> Evaluando (90): casco y escudo</span>
+                        <span class="exp-full"><i class="fa-solid fa-bullseye"></i> Completado (95): sus armas</span>
                     </div>
                 </div>
                 <div class="lg-block">
                     <div class="lg-title">Armas</div>
                     <div class="lg-icons">
                         <span class="wpn-fire"><i class="fa-solid fa-burst"></i> Disparando</span>
-                        <span class="wpn-reload" style="color:#60A5FA"><i class="fa-solid fa-rotate"></i> Recargando (turnos)</span>
+                        <span class="wpn-reload" style="color:#60A5FA"><i class="fa-solid fa-rotate"></i> Recargando (UT)</span>
                         <span class="wpn-aim" style="color:#FACC15"><i class="fa-solid fa-crosshairs"></i> Apuntando (fijación en %)</span>
                         <span class="wpn-idle"><i class="fa-solid fa-circle-minus"></i> Sin blanco</span>
                         <span class="wpn-dry"><i class="fa-solid fa-ban"></i> Sin munición</span>
@@ -1011,6 +638,9 @@
                     <div>Cada arma: su número (1 corta distancia, 2 distancia), nombre, estado, blanco y, debajo, la munición que le queda.</div>
                 </div>
             </div>
+            </div>
+            </div>
+        </details>
         </div>
     </th:block>
 </main>
@@ -1030,10 +660,10 @@
             <th:block th:if="${w.state() == 'FIRED'}">
                 → <span class="unit-name" th:text="${w.target()}"></span><span th:if="${w.targetClass()}" class="rep-sub"
                      th:text="${w.targetClass()}"></span>
-                <span th:if="${w.turnsToReady() > 0}" class="rep-reload" th:text="'· recarga ' + ${w.turnsToReady()} + ' t'"></span>
+                <span th:if="${w.turnsToReady() > 0}" class="rep-reload" th:text="'· recarga ' + ${w.turnsToReady()} + ' UT'"></span>
             </th:block>
             <span th:if="${w.state() == 'RELOADING'}" class="rep-reload"
-                  th:text="${w.turnsToReady() == 1 ? '· recargando, lista el próximo turno' : '· recargando, lista en ' + w.turnsToReady() + ' t'}"></span>
+                  th:text="${w.turnsToReady() == 1 ? '· recargando, lista la próxima UT' : '· recargando, lista en ' + w.turnsToReady() + ' UT'}"></span>
             <span th:if="${w.state() == 'NO_TARGET'}" class="rep-sub">· sin objetivo</span>
         </div>
     </td>
@@ -1059,8 +689,8 @@
     </td>
 </tr></table>
 
-<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
 
+<script th:replace="~{fragments/battle_cards.html :: groupPanelScript}"></script>
 <script>
 (function () {
     let dirty = false;
@@ -1084,7 +714,6 @@
     }
     let popup = document.getElementById('order-popup');
     let snapshot = regions(main).map(function (e) { return e.outerHTML; });
-    let popupSnap = popup ? popup.innerHTML : null;
     if (popup) { document.body.appendChild(popup); }   // fuera de los paneles: se coloca sobre la página
 
     // ---------- Lo abierto en pantalla se conserva al enviar un formulario (informes desplegados y posición) ----------
@@ -1095,8 +724,10 @@
         });
         try {
             const drawer = document.getElementById('rep-drawer');
+            const legend = document.getElementById('legend-drawer');
             sessionStorage.setItem(uiKey, JSON.stringify({ y: window.scrollY, open: open, closed: closed,
-                                                           drawer: !!(drawer && drawer.open) }));
+                                                           drawer: !!(drawer && drawer.open),
+                                                           legend: !!(legend && legend.open) }));
         } catch (e) { /* sin almacenamiento */ }
     }
     function restoreReports(open, closed) {
@@ -1108,6 +739,16 @@
             reports.forEach(function (d) { d.open = open.indexOf(d.dataset.turn) >= 0; });
         }
     }
+    // Informe, opciones y leyenda ocupan el mismo sitio: al abrir uno se cierra el otro (toggle no burbujea: se captura)
+    document.addEventListener('toggle', function (e) {
+        const d = e.target;
+        const ids = ['rep-drawer', 'opt-drawer', 'legend-drawer'];
+        if (!d.open || ids.indexOf(d.id) < 0) { return; }
+        ids.forEach(function (id) {
+            const other = document.getElementById(id);
+            if (other && other !== d && other.open) { other.open = false; }
+        });
+    }, true);
     (function restoreUi() {
         let ui = null;
         try { ui = JSON.parse(sessionStorage.getItem(uiKey) || 'null'); sessionStorage.removeItem(uiKey); } catch (e) { ui = null; }
@@ -1115,6 +756,8 @@
         restoreReports(ui.open, ui.closed);
         const drawer = document.getElementById('rep-drawer');
         if (drawer && ui.drawer) { drawer.open = true; }
+        const legend = document.getElementById('legend-drawer');
+        if (legend && ui.legend && !ui.drawer) { legend.open = true; }
         window.scrollTo(0, ui.y || 0);
     })();
 
@@ -1130,10 +773,27 @@
         const r = anchor.getBoundingClientRect();
         const w = popup.offsetWidth, h = popup.offsetHeight;
         const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
-        const top = Math.max(8, Math.min(r.top, window.innerHeight - h - 8));
+        const bar = document.getElementById('fe-topbar');   // la barra fija y la cabecera de la batalla no la tapan
+        const head = document.querySelector('.battle-head');
+        const headFixed = head && getComputedStyle(head).position === 'fixed';
+        const minTop = 8 + Math.max(bar ? bar.getBoundingClientRect().bottom : 0,
+                                    headFixed ? head.getBoundingClientRect().bottom : 0);
+        const top = Math.max(minTop, Math.min(r.top, window.innerHeight - h - 8));
         popup.style.left = (left + window.scrollX) + 'px';
         popup.style.top = (top + window.scrollY) + 'px';
     }
+    // La cabecera de la batalla es fija: la página reserva arriba el alto de la barra y el suyo
+    function fitHead() {
+        const bar = document.getElementById('fe-topbar');
+        const head = document.querySelector('.battle-head');
+        const barH = bar ? bar.offsetHeight : 0;
+        const fixed = head && getComputedStyle(head).position === 'fixed';   // en el móvil no es fija
+        if (head) { head.style.top = fixed ? barH + 'px' : ''; }
+        document.body.style.paddingTop = (barH + (fixed ? head.offsetHeight : 0)) + 'px';
+    }
+    fitHead();
+    window.addEventListener('resize', fitHead);
+    window.addEventListener('load', fitHead);
     function isOpen() { return popup && !popup.classList.contains('d-none'); }
     function close() {
         if (!popup) { return; }
@@ -1154,12 +814,7 @@
         panels().forEach(function (p) {
             const match = p.dataset.stack === String(id);
             p.classList.toggle('d-none', !match);
-            if (match) {
-                found = true;
-                // el borde de la tarjeta grande, del color del estado del grupo
-                const st = getComputedStyle(p).getPropertyValue('--st');
-                popup.style.setProperty('--st', st || '');
-            }
+            if (match) { found = true; }
         });
         if (!found || !popup || !anchor) { close(); return; }
         popup.classList.remove('d-none');
@@ -1167,134 +822,68 @@
         try { sessionStorage.setItem(battleKey, String(id)); } catch (e) { /* sin almacenamiento */ }
     }
 
-    // Lo que no depende del contenido: una sola vez.
+    // Lo que no depende del contenido: una sola vez. Pulsar fuera de la tarjeta la cierra (los clics dentro siguen
+    // hasta el documento: la tarjeta los usa para sus botones y sus contactos).
     if (popup) {
-        popup.addEventListener('click', function (e) { e.stopPropagation(); });
-        document.addEventListener('click', function () { if (isOpen()) { close(); } });
+        document.addEventListener('click', function (e) { if (isOpen() && !popup.contains(e.target)) { close(); } });
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); } });
         window.addEventListener('resize', place);
     }
 
-    // ---------- Formularios: porcentajes y objetivo según la orden elegida ----------
-    // Objetivos: grupo aliado (refuerzo), grupo enemigo (incursión), zona de la retaguardia (repliegue) o zona de
-    // destino de una misión que deja elegirla (AHEAD-<orden>, p. ej. el reconocimiento).
-    const TARGETS = {
-        ALLY: { name: 'targetStackId', label: 'Grupo a reforzar' },
-        ENEMY: { name: 'targetStackId', label: 'Grupo enemigo' },
-        ZONE: { name: 'targetZone', label: 'Zona de repliegue' },
-        ALLY_ZONE: { name: 'targetStackId', label: 'Grupo que recibe el escudo' }
-    };
-    function targetSpec(kind) {
-        if (kind.indexOf('AIM-') === 0) return { name: 'targetZone', label: 'Zona objetivo' };   // fuego de apoyo
-        return kind.indexOf('AHEAD-') === 0 ? { name: 'targetZone', label: 'Zona de destino' } : TARGETS[kind];
+    // ---------- Tarjeta grande: sus botones envían la orden al servidor ----------
+    // La tarjeta avisa con eventos (gp-change, gp-order, gp-close); aquí se convierten en el POST de siempre y la
+    // respuesta se aplica por trozos, como los formularios. La dirección y el token salen de un formulario oculto.
+    function cardPost(path, stackId, params) {
+        const base = document.getElementById('gp-action');
+        if (!base) { return; }
+        const body = new URLSearchParams(new FormData(base));
+        body.append('stackId', stackId);
+        Object.keys(params).forEach(function (k) {
+            if (params[k] !== null && params[k] !== undefined && params[k] !== '') { body.append(k, params[k]); }
+        });
+        postInPlace(base.action + '/' + path, body, null);
     }
-
-    function bindOrderForm(form) {
-        // Las órdenes están en la casilla 1 y el formulario en la 2: van unidas con el atributo form.
-        const radios = Array.from(document.querySelectorAll('.order-type[form="' + form.id + '"]'));
-        const panel = form.closest('.order-panel');
-        const pctSel = form.querySelector('.order-percent');
-        const wrap = form.querySelector('.order-target-wrap');
-        const targetSel = wrap.querySelector('select');
-        const targetLabel = wrap.querySelector('.order-target-label');
-        const button = form.querySelector('.order-submit');
-        const scaleBox = form.querySelector('.order-scale');
-        const speedWrap = form.querySelector('.order-speed-wrap');
-        const speedSel = form.querySelector('.order-speed');
-
-        // Marcha del viaje (el avance): 60, 80 o 100 % o los postquemadores.
-        function syncSpeeds(opt) {
-            const previous = speedSel.value;
-            speedSel.innerHTML = '';
-            const speeds = opt && !opt.disabled ? (opt.dataset.speeds || '').split('|').filter(Boolean) : [];
-            let chosen = null;
-            speeds.forEach(function (s) {
-                const parts = s.split(';');
-                const o = document.createElement('option');
-                o.value = parts[0];
-                o.textContent = parts[1];
-                speedSel.appendChild(o);
-                if (parts[2] === 'true' && chosen === null) { chosen = parts[0]; }
-            });
-            if (speeds.length) {
-                const values = Array.from(speedSel.options).map(function (o) { return o.value; });
-                speedSel.value = values.indexOf(previous) >= 0 ? previous : (chosen || values[0]);
-                speedSel.name = 'throttle';
-            } else {
-                speedSel.removeAttribute('name');
-            }
-            speedSel.disabled = !speeds.length;
-            speedWrap.classList.toggle('d-none', !speeds.length);
-        }
-
-        // Valor y riesgo del reconocimiento según el porcentaje elegido.
-        function showScale() {
-            const opt = radios.find(function (r) { return r.checked; });
-            const scale = opt && !opt.disabled ? (opt.dataset.scale || '').split('|').filter(Boolean) : [];
-            const pcts = opt ? (opt.dataset.percents || '').split(',').filter(Boolean) : [];
-            const i = pcts.indexOf(pctSel.value);
-            if (!scale.length || i < 0 || !scale[i]) {
-                scaleBox.classList.add('d-none');
+    function cardStack(el) {
+        const panel = el.closest('.order-panel');
+        return panel ? panel.dataset.stack : null;
+    }
+    if (popup) {
+        popup.addEventListener('gp-change', function (e) {
+            const id = cardStack(e.target);
+            const d = e.detail || {};
+            if (!id) { return; }
+            if (d.kind === 'throttle') { cardPost('throttle', id, { throttle: d.value }); }
+            else if (d.kind === 'sensor') { cardPost('sensors', id, { mode: d.value }); }
+            else if (d.kind === 'tactic') { cardPost('tactic', id, { tacticId: d.value }); }
+        });
+        popup.addEventListener('gp-order', function (e) {
+            const id = cardStack(e.target);
+            const d = e.detail || {};
+            if (!id) { return; }
+            if (d.order === 'split') { cardPost('split', id, { ships: d.ships }); }
+            else if (d.order === 'reinforce') { cardPost('orders', id, { orderTypeId: d.orderType, targetStackId: d.target }); }
+            else { cardPost('orders', id, { orderTypeId: d.order }); }
+        });
+        // su X cierra la ventana (no solo oculta la tarjeta)
+        popup.addEventListener('gp-close', function (e) { e.preventDefault(); close(); });
+        popup.addEventListener('click', function (e) {
+            // maniobras de emergencia: encender o apagar (los postquemadores van con las órdenes: el botón solo informa)
+            const me = e.target.closest('.gp-fbtn[data-fuel-btn="emergency"]');
+            if (me && !me.disabled) {
+                cardPost('emergency-maneuvers', cardStack(me), { on: me.dataset.on !== 'true' });
                 return;
             }
-            scaleBox.textContent = scale[i];
-            scaleBox.classList.remove('d-none');
-        }
-
-        function sync() {
-            const opt = radios.find(function (r) { return r.checked; });
-            radios.forEach(function (r) { r.closest('.order-option').classList.toggle('chosen', r === opt); });
-            if (opt && panel && panel.showOrderInfo) { panel.showOrderInfo(opt.value); }
-            syncSpeeds(opt);
-            const previous = pctSel.value;
-            pctSel.innerHTML = '';
-            if (!opt || opt.disabled) {
-                button.disabled = true;
-                pctSel.disabled = true;
-                wrap.classList.add('d-none');
-                targetSel.disabled = true;
+            // blanco prioritario desde la tarjeta del contacto
+            const prio = e.target.closest('.gp-prio');
+            if (prio) {
+                cardPost('target', cardStack(prio), { targetStackId: prio.dataset.on === 'true' ? null : prio.dataset.target });
                 return;
             }
-            const pcts = (opt.dataset.percents || '').split(',').filter(Boolean);
-            pcts.forEach(function (p) {
-                const o = document.createElement('option');
-                o.value = p;
-                o.textContent = p + ' %';
-                pctSel.appendChild(o);
-            });
-            // Se conserva el porcentaje elegido si la nueva orden lo admite; si no, el máximo.
-            if (pcts.length) { pctSel.value = pcts.indexOf(previous) >= 0 ? previous : pcts[pcts.length - 1]; }
-            pctSel.disabled = false;
-            const kind = opt.dataset.target || '';
-            let first = null;
-            Array.from(targetSel.options).forEach(function (t) {
-                const match = kind !== '' && t.dataset.kind === kind;
-                t.hidden = !match;
-                t.disabled = !match;
-                if (match && (first === null || t.dataset.preferred === 'true')) { first = t; }
-            });
-            const needsTarget = kind !== '';
-            if (needsTarget && (targetSel.selectedIndex < 0 || targetSel.options[targetSel.selectedIndex].disabled)) {
-                targetSel.value = first ? first.value : '';
-            }
-            if (needsTarget) {
-                targetSel.name = targetSpec(kind).name;
-                targetLabel.textContent = targetSpec(kind).label;
-            } else {
-                targetSel.removeAttribute('name');
-            }
-            wrap.classList.toggle('d-none', !needsTarget);
-            targetSel.disabled = !needsTarget;
-            button.disabled = needsTarget && first === null;
-        }
-
-        radios.forEach(function (r) { r.addEventListener('change', function () { dirty = true; sync(); showScale(); }); });
-        pctSel.addEventListener('change', function () { dirty = true; showScale(); });
-        targetSel.addEventListener('change', function () { dirty = true; });
-        speedSel.addEventListener('change', function () { dirty = true; });
-        sync();
-        showScale();
+            // eligiendo una orden, las naves de la división o el grupo al que reforzar: no se actualiza hasta darla
+            if (e.target.closest('.gp-ord, .gp-step button, .gp-rtarget')) { dirty = true; }
+        });
     }
+
 
     // ---------- Envío de formularios sin recargar ----------
     // El servidor responde con una redirección a la página de la batalla (con el mensaje de lo hecho): se descarga y se
@@ -1308,17 +897,11 @@
         }
         return new URLSearchParams(data);
     }
-    function submitInPlace(e) {
-        const form = e.currentTarget;
-        if ((form.getAttribute('method') || 'get').toLowerCase() !== 'post' || !window.fetch) { saveUi(); return; }
-        e.preventDefault();
-        if (form.__feBusy) { return; }
-        form.__feBusy = true;
-        const body = formBody(form, e.submitter);
-        const buttons = Array.from(form.querySelectorAll('button')).map(function (b) { return [b, b.disabled]; });
-        buttons.forEach(function (x) { x[0].disabled = true; });
-        fetch(form.action, { method: 'POST', body: body, credentials: 'same-origin', cache: 'no-store',
-                             headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' } })
+    // Envía un POST y aplica la respuesta (la página de la batalla) por trozos. onFail: qué hacer sin conexión (los
+    // formularios, el envío de siempre; la tarjeta, recargar la página).
+    function postInPlace(url, body, onFail) {
+        return fetch(url, { method: 'POST', body: body, credentials: 'same-origin', cache: 'no-store',
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' } })
             .then(function (r) {
                 return r.text().then(function (html) { return { url: r.url, ok: r.ok, html: html }; });
             })
@@ -1333,11 +916,21 @@
                 }
             })
             .catch(function () {
-                // sin conexión o algo raro: el envío de siempre
-                form.__feBusy = false;
                 saveUi();
-                HTMLFormElement.prototype.submit.call(form);
-            })
+                if (onFail) { onFail(); } else { location.reload(); }
+            });
+    }
+    function submitInPlace(e) {
+        const form = e.currentTarget;
+        if ((form.getAttribute('method') || 'get').toLowerCase() !== 'post' || !window.fetch) { saveUi(); return; }
+        e.preventDefault();
+        if (form.__feBusy) { return; }
+        form.__feBusy = true;
+        const body = formBody(form, e.submitter);
+        const buttons = Array.from(form.querySelectorAll('button')).map(function (b) { return [b, b.disabled]; });
+        buttons.forEach(function (x) { x[0].disabled = true; });
+        // sin conexión o algo raro: el envío de siempre
+        postInPlace(form.action, body, function () { form.__feBusy = false; HTMLFormElement.prototype.submit.call(form); })
             .finally(function () {
                 form.__feBusy = false;
                 buttons.forEach(function (x) { if (x[0].isConnected) { x[0].disabled = x[1]; } });
@@ -1372,55 +965,10 @@
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(u.dataset.stack); }
             });
         });
-        const closeBtn = document.getElementById('order-popup-close');
-        if (closeBtn && once(closeBtn, 'close')) { closeBtn.addEventListener('click', close); }
         const field = document.querySelector('.battlefield-wrap');
         if (field && once(field, 'scroll')) { field.addEventListener('scroll', place); }
-
-        // Casillas de la ventana: órdenes o ficha de la nave, y el detalle de lo pulsado.
-        panels().forEach(function (panel) {
-            if (!once(panel, 'panel')) { return; }
-            function setMode(mode) {
-                panel.querySelectorAll('.op-view').forEach(function (v) {
-                    v.classList.toggle('d-none', !v.classList.contains('op-view-' + mode));
-                });
-                panel.querySelectorAll('.op-stats-btn').forEach(function (b) { b.classList.toggle('active', mode === 'stats'); });
-                place();
-            }
-            panel.querySelectorAll('.op-stats-btn').forEach(function (b) {
-                b.addEventListener('click', function () { setMode(b.classList.contains('active') ? 'main' : 'stats'); });
-            });
-            panel.querySelectorAll('.op-back').forEach(function (b) {
-                b.addEventListener('click', function () { setMode('main'); });
-            });
-            // Un dato de la ficha: su explicación debajo.
-            panel.querySelectorAll('.op-comp').forEach(function (c) {
-                c.addEventListener('click', function () {
-                    panel.querySelectorAll('.op-comp').forEach(function (x) { x.classList.toggle('active', x === c); });
-                    const empty = panel.querySelector('.op-comp-empty');
-                    if (empty) { empty.classList.add('d-none'); }
-                    panel.querySelectorAll('.op-comp-detail').forEach(function (d) {
-                        d.classList.toggle('d-none', d.dataset.key !== c.dataset.show);
-                    });
-                    place();
-                });
-            });
-            // Una orden: su descripción y sus datos en la casilla 2 (también las bloqueadas, para ver por qué).
-            panel.showOrderInfo = function (id) {
-                panel.querySelectorAll('.op-order-info').forEach(function (b) {
-                    b.classList.toggle('d-none', b.dataset.order !== String(id));
-                });
-                panel.querySelectorAll('.order-option').forEach(function (o) {
-                    o.classList.toggle('viewing', o.dataset.order === String(id));
-                });
-            };
-            panel.querySelectorAll('.order-option').forEach(function (o) {
-                o.addEventListener('click', function () { panel.showOrderInfo(o.dataset.order); });
-            });
-        });
-        document.querySelectorAll('.order-form').forEach(function (form) {
-            if (once(form, 'order')) { bindOrderForm(form); }
-        });
+        // Tarjetas grandes: arrastre por la cabecera y animaciones en fase (también las que llegan nuevas).
+        if (popup && window.feGroupPanel) { window.feGroupPanel.bind(popup); }
     }
     bind();
     try {
@@ -1432,6 +980,69 @@
     // Cada pocos segundos se pregunta al servidor por la marca de la batalla; mientras no cambie no se toca nada. Si
     // cambia (y no estás eligiendo una orden), se descarga la página nueva y se sustituye solo lo que es distinto: la
     // música, la posición y lo que tengas abierto siguen como estaban.
+    // Actualiza un trozo en su sitio: conserva los elementos que siguen igual (y lo que el jugador tiene abierto o
+    // desplegado) y solo cambia textos, atributos y los elementos que de verdad son distintos. Así la cabecera no se
+    // rehace en cada tick y no parpadea ni se cierra nada.
+    const KEEP_ATTRS = { open: true, style: true };
+    const KEEP_IDS = { 'orders-timer': true, 'orders-bar': true };
+    // Tarjeta grande: se actualiza en su sitio grupo a grupo (por data-stack), así no parpadea ni se cierra lo abierto.
+    // Aquí sí cambian los estilos (el ancho de las barras), salvo los de la propia tarjeta (dónde la dejó el arrastre).
+    const KEEP_CARD = { open: true, 'data-dx': true, 'data-dy': true };
+    let keepAttr = function (el, name) { return KEEP_ATTRS[name]; };
+    function cardKeep(el, name) {
+        return KEEP_CARD[name] || (name === 'style' && el.classList.contains('gp'));
+    }
+    function morphPopup(next) {
+        const current = {};
+        const key = function (c) { return c.dataset.stack || c.id; };   // cada grupo, y el formulario oculto
+        Array.from(popup.children).forEach(function (c) { if (key(c)) { current[key(c)] = c; } });
+        const previous = keepAttr;
+        keepAttr = cardKeep;
+        try {
+            Array.from(next.children).forEach(function (n, i) {
+                const cur = current[key(n)];
+                let el = null;
+                if (cur) {
+                    morph(cur, n);
+                    delete current[key(n)];
+                    if (cur.isConnected) { el = cur; }
+                }
+                if (!el) { el = document.importNode(n, true); }
+                // en el orden del servidor; solo se mueve si no está en su sitio (moverla reiniciaría sus animaciones)
+                if (popup.children[i] !== el) { popup.insertBefore(el, popup.children[i] || null); }
+            });
+        } finally {
+            keepAttr = previous;
+        }
+        Object.keys(current).forEach(function (k) { current[k].remove(); });   // grupos que ya no están
+    }
+    function morph(cur, next) {
+        if (cur.nodeType !== next.nodeType || cur.nodeName !== next.nodeName
+                || (cur.nodeType === 1 && cur.id !== next.id)) {
+            cur.replaceWith(document.importNode(next, true));
+            return;
+        }
+        if (cur.nodeType === 3 || cur.nodeType === 8) {
+            if (cur.nodeValue !== next.nodeValue) { cur.nodeValue = next.nodeValue; }
+            return;
+        }
+        if (cur.nodeType !== 1) { return; }
+        if (KEEP_IDS[cur.id]) { return; }   // los pinta el reloj de la página
+        Array.from(cur.attributes).forEach(function (a) {
+            if (!keepAttr(cur, a.name) && !next.hasAttribute(a.name)) { cur.removeAttribute(a.name); }
+        });
+        Array.from(next.attributes).forEach(function (a) {
+            if (!keepAttr(cur, a.name) && cur.getAttribute(a.name) !== a.value) { cur.setAttribute(a.name, a.value); }
+        });
+        const a = cur.childNodes, b = next.childNodes;
+        if (a.length !== b.length) {
+            while (cur.firstChild) { cur.removeChild(cur.firstChild); }
+            Array.from(b).forEach(function (n) { cur.appendChild(document.importNode(n, true)); });
+            return;
+        }
+        for (let i = b.length - 1; i >= 0; i--) { morph(a[i], b[i]); }
+    }
+
     function applyPage(doc) {
         const newMain = doc.querySelector('main');
         if (!newMain || !newMain.querySelector('#battle-state') || !state) { return false; }
@@ -1447,8 +1058,11 @@
         const fieldScroll = field ? [field.scrollLeft, field.scrollTop] : null;
         const selected = isOpen() && anchor ? anchor.dataset.stack : null;
         const popupScroll = popup ? popup.scrollTop : 0;
+        const pickOpen = !!document.querySelector('details.ps-pick[open]');   // el selector de estrategia abierto
         const oldDrawer = document.getElementById('rep-drawer');
         const drawerOpen = !!(oldDrawer && oldDrawer.open);
+        const oldLegend = document.getElementById('legend-drawer');
+        const legendOpen = !!(oldLegend && oldLegend.open);
         const repCard = oldDrawer ? oldDrawer.querySelector('.rep-card') : null;
         const repScroll = repCard ? repCard.scrollTop : 0;
 
@@ -1460,14 +1074,11 @@
             newRegions.forEach(function (e) { main.appendChild(document.importNode(e, true)); });
         } else {
             newRegions.forEach(function (e, i) {
-                if (newSnap[i] !== snapshot[i]) { oldRegions[i].replaceWith(document.importNode(e, true)); }
+                if (newSnap[i] !== snapshot[i]) { morph(oldRegions[i], e); }
             });
         }
         snapshot = newSnap;
-        if (popup && newPopup && newPopup.innerHTML !== popupSnap) {
-            popup.innerHTML = newPopup.innerHTML;
-            popupSnap = newPopup.innerHTML;
-        }
+        if (popup && newPopup) { morphPopup(newPopup); }
 
         state = document.getElementById('battle-state');
         restoreReports(openReports, closedReports);
@@ -1477,6 +1088,13 @@
             const card = newDrawer.querySelector('.rep-card');
             if (card && newDrawer !== oldDrawer) { card.style.animation = 'none'; card.scrollTop = repScroll; }
         }
+        const newLegend = document.getElementById('legend-drawer');
+        if (newLegend && legendOpen && newLegend !== oldLegend) {
+            newLegend.open = true;
+            const lc = newLegend.querySelector('.rep-card');
+            if (lc) { lc.style.animation = 'none'; }
+        }
+        fitHead();
         const newField = document.querySelector('.battlefield-wrap');
         if (newField && fieldScroll) { newField.scrollLeft = fieldScroll[0]; newField.scrollTop = fieldScroll[1]; }
         bind();
@@ -1484,15 +1102,21 @@
             select(selected);
             if (popup) { popup.scrollTop = popupScroll; }
         }
+        if (pickOpen) {
+            const pick = document.querySelector('details.ps-pick');
+            if (pick) { pick.open = true; }
+        }
         readClock();
+        tick();   // en el mismo momento: la cuenta atrás y la barra nuevas no llegan a verse sin valor
         return true;
     }
 
     // Cada 4 s mientras corre la cuenta atrás; cada 2 s cuando llega a 0 (el turno se está resolviendo).
     function pollDelay() {
         if (!clock) { return 4000; }
+        // se consulta justo después de cada tick (y, si aún no ha llegado, cada 1,5 s)
         const left = clock.remaining - (Date.now() - clock.t0) / 1000;
-        return (!clock.open || left <= 1) ? 2000 : 4000;
+        return left > 0 ? Math.round(left * 1000) + 800 : 1500;
     }
     let startPolling = null;
     if (state && state.dataset.stateUrl) {
@@ -1525,10 +1149,26 @@
     let clock = null;
     function readClock() {
         if (!state || state.dataset.finished === 'true') { clock = null; return; }
+        // Un tick dura windowSeconds; remaining = lo que falta para el próximo. La barra es lo que queda de la ronda.
+        const windowSeconds = Math.max(1, parseInt(state.dataset.window, 10) || 1);
+        const remaining = parseInt(state.dataset.seconds, 10) || 0;
+        const ticks = parseInt(state.dataset.ticks, 10) || 0;
+        const perRound = Math.max(1, parseInt(state.dataset.perRound, 10) || 60);
+        const roundIdx = Math.floor(ticks / perRound);
+        // Fin de la ronda como hora fija: con cada tick nuevo solo se corrige si se desvía más de 3 s (el servidor da
+        // segundos enteros y el tick puede llegar con algo de retraso), así la cuenta atrás no salta.
+        let roundEnd = Date.now() + ((perRound - (ticks % perRound) - 1) * windowSeconds + remaining) * 1000;
+        if (clock && clock.roundIdx === roundIdx && Math.abs(clock.roundEnd - roundEnd) < 3000) {
+            roundEnd = clock.roundEnd;
+        }
         clock = {
-            windowSeconds: Math.max(1, parseInt(state.dataset.window, 10) || 1),
+            windowSeconds: windowSeconds,
             open: state.dataset.open === 'true',
-            remaining: parseInt(state.dataset.seconds, 10) || 0,
+            remaining: remaining,
+            ticks: ticks,
+            perRound: perRound,
+            roundIdx: roundIdx,
+            roundEnd: roundEnd,
             t0: Date.now()
         };
     }
@@ -1544,21 +1184,22 @@
         const timer = document.getElementById('orders-timer');
         const bar = document.getElementById('orders-bar');
         const barWrap = document.getElementById('orders-bar-wrap');
-        const left = Math.max(0, clock.remaining - Math.floor((Date.now() - clock.t0) / 1000));
+        const roundLeft = Math.max(0, Math.ceil((clock.roundEnd - Date.now()) / 1000));
+        const roundTotal = clock.perRound * clock.windowSeconds;
         if (timer) {
-            timer.textContent = clock.open ? fmt(left) : 'resolviendo turno…';
+            timer.textContent = fmt(roundLeft);
         }
         if (bar && barWrap) {
-            const ratio = clock.open ? Math.min(1, left / clock.windowSeconds) : 0;
-            barWrap.classList.toggle('ts-resolving', !clock.open || left === 0);
-            barWrap.classList.toggle('ts-warn', clock.open && ratio <= 0.5 && ratio > 0.2);
-            barWrap.classList.toggle('ts-danger', clock.open && ratio <= 0.2 && left > 0);
-            if (clock.open && left > 0) { bar.style.width = (ratio * 100).toFixed(1) + '%'; }
+            const ratio = Math.min(1, roundLeft / roundTotal);
+            barWrap.classList.remove('ts-resolving');
+            barWrap.classList.toggle('ts-warn', ratio <= 0.25 && ratio > 0.1);
+            barWrap.classList.toggle('ts-danger', ratio <= 0.1);
+            bar.style.width = (ratio * 100).toFixed(1) + '%';
         }
     }
     readClock();
     tick();
-    setInterval(tick, 500);
+    setInterval(tick, 250);
     if (startPolling) { startPolling(); }
 })();
 </script>

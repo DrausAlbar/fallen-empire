@@ -35,6 +35,18 @@ class AmmoTest {
     }
 
     @Test
+    void sustainedFireIsAMagazinePerCycle() {
+        // cargador 4, un disparo por turno, recarga 2: disparos en 0, 1, 2 y 3, listo en el 6 -> 4 cada 6 turnos
+        assertEquals(4.0 / 6, Ammo.sustainedShotsPerTurn(weapon(4, 40, 1.0, 2)), 1e-9);
+        // cadencia 2: disparos en 0, 2, 4 y 6, recarga 2 -> 4 cada 9 turnos
+        assertEquals(4.0 / 9, Ammo.sustainedShotsPerTurn(weapon(4, 40, 2.0, 2)), 1e-9);
+        // cadencia 0,5: 24 disparos a 2 por turno en 12 turnos, recarga 1 -> 24 cada 13 turnos
+        assertEquals(24.0 / 13, Ammo.sustainedShotsPerTurn(weapon(24, 96, 0.5, 1)), 1e-9);
+        // cargador 1 sin recarga: uno por turno
+        assertEquals(1.0, Ammo.sustainedShotsPerTurn(weapon(1, 10, 1.0, 0)), 1e-9);
+    }
+
+    @Test
     void withNoReserveTheWeaponRunsDry() {
         BattleStack s = new BattleStack();
         Weapon w = weapon(1, 0, 1.0, 0);

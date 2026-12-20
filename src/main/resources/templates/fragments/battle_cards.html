@@ -6,11 +6,15 @@
 
 <!-- Estilos de las tarjetas: insignias, barras, estado de las armas, exposición y color del borde según el estado -->
 <style th:fragment="cardStyles">
-    .unit { border-radius:6px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:1px solid;
-            container-type:inline-size; min-width:0; }
-    /* fondo apagado; los propios con el color del tema del jugador (--mg-accent) */
-    .unit-own { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 10%, rgba(15,23,42,.82));
-                border-color:var(--mg-accent, #38BDF8); cursor:pointer; }
+    /* Estilo de la tarjeta grande (.gp): fondo muy oscuro y algo translúcido, borde con el color de la situación
+       (--st), cabecera con el color del bando (--hd: el tema en las propias, rojo en las enemigas) */
+    .unit { --hd:var(--mg-accent, #38BDF8); --st:var(--hd);
+            border-radius:8px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:2px solid var(--st);
+            background:color-mix(in srgb, var(--hd) 3%, rgba(3,4,7,.8));
+            backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+            box-shadow:0 4px 12px rgba(0,0,0,.45), 0 0 0 1px color-mix(in srgb, var(--st) 25%, transparent);
+            container-type:inline-size; min-width:0; transition:border-color .3s, background-color .15s; }
+    .unit-own { cursor:pointer; }
     /* icono de la clase (SVG como máscara: toma el color del bando) */
     .ship-ico { display:inline-block; width:15px; height:15px; margin-right:4px; vertical-align:-3px;
                 background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat;
@@ -18,10 +22,10 @@
     .unit-own .ship-ico { color:var(--mg-accent, #38BDF8); }
     .unit-enemy .ship-ico { color:#F87171; }
     .ship-ico-lg { width:30px; height:30px; vertical-align:-9px; margin-right:6px; color:var(--mg-accent, #38BDF8); }
-    .unit-own:hover, .unit-own:focus { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 20%, rgba(15,23,42,.82)); outline:none; }
-    .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC; }
-    .unit-enemy { background:color-mix(in srgb, #F87171 8%, rgba(15,23,42,.82)); border-color:rgba(248,113,113,.75); }
-    .unit-lost { background:rgba(15,23,42,.6); border-color:#64748B; border-style:dashed; opacity:.8; }
+    .unit-own:hover, .unit-own:focus { background:color-mix(in srgb, var(--hd) 10%, rgba(3,4,7,.85)); outline:none; }
+    .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC, 0 4px 12px rgba(0,0,0,.45); }
+    .unit-enemy { --hd:#F87171; --st:rgba(248,113,113,.75); }
+    .unit-lost { --hd:#64748B; --st:#64748B; border-style:dashed; opacity:.8; }
     .unit-lost .ship-ico { color:#94A3B8; }
     .unit-unknown { background:rgba(148,163,184,.08); border:1px dashed #94A3B8; color:#CBD5E1; }
     .unit-title { font-weight:bold; display:flex; justify-content:space-between; gap:4px; }
@@ -39,20 +43,22 @@
     .st-fallback { color:#FB923C; }
     .st-retreat { color:#F87171; }
     .st-ordered { color:#E2E8F0; }      /* orden dada para el próximo turno: ya no espera órdenes */
-    /* lo que el enemigo sabe de un grupo propio: de gris (solo contacto) a rojo (información completa) */
+    /* inteligencia (lo que el enemigo sabe de un grupo propio, o lo que se sabe de uno enemigo): la paleta clara de
+       la tarjeta grande, de gris pálido por azules a rojo suave, sin brillo */
     .exposure { font-size:.62rem; display:flex; align-items:center; gap:3px; flex-wrap:wrap; }
     .exp-icon { width:1.1em; text-align:center; }
     /* niveles de exposición: 5 marcas, encendidas hasta el nivel actual con su color */
     .exp-pips { display:inline-flex; gap:2px; }
-    .exp-pips i { display:inline-block; width:6px; height:6px; border-radius:1px; background:#334155; }
+    .exp-pips i { display:inline-block; width:6px; height:6px; border-radius:2px; background:rgba(51,65,85,.65); }
     .exp-pips i.on { background:currentColor; }
-    .exp-stealth { color:#64748B; }
-    .exp-lost { color:#64748B; }
-    .exp-contact { color:#94A3B8; }
-    .exp-position { color:#FACC15; }
-    .exp-identified { color:#FB923C; }
-    .exp-status { color:#F87171; }
-    .exp-full { color:#EF4444; font-weight:bold; }
+    .exp-stealth { color:#94A3B8; }
+    .exp-lost { color:#94A3B8; }
+    .exp-contact { color:#D4D8DE; }
+    .exp-analyzing { color:#BFDBFE; }
+    .exp-position { color:#93C5FD; }
+    .exp-identified { color:#A5B4FC; }
+    .exp-status { color:#E9A8C4; }
+    .exp-full { color:#F09595; font-weight:bold; }
     /* nombre corto del grupo y estado de sus armas */
     .unit-name { display:inline-block; font-size:.62rem; font-weight:bold; padding:0 4px; margin-right:3px;
                  border-radius:3px; background:#0F172A; color:#F8FAFC; border:1px solid #475569; letter-spacing:.03em; }
@@ -75,6 +81,8 @@
     .uc-class { font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
     .uc-head .unit-name { margin-right:0; flex:none; }
     .uc-count { flex:none; font-weight:bold; font-variant-numeric:tabular-nums; }
+    .uc-pos { flex:none; color:#94A3B8; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .uc-pos i { font-size:.58rem; margin-right:2px; opacity:.8; }
     .uc-exp { flex:none; display:inline-flex; align-items:center; gap:2px; font-size:.62rem; }
     .uc-exp .exp-pips i { width:4px; height:6px; }
     .uc-detail { color:#CBD5E1; font-size:.64rem; text-align:center; }
@@ -99,6 +107,7 @@
     .wk-idle .uc-state { color:#64748B; }
     .wk-dry .uc-state, .wk-dry .uc-wname { color:#F87171; }
     .wk-service .uc-state { color:#34D399; }
+    .wk-flare .uc-state { color:#C4B5FD; }     /* bengalas: no disparan, desvían misiles */
     /* estado u orden del grupo propio: el color del borde */
     .bd-position { --st:#4ADE80; }
     .bd-mission { --st:#38BDF8; }
@@ -107,16 +116,1037 @@
     .bd-fallback { --st:#FB923C; }
     .bd-retreat { --st:#F87171; }
     .bd-ordered { --st:#E2E8F0; }
-    .unit-own[class*="bd-"] { border-width:2px; border-color:var(--st); }
-    /* la barra del nombre: el color del estado, oscurecido, de borde a borde de la tarjeta */
-    .unit-own[class*="bd-"] .uc-head { margin:-5px -6px 0; padding:3px 6px; border-radius:4px 4px 0 0;
-        background:color-mix(in srgb, var(--st) 30%, #0B1120); }
+    /* cabecera de borde a borde con el color del bando, como la de la tarjeta grande */
+    .uc-head { margin:-5px -6px 4px; padding:4px 6px; border-radius:6px 6px 0 0;
+               background:linear-gradient(180deg, color-mix(in srgb, var(--hd) 38%, #0B1120),
+                                                  color-mix(in srgb, var(--hd) 22%, #0B1120));
+               border-bottom:1px solid color-mix(in srgb, var(--hd) 55%, transparent); }
+    .uc-head .ship-ico { color:color-mix(in srgb, var(--hd) 55%, #F8FAFC); }
+    .uc-badge .unit-name { padding:1px 4px; border-radius:4px; background:rgba(2,6,23,.55); color:#F8FAFC;
+                           border:1px solid color-mix(in srgb, var(--hd) 45%, #475569); letter-spacing:.05em; }
+    .uc-class, .uc-count { color:#F8FAFC; }
+    /* escudo y casco: barras hundidas con brillo de cristal, como las de la tarjeta grande */
+    .uc-bars .bar { height:5px; margin-top:3px; border-radius:3px; background:rgba(30,41,59,.85);
+                    box-shadow:inset 0 1px 2px rgba(0,0,0,.7); }
+    .uc-bars .bar > span { border-radius:3px; transition:width .4s ease;
+                           background-image:linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 55%, rgba(0,0,0,.15)); }
+    .uc-bars .bar-shield > span { background-color:#38BDF8; }
+    .uc-bars .bar-hull > span { background-color:#4ADE80; }
+    .uc-bars .bar-hull.hull-mid > span { background-color:#FACC15; }
+    .uc-bars .bar-hull.hull-low > span { background-color:#F87171; }
 </style>
 
-<!-- Grupo enemigo, con lo que permite la información sobre él (nunca su munición) -->
+<!-- ================= Tarjeta grande del grupo (la ventana del grupo pulsado en la batalla; muestras en la administración) ================= -->
+<!-- Borde: color de la situación del grupo (--st). Cabecera y botones activos: el tema del jugador (--mg-accent).
+     Parpadeo: no usa animaciones CSS sino el reloj global de groupPanelScript (clase gp-blink-off en <html>), así un
+     trozo nuevo que llegue con la actualización de la página entra ya en fase y no salta ni se reinicia. -->
+<style th:fragment="groupPanelStyles">
+    /* fondo: muy oscuro y algo translúcido (se intuye lo que hay detrás, desenfocado) */
+    .gp { --st:#64748B; width:1080px; max-width:100%; color:#E2E8F0; font-size:.8rem; line-height:1.3;
+          background:color-mix(in srgb, var(--mg-accent, #38BDF8) 3%, rgba(3,4,7,.8));
+          backdrop-filter:blur(8px) saturate(1.1); -webkit-backdrop-filter:blur(8px) saturate(1.1);
+          border:2px solid var(--st); border-radius:10px;   /* sin overflow:hidden: la tarjeta de un contacto sale por fuera */
+          box-shadow:0 10px 28px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--st) 25%, transparent);
+          transition:border-color .3s, box-shadow .3s; }
+    /* situación del grupo */
+    .gp-st-position { --st:#4ADE80; }   /* en espera */
+    .gp-st-combat { --st:#F43F5E; }     /* en combate activo */
+    .gp-st-mission { --st:#38BDF8; }    /* en misión */
+    .gp-st-retreat { --st:#C084FC; }    /* en retirada */
+    .gp-st-transit { --st:#FACC15; }    /* en movimiento */
+    .gp-st-returning { --st:#A78BFA; }
+    .gp-st-fallback { --st:#FB923C; }
+    .gp-st-ordered { --st:#E2E8F0; }
+    /* cabecera: colores del tema; sirve para arrastrar la tarjeta */
+    .gp-head { display:flex; align-items:center; gap:10px; padding:7px 12px 7px 10px; cursor:grab; border-radius:8px 8px 0 0;
+               user-select:none; -webkit-user-select:none; touch-action:none;
+               background:linear-gradient(180deg, color-mix(in srgb, var(--mg-accent, #38BDF8) 38%, #0B1120),
+                                                  color-mix(in srgb, var(--mg-accent, #38BDF8) 22%, #0B1120));
+               border-bottom:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 55%, transparent); }
+    .gp.dragging .gp-head { cursor:grabbing; }
+    .gp-badge { flex:none; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:44px; }
+    .gp-ico { display:block; width:32px; height:32px; background-color:color-mix(in srgb, var(--mg-accent, #38BDF8) 55%, #F8FAFC);
+              -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat; }
+    .gp-code { font-size:.64rem; font-weight:bold; letter-spacing:.05em; line-height:1; padding:2px 5px;
+               border-radius:4px; background:rgba(2,6,23,.55); color:#F8FAFC;
+               border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 45%, #475569); }
+    .gp-id { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .gp-title { display:flex; align-items:baseline; gap:8px; min-width:0; }
+    .gp-class { font-weight:bold; font-size:1rem; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .gp-count { flex:none; margin-left:auto; font-weight:bold; font-size:.95rem; color:#F8FAFC; font-variant-numeric:tabular-nums; }
+    /* combate activo (ActiveCombat): INDICADOR, no se pulsa; apagado en gris oscuro, encendido en
+       rojo y parpadeando con el reloj global (gp-blink-off) */
+    /* INDICADOR (luz de panel): piloto redondo a la izquierda y texto; sin marco de botón, no reacciona al ratón */
+    .gp-combat { display:flex; align-items:center; justify-content:center; gap:7px; margin-top:8px; padding:3px 8px;
+                 color:#334155; font-size:.7rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+                 user-select:none; -webkit-user-select:none; cursor:default;
+                 transition:color .12s linear, text-shadow .12s linear; }
+    .gp-combat::before { content:""; flex:none; width:9px; height:9px; border-radius:50%;
+                         background:#1E293B; box-shadow:inset 0 1px 2px rgba(0,0,0,.8);
+                         transition:background-color .12s linear, box-shadow .12s linear; }
+    .gp-combat i { display:none; }
+    .gp-combat.on { color:#FECACA; text-shadow:0 0 6px rgba(248,113,113,.8); }
+    .gp-combat.on::before { background:#EF4444; box-shadow:0 0 8px 2px rgba(239,68,68,.7), inset 0 -1px 2px rgba(127,29,29,.6); }
+    html.gp-blink-off .gp-combat.on { color:#7F1D1D; text-shadow:none; }
+    html.gp-blink-off .gp-combat.on::before { background:#7F1D1D; box-shadow:inset 0 1px 2px rgba(0,0,0,.6); }
+    /* escudo y casco: sección con el mismo marco que los propulsores; barras continuas con efectos (--bar: su color) */
+    .gp-sec.gp-vitals { display:flex; flex-direction:column; gap:7px; padding:8px 10px; }
+    .gp-vital { --bar:#38BDF8; display:grid; grid-template-columns:16px minmax(0,1fr) auto; align-items:center; gap:8px; }
+    .gp-vital > i { text-align:center; font-size:.75rem; color:var(--bar); transition:color .3s;
+                    filter:drop-shadow(0 0 3px color-mix(in srgb, var(--bar) 60%, transparent)); }
+    .gp-bar { position:relative; height:9px; border-radius:5px; overflow:hidden; background:rgba(30,41,59,.85);
+              box-shadow:inset 0 1px 2px rgba(0,0,0,.6), 0 0 6px color-mix(in srgb, var(--bar) 22%, transparent); }
+    /* rastro del daño: una sombra clara que baja después que la barra */
+    .gp-bar-ghost { position:absolute; inset:0 auto 0 0; border-radius:5px;
+                    background:color-mix(in srgb, var(--bar) 35%, #F8FAFC);  opacity:.45;
+                    transition:width .8s ease .5s; }
+    /* relleno: color con brillo de cristal arriba y sombra abajo */
+    .gp-bar > span { position:relative; display:block; height:100%; border-radius:5px; overflow:hidden;
+                     background-color:var(--bar);
+                     background-image:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.1) 45%, rgba(0,0,0,.18));
+                     box-shadow:inset 0 0 4px rgba(255,255,255,.25);
+                     transition:width .4s ease, background-color .3s; }
+    .gp-num { min-width:104px; text-align:right; font-size:.72rem; color:#CBD5E1; font-variant-numeric:tabular-nums; }
+    .gp-num b { color:#F1F5F9; font-weight:600; }
+    /* inteligencia del enemigo sobre el grupo: icono, nivel y marcas, planos y sin brillo; de gris pálido, por azul,
+       a rojo suave (--exp) */
+    .gp-intel { --exp:#CBD5E1; display:grid; grid-template-columns:16px auto minmax(0,1fr); align-items:center; gap:8px;
+                margin-top:2px; padding-top:7px; border-top:1px dashed rgba(71,85,105,.55); }
+    .gp-intel > i { text-align:center; font-size:.72rem; color:var(--exp); }
+    .gp-intel-label { font-size:.7rem; font-weight:600; color:var(--exp); white-space:nowrap; }
+    .gp-intel-pips { display:flex; gap:3px; }
+    .gp-intel-pips i { flex:1; height:6px; border-radius:2px; background:rgba(51,65,85,.65);
+                       transition:background-color .3s; }
+    .gp-intel-pips i.on { background:var(--exp); }
+    .gpx-stealth, .gpx-lost { --exp:#94A3B8; }
+    .gpx-contact { --exp:#D4D8DE; }      /* gris pálido */
+    .gpx-analyzing { --exp:#BFDBFE; }    /* azul muy claro */
+    .gpx-position { --exp:#93C5FD; }     /* azul */
+    .gpx-identified { --exp:#A5B4FC; }   /* azul violáceo */
+    .gpx-status { --exp:#E9A8C4; }       /* rosado */
+    .gpx-full { --exp:#F09595; }         /* rojo suave */
+    /* escudo: un reflejo de energía que lo recorre */
+    .gp-shield .gp-bar > span::after { content:""; position:absolute; inset:0;
+        background:linear-gradient(100deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+        background-size:250% 100%; animation:gp-sheen 3s linear infinite; }
+    @keyframes gp-sheen { from { background-position:150% 0; } to { background-position:-50% 0; } }
+    /* casco: verde, amarillo o rojo; con poco casco late despacio */
+    .gp-hull { --bar:#4ADE80; }
+    .gp-hull.hull-mid { --bar:#FACC15; }
+    .gp-hull.hull-low { --bar:#F87171; }
+    .gp-hull.hull-low .gp-bar > span { animation:gp-pulse 1.6s ease-in-out infinite; }
+    @keyframes gp-pulse { 50% { filter:brightness(1.35); box-shadow:inset 0 0 6px rgba(255,255,255,.45); } }
+    /* dos columnas: a la izquierda el grupo, los propulsores y los sensores; a la derecha las armas */
+    /* tres columnas: grupo, propulsores y sensores | armas | órdenes. Por debajo de 1120 px las órdenes bajan a una
+       fila propia; por debajo de 800 px, todo en una columna */
+    .gp-body { display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr) minmax(0,300px); }
+    .gp-col { min-width:0; padding-top:8px; }
+    .gp-col-right .gp-sec, .gp-col-orders .gp-sec { margin-left:0; }
+    @media (max-width: 1120px) {
+        .gp-body { grid-template-columns:minmax(0,380px) minmax(0,1fr); }
+        .gp-col-orders { grid-column:1 / -1; padding-top:0; }
+        .gp-col-orders .gp-sec { margin-left:8px; }
+    }
+    @media (max-width: 800px) {
+        .gp-body { grid-template-columns:minmax(0,1fr); }
+        .gp-col-right { padding-top:0; }
+        .gp-col-right .gp-sec { margin-left:8px; }
+    }
+    /* órdenes: lectura de lo que hace ahora, tácticas (botón con piloto), movimientos y misiones (botones con
+       icono) y la ficha de la orden elegida con el botón de darla */
+    .gp-now { display:flex; flex-direction:column; align-items:center; gap:1px; padding:5px 6px; border-radius:6px;
+              text-align:center; }
+    .gp-now span { font-size:.52rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; }
+    .gp-now b { font-size:.82rem; color:var(--st); }
+    .gp-now small { font-size:.64rem; color:#94A3B8; }
+    .gp-ord-closed { margin-top:6px; font-size:.66rem; color:#94A3B8; text-align:center; }
+    .gp-ord-closed i { color:#64748B; }
+    .gp-ord-head { margin:9px 0 4px; font-size:.58rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; }
+    .gp-tactics { display:flex; flex-direction:column; gap:4px; }
+    .gp-tac { display:flex; align-items:center; gap:7px; width:100%; padding:4px 8px; border-radius:6px;
+              border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+              background:rgba(0,0,0,.3); color:#CBD5E1; font-size:.7rem; text-align:left; cursor:pointer;
+              box-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 28%, transparent);
+              transition:background-color .15s, color .15s; }
+    .gp-tac b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+    .gp-tac span { margin-left:auto; flex:none; font-size:.62rem; color:#64748B; font-variant-numeric:tabular-nums; }
+    .gp-tac:hover:not(:disabled) { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-tac:disabled { cursor:not-allowed; opacity:.55; }
+    /* piloto de la táctica: apagado; verde fijo si está activa; amarillo parpadeando mientras se activa */
+    .gp-led { flex:none; width:8px; height:8px; border-radius:50%; background:#1E293B;
+              box-shadow:inset 0 1px 2px rgba(0,0,0,.8); }
+    .gp-tac.active { color:#F8FAFC; }
+    .gp-tac.active span { color:#4ADE80; }
+    .gp-tac.active .gp-led { background:#4ADE80; box-shadow:0 0 6px 1px rgba(74,222,128,.65); }
+    .gp-tac.pending span { color:#FACC15; }
+    .gp-tac.pending .gp-led { background:#FACC15; box-shadow:0 0 6px 1px rgba(250,204,21,.6); }
+    html.gp-blink-off .gp-tac.pending .gp-led { background:#713F12; box-shadow:inset 0 1px 2px rgba(0,0,0,.6); }
+    .gp-ord-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px; }
+    .gp-ord { position:relative; display:flex; align-items:center; gap:6px; min-width:0; padding:5px 8px;
+              border-radius:6px; border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+              background:rgba(0,0,0,.3); color:#CBD5E1; font-size:.7rem; text-align:left; cursor:pointer;
+              box-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 28%, transparent);
+              transition:background-color .15s, color .15s; }
+    .gp-ord > i:first-child { flex:none; width:14px; text-align:center; font-size:.72rem; color:var(--mg-accent, #38BDF8); }
+    .gp-ord span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .gp-ord:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-ord.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A); font-weight:700; }
+    .gp-ord.active > i:first-child { color:var(--mg-on-accent, #0F172A); }
+    /* bloqueada: apagada y sin brillo, con candado; se puede elegir para ver la razón */
+    .gp-ord.locked { color:#64748B; box-shadow:none; border-color:rgba(71,85,105,.5); }
+    .gp-ord.locked > i:first-child { color:#475569; }
+    .gp-ord.locked.active { background:rgba(71,85,105,.45); color:#CBD5E1; }
+    .gp-ord-lock { margin-left:auto; flex:none; font-size:.58rem; color:#64748B; }
+    .gp-ord-info { display:none; margin-top:9px; padding-top:8px; border-top:1px dashed rgba(71,85,105,.6); }
+    .gp-ord-info.shown { display:block; }
+    .gp-ord-title { font-weight:700; font-size:.78rem; color:#F8FAFC; }
+    .gp-ord-title i { color:var(--mg-accent, #38BDF8); }
+    .gp-ord-hint { margin-top:3px; font-size:.66rem; color:#94A3B8; }
+    .gp-ord-reason { margin-top:4px; font-size:.66rem; color:#FCA5A5; }
+    .gp-ord-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 8px; margin:6px 0 0; padding:5px 7px;
+                    border-radius:6px; font-size:.64rem; }
+    .gp-ord-facts dt { color:#64748B; font-weight:400; }
+    .gp-ord-facts dd { margin:0; color:#E2E8F0; }
+    .gp-ord-row { display:grid; grid-template-columns:52px auto minmax(0,1fr); align-items:center; gap:6px; margin-top:7px; }
+    /* dividir: selector de naves (− número +) y cómo quedan los dos grupos */
+    .gp-step { display:inline-flex; align-items:center; gap:4px; }
+    .gp-step button { width:26px; height:24px; padding:0; border-radius:5px; font-size:.62rem; cursor:pointer;
+                      border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+                      background:rgba(0,0,0,.3); color:var(--mg-accent, #38BDF8);
+                      box-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 28%, transparent); }
+    .gp-step button:hover:not(:disabled) { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-step button:disabled { color:#475569; box-shadow:none; border-color:rgba(71,85,105,.5); cursor:not-allowed; }
+    .gp-step b { min-width:38px; height:24px; display:inline-flex; align-items:center; justify-content:center;
+                 border-radius:5px; font-size:.85rem; font-weight:800; color:var(--mg-accent, #38BDF8); }
+    .gp-split-result { display:flex; align-items:center; justify-content:space-around; margin-top:7px; padding:5px 7px;
+                       border-radius:6px; }
+    .gp-split-result > div { display:flex; flex-direction:column; align-items:center; }
+    .gp-split-result span { font-size:.52rem; letter-spacing:.07em; text-transform:uppercase; color:#64748B; }
+    .gp-split-result b { font-size:.9rem; color:#E2E8F0; }
+    .gp-split-result i { font-size:.7rem; color:#475569; }
+    /* reforzar: grupos de su clase para elegir (uno) */
+    .gp-rtargets { display:flex; flex-direction:column; gap:4px; margin-top:7px; }
+    .gp-rtarget { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; width:100%;
+                  padding:4px 8px; border-radius:6px; font-size:.7rem; text-align:left; cursor:pointer; color:#CBD5E1;
+                  border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+                  background:rgba(0,0,0,.3);
+                  box-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 28%, transparent); }
+    .gp-rtarget span { color:#94A3B8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .gp-rtarget em { font-style:normal; color:#94A3B8; font-variant-numeric:tabular-nums; }
+    .gp-rtarget:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-rtarget.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A); }
+    .gp-rtarget.active span, .gp-rtarget.active em { color:var(--mg-on-accent, #0F172A); }
+    .gp-ord-unit { font-size:.66rem; color:#64748B; }
+    .gp-give { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:9px; padding:6px;
+               border-radius:6px; border:1px solid var(--mg-accent, #38BDF8); background:var(--mg-accent, #38BDF8);
+               color:var(--mg-on-accent, #0F172A); font-size:.74rem; font-weight:800; letter-spacing:.04em;
+               text-transform:uppercase; cursor:pointer;
+               box-shadow:0 0 9px color-mix(in srgb, var(--mg-accent, #38BDF8) 50%, transparent); }
+    .gp-give:hover:not(:disabled) { filter:brightness(1.12); }
+    .gp-give:disabled { background:rgba(0,0,0,.3); color:#475569; border-color:rgba(71,85,105,.5); box-shadow:none;
+                        cursor:not-allowed; }
+    .gp-give.sent { background:rgba(0,0,0,.35); color:var(--mg-accent, #38BDF8); }
+    /* computadora de tiro: pistas con su blanco, la barra (marcas: umbral de cada arma) y lo que falta */
+    .gp-tracks { display:flex; flex-direction:column; gap:5px; margin-top:9px; }
+    .gp-track { display:grid; grid-template-columns:70px 78px minmax(0,1fr) 30px auto; align-items:center; gap:7px;
+                font-size:.7rem; --tk:var(--mg-accent, #38BDF8); }
+    .gp-track.tk-ready { --tk:#4ADE80; }
+    .gp-tk-ch { display:flex; align-items:center; gap:3px; color:#94A3B8; white-space:nowrap; }
+    .gp-tk-ch i { font-size:.58rem; color:#FACC15; }
+    .gp-tk-target { display:flex; flex-direction:column; min-width:0; line-height:1.15; }
+    .gp-tk-target b { color:#E2E8F0; font-weight:700; }
+    .gp-tk-target small { font-size:.6rem; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .gp-track.tk-free .gp-tk-target b { color:#475569; font-weight:600; }
+    .gp-tk-bar { position:relative; height:8px; border-radius:4px; background:rgba(30,41,59,.85);
+                 box-shadow:inset 0 1px 2px rgba(0,0,0,.6); }
+    .gp-tk-bar > span { display:block; height:100%; border-radius:4px; background-color:var(--tk);
+                        background-image:linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.08) 45%, rgba(0,0,0,.15));
+                        transition:width .4s ease, background-color .3s; }
+    .gp-tk-mark { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; border-radius:1px;
+                  background:rgba(248,250,252,.75); box-shadow:0 0 2px rgba(0,0,0,.8); }
+    .gp-tk-state { text-align:right; color:#94A3B8; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .gp-track.tk-ready .gp-tk-state { color:#4ADE80; font-weight:700; }
+    .gp-tk-legend { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:8px; font-size:.6rem; color:#64748B; }
+    .gp-tk-legend b { display:inline-block; min-width:13px; padding:0 3px; border-radius:3px; text-align:center;
+                      background:#94A3B8; color:#0F172A; font-weight:700; }
+    /* indicadores 1-2-3 de cada pista: qué armas le disparan (solo indican, no se pulsan) */
+    .gp-tk-assign { display:inline-flex; gap:2px; user-select:none; -webkit-user-select:none; cursor:default; }
+    /* INDICADOR: pilotos redondos con el número del arma; apagados, hundidos; encendidos, con luz del tema */
+    .gp-tk-assign > span { width:16px; height:16px; display:inline-flex; align-items:center; justify-content:center;
+                           border-radius:50%; font-size:.56rem; font-weight:800; line-height:1;
+                           background:rgba(0,0,0,.45); color:#334155; box-shadow:inset 0 1px 2px rgba(0,0,0,.8);
+                           transition:background-color .2s, color .2s, box-shadow .2s; }
+    .gp-tk-assign > span.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A);
+                                  box-shadow:0 0 6px 1px color-mix(in srgb, var(--mg-accent, #38BDF8) 65%, transparent); }
+    .gp-tk-assign.free > span { opacity:.35; }
+    /* armas: una ficha por ranura; el color del estado en el icono y el texto (--w) */
+    .gp-weapons { display:flex; flex-direction:column; gap:5px; }
+    .gp-wpn { --w:#64748B; padding:5px 7px; border-radius:6px; background:rgba(0,0,0,.28);
+              border:1px solid rgba(71,85,105,.45); border-left:3px solid var(--w); font-size:.7rem; }
+    .gpw-fire { --w:#F87171; }
+    .gpw-reload { --w:#60A5FA; }
+    .gpw-aim { --w:#FACC15; }
+    .gpw-idle { --w:#64748B; }
+    .gpw-dry { --w:#EF4444; }
+    .gpw-service { --w:#34D399; }
+    .gpw-flare { --w:#C4B5FD; }
+    .gp-wpn-head { display:flex; align-items:center; gap:6px; }
+    .gp-wpn-slot { flex:none; min-width:15px; padding:0 4px; border-radius:3px; text-align:center; font-size:.6rem;
+                   font-weight:800; background:#94A3B8; color:#0F172A; }
+    .gp-wpn-name { font-weight:700; color:#E2E8F0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .gp-wpn-role { margin-left:auto; flex:none; font-size:.56rem; letter-spacing:.06em; text-transform:uppercase; color:#64748B; }
+    .gp-wpn-line { display:flex; align-items:center; gap:8px; margin-top:3px; }
+    .gp-wpn-state { display:inline-flex; align-items:center; gap:4px; color:var(--w); font-weight:700; white-space:nowrap; }
+    .gp-wpn-target { color:#CBD5E1; font-weight:600; }
+    .gp-wpn-info { margin-top:2px; font-size:.64rem; color:#94A3B8; }
+    /* datos del arma: cargador, reserva, recarga y cadencia, en casillas iguales */
+    .gp-wpn-stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(0,1fr)); gap:4px; margin-top:5px; }
+    .gp-wst { display:flex; flex-direction:column; align-items:center; gap:0; padding:2px 3px; border-radius:4px; }
+    .gp-wst span { font-size:.5rem; letter-spacing:.07em; text-transform:uppercase; color:#64748B; }
+    .gp-wst b { font-size:.68rem; font-weight:700; color:#E2E8F0; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .gp-wst.on { box-shadow:inset 0 1px 3px rgba(0,0,0,.85), inset 0 0 0 1px rgba(96,165,250,.45); }
+    .gp-wst.on b { color:#60A5FA; }
+    .gp-wpn-ammo { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px; margin-top:4px; }
+    .gp-wpn-ammo > div { height:3px; border-radius:2px; background:rgba(51,65,85,.75); overflow:hidden; }
+    .gp-wpn-ammo > div > span { display:block; height:100%; background:#94A3B8; transition:width .4s ease; }
+    .gp-wpn-ammo b { font-size:.6rem; font-weight:600; color:#94A3B8; font-variant-numeric:tabular-nums; }
+    .gp-wpn-ammo.ammo-mid > div > span { background:#FACC15; }
+    .gp-wpn-ammo.ammo-low > div > span { background:#F87171; }
+    .gp-wpn-ammo.ammo-empty b, .gp-wpn-ammo.ammo-low b { color:#F87171; }
+    /* secciones de la tarjeta */
+    .gp-sec { margin:0 8px 8px; padding:4px 10px 8px; border-radius:8px;
+              background:rgba(0,0,0,.38); border:1px solid rgba(71,85,105,.5); }
+    .gp-sec-name { text-align:center; font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B;
+                   margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    /* propulsores: marcha (segmentos redondeados) y, algo separados, postquemadores y maniobras (cuadrados, juntos) */
+    /* tres columnas iguales a los lados: la palabra a la izquierda, la potencia centrada y PQ/ME a la derecha */
+    .gp-power { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; }
+    .gp-power-label { justify-self:start; color:#94A3B8; font-size:.74rem; }
+    .gp-seg { display:inline-flex; border:1px solid rgba(148,163,184,.4); border-radius:999px; overflow:hidden; }
+    .gp-seg button { min-width:42px; padding:3px 10px; border:0; background:transparent; color:#CBD5E1;
+                     font-size:.74rem; font-variant-numeric:tabular-nums; cursor:pointer;
+                     transition:background-color .15s, color .15s; }
+    .gp-seg button + button { border-left:1px solid rgba(148,163,184,.3); }
+    .gp-seg button:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 18%, transparent); }
+    .gp-seg button.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A); font-weight:bold; }
+    /* sensores: 3 LECTURAS iguales (pantallas hundidas, no se pulsan); el valor, color del tema */
+    .gp-readouts { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin-top:8px; }
+    .gp-readout { display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 4px; border-radius:5px; }
+    .gp-readout span { font-size:.56rem; letter-spacing:.07em; text-transform:uppercase; color:#94A3B8; }
+    .gp-readout b { font-size:.85rem; font-weight:800; color:var(--mg-accent, #38BDF8); font-variant-numeric:tabular-nums;
+                    transition:color .2s; }
+    /* emisión: a la derecha del modo, como la velocidad junto a PQ/ME; apagada (gris) en pasivo */
+    /* firma propia encima de la emisión (como la velocidad sobre PQ/ME) */
+    .gp-sigcol { justify-self:end; display:flex; flex-direction:column; gap:4px; width:64px; }
+    .gp-signature, .gp-emission { width:100%; }
+    .gp-signature { height:24px; display:flex; align-items:center; justify-content:center; gap:4px; border-radius:5px;
+                    color:var(--mg-accent, #38BDF8); font-size:.78rem; font-weight:800; }
+    .gp-signature i { font-size:.62rem; opacity:.8; }
+    .gp-emission { height:24px; display:flex; align-items:center; justify-content:center;
+                   gap:4px; border-radius:5px; color:var(--mg-accent, #38BDF8);
+                   font-size:.74rem; font-weight:800; transition:color .2s; }
+    .gp-emission i { font-size:.62rem; opacity:.8; }
+    .gp-emission.off { color:#475569; }
+    /* contactos: rejilla de 4 por fila (CONTACTOS POR FILA); si hay más, bajan a la siguiente */
+    .gp-contacts-head { margin:8px 0 4px; font-size:.58rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; }
+    .gp-contacts-empty { font-size:.68rem; color:#475569; text-align:center; padding:2px 0; }
+    .gp-contacts { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; }
+    /* cada contacto es un <details>: se abre al pulsarlo (la actualización de la página conserva open) */
+    .gp-contact { position:relative; min-width:0; }
+    .gp:has(.gp-contact[open]) { position:relative; z-index:40; }   /* por encima de lo que venga después */
+    .gp-contact[open] { z-index:30; }
+    .gp-contact > summary { list-style:none; display:flex; align-items:center; gap:4px; min-width:0; padding:2px 5px;
+                            border-radius:5px; background:rgba(0,0,0,.3); border:1px solid rgba(71,85,105,.55);
+                            font-size:.66rem; user-select:none; -webkit-user-select:none; cursor:pointer;
+                            white-space:nowrap; transition:border-color .15s, background-color .15s; }
+    .gp-contact > summary::-webkit-details-marker { display:none; }
+    .gp-contact > summary:hover { border-color:var(--exp, #CBD5E1); }
+    .gp-contact[open] > summary { border-color:var(--exp, #CBD5E1); background:color-mix(in srgb, var(--exp, #CBD5E1) 12%, rgba(0,0,0,.3)); }
+    .gp-contact summary i { font-size:.6rem; color:var(--exp, #CBD5E1); }
+    .gp-contact summary b { color:#E2E8F0; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .gp-contact summary span { margin-left:auto; color:var(--exp, #CBD5E1); font-variant-numeric:tabular-nums; }
+    /* tarjeta pequeña del contacto: bajo él; en las dos columnas de la derecha se abre hacia la izquierda */
+    .gp-pop { position:absolute; top:calc(100% + 4px); left:0; width:230px; padding:6px; border-radius:8px;
+              background:rgba(3,4,7,.96); border:1px solid color-mix(in srgb, var(--exp, #CBD5E1) 45%, #334155);
+              box-shadow:0 10px 24px rgba(0,0,0,.65); cursor:default; }
+    .gp-contact:nth-child(4n) .gp-pop, .gp-contact:nth-child(4n-1) .gp-pop { left:auto; right:0; }
+    .gp-pop-head { display:flex; align-items:center; gap:5px; margin-bottom:5px; font-size:.66rem; color:var(--exp, #CBD5E1); }
+    .gp-pop-head .gp-x { margin-left:auto; }
+    .gp-pop .unit { width:100%; }
+    /* en la batalla: fijar o quitar el contacto como blanco prioritario (BOTÓN) */
+    .gp-prio { display:flex; align-items:center; justify-content:center; gap:5px; width:100%; margin-top:6px; padding:4px 6px;
+               border-radius:5px; font-size:.68rem; font-weight:600; color:#E2E8F0; background:rgba(0,0,0,.3);
+               border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+               box-shadow:0 0 7px color-mix(in srgb, var(--mg-accent, #38BDF8) 30%, transparent); cursor:pointer; }
+    .gp-prio i { color:#64748B; }
+    .gp-prio.active i { color:#FACC15; }
+    .gp-prio:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-prio:active { transform:translateY(1px); }
+    /* botones de cerrar (X): la tarjeta grande y la del contacto */
+    .gp-x { flex:none; padding:2px 5px; border:0; border-radius:4px; background:none; color:#94A3B8;
+            font-size:.85rem; line-height:1; cursor:pointer; transition:color .15s, background-color .15s; }
+    .gp-x:hover { color:#F8FAFC; background:rgba(255,255,255,.08); }
+    .gp-close { align-self:flex-start; margin:-2px -6px 0 2px; }
+    /* PQ y ME con la velocidad actual encima, del mismo ancho */
+    .gp-fuel { justify-self:end; display:flex; flex-direction:column; gap:4px; width:64px; }
+    .gp-speed i { font-size:.68rem; opacity:.75; }
+    .gp-speed { height:24px; display:flex; align-items:center; justify-content:center; gap:5px; border-radius:5px;
+                color:var(--mg-accent, #38BDF8); font-size:.85rem; font-weight:800; letter-spacing:.03em; }
+    .gp-fbtns { display:flex; border-radius:5px; }
+    /* ligero brillo en los bordes de las botoneras, del color del tema */
+    .gp-seg, .gp-fbtns { box-shadow:0 0 7px color-mix(in srgb, var(--mg-accent, #38BDF8) 35%, transparent),
+                                    inset 0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 12%, transparent); }
+    .gp-seg, .gp-fbtn { border-color:color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4)) !important; }
+    .gp-fbtn { width:32px; height:28px; padding:0; border:1px solid rgba(148,163,184,.4); background:rgba(0,0,0,.3);
+               font-size:.72rem; font-weight:800; letter-spacing:.02em; cursor:pointer;
+               transition:color .12s linear, text-shadow .12s linear; }
+    /* combustible: fila propia bajo la potencia, centrada; icono, barra y % (el color, --fuel, según el nivel) */
+    .gp-fuelrow { --fuel:#4ADE80; display:flex; align-items:center; gap:8px; width:80%; margin:9px auto 0; }
+    .gp-fuelrow.fuel-mid { --fuel:#FACC15; }
+    .gp-fuelrow.fuel-low { --fuel:#F87171; }
+    .gp-fuelrow.fuel-empty { --fuel:#EF4444; }
+    .gp-fuelrow > i { flex:none; font-size:.72rem; color:var(--fuel); transition:color .3s; }
+    .gp-fb-pct { flex:none; min-width:38px; text-align:right; font-size:.72rem; font-weight:700; color:var(--fuel);
+                 font-variant-numeric:tabular-nums; transition:color .3s; }
+    .gp-fuelbar { position:relative; flex:1; min-width:0;
+                  filter:drop-shadow(0 0 3px color-mix(in srgb, var(--fuel) 55%, transparent)); }
+    /* 10 segmentos: la máscara recorta los huecos del fondo y del relleno (el último puede quedar a medias) */
+    .gp-fb-track { height:9px; background:rgba(51,65,85,.6);
+                   -webkit-mask:repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+                   mask:repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
+    .gp-fb-track > span { display:block; height:100%; background-color:var(--fuel);
+                          background-image:linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.08) 45%, rgba(0,0,0,.12));
+                          transition:width .4s ease, background-color .3s; }
+    /* gastándose: rayas diagonales que corren hacia la izquierda (fase sincronizada en groupPanelScript) */
+    .gp-fuelrow.burning .gp-fb-track > span {
+        background-image:linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.08) 45%, rgba(0,0,0,.12)),
+                         linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%,
+                                         rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%);
+        background-size:100% 100%, 12px 12px;
+        animation:gp-flow .8s linear infinite; }
+    @keyframes gp-flow { from { background-position:0 0, 12px 0; } to { background-position:0 0, 0 0; } }
+    /* marcas donde cambia el color (33 y 66 %) */
+    .gp-fb-mark { position:absolute; top:-3px; bottom:-3px; width:1px; margin-left:-1px; border-radius:1px;
+                  background:rgba(226,232,240,.55); }
+    .gp-fbtn:first-child { border-radius:5px 0 0 5px; }
+    .gp-fbtn + .gp-fbtn { border-left:0; border-radius:0 5px 5px 0; }
+    .gp-fbtn:hover:not(:disabled) { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-fbtn.fs-ready { color:#4ADE80; }
+    .gp-fbtn.fs-on { color:#FACC15; text-shadow:0 0 6px rgba(250,204,21,.6); }
+    .gp-fbtn.fs-low { color:#F87171; text-shadow:0 0 6px rgba(248,113,113,.6); }
+    .gp-fbtn.fs-empty { color:#EF4444; cursor:not-allowed; }
+    .gp-fbtn.fs-off { color:#475569; cursor:not-allowed; text-decoration:line-through; }
+    /* parpadeo: solo las letras (el botón y su borde no cambian) */
+    html.gp-blink-off .gp-fbtn.fs-on { color:rgba(250,204,21,.18); text-shadow:none; }
+    html.gp-blink-off .gp-fbtn.fs-low { color:rgba(248,113,113,.18); text-shadow:none; }
+    /* ===== Tres tipos de pieza, iguales en todos los diseños =====
+       BOTÓN (se pulsa): relieve (luz arriba, sombra abajo), borde con brillo, se ilumina al pasar y se hunde al pulsar.
+         El brillo en el borde es exclusivo de los botones.
+       LECTURA (solo un dato): pantalla hundida, más oscura que la sección, sombra interior, sin borde ni brillo; no
+         reacciona al ratón. Nombre pequeño en gris y valor con cifras de ancho fijo.
+       INDICADOR (encendido/apagado): piloto redondo de panel (ver .gp-combat y .gp-tk-assign). */
+    .gp-speed, .gp-signature, .gp-emission, .gp-readout, .gp-wst, .gp-now, .gp-ord-facts, .gp-step b,
+    .gp-split-result {
+        background:rgba(0,0,0,.6); border:0;
+        box-shadow:inset 0 1px 3px rgba(0,0,0,.85), inset 0 -1px 0 rgba(255,255,255,.04);
+        font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none; cursor:default; }
+    .gp-seg button, .gp-fbtn, .gp-contact > summary, .gp-tac, .gp-ord, .gp-give, .gp-step button, .gp-rtarget {
+        background-image:linear-gradient(to bottom, rgba(255,255,255,.07), rgba(255,255,255,0) 55%, rgba(0,0,0,.18)); }
+    .gp-seg button:active, .gp-fbtn:active:not(:disabled), .gp-contact > summary:active,
+    .gp-tac:active:not(:disabled), .gp-ord:active, .gp-give:active:not(:disabled), .gp-step button:active:not(:disabled),
+    .gp-rtarget:active {
+        background-image:linear-gradient(to bottom, rgba(0,0,0,.3), rgba(0,0,0,.1)); transform:translateY(1px); }
+    .gp-seg button.active { background-image:linear-gradient(to bottom, rgba(255,255,255,.22), rgba(255,255,255,0) 60%); }
+    .gp-contact > summary { box-shadow:0 0 5px color-mix(in srgb, var(--exp, #CBD5E1) 25%, transparent),
+                                       inset 0 1px 0 rgba(255,255,255,.06); }
+    .gp-contact > summary:hover { box-shadow:0 0 8px color-mix(in srgb, var(--exp, #CBD5E1) 45%, transparent),
+                                             inset 0 1px 0 rgba(255,255,255,.08); }
+</style>
+
+<!-- Tarjeta grande de un grupo propio (BattleView.GroupPanel) -->
+<div th:fragment="groupPanel(p)" class="gp" th:classappend="${'gp-st-' + p.statusKind()}">
+    <div class="gp-head" title="Arrastra para mover la tarjeta (doble clic: a su sitio)">
+        <div class="gp-badge">
+            <span th:if="${p.icon()}" class="gp-ico" aria-hidden="true"
+                  th:style="'--icon:url(' + @{/images/ships/{i}.svg(i=${p.icon()})} + ')'"></span>
+            <span class="gp-code" th:text="${p.name()}">CL-3</span>
+        </div>
+        <div class="gp-id">
+            <div class="gp-title">
+                <span class="gp-class" th:text="${p.className()}">Crucero ligero</span>
+                <span class="gp-count" th:text="${'×' + p.ships()}">×12</span>
+            </div>
+        </div>
+        <button type="button" class="gp-x gp-close" title="Cerrar (Esc)" aria-label="Cerrar">
+            <i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="gp-body">
+    <!-- ===== Columna izquierda: el grupo, los propulsores y los sensores ===== -->
+    <div class="gp-col gp-col-left">
+    <div class="gp-sec gp-vitals">
+        <div class="gp-vital gp-shield" th:title="${'Escudo ' + p.shieldPercent() + ' %'}">
+            <i class="fa-solid fa-shield"></i>
+            <div class="gp-bar"><i class="gp-bar-ghost" th:style="'width:' + ${p.shieldPercent()} + '%'"></i><span
+                 th:style="'width:' + ${p.shieldPercent()} + '%'"></span></div>
+            <span class="gp-num"><b th:text="${#numbers.formatInteger(p.shield(), 1, 'POINT')}"></b> / <span
+                  th:text="${#numbers.formatInteger(p.shieldMax(), 1, 'POINT')}"></span></span>
+        </div>
+        <div class="gp-vital gp-hull" th:classappend="${'hull-' + p.hullLevel()}" th:title="${'Casco ' + p.hullPercent() + ' %'}">
+            <i class="fa-solid fa-heart-pulse"></i>
+            <div class="gp-bar"><i class="gp-bar-ghost" th:style="'width:' + ${p.hullPercent()} + '%'"></i><span
+                 th:style="'width:' + ${p.hullPercent()} + '%'"></span></div>
+            <span class="gp-num"><b th:text="${#numbers.formatInteger(p.hull(), 1, 'POINT')}"></b> / <span
+                  th:text="${#numbers.formatInteger(p.hullMax(), 1, 'POINT')}"></span></span>
+        </div>
+        <!-- lo que el enemigo sabe de este grupo: icono, nivel y una marca por nivel -->
+        <div class="gp-intel" th:classappend="${'gpx-' + p.exposure().kind()}"
+             th:title="${'Inteligencia del enemigo sobre este grupo: ' + p.exposure().label() + ' (nivel ' + p.exposure().level() + ' de ' + #lists.size(p.exposureMarks()) + ')'}">
+            <i class="fa-solid" th:classappend="${p.exposure().icon()}"></i>
+            <span class="gp-intel-label" th:text="${p.exposure().label()}">Contacto</span>
+            <span class="gp-intel-pips"><i th:each="n : ${p.exposureMarks()}"
+                  th:classappend="${n <= p.exposure().level()} ? 'on'"></i></span>
+        </div>
+        <!-- combate activo: no se pulsa, solo avisa -->
+        <div class="gp-combat" role="status" th:classappend="${p.activeCombat()} ? 'on'"
+             th:title="${p.activeCombat() ? 'En combate activo: dispara o le disparan; mientras dura no recibe munición ni reparaciones' : 'Sin combate activo'}">
+            <i class="fa-solid fa-burst"></i><span>Combate activo</span>
+        </div>
+    </div>
+    <!-- Propulsores -->
+    <div class="gp-sec gp-engine" th:data-fuel="${p.fuelPercent()}">
+        <div class="gp-sec-name" th:text="${p.engineName()}">Propulsores iónicos</div>
+        <div class="gp-power">
+            <span class="gp-power-label">Potencia:</span>
+            <div class="gp-seg" role="group" aria-label="Potencia de los propulsores">
+                <button th:each="t : ${p.throttles()}"
+                        type="button" th:data-throttle="${t}" th:classappend="${t == p.throttle()} ? 'active'"
+                        th:title="${t == 50 ? 'Silenciosa: menos agilidad y menos firma' : (t == 75 ? 'Crucero: firma normal' : 'Máxima: más agilidad y más firma')}"
+                        th:text="${t}"></button>
+            </div>
+            <div class="gp-fuel">
+              <!-- velocidad actual: LECTURA, no se pulsa -->
+              <div class="gp-speed" role="status"
+                   th:title="${'Velocidad actual: ' + p.speed() + ' unidades por UT'}"><i
+                   class="fa-solid fa-gauge-high" aria-hidden="true"></i><span th:text="${p.speed()}">55</span></div>
+              <div class="gp-fbtns">
+                <button type="button" class="gp-fbtn" data-fuel-btn="afterburner" th:data-on="${p.afterburnerOn()}"
+                        th:classappend="${'fs-' + p.afterburnerState()}"
+                        th:disabled="${p.afterburnerState() == 'off' or p.afterburnerState() == 'empty'}"
+                        th:title="${p.afterburnerState() == 'off' ? 'Postquemadores: su propulsión no los tiene' : 'Postquemadores · combustible ' + p.fuelPercent() + ' %'}">PQ</button>
+                <button type="button" class="gp-fbtn" data-fuel-btn="emergency" th:data-on="${p.emergencyOn()}"
+                        th:classappend="${'fs-' + p.emergencyState()}"
+                        th:disabled="${p.emergencyState() == 'off' or p.emergencyState() == 'empty'}"
+                        th:title="${p.emergencyState() == 'off' ? 'Maniobras de emergencia: su propulsión no las permite' : 'Maniobras de emergencia · combustible ' + p.fuelPercent() + ' %'}">ME</button>
+              </div>
+            </div>
+        </div>
+        <!-- combustible: 10 segmentos, marcas donde cambia de color y rayas en movimiento mientras se gasta -->
+        <div class="gp-fuelrow" th:classappend="${'fuel-' + p.fuelLevel() + (p.fuelBurning() ? ' burning' : '')}"
+             th:title="${'Combustible ' + p.fuelPercent() + ' %' + (p.fuelBurning() ? ' · gastándose' : '')}">
+            <i class="fa-solid fa-gas-pump"></i>
+            <div class="gp-fuelbar">
+                <div class="gp-fb-track"><span th:style="'width:' + ${p.fuelPercent()} + '%'"></span></div>
+                <i th:each="m : ${p.fuelMarks()}" class="gp-fb-mark" th:style="'left:' + ${m} + '%'"></i>
+            </div>
+            <b class="gp-fb-pct" th:text="${p.fuelPercent() + ' %'}">64 %</b>
+        </div>
+    </div>
+    <!-- Sensores: modo (pasivo | activo) y sus lecturas; cada botón de modo lleva las suyas para cambiarlas al pulsar -->
+    <div th:if="${p.sensors() != null}" th:with="s=${p.sensors()}, r=${p.sensors().current()}" class="gp-sec gp-sensor">
+        <div class="gp-sec-name" th:text="${s.name()}">Sensor de combate</div>
+        <div class="gp-power">
+            <span class="gp-power-label">Modo:</span>
+            <div class="gp-seg" role="group" aria-label="Modo de los sensores">
+                <button th:each="m : ${s.modes()}" type="button" th:data-sensor-mode="${m.code()}"
+                        th:data-frequency="${m.frequency()}" th:data-frequency-pct="${m.frequencyPercent()}"
+                        th:data-emission="${m.emission()}" th:data-signature="${m.signature()}"
+                        th:classappend="${m.code() == s.mode()} ? 'active'"
+                        th:title="${m.description()}" th:text="${m.label()}"></button>
+            </div>
+            <div class="gp-sigcol">
+                <!-- firma propia con el modo elegido: con la que lo detectan (sube con la emisión) -->
+                <div class="gp-signature" role="status"
+                     th:title="${'Firma propia: con la que te detectan, ' + r.signature() + ' (marcha, postquemadores, número de naves y emisión)'}"><i
+                     class="fa-solid fa-wave-square" aria-hidden="true"></i><span th:text="${r.signature()}">4800</span></div>
+                <!-- emisión del modo elegido: lo que sube la firma propia (0 en pasivo) -->
+                <div class="gp-emission" role="status" th:classappend="${r.emission() == 0} ? 'off'"
+                     th:title="${'Emisión: los sensores suben la firma del grupo un ' + r.emission() + ' % (se le detecta antes)'}"><i
+                     class="fa-solid fa-tower-broadcast" aria-hidden="true"></i><span th:text="${'+' + r.emission() + ' %'}">+10 %</span></div>
+            </div>
+        </div>
+        <div class="gp-readouts">
+            <div class="gp-readout" role="status"
+                 title="Potencia: foco de potencia, la distancia del eje (0-3000) a la que el sensor ve mejor">
+                <span>Potencia</span><b th:text="${s.focus()}">900</b></div>
+            <div class="gp-readout" role="status" data-readout="frequency"
+                 th:title="${'Frecuencia de onda: velocidad a la que gana inteligencia, ' + r.frequencyPercent() + ' % del camino al objetivo por UT'}">
+                <span>Frecuencia</span><b th:text="${r.frequency()}">3</b></div>
+            <div class="gp-readout" role="status"
+                 title="Amplitud modulada: la firma de grupo que el sensor necesita para ver bien en su foco">
+                <span>Amplitud</span><b th:text="${s.amplitude()}">1200</b></div>
+        </div>
+        <!-- contactos: los enemigos que detecta, con el icono de su nivel y la inteligencia; 4 por fila y bajan -->
+        <div class="gp-contacts-head" th:text="${'Contactos (' + #lists.size(s.contacts()) + ')'}">Contactos (3)</div>
+        <div th:if="${#lists.isEmpty(s.contacts())}" class="gp-contacts-empty">Sin contactos</div>
+        <div th:unless="${#lists.isEmpty(s.contacts())}" class="gp-contacts">
+            <details th:each="k : ${s.contacts()}" class="gp-contact" th:classappend="${'gpx-' + k.level().kind()}"
+                     th:data-contact="${k.name()}">
+                <summary th:title="${k.name() + ' · ' + k.level().label() + ' · inteligencia ' + k.intel() + ' %'}">
+                    <i class="fa-solid" th:classappend="${k.level().icon()}" aria-hidden="true"></i>
+                    <b th:text="${k.name()}">K07</b><span th:text="${k.intel() + '%'}">64%</span>
+                </summary>
+                <!-- tarjeta pequeña del contacto: lo que deja ver su nivel de inteligencia -->
+                <div class="gp-pop" role="dialog" th:aria-label="${'Contacto ' + k.name()}">
+                    <div class="gp-pop-head">
+                        <i class="fa-solid" th:classappend="${k.level().icon()}" aria-hidden="true"></i>
+                        <span th:text="${k.level().label() + ' · ' + k.intel() + ' %'}">Escaneando · 84 %</span>
+                        <button type="button" class="gp-x gp-pop-close" title="Cerrar (Esc)" aria-label="Cerrar">
+                            <i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <th:block th:if="${k.card() != null}"><div
+                         th:replace="~{fragments/battle_cards.html :: enemyCard(${k.card()})}"></div><th:block
+                         th:replace="~{fragments/battle_cards.html :: enemyWeapons(${k.card()})}"></th:block></th:block>
+                    <!-- en la batalla: fijar o quitar este contacto como blanco prioritario del grupo -->
+                    <button th:if="${p.stackId() != null and k.id() != null}" type="button" class="gp-prio"
+                            th:classappend="${k.priority()} ? 'active'" th:data-target="${k.id()}" th:data-on="${k.priority()}"
+                            th:title="${k.priority() ? 'Deja de ser el blanco prioritario del grupo' : 'Las pistas de la computadora de tiro lo persiguen primero'}">
+                        <i class="fa-solid fa-star"></i>
+                        <span th:text="${k.priority() ? 'Quitar prioridad' : 'Blanco prioritario'}">Blanco prioritario</span></button>
+                </div>
+            </details>
+        </div>
+    </div>
+    </div>
+    <!-- ===== Columna derecha: las armas; primero, la computadora de tiro ===== -->
+    <div class="gp-col gp-col-right">
+    <div th:if="${p.fireControl() != null}" th:with="fc=${p.fireControl()}" class="gp-sec gp-fire">
+        <div class="gp-sec-name" th:text="${fc.name()}">Computadora de tiro</div>
+        <div class="gp-readouts">
+            <div class="gp-readout" role="status" title="Pistas: blancos que sigue a la vez (principal, prioritaria y oportunidad)">
+                <span>Pistas</span><b th:text="${fc.channels()}">3</b></div>
+            <div class="gp-readout" role="status" title="Adquisición: lo que sube cada UT la barra de una pista (por la exposición del blanco y la inteligencia que se tiene de él)">
+                <span>Adquisición</span><b th:text="${fc.acquisition()}">+1</b></div>
+            <div class="gp-readout" role="status" title="Retención: parte de la barra que conserva cada UT una pista cuyo blanco ya no se puede seguir">
+                <span>Retención</span><b th:text="${fc.retentionPercent() + ' %'}">75 %</b></div>
+        </div>
+        <!-- pistas: blanco, barra con la marca del umbral de cada arma y lo que falta -->
+        <div class="gp-tracks">
+            <div th:each="t : ${fc.tracks()}" class="gp-track" th:classappend="${'tk-' + fc.state(t)}"
+                 th:title="${t.target() == null ? t.channel() + ': libre' : t.channel() + ': ' + t.target() + ' (' + t.targetClass() + ') · barra ' + t.percent() + ' %' + (t.eta() != '' ? ' · ' + t.eta() + ' para el primer umbral' : '') + (t.requested() ? ' · blanco prioritario elegido' : '')}">
+                <span class="gp-tk-ch"><i th:if="${t.requested()}" class="fa-solid fa-star"></i><span th:text="${t.channel()}">Principal</span></span>
+                <span class="gp-tk-target">
+                    <b th:text="${t.target() != null ? t.target() : 'libre'}">K07</b>
+                    <small th:if="${t.targetClass() != null}" th:text="${t.targetClass()}">Crucero</small>
+                </span>
+                <div class="gp-tk-bar">
+                    <span th:style="'width:' + ${t.percent()} + '%'"></span>
+                    <i th:each="m : ${fc.marks()}" class="gp-tk-mark" th:style="'left:' + ${m.percent()} + '%'"
+                       th:title="${'Arma ' + m.slot() + ' (' + m.weapon() + '): dispara desde ' + m.percent() + ' %'}"></i>
+                </div>
+                <span class="gp-tk-state" th:text="${t.target() == null ? '' : (fc.state(t) == 'ready' ? 'lista' : t.eta())}">3 t</span>
+                <!-- qué armas disparan a esta pista (solo indica: encendido = esa arma dispara aquí) -->
+                <span class="gp-tk-assign" th:classappend="${t.target() == null} ? 'free'" role="status"
+                      aria-label="Armas que disparan a esta pista">
+                    <span th:each="m : ${fc.marks()}" th:classappend="${p.assignedTo(m.slot(), t.channel())} ? 'active'"
+                          th:title="${p.assignedTo(m.slot(), t.channel()) ? 'Arma ' + m.slot() + ' (' + m.weapon() + ') dispara a ' + t.target() : 'Arma ' + m.slot() + ' (' + m.weapon() + '): no dispara a esta pista'}"
+                          th:text="${m.slot()}">1</span>
+                </span>
+            </div>
+        </div>
+        <div th:unless="${#lists.isEmpty(fc.marks())}" class="gp-tk-legend">
+            <span>Umbral de disparo:</span>
+            <span th:each="m : ${fc.marks()}" th:title="${m.weapon()}"><b th:text="${m.slot()}">1</b> <span th:text="${m.percent() + ' %'}">40 %</span></span>
+        </div>
+    </div>
+    <!-- Armas: estado, blanco, recarga y munición; las que no disparan (servicio, bengalas), su información -->
+    <div th:unless="${p.weapons() == null or #lists.isEmpty(p.weapons())}" class="gp-sec gp-weapons">
+        <div class="gp-sec-name">Armas</div>
+        <div th:each="w : ${p.weapons()}" class="gp-wpn" th:classappend="${'gpw-' + w.stateKind() + ' gpw-k-' + w.kind()}"
+             th:data-weapon-slot="${w.slot()}">
+            <div class="gp-wpn-head">
+                <span class="gp-wpn-slot" th:text="${w.slot()}">1</span>
+                <span class="gp-wpn-name" th:text="${w.name() + ' ×' + w.mounts()}">Láser ×2</span>
+                <span class="gp-wpn-role" th:text="${w.role()}">Corta distancia</span>
+            </div>
+            <div class="gp-wpn-line">
+                <span class="gp-wpn-state"><i class="fa-solid" th:classappend="${w.stateKind() == 'fire' ? 'fa-burst' : (w.stateKind() == 'reload' ? 'fa-rotate' : (w.stateKind() == 'aim' ? 'fa-crosshairs' : (w.stateKind() == 'dry' ? 'fa-ban' : (w.stateKind() == 'service' ? 'fa-screwdriver-wrench' : (w.stateKind() == 'flare' ? 'fa-wand-magic-sparkles' : 'fa-circle-minus')))))}"></i>
+                    <span th:text="${w.state()}">Disparando</span></span>
+                <span th:if="${w.kind() == 'weapon'}" class="gp-wpn-target"
+                      th:text="${w.target() != null ? '→ ' + w.target() : ''}">→ K07</span>
+            </div>
+            <div th:if="${w.info() != null}" class="gp-wpn-info" th:text="${w.info()}">Desvía el 40 %</div>
+            <!-- munición (cargador y reserva por nave), recarga del cargador y cadencia -->
+            <div th:if="${w.hasAmmo()}" class="gp-wpn-stats">
+                <div class="gp-wst" th:title="${w.kind() == 'flare' ? 'Bengalas por nave: cada misil lanzado contra el grupo gasta una' : 'Cargador por nave: disparos seguidos antes de tener que recargar'}">
+                    <span th:text="${w.kind() == 'flare' ? 'Bengalas' : 'Cargador'}">Cargador</span>
+                    <b th:text="${w.magazine() + '/' + w.magazineSize()}">3/5</b></div>
+                <div th:if="${w.reserveMax() > 0}" class="gp-wst"
+                     title="Reserva por nave: rellena el cargador al vaciarse; se repone con suministros fuera de combate">
+                    <span>Reserva</span><b th:text="${w.reserve() + '/' + w.reserveMax()}">120/200</b></div>
+                <div th:if="${w.kind() == 'weapon'}" class="gp-wst" th:classappend="${w.turnsToReady() > 0} ? 'on'"
+                     th:title="${w.turnsToReady() > 0 ? 'Recargando: le faltan ' + w.turnsToReady() + ' de ' + w.reloadTicks() + ' UT para volver a tener el cargador lleno' : 'Recarga: UT que pasa sin disparar al vaciarse el cargador'}">
+                    <span>Recarga</span><b th:text="${w.turnsToReady() > 0 ? w.turnsToReady() + '/' + w.reloadTicks() + ' UT' : w.reloadTicks() + ' UT'}">4 UT</b></div>
+                <div th:if="${w.kind() == 'weapon'}" class="gp-wst"
+                     title="Cadencia: lo que espera entre disparo y disparo mientras le queda cargador">
+                    <span>Cadencia</span><b th:text="${w.cadenceLabel()}">1 por UT</b></div>
+            </div>
+            <div th:if="${w.hasAmmo()}" class="gp-wpn-ammo" th:classappend="${'ammo-' + w.ammoLevel()}"
+                 th:title="${'Munición que le queda: ' + w.ammoPercent() + ' %' + (w.reserveMax() > 0 ? ' de la reserva' : '')}">
+                <div><span th:style="'width:' + ${w.ammoPercent()} + '%'"></span></div>
+                <b th:text="${w.ammoPercent() + ' %'}">64 %</b>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- Órdenes: lo que hace ahora, la táctica, los movimientos y las misiones; debajo, la ficha de la orden elegida
+         con lo que hay que elegir y el botón de darla. Pulsar una orden solo la elige; se da con «Dar orden». -->
+    <div class="gp-col gp-col-orders" th:if="${p.orders() != null}" th:with="o=${p.orders()}">
+    <div class="gp-sec gp-orders" th:classappend="${!o.open()} ? 'closed'" th:with="g=${o.groups()}">
+        <div class="gp-sec-name">Órdenes</div>
+        <!-- LECTURA: lo que hace ahora -->
+        <div class="gp-now" role="status">
+            <span>Orden actual</span>
+            <b th:text="${o.current()}">En espera</b>
+            <small th:if="${o.currentDetail()}" th:text="${o.currentDetail()}"></small>
+        </div>
+        <div th:unless="${o.open()}" class="gp-ord-closed">
+            <i class="fa-solid fa-lock"></i> <span th:text="${o.closedReason()}"></span>
+        </div>
+        <!-- Tácticas: al elegir otra se cancela la activa y la nueva tarda en activarse -->
+        <th:block th:if="${o.tactic() != null and !#lists.isEmpty(o.tactic().options())}">
+            <div class="gp-ord-head">Tácticas</div>
+            <div class="gp-tactics">
+                <button th:each="t : ${o.tactic().options()}" type="button" class="gp-tac"
+                        th:classappend="${t.active() ? 'active' : (t.pending() ? 'pending' : '')}"
+                        th:data-tactic="${t.id()}" th:data-activation="${t.activationTicks()}"
+                        th:disabled="${!o.open()}" th:title="${t.description()}">
+                    <i class="gp-led" aria-hidden="true"></i><b th:text="${t.name()}"></b>
+                    <span th:text="${t.active() ? 'Activa' : (t.pending() ? 'faltan ' + o.tactic().ticksLeft() + ' UT' : t.activationTicks() + ' UT')}"></span>
+                </button>
+            </div>
+        </th:block>
+        <!-- Movimientos y misiones: botones con icono; las bloqueadas se pueden elegir para ver por qué -->
+        <th:block th:each="sec : ${o.sections()}" th:with="list=${o.inSection(sec)}">
+            <th:block th:unless="${#lists.isEmpty(list)}">
+                <div class="gp-ord-head" th:text="${sec}">Movimientos</div>
+                <div class="gp-ord-grid">
+                    <button th:each="x : ${list}" type="button" class="gp-ord"
+                            th:classappend="${(x.option().selected() ? 'active ' : '') + (x.option().available() ? '' : 'locked')}"
+                            th:data-order="${x.option().orderTypeId()}"
+                            th:title="${x.option().available() ? x.option().hint() : x.option().reason()}">
+                        <i th:class="${x.icon()}" aria-hidden="true"></i><span th:text="${x.option().name()}"></span>
+                        <i th:unless="${x.option().available()}" class="fa-solid fa-lock gp-ord-lock" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </th:block>
+        </th:block>
+        <!-- Grupos: crear grupos nuevos (dividir) o unirse a otro (reforzar) -->
+        <th:block th:if="${g != null}">
+            <div class="gp-ord-head">Grupos</div>
+            <div class="gp-ord-grid">
+                <button type="button" class="gp-ord" data-order="split" th:classappend="${!g.splitAvailable()} ? 'locked'"
+                        th:title="${g.splitAvailable() ? 'Separa naves en un grupo nuevo' : g.splitReason()}">
+                    <i class="fa-solid fa-code-branch" aria-hidden="true"></i><span>Dividir</span>
+                    <i th:unless="${g.splitAvailable()}" class="fa-solid fa-lock gp-ord-lock" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="gp-ord" data-order="reinforce" th:classappend="${!g.reinforceAvailable()} ? 'locked'"
+                        th:title="${g.reinforceAvailable() ? 'Se une a otro grupo de su clase' : g.reinforceReason()}">
+                    <i class="fa-solid fa-people-group" aria-hidden="true"></i><span>Reforzar</span>
+                    <i th:unless="${g.reinforceAvailable()}" class="fa-solid fa-lock gp-ord-lock" aria-hidden="true"></i>
+                </button>
+            </div>
+        </th:block>
+        <!-- Ficha de la orden elegida (se ve la marcada) -->
+        <div th:each="x : ${o.orders()}" class="gp-ord-info" th:classappend="${x.option().selected()} ? 'shown'"
+             th:data-order="${x.option().orderTypeId()}">
+            <div class="gp-ord-title"><i th:class="${x.icon()}" aria-hidden="true"></i> <span th:text="${x.option().name()}"></span></div>
+            <div th:if="${x.option().hint()}" class="gp-ord-hint" th:text="${x.option().hint()}"></div>
+            <div th:unless="${x.option().available()}" class="gp-ord-reason">
+                <i class="fa-solid fa-lock"></i> <span th:text="${x.option().reason()}"></span>
+            </div>
+            <!-- LECTURA: datos de la orden en una pantalla -->
+            <dl class="gp-ord-facts" th:unless="${#lists.isEmpty(x.option().facts())}" role="status">
+                <th:block th:each="f : ${x.option().facts()}">
+                    <dt th:text="${f.label()}"></dt><dd th:text="${f.value()}" th:title="${f.hint()}"></dd>
+                </th:block>
+            </dl>
+            <button type="button" class="gp-give" th:data-order="${x.option().orderTypeId()}"
+                    th:disabled="${!o.open() or !x.option().available()}">
+                <i class="fa-solid fa-paper-plane"></i> Dar orden
+            </button>
+        </div>
+        <!-- Ficha de dividir: cuántas naves pasan al grupo nuevo (de 1 a todas menos una) -->
+        <div th:if="${g != null}" class="gp-ord-info gp-split" data-order="split" th:data-ships="${g.ships()}">
+            <div class="gp-ord-title"><i class="fa-solid fa-code-branch" aria-hidden="true"></i> Dividir</div>
+            <div class="gp-ord-hint">Separa las naves elegidas en un grupo nuevo, en la misma zona. Los dos siguen con
+                la táctica y el equipamiento; cada uno recibe sus órdenes por separado.</div>
+            <div th:unless="${g.splitAvailable()}" class="gp-ord-reason">
+                <i class="fa-solid fa-lock"></i> <span th:text="${g.splitReason()}"></span>
+            </div>
+            <th:block th:if="${g.splitAvailable()}">
+                <div class="gp-ord-row">
+                    <span class="gp-power-label">Naves:</span>
+                    <div class="gp-step" role="group" aria-label="Naves del grupo nuevo"
+                         th:data-min="${g.splitMin()}" th:data-max="${g.splitMax()}">
+                        <button type="button" data-step="-1" aria-label="Una menos" th:disabled="${g.splitDefault() <= g.splitMin()}"><i class="fa-solid fa-minus"></i></button>
+                        <b class="gp-split-n" th:text="${g.splitDefault()}">3</b>
+                        <button type="button" data-step="1" aria-label="Una más" th:disabled="${g.splitDefault() >= g.splitMax()}"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                    <span class="gp-ord-unit" th:text="${'de ' + g.ships()}">de 7</span>
+                </div>
+                <!-- LECTURA: cómo quedan los dos grupos -->
+                <div class="gp-split-result" role="status">
+                    <div><span>Se queda</span><b class="gp-split-keep" th:text="${g.ships() - g.splitDefault()}">4</b></div>
+                    <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
+                    <div><span>Grupo nuevo</span><b class="gp-split-new" th:text="${g.splitDefault()}">3</b></div>
+                </div>
+            </th:block>
+            <button type="button" class="gp-give" data-order="split" th:disabled="${!g.splitAvailable()}">
+                <i class="fa-solid fa-code-branch"></i> Dividir grupo
+            </button>
+        </div>
+        <!-- Ficha de reforzar: a qué grupo de su clase se une -->
+        <div th:if="${g != null}" class="gp-ord-info gp-reinforce" data-order="reinforce">
+            <div class="gp-ord-title"><i class="fa-solid fa-people-group" aria-hidden="true"></i> Reforzar</div>
+            <div class="gp-ord-hint">Se une a otro grupo propio de su misma clase, en su zona, en posición y sin órdenes:
+                suman naves, casco y escudo, y este
+                grupo desaparece.</div>
+            <div th:unless="${g.reinforceAvailable()}" class="gp-ord-reason">
+                <i class="fa-solid fa-lock"></i> <span th:text="${g.reinforceReason()}"></span>
+            </div>
+            <div th:if="${g.reinforceAvailable()}" class="gp-rtargets" role="group" aria-label="Grupo al que se une">
+                <button th:each="r : ${g.targets()}" type="button" class="gp-rtarget" th:data-target="${r.id()}"
+                        th:title="${r.name() + ': ' + r.ships() + ' naves en ' + r.zone() + '; quedaría con ' + (r.ships() + g.ships())}">
+                    <b th:text="${r.name()}">CL-4</b>
+                    <span th:text="${r.zone()}">Frente</span>
+                    <em th:text="${r.ships() + ' → ' + (r.ships() + g.ships())}">5 → 12</em>
+                </button>
+            </div>
+            <button type="button" class="gp-give" data-order="reinforce" th:data-order-type="${g.reinforceOrderId()}" disabled>
+                <i class="fa-solid fa-people-group"></i> Reforzar
+            </button>
+        </div>
+    </div>
+    </div>
+    </div>
+</div>
+
+<!-- Script de la tarjeta grande: reloj del parpadeo (uno para toda la página) y arrastre por la cabecera -->
+<script th:fragment="groupPanelScript">
+(function () {
+    if (window.feGroupPanel) { return; }
+    // Parpadeo: una sola clase en <html> que alterna cada BLINK_MS; los botones nuevos entran ya en fase.
+    const BLINK_MS = 500;
+    setInterval(function () { document.documentElement.classList.toggle('gp-blink-off'); }, BLINK_MS);
+
+    // Arrastre: por la cabecera. Si la tarjeta está colocada (absolute/fixed) mueve left/top; si no, la desplaza.
+    function bindDrag(card) {
+        const head = card.querySelector('.gp-head');
+        if (!head || head.__gpDrag) { return; }
+        head.__gpDrag = true;
+        let start = null;
+        head.addEventListener('pointerdown', function (e) {
+            if (e.button !== 0 || e.target.closest('button, a, input, select')) { return; }
+            const placed = ['absolute', 'fixed'].indexOf(getComputedStyle(card).position) >= 0;
+            start = { x: e.clientX, y: e.clientY, placed: placed,
+                      left: card.offsetLeft, top: card.offsetTop,
+                      dx: parseFloat(card.dataset.dx || 0), dy: parseFloat(card.dataset.dy || 0) };
+            head.setPointerCapture(e.pointerId);
+            card.classList.add('dragging');
+        });
+        head.addEventListener('pointermove', function (e) {
+            if (!start) { return; }
+            const mx = e.clientX - start.x, my = e.clientY - start.y;
+            if (start.placed) {
+                card.style.left = (start.left + mx) + 'px';
+                card.style.top = (start.top + my) + 'px';
+            } else {
+                card.dataset.dx = start.dx + mx;
+                card.dataset.dy = start.dy + my;
+                card.style.transform = 'translate(' + card.dataset.dx + 'px,' + card.dataset.dy + 'px)';
+            }
+        });
+        function end() { start = null; card.classList.remove('dragging'); }
+        head.addEventListener('pointerup', end);
+        head.addEventListener('pointercancel', end);
+        head.addEventListener('dblclick', function () {
+            delete card.dataset.dx; delete card.dataset.dy;
+            card.style.transform = '';
+        });
+    }
+    // Animaciones de la tarjeta (rayas del combustible, reflejo del escudo, latido del casco): todas empiezan en el
+    // origen de la página, así una tarjeta rehecha por la actualización sigue en la misma fase (no salta). Solo las
+    // animaciones, no las transiciones (el ancho de las barras). Se puede repetir: a las alineadas no les cambia nada.
+    function syncAnimations(root) {
+        if (!document.timeline || typeof CSSAnimation === 'undefined') { return; }
+        const cards = root.classList && root.classList.contains('gp') ? [root] : root.querySelectorAll('.gp');
+        cards.forEach(function (card) {
+            if (!card.getAnimations) { return; }
+            card.getAnimations({ subtree: true }).forEach(function (a) {
+                if (a instanceof CSSAnimation && a.startTime !== 0) { a.startTime = 0; }
+            });
+        });
+    }
+    // Botoneras (potencia y modo de los sensores): el botón pulsado se marca al momento y, si es un modo de los
+    // sensores, la frecuencia pasa a la de ese modo. Avisa con el evento gp-change (detalle: kind y value) para que
+    // quien use la tarjeta envíe la orden.
+    function showSensorMode(card, btn) {
+        const freq = card.querySelector('.gp-sensor [data-readout="frequency"]');
+        if (!freq) { return; }
+        freq.querySelector('b').textContent = btn.dataset.frequency;
+        freq.title = 'Frecuencia de onda: velocidad a la que gana inteligencia, ' + btn.dataset.frequencyPct
+                + ' % del camino al objetivo por UT';
+        const sig = card.querySelector('.gp-sensor .gp-signature');
+        if (sig && btn.dataset.signature) {
+            sig.querySelector('span').textContent = btn.dataset.signature;
+            sig.title = 'Firma propia: con la que te detectan, ' + btn.dataset.signature
+                    + ' (marcha, postquemadores, número de naves y emisión)';
+        }
+        const em = card.querySelector('.gp-sensor .gp-emission');
+        if (em) {
+            const value = parseInt(btn.dataset.emission, 10) || 0;
+            em.classList.toggle('off', value === 0);
+            em.querySelector('span').textContent = '+' + value + ' %';
+            em.title = 'Emisión: los sensores suben la firma del grupo un ' + value + ' % (se le detecta antes)';
+        }
+    }
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.gp .gp-seg button');
+        if (!btn || btn.disabled) { return; }
+        const card = btn.closest('.gp');
+        btn.parentElement.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        let detail = null;
+        if (btn.dataset.sensorMode) {
+            showSensorMode(card, btn);
+            detail = { kind: 'sensor', value: btn.dataset.sensorMode };
+        } else if (btn.dataset.throttle) {
+            detail = { kind: 'throttle', value: btn.dataset.throttle };
+        }
+        if (detail) { card.dispatchEvent(new CustomEvent('gp-change', { bubbles: true, detail: detail })); }
+    });
+    // Órdenes. Pulsar una orden solo la elige: se marca y se ve su ficha. Se da con «Dar orden», que avisa con el
+    // evento gp-order (detalle: order, percent y speed; se puede cancelar para enviarla al servidor); si nadie lo
+    // cancela, el botón queda como enviado. Las tácticas se eligen directamente: avisan con gp-change (kind tactic)
+    // y quedan activándose; la que estaba activa se cancela.
+    function chooseOrder(card, id) {
+        card.querySelectorAll('.gp-ord').forEach(function (b) { b.classList.toggle('active', b.dataset.order === id); });
+        card.querySelectorAll('.gp-ord-info').forEach(function (i) { i.classList.toggle('shown', i.dataset.order === id); });
+    }
+    function chooseTactic(card, btn) {
+        card.querySelectorAll('.gp-tac').forEach(function (t) {
+            const chosen = t === btn;
+            t.classList.remove('active', 'pending');
+            if (chosen) { t.classList.add('pending'); }
+            const label = t.querySelector('span');
+            if (label) { label.textContent = chosen ? 'faltan ' + t.dataset.activation + ' UT' : t.dataset.activation + ' UT'; }
+        });
+    }
+    // Lo que lleva la orden al darla: dividir, las naves del grupo nuevo; reforzar, el grupo al que se une; el resto,
+    // solo la orden (van con el grupo entero).
+    function orderDetail(info, order) {
+        if (order === 'split') {
+            return { order: order, ships: parseInt(info.querySelector('.gp-split-n').textContent, 10) };
+        }
+        if (order === 'reinforce') {
+            const t = info.querySelector('.gp-rtarget.active');
+            return { order: order, orderType: info.querySelector('.gp-give').dataset.orderType, target: t ? t.dataset.target : null };
+        }
+        return { order: order };
+    }
+    // Dividir: − y + cambian las naves del grupo nuevo entre el mínimo y todas menos una.
+    function stepSplit(btn) {
+        const step = btn.closest('.gp-step');
+        const info = btn.closest('.gp-split');
+        const min = parseInt(step.dataset.min, 10), max = parseInt(step.dataset.max, 10);
+        const ships = parseInt(info.dataset.ships, 10);
+        const n = Math.max(min, Math.min(max, parseInt(step.querySelector('.gp-split-n').textContent, 10)
+                + parseInt(btn.dataset.step, 10)));
+        step.querySelector('.gp-split-n').textContent = n;
+        info.querySelector('.gp-split-new').textContent = n;
+        info.querySelector('.gp-split-keep').textContent = ships - n;
+        step.querySelector('[data-step="-1"]').disabled = n <= min;
+        step.querySelector('[data-step="1"]').disabled = n >= max;
+    }
+    document.addEventListener('click', function (e) {
+        const stepBtn = e.target.closest('.gp .gp-step button');
+        if (stepBtn) { if (!stepBtn.disabled) { stepSplit(stepBtn); } return; }
+        const target = e.target.closest('.gp .gp-rtarget');
+        if (target) {
+            const info = target.closest('.gp-reinforce');
+            info.querySelectorAll('.gp-rtarget').forEach(function (t) { t.classList.toggle('active', t === target); });
+            const give = info.querySelector('.gp-give');
+            if (!give.classList.contains('sent')) { give.disabled = false; }
+            return;
+        }
+        const ord = e.target.closest('.gp .gp-ord');
+        if (ord) { chooseOrder(ord.closest('.gp'), ord.dataset.order); return; }
+        const tac = e.target.closest('.gp .gp-tac');
+        if (tac && !tac.disabled && !tac.classList.contains('active') && !tac.classList.contains('pending')) {
+            const card = tac.closest('.gp');
+            chooseTactic(card, tac);
+            card.dispatchEvent(new CustomEvent('gp-change', { bubbles: true, detail: { kind: 'tactic', value: tac.dataset.tactic } }));
+            return;
+        }
+        const give = e.target.closest('.gp .gp-give');
+        if (!give || give.disabled) { return; }
+        const detail = orderDetail(give.closest('.gp-ord-info'), give.dataset.order);
+        const ev = new CustomEvent('gp-order', { bubbles: true, cancelable: true, detail: detail });
+        const card = give.closest('.gp');
+        if (card.dispatchEvent(ev)) {
+            // solo una orden dada por UT: la anterior vuelve a su botón normal
+            card.querySelectorAll('.gp-give.sent').forEach(function (g) {
+                g.classList.remove('sent');
+                g.innerHTML = g.dataset.label;
+            });
+            give.dataset.label = give.dataset.label || give.innerHTML;
+            give.classList.add('sent');
+            give.innerHTML = '<i class="fa-solid fa-check"></i> Orden dada para la próxima UT';
+        }
+    });
+    // Contactos: uno abierto a la vez por tarjeta; se cierran con su X, pulsando fuera o con Esc.
+    document.addEventListener('toggle', function (e) {
+        const d = e.target;
+        if (!d.classList || !d.classList.contains('gp-contact') || !d.open) { return; }
+        d.parentElement.querySelectorAll('.gp-contact[open]').forEach(function (o) { if (o !== d) { o.open = false; } });
+    }, true);
+    function closeContacts(except) {
+        let closed = false;
+        document.querySelectorAll('.gp-contact[open]').forEach(function (d) {
+            if (d !== except) { d.open = false; closed = true; }
+        });
+        return closed;
+    }
+    document.addEventListener('click', function (e) {
+        const popClose = e.target.closest('.gp-pop-close');
+        if (popClose) { popClose.closest('.gp-contact').open = false; return; }
+        closeContacts(e.target.closest('.gp-contact'));
+    });
+    // Esc: primero cierra la tarjeta del contacto; si no había ninguna abierta, sigue (la batalla cierra la grande).
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && closeContacts(null)) { e.stopImmediatePropagation(); }
+    }, true);
+    // X de la tarjeta grande: avisa con gp-close (se puede cancelar); si nadie lo cancela, la oculta.
+    document.addEventListener('click', function (e) {
+        const x = e.target.closest('.gp .gp-close');
+        if (!x) { return; }
+        const card = x.closest('.gp');
+        const ev = new CustomEvent('gp-close', { bubbles: true, cancelable: true });
+        if (card.dispatchEvent(ev)) { card.hidden = true; }
+    });
+    window.feGroupPanel = {
+        bind: function (root) {
+            root = root || document;
+            root.querySelectorAll('.gp').forEach(bindDrag);
+            syncAnimations(root);
+        }
+    };
+})();
+</script>
+
+<!-- Grupo enemigo, con lo que permite la inteligencia sobre él (nunca su munición) -->
 <div th:fragment="enemyCard(u)" class="unit unit-enemy"
      th:classappend="${u.exposure().kind() == 'lost'} ? 'unit-lost'"
-     th:title="${u.info() >= 0 ? 'Información: ' + u.info() + ' / 100 · ' + u.exposure().label() : 'Contacto perdido: se volvió furtivo; es donde se le vio por última vez'}">
+     th:title="${u.info() >= 0 ? 'Inteligencia: ' + u.info() + ' / 100 · ' + u.exposure().label() : 'Contacto perdido: se volvió furtivo; es donde se le vio por última vez'}">
     <div class="uc-head">
         <div class="uc-badge">
             <span class="unit-name" th:text="${u.name()}"></span>
@@ -128,28 +1158,32 @@
             <div class="uc-line uc-line2">
                 <span class="uc-exp" th:classappend="${'exp-' + u.exposure().kind()}">
                     <i class="fa-solid" th:classappend="${u.exposure().icon()}"></i><span class="exp-pips"><i
-                        th:each="n : ${#numbers.sequence(1, 5)}" th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
+                        th:each="n : ${#numbers.sequence(1, 6)}" th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
                 </span>
             </div>
         </div>
     </div>
     <div th:if="${u.detail() != null}" class="uc-detail" th:text="${u.detail()}"></div>
     <div th:if="${u.hullPercent() >= 0}" class="uc-bars"
-         th:title="${'Casco ' + u.hullPercent() + ' % · Escudo ' + u.shieldPercent() + ' %'}">
-        <div class="bar bar-hull" th:classappend="${u.hullPercent() < 30 ? 'hull-low' : (u.hullPercent() < 60 ? 'hull-mid' : '')}"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
+         th:title="${'Escudo ' + u.shieldPercent() + ' % · Casco ' + u.hullPercent() + ' %'}">
         <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
+        <div class="bar bar-hull" th:classappend="${u.hullPercent() < 30 ? 'hull-low' : (u.hullPercent() < 60 ? 'hull-mid' : '')}"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
     </div>
+</div>
+
+<!-- Armas de un grupo enemigo (con inteligencia completa): solo en la tarjeta del contacto, no en el mapa -->
+<th:block th:fragment="enemyWeapons(u)">
     <div th:unless="${#lists.isEmpty(u.weapons())}" class="uc-wpns">
         <div th:each="w : ${u.weapons()}" class="uc-wpn"
              th:classappend="${w.turnsToReady() == 0 ? 'wk-fire' : 'wk-reload'}"
-             th:title="${w.name() + ' ×' + w.mounts() + (w.turnsToReady() == 0 ? ' · lista' : ' · recargando ' + w.turnsToReady() + ' t')}">
+             th:title="${w.name() + ' ×' + w.mounts() + (w.turnsToReady() == 0 ? ' · lista' : ' · recargando ' + w.turnsToReady() + ' UT')}">
             <span class="uc-slot" th:text="${w.slot()}"></span>
             <span class="uc-wname" th:text="${w.name()}"></span>
             <span class="uc-state"><i class="fa-solid" th:classappend="${w.turnsToReady() == 0 ? 'fa-burst' : 'fa-rotate'}"></i><span
-                  th:text="${w.turnsToReady() == 0 ? 'lista' : w.turnsToReady() + ' t'}"></span></span>
+                  th:text="${w.turnsToReady() == 0 ? 'lista' : w.turnsToReady() + ' UT'}"></span></span>
         </div>
     </div>
-</div>
+</th:block>
 
 
 <!-- Grupo propio: el borde es el color de su estado u orden -->
@@ -169,30 +1203,18 @@
             </div>
             <div class="uc-line uc-line2">
                 <span class="uc-exp" th:classappend="${'exp-' + u.exposure().kind()}"
-                      th:title="${'Exposición: ' + u.exposure().label() + ' (lo que el enemigo sabe de este grupo, nivel ' + u.exposure().level() + ' de 5)'}">
+                      th:title="${'Exposición: ' + u.exposure().label() + ' (lo que el enemigo sabe de este grupo, nivel ' + u.exposure().level() + ' de 6)'}">
                     <i class="fa-solid" th:classappend="${u.exposure().icon()}"></i><span class="exp-pips"><i
-                        th:each="n : ${#numbers.sequence(1, 5)}" th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
+                        th:each="n : ${#numbers.sequence(1, 6)}" th:classappend="${n <= u.exposure().level()} ? 'on'"></i></span>
                 </span>
+                <span th:if="${u.position() != null}" class="uc-pos" title="Posición en el eje del campo (0-3000)"><i
+                        class="fa-solid fa-location-crosshairs"></i><span th:text="${u.position()}">450</span></span>
             </div>
         </div>
     </div>
-    <div class="uc-bars" th:title="${'Casco ' + u.hullPercent() + ' % · Escudo ' + u.shieldPercent() + ' %'}">
-        <div class="bar bar-hull" th:classappend="${u.hullPercent() < 30 ? 'hull-low' : (u.hullPercent() < 60 ? 'hull-mid' : '')}"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
+    <div class="uc-bars" th:title="${'Escudo ' + u.shieldPercent() + ' % · Casco ' + u.hullPercent() + ' %'}">
         <div class="bar bar-shield"><span th:style="'width:' + ${u.shieldPercent()} + '%'"></span></div>
-    </div>
-    <div class="uc-wpns">
-        <div th:each="w : ${u.weapons()}" class="uc-wpn" th:classappend="${'wk-' + w.stateKind()}"
-             th:title="${w.slot() + '. ' + w.name() + ' ×' + w.mounts() + ' · ' + w.state() + (w.target() != null ? ' → ' + w.target() : '') + ' · Munición ' + w.ammo()}">
-            <span class="uc-slot" th:text="${w.slot()}"></span>
-            <span class="uc-wname" th:text="${w.name()}"></span>
-            <span class="uc-state"><i class="fa-solid" th:classappend="${w.stateKind() == 'fire' ? 'fa-burst' : (w.stateKind() == 'reload' ? 'fa-rotate' : (w.stateKind() == 'aim' ? 'fa-crosshairs' : (w.stateKind() == 'dry' ? 'fa-ban' : (w.stateKind() == 'service' ? 'fa-screwdriver-wrench' : 'fa-circle-minus'))))}"></i><span
-                  th:if="${w.stateKind() == 'reload' or w.stateKind() == 'aim'}"
-                  th:text="${w.stateKind() == 'reload' ? w.turnsToReady() + ' t' : w.aimPercent() + '%'}"></span></span>
-            <span class="uc-target" th:text="${w.target() != null ? w.target() : '—'}"></span>
-            <span th:if="${w.ammoPercent() >= 0}" class="uc-ammo"
-                  th:classappend="${w.ammoPercent() < 10 ? 'ammo-low' : (w.ammoPercent() < 30 ? 'ammo-mid' : '')}"><span
-                  th:style="'width:' + ${w.ammoPercent()} + '%'"></span></span>
-        </div>
+        <div class="bar bar-hull" th:classappend="${u.hullPercent() < 30 ? 'hull-low' : (u.hullPercent() < 60 ? 'hull-mid' : '')}"><span th:style="'width:' + ${u.hullPercent()} + '%'"></span></div>
     </div>
 </div>
 

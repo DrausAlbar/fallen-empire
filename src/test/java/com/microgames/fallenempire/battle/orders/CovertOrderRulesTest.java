@@ -61,9 +61,9 @@ class CovertOrderRulesTest {
         recon.setCovert(true);
         recon.setAutoReturn(true);
         BattleStack s = stack(1L, 3);
-        assertEquals(Optional.empty(), validator.validate(s, recon, 100, null, ctx(Map.of(1L, 20.0))));
+        assertEquals(Optional.empty(), validator.validate(s, recon, 100, null, ctx(Map.of(1L, 59.0))));
         assertEquals(Optional.of(OrderRejection.DETECTED),
-                validator.validate(s, recon, 100, null, ctx(Map.of(1L, 30.0))));
+                validator.validate(s, recon, 100, null, ctx(Map.of(1L, 60.0))));   // posicionado
     }
 
     @Test
@@ -74,39 +74,6 @@ class CovertOrderRulesTest {
                 validator.validate(s, bombard, 100, null, ctx(Map.of())));
         s.setSlot2ReadyAtTurn(5);
         assertEquals(Optional.empty(), validator.validate(s, bombard, 100, null, ctx(Map.of())));
-    }
-
-    @Test
-    void weaponReloadsStartWhenTheMissionEnds() {
-        BattleStack s = stack(1L, 6);
-        s.setMissionOrder(bombard);
-        s.setMissionPhase(MissionPhase.ON_STATION);
-        // Torpedo (recarga 3) disparado en el turno 8: listo en el 12. Autocañón (recarga 0): listo en el 9.
-        s.setSlot2ReadyAtTurn(12);
-        s.setSlot1ReadyAtTurn(9);
-
-        StackManeuvers.holdWeaponReloads(s, 9);    // final del turno 8: la misión sigue
-        assertEquals(9, s.getSlot1ReadyAtTurn(), "un arma sin recarga no se retrasa");
-        s.setMissionPhase(MissionPhase.RETURNING);
-        StackManeuvers.holdWeaponReloads(s, 10);
-        StackManeuvers.holdWeaponReloads(s, 11);
-        // La misión termina al final del turno 11 (libre en el 12): sin pausa ese turno.
-        assertEquals(15, s.getSlot2ReadyAtTurn(), "3 turnos de recarga contados desde el 12");
-
-        BattleStack free = stack(2L, 3);
-        free.setSlot2ReadyAtTurn(12);
-        StackManeuvers.holdWeaponReloads(free, 9);
-        assertEquals(12, free.getSlot2ReadyAtTurn(), "fuera de misión la recarga sigue");
-
-        OrderType recon = orderType(12L, "RECON", OrderBehavior.STANDARD);
-        recon.setCovert(true);
-        recon.setAutoReturn(true);
-        BattleStack scout = stack(3L, 8);
-        scout.setMissionOrder(recon);
-        scout.setMissionPhase(MissionPhase.ON_STATION);
-        scout.setSlot2ReadyAtTurn(12);
-        StackManeuvers.holdWeaponReloads(scout, 9);
-        assertEquals(12, scout.getSlot2ReadyAtTurn(), "en el reconocimiento las armas recargan");
     }
 
     @Test

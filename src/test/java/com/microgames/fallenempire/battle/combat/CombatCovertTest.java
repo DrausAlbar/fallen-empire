@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.slot;
@@ -16,6 +17,10 @@ import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.battle.combat.CombatFixtures.FixedRandom;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
+import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
+import com.microgames.fallenempire.battle.entities.ModifierSource;
+import com.microgames.fallenempire.battle.entities.ModifierStat;
+import com.microgames.fallenempire.battle.entities.ModifierOperation;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
@@ -37,7 +42,13 @@ class CombatCovertTest {
     // casco, escudo, blindaje, firma, sensores, adquisición (1,0: fija el blanco en el mismo turno)
     private final ShipClass scout = shipClass(1L, "SCOUT", 20, 0, 0, 10, 1000, 1.0);   // ve del todo al enemigo
     private final ShipClass blindShip = shipClass(2L, "BLIND", 100, 0, 0, 50, 0, 1.0);
-    private final ShipClass sharpShip = shipClass(3L, "SHARP", 100, 0, 0, 50, 1000, 1.0);   // tope 100 a cualquier distancia
+    private final ShipClass sharpShip = shipClass(3L, "SHARP", 100, 0, 0, 50, 1000, 1.0);   // llega al objetivo en un tick
+
+    {
+        // sensores afinados para un grupo pequeño en su misma zona: calidad casi 1
+        sharpShip.setSensorFocus(0);
+        sharpShip.setSensorAmplitude(500);
+    }
 
     private final Weapon gun = weapon(1L, "GUN", 1, 1, 0);
     private final CombatCatalog cat = catalog(List.of(
@@ -53,35 +64,44 @@ class CombatCovertTest {
 
         assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
         assertTrue(r.failedMissionStackIds().isEmpty());
-        assertEquals(InfoFormulas.INFO_FLOOR, info(st, defender, recon), 1e-9);
+        assertEquals(0, info(st, defender, recon), 1e-9);
         // sin poder atacar, tampoco gana fijaciones
         assertTrue(st.acquisitions().stream().noneMatch(a -> a.getAttackerStack() == recon && a.getProgress() > 0));
     }
 
     @Test
-    void aDetectedCovertGroupReturnsFireAndItsMissionFails() {
+    void aDetectedCovertGroupDoesNotFireUntilAttackedButItsMissionFails() {
         BattleStack recon = covert(stack(10L, attacker, scout, 5, 2));
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
         CombatState st = state(recon, enemy, 25);    // el enemigo ya lo iba siguiendo
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        // sensores muy potentes en su zona: aun con el sigilo le fija la posición
-        assertTrue(info(st, defender, recon) >= InfoFormulas.POSITION_INFO);
-        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+        // sensores afinados para él en su zona: lo Posiciona
+        assertTrue(info(st, defender, recon) >= IntelLevel.ANALYZING.threshold());
+        assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L), "nadie le disparó: no entra en combate");
         assertEquals(List.of(10L), r.failedMissionStackIds());
     }
 
     @Test
-    void theDetectionFactorSlowsDownTheEnemyInformation() {
+    void aLowerSignatureLowersTheEnemyTargetAndTheIntelFallsTowardsIt() {
         BattleStack recon = covert(stack(10L, attacker, scout, 5, 2));
-        recon.getMissionOrder().setDetectionFactor(0.01);                   // casi no gana nada sobre él
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
+        BattleActiveModifier stealth = new BattleActiveModifier();          // firma ×0,001: señal ×0,03, el objetivo cae a 0
+        stealth.setSide(attacker);
+        stealth.setStack(recon);
+        stealth.setModifierSource(ModifierSource.ORDER);
+        stealth.setSourceCode("TEST");
+        stealth.setStat(ModifierStat.SIGNATURE);
+        stealth.setOperation(ModifierOperation.MULTIPLY);
+        stealth.setAmount(0.001);
+        stealth.setExpiresAtTurn(99);
 
-        CombatState st = state(recon, enemy, 25);
+        CombatState st = state(recon, enemy, 25, List.of(stealth));
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
-        assertTrue(info(st, defender, recon) < 25);                         // pierde la pista: baja hacia el suelo
+        // no resta de golpe: baja al ritmo de pérdida (fuera del radar, el 35 % por tick)
+        assertEquals(25 * (1 - IntelFormulas.lossRate(25, 0, 1)), info(st, defender, recon), 1e-9);
         assertTrue(r.failedMissionStackIds().isEmpty());
     }
 
@@ -97,17 +117,18 @@ class CombatCovertTest {
     }
 
     @Test
-    void aReconDetectedOnItsWayBackReturnsFireAndBurnsItsAfterburnersWithoutFailing() {
+    void aReconDetectedOnItsWayBackReturnsFireIfAttackedAndBurnsItsAfterburnersWithoutFailing() {
         BattleStack recon = returning(covert(stack(10L, attacker, scout, 5, 2)));
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
-        CombatState st = state(recon, enemy, 25);
+        CombatState st = state(recon, enemy, 70);         // posicionado
         // conserva la fijación que hizo en destino (de viaje no se fija blanco)
         BattleAcquisition lock = new BattleAcquisition();
         lock.setAttackerStack(recon);
         lock.setTargetStack(enemy);
         lock.setProgress(1.0);
         st.acquisitions().add(lock);
+        recon.setLastAttackedTurn(st.turn() - 1);         // le dispararon el tick anterior: entra en combate
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
 
         // aunque va de viaje, devuelve el fuego; en la vuelta no fracasa: enciende los postquemadores
@@ -134,7 +155,7 @@ class CombatCovertTest {
         bomber.getMissionOrder().setCovertStrike(true);
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
 
-        CombatState st = state(bomber, enemy, 80);          // identificado: el enemigo puede dispararle
+        CombatState st = state(bomber, enemy, 95);          // escaneado: el enemigo puede dispararle
         st.acquisitions().add(lock(bomber, enemy));
         st.acquisitions().add(lock(enemy, bomber));
         TurnReport r = engine.resolve(st, cat, new FixedRandom());
@@ -151,16 +172,16 @@ class CombatCovertTest {
         BattleStack enemy = stack(20L, defender, sharpShip, 5, 1);
         enemy.setSlot1ReadyAtTurn(99);                       // lo detecta, pero no le dispara
 
-        CombatState detected = state(bomber, enemy, 25);
-        detected.acquisitions().add(lock(bomber, enemy));   // ya lo tenía fijado: devuelve el fuego en cuanto lo ven
+        CombatState detected = state(bomber, enemy, 70);   // posicionado
+        detected.acquisitions().add(lock(bomber, enemy));   // ya lo tenía fijado, pero nadie le ha disparado
         TurnReport r = engine.resolve(detected, cat, new FixedRandom());
-        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L), "detectado: devuelve el fuego");
+        assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L), "detectado sin ser atacado: no dispara");
         assertTrue(r.failedMissionStackIds().isEmpty(), "sin ser atacado no fracasa");
 
         BattleStack bomber2 = outbound(covert(stack(10L, attacker, scout, 5, 2)));
         bomber2.getMissionOrder().setCovertStrike(true);
         BattleStack shooter = stack(20L, defender, sharpShip, 5, 1);
-        CombatState st = state(bomber2, shooter, 80);
+        CombatState st = state(bomber2, shooter, 95);
         st.acquisitions().add(lock(shooter, bomber2));
         TurnReport attacked = engine.resolve(st, cat, new FixedRandom());
         assertTrue(attacked.volleys().stream().anyMatch(v -> v.targetStackId() == 10L));
@@ -179,32 +200,34 @@ class CombatCovertTest {
 
     // ---------- Ayudas ----------
 
-    /** Estado con la información del defensor sobre el primer grupo ya en el suelo (como tras lanzar la misión). */
+    /** Estado sin inteligencia del defensor sobre el primer grupo (como tras lanzar la misión). */
     private CombatState state(BattleStack own, BattleStack enemy) {
-        return state(own, enemy, InfoFormulas.INFO_FLOOR);
+        return state(own, enemy, 0);
+    }
+
+    private CombatState state(BattleStack own, BattleStack enemy, double enemyInfo) {
+        return state(own, enemy, enemyInfo, heldIntel(List.of(attacker, defender), List.of()));
     }
 
     /** El defensor tiene 'enemyInfo' sobre el primer grupo; el atacante conoce del todo al segundo. */
-    private CombatState state(BattleStack own, BattleStack enemy, double enemyInfo) {
+    private CombatState state(BattleStack own, BattleStack enemy, double enemyInfo,
+                              List<BattleActiveModifier> modifiers) {
         BattleVisibility row = new BattleVisibility();
         row.setObserverSide(defender);
         row.setTargetStack(own);
-        row.setInfo(enemyInfo);
-        row.setLastZone(own.getZoneIndex());
+        row.setIntel(enemyInfo);
         BattleVisibility known = new BattleVisibility();
         known.setObserverSide(attacker);
         known.setTargetStack(enemy);
-        known.setInfo(InfoFormulas.INFO_MAX);
-        known.setLastZone(enemy.getZoneIndex());
+        known.setIntel(IntelFormulas.INTEL_MAX);
         return new CombatState(1, 4, List.of(attacker, defender), List.of(own, enemy),
-                new ArrayList<>(List.of(row, known)), new ArrayList<>(), List.of());
+                new ArrayList<>(List.of(row, known)), new ArrayList<>(), modifiers);
     }
 
     private static BattleStack covert(BattleStack s) {
         OrderType recon = new OrderType();
         recon.setCode("RECON");
         recon.setCovert(true);
-        recon.setDetectionFactor(0.8);
         s.setMissionOrder(recon);
         s.setMissionPhase(MissionPhase.ON_STATION);
         s.setStatus(StackStatus.ON_MISSION);
@@ -236,6 +259,6 @@ class CombatCovertTest {
     private static double info(CombatState st, BattleSide observer, BattleStack target) {
         return st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == observer && v.getTargetStack() == target)
-                .findFirst().orElseThrow().getInfo();
+                .findFirst().orElseThrow().getIntel();
     }
 }

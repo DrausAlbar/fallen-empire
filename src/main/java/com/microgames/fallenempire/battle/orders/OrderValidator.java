@@ -4,7 +4,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
-import com.microgames.fallenempire.battle.combat.InfoFormulas;
+import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -94,12 +94,12 @@ public class OrderValidator {
         }
 
         // 5c. El bombardeo solo sale con el grupo furtivo (el enemigo no lo ve). El reconocimiento, mientras el enemigo
-        //     no le tenga fijada la posición: fracasaría en el mismo turno, porque el sigilo no borra lo que sabe.
+        //     no lo tenga Posicionado: fracasaría en el mismo tick, porque el sigilo no borra lo que sabe.
         double exposure = ctx.exposureInfo(stack.getId());
-        if (type.isCovertStrike() && exposure >= InfoFormulas.STEALTH_INFO) {
+        if (type.isCovertStrike() && IntelLevel.reached(exposure, IntelLevel.CONTACT)) {
             return Optional.of(OrderRejection.NOT_HIDDEN);
         }
-        if (type.isCovert() && exposure >= InfoFormulas.POSITION_INFO) {
+        if (type.isCovert() && IntelLevel.reached(exposure, IntelLevel.ANALYZING)) {
             return Optional.of(OrderRejection.DETECTED);
         }
 
@@ -109,19 +109,10 @@ public class OrderValidator {
             return Optional.of(OrderRejection.WEAPON_RELOADING);
         }
 
-        // 6. Porcentaje: una de las opciones y sin superar el máximo de la orden. Reforzar y las órdenes que no
-        //    mueven naves (efectos, artillería, transferencia) usan el grupo entero.
+        // 6. Las órdenes van con el grupo entero: para mandar una parte, primero se divide (BattleOrderService.splitGroup).
         boolean reinforce = behavior == OrderBehavior.REINFORCE;
-        if (!BattleRules.isCommitmentOption(percent)
-                || percent > type.getCommitmentPercent()
-                || (wholeGroup(behavior) && percent != 100)) {
+        if (percent != BattleRules.WHOLE_GROUP_PERCENT) {
             return Optional.of(OrderRejection.PERCENT_INVALID);
-        }
-
-        // 7. Dividir crea un grupo nuevo: respeta el tope del bando.
-        boolean splits = BattleRules.shipsSent(stack.getShipCount(), percent) < stack.getShipCount();
-        if (splits && ctx.sideGroupCount() >= BattleRules.MAX_GROUPS_PER_SIDE) {
-            return Optional.of(OrderRejection.GROUP_LIMIT);
         }
 
         // 8. Destino dentro del campo (0-8). El repliegue va a una zona de su retaguardia; la incursión, a la zona
@@ -197,7 +188,7 @@ public class OrderValidator {
                 && target.getShipCount() > 0
                 && !target.getSide().getId().equals(stack.getSide().getId())
                 && BattleRules.isValidZone(target.getZoneIndex())
-                && ctx.enemyLevel(target.getId()) >= 1;
+                && ctx.enemyLevel(target.getId()).atLeast(IntelLevel.ANALYZING);
     }
 
     private boolean validReinforceTarget(BattleStack stack, BattleStack target, OrderContext ctx) {

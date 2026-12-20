@@ -14,8 +14,8 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 /**
- * Qué sabe un bando de cada grupo enemigo. La información (suelo..100) se acumula y decae turno a turno;
- * el nivel de visibilidad se deriva de ella con los umbrales de InfoFormulas.
+ * Qué sabe un bando de cada grupo enemigo: su inteligencia (0-100), que cada tick se acerca a su objetivo
+ * (IntelFormulas). El nivel (lo que se ve y lo que se puede hacer) se deriva de ella: IntelLevel.of.
  */
 @Entity
 @Table(name = "fe_battle_visibility",
@@ -35,17 +35,9 @@ public class BattleVisibility {
     @JoinColumn(name = "target_stack_id")
     private BattleStack targetStack;
 
-    /** Derivado de info: 0 solo contacto (zona y tamaño), 1 posición fijada, 2 identificado. */
-    @Column(nullable = false)
-    private int visibilityLevel;
-
-    /** Información acumulada sobre el grupo (suelo..100). 0 = aún sin calcular. */
+    /** Inteligencia sobre el grupo (0-100). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double info = 0.0;
-
-    /** Zona del grupo en el último cálculo: sirve para saber si ha retrocedido. */
-    @Column
-    private Integer lastZone;
+    private double intel = 0.0;
 
     /** Al disparar, el grupo queda revelado hasta este turno. */
     @Column(nullable = false)
@@ -56,12 +48,8 @@ public class BattleVisibility {
     public void setObserverSide(BattleSide observerSide) { this.observerSide = observerSide; }
     public BattleStack getTargetStack() { return targetStack; }
     public void setTargetStack(BattleStack targetStack) { this.targetStack = targetStack; }
-    public int getVisibilityLevel() { return visibilityLevel; }
-    public void setVisibilityLevel(int visibilityLevel) { this.visibilityLevel = visibilityLevel; }
-    public double getInfo() { return info; }
-    public void setInfo(double info) { this.info = info; }
-    public Integer getLastZone() { return lastZone; }
-    public void setLastZone(Integer lastZone) { this.lastZone = lastZone; }
+    public double getIntel() { return intel; }
+    public void setIntel(double intel) { this.intel = intel; }
     public int getRevealedUntilTurn() { return revealedUntilTurn; }
     public void setRevealedUntilTurn(int revealedUntilTurn) { this.revealedUntilTurn = revealedUntilTurn; }
 }

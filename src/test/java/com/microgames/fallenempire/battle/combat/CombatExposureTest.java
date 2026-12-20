@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
@@ -26,7 +27,7 @@ import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.Weapon;
 
-/** EXPOSURE: el enemigo fija antes a un grupo expuesto; no cambia la adquisición del propio grupo. */
+/** TRACKABILITY (facilidad de fijación): el enemigo fija antes a un grupo expuesto; no cambia la adquisición del propio grupo. */
 class CombatExposureTest {
 
     private final CombatEngine engine = new CombatEngine();
@@ -46,7 +47,7 @@ class CombatExposureTest {
         BattleActiveModifier exposed = exposure(defender, d, 2.0);
 
         CombatState st = new CombatState(1, 4, List.of(attacker, defender), List.of(a, d),
-                knownTo(List.of(a, d)), new ArrayList<>(), List.of(exposed));
+                knownTo(List.of(a, d)), new ArrayList<>(), heldIntel(List.of(attacker, defender), List.of(exposed)));
         engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
 
         assertEquals(1.0, progress(st, a, d), 1e-9);   // el atacante fija al grupo expuesto el doble de rápido
@@ -59,7 +60,7 @@ class CombatExposureTest {
         BattleStack d = stack(20L, defender, ship, 4, 5);
 
         CombatState st = new CombatState(1, 4, List.of(attacker, defender), List.of(a, d),
-                knownTo(List.of(a, d)), new ArrayList<>(), List.of());
+                knownTo(List.of(a, d)), new ArrayList<>(), heldIntel(List.of(attacker, defender), List.of()));
         engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
 
         assertEquals(0.5, progress(st, a, d), 1e-9);
@@ -78,7 +79,7 @@ class CombatExposureTest {
         m.setStack(stack);
         m.setModifierSource(ModifierSource.ORDER);
         m.setSourceCode("TEST");
-        m.setStat(ModifierStat.EXPOSURE);
+        m.setStat(ModifierStat.TRACKABILITY);
         m.setOperation(ModifierOperation.MULTIPLY);
         m.setAmount(amount);
         m.setExpiresAtTurn(99);

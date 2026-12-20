@@ -57,7 +57,7 @@ public class OrderResolver {
 
         OrderType defaultOrder = stack.getDefaultOrder();
         if (defaultOrder != null) {
-            int percent = BattleRules.largestOptionAtMost(defaultOrder.getCommitmentPercent());
+            int percent = BattleRules.WHOLE_GROUP_PERCENT;
             if (validator.validate(stack, defaultOrder, percent, null, ctx).isEmpty()) {
                 return new ResolvedOrder(defaultOrder, percent, null,
                         degraded ? OrderSource.FALLBACK : OrderSource.DEFAULT, requestedRejection);
@@ -68,18 +68,18 @@ public class OrderResolver {
         // Se filtra ANTES de sortear: nunca se sortea y se comprueba después.
         List<OrderType> valid = new ArrayList<>();
         for (OrderType candidate : ctx.randomPool()) {
-            int percent = BattleRules.largestOptionAtMost(candidate.getCommitmentPercent());
+            int percent = BattleRules.WHOLE_GROUP_PERCENT;
             if (validator.validate(stack, candidate, percent, null, ctx).isEmpty()) {
                 valid.add(candidate);
             }
         }
         if (!valid.isEmpty()) {
             OrderType chosen = valid.get(rng.nextInt(valid.size()));
-            return new ResolvedOrder(chosen, BattleRules.largestOptionAtMost(chosen.getCommitmentPercent()), null,
+            return new ResolvedOrder(chosen, BattleRules.WHOLE_GROUP_PERCENT, null,
                     degraded ? OrderSource.FALLBACK : OrderSource.RANDOM, requestedRejection);
         }
 
-        return new ResolvedOrder(ctx.hold(), 100, null,
+        return new ResolvedOrder(ctx.hold(), BattleRules.WHOLE_GROUP_PERCENT, null,
                 degraded ? OrderSource.FALLBACK : OrderSource.DEFAULT, requestedRejection);
     }
 }

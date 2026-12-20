@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import com.microgames.fallenempire.battle.combat.InfoFormulas;
+import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.combat.TurnReport;
 import com.microgames.fallenempire.battle.entities.BattleEndReason;
 import com.microgames.fallenempire.battle.entities.SideRole;
@@ -165,11 +165,14 @@ public final class TurnSummaryBuilder {
                 continue;
             }
             String amounts = repairText(rp);
+            boolean resupply = (rp.supplies() > 0 || rp.fuel() > 0)
+                    && Math.round(rp.hull()) <= 0 && Math.round(rp.shield()) <= 0;
             if (support == target) {
-                support.repairs.add("Se reparó: " + amounts);
+                support.repairs.add((resupply ? "Se reabasteció: " : "Se reparó: ") + amounts);
             } else {
-                support.repairs.add("Reparó a " + target.info.name() + ": " + amounts);
-                target.repairs.add("Reparado por " + support.info.name() + ": " + amounts);
+                support.repairs.add((resupply ? "Reabasteció a " : "Reparó a ") + target.info.name() + ": " + amounts);
+                target.repairs.add((resupply ? "Reabastecido por " : "Reparado por ") + support.info.name() + ": "
+                        + amounts);
             }
         }
 
@@ -219,7 +222,7 @@ public final class TurnSummaryBuilder {
         String fleet = null;
         for (TurnReport.SideStatus st : combat.sides()) {
             if (st.role() == viewer) {
-                fleet = "Moral " + Math.round(st.morale()) + " · " + st.ships() + " naves";
+                fleet = st.ships() + " naves";
             }
         }
         String result = null;
@@ -232,12 +235,12 @@ public final class TurnSummaryBuilder {
 
     /** Un grupo enemigo por su indicativo o, si sigue furtivo (no se le ve), "Desconocido". */
     private static String enemyLabel(StackInfo s) {
-        return s.enemyInfo() < InfoFormulas.STEALTH_INFO ? "Desconocido" : s.callsign();
+        return IntelLevel.reached(s.enemyInfo(), IntelLevel.CONTACT) ? s.callsign() : "Desconocido";
     }
 
-    /** La clase de un grupo si su bando contrario le ha fijado la posición; si no, null. */
+    /** La clase de un grupo si su bando contrario lo tiene Escaneado; si no, null. */
     private static String knownClass(StackInfo s) {
-        return s.enemyInfo() >= InfoFormulas.IDENTIFIED_INFO ? s.className() : null;
+        return IntelLevel.reached(s.enemyInfo(), IntelLevel.SCANNING) ? s.className() : null;
     }
 
     // ---------- Resultado ----------
@@ -265,6 +268,112 @@ public final class TurnSummaryBuilder {
     /** Lo causado a un grupo: impactos de disparos, escudo, penetración del escudo, casco y si cayó. */
     public record ResultLine(String target, String targetClass, long hits, long shots, long shield, long penetrated,
                              long hull, boolean destroyed) {
+    }
+
+    // ---------- Informe por ronda: suma de los informes de sus ticks ----------
+
+    /**
+     * Suma el informe de un tick (next) al acumulado de su ronda (prev). Los grupos se casan por nombre: de cada uno,
+     * lo último que se sabe (clase, naves, estado de las armas), las acciones sin repetir, los impactos y el daño
+     * sumados por blanco y por arma, y en Otros, las cuentas de misiles sumadas. La flota y el final, los del tick.
+     */
+    public static SideTurnReport merge(SideTurnReport prev, SideTurnReport next) {
+        if (prev == null) {
+            return next;
+        }
+        if (next == null) {
+            return prev;
+        }
+        return new SideTurnReport(mergeRows(prev.groups(), next.groups()), mergeRows(prev.enemies(), next.enemies()),
+                next.fleet() != null ? next.fleet() : prev.fleet(),
+                next.result() != null ? next.result() : prev.result());
+    }
+
+    private static List<GroupRow> mergeRows(List<GroupRow> prev, List<GroupRow> next) {
+        Map<String, GroupRow> rows = new LinkedHashMap<>();
+        for (GroupRow r : prev == null ? List.<GroupRow>of() : prev) {
+            rows.put(r.name(), r);
+        }
+        for (GroupRow r : next == null ? List.<GroupRow>of() : next) {
+            GroupRow old = rows.get(r.name());
+            rows.put(r.name(), old == null ? r : mergeRow(old, r));
+        }
+        return new ArrayList<>(rows.values());
+    }
+
+    private static GroupRow mergeRow(GroupRow a, GroupRow b) {
+        String action = b.action();
+        if (a.action() != null && b.action() != null && !a.action().equals(b.action())) {
+            List<String> parts = new ArrayList<>();
+            for (String p : (a.action() + "; " + b.action()).split("; ")) {
+                if (!parts.contains(p) && !(p.equals("Mantener posición") && parts.size() > 0)) {
+                    parts.add(p);
+                }
+            }
+            parts.remove("Mantener posición");
+            action = parts.isEmpty() ? "Mantener posición" : String.join("; ", parts);
+        }
+        // armas: por arma y blanco; el estado y los turnos, los del último tick; los impactos, sumados
+        Map<String, WeaponLine> weapons = new LinkedHashMap<>();
+        for (WeaponLine w : a.weapons()) {
+            weapons.put(w.weapon() + "|" + w.target(), w);
+        }
+        for (WeaponLine w : b.weapons()) {
+            String key = w.weapon() + "|" + w.target();
+            WeaponLine o = weapons.get(key);
+            weapons.put(key, o == null ? w : new WeaponLine(w.weapon(), Math.max(o.count(), w.count()), w.state(),
+                    w.target(), w.targetClass() != null ? w.targetClass() : o.targetClass(), w.turnsToReady(),
+                    o.hits() + w.hits()));
+        }
+        // resultados: por blanco, sumados
+        Map<String, ResultLine> results = new LinkedHashMap<>();
+        for (ResultLine r : a.results()) {
+            results.put(r.target(), r);
+        }
+        for (ResultLine r : b.results()) {
+            ResultLine o = results.get(r.target());
+            results.put(r.target(), o == null ? r : new ResultLine(r.target(),
+                    r.targetClass() != null ? r.targetClass() : o.targetClass(), o.hits() + r.hits(),
+                    o.shots() + r.shots(), o.shield() + r.shield(), o.penetrated() + r.penetrated(),
+                    o.hull() + r.hull(), o.destroyed() || r.destroyed()));
+        }
+        return new GroupRow(b.name(), b.className() != null ? b.className() : a.className(),
+                b.ships() != null ? b.ships() : a.ships(), a.destroyed() || b.destroyed(), action,
+                new ArrayList<>(weapons.values()), new ArrayList<>(results.values()), mergeOthers(a.others(), b.others()));
+    }
+
+    /** "Texto: X de Y resto" se suma con la misma línea del otro tick; el resto de líneas, sin repetir. */
+    private static final java.util.regex.Pattern COUNT_LINE =
+            java.util.regex.Pattern.compile("^(.*?): (\\d+) de (\\d+) (.*)$");
+
+    private static List<String> mergeOthers(List<String> a, List<String> b) {
+        Map<String, long[]> counts = new LinkedHashMap<>();
+        List<String> order = new ArrayList<>();
+        for (List<String> list : List.of(a == null ? List.<String>of() : a, b == null ? List.<String>of() : b)) {
+            for (String line : list) {
+                java.util.regex.Matcher m = COUNT_LINE.matcher(line);
+                String key = m.matches() ? m.group(1) + "\u0000" + m.group(4) : line;
+                long[] c = counts.get(key);
+                if (c == null) {
+                    order.add(key);
+                    counts.put(key, m.matches() ? new long[] { Long.parseLong(m.group(2)), Long.parseLong(m.group(3)) } : null);
+                } else if (m.matches()) {
+                    c[0] += Long.parseLong(m.group(2));
+                    c[1] += Long.parseLong(m.group(3));
+                }
+            }
+        }
+        List<String> out = new ArrayList<>();
+        for (String key : order) {
+            long[] c = counts.get(key);
+            if (c == null) {
+                out.add(key);
+            } else {
+                String[] parts = key.split("\u0000", 2);
+                out.add(parts[0] + ": " + c[0] + " de " + c[1] + " " + parts[1]);
+            }
+        }
+        return out;
     }
 
     // ---------- Construcción ----------
@@ -310,8 +419,8 @@ public final class TurnSummaryBuilder {
             boolean dead = destroyed.contains(id);
             String cls = enemy ? knownClass(info) : info.className();
             int lost = shipsLost.getOrDefault(id, 0);
-            // Del enemigo, sus naves solo si se conoce su estado (75); de los propios, siempre.
-            String ships = enemy && info.enemyInfo() < InfoFormulas.STATUS_INFO ? null
+            // Del enemigo, sus naves solo si se le Evalúa; de los propios, siempre.
+            String ships = enemy && !IntelLevel.reached(info.enemyInfo(), IntelLevel.EVALUATING) ? null
                     : shipsNow + (shipsNow == 1 ? " nave" : " naves") + (lost > 0 && !dead ? " (−" + lost + ")" : "");
             String action = enemy ? null
                     : actions.isEmpty() ? "Mantener posición"
@@ -342,6 +451,13 @@ public final class TurnSummaryBuilder {
         if (Math.round(rp.shield()) > 0) {
             parts.add("+" + Math.round(rp.shield()) + " escudo");
         }
+        if (Math.round(rp.supplies()) > 0) {
+            parts.add(Math.round(rp.supplies()) + " suministros en munición");
+        }
+        if (Math.round(rp.fuel()) > 0) {
+            parts.add("+" + Math.round(rp.fuel()) + " % combustible (" + Math.round(rp.fuelSupplies())
+                    + " suministros)");
+        }
         return parts.isEmpty() ? "nada" : String.join(", ", parts);
     }
 
@@ -363,7 +479,7 @@ public final class TurnSummaryBuilder {
             case MORALE -> "moral agotada";
             case ANNIHILATION -> "aniquilación";
             case SUPPLIES -> "sin suministros";
-            case TURN_LIMIT -> "límite de turnos";
+            case TURN_LIMIT -> "límite de tiempo";
         };
     }
 }

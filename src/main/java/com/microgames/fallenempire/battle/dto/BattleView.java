@@ -1,7 +1,10 @@
 package com.microgames.fallenempire.battle.dto;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
+import com.microgames.fallenempire.battle.combat.IntelLevel;
+import com.microgames.fallenempire.battle.entities.OrderCategory;
 import com.microgames.fallenempire.battle.services.TurnSummaryBuilder;
 
 /**
@@ -54,7 +57,7 @@ public record BattleView(
     public record PlayerTag(String name, String icon, String role, String record) {   // record: "12 V · 5 D", null para el bot
     }
 
-    public record SideStats(int morale, int supplies, int commandPoints, int ships) {
+    public record SideStats(int supplies, int commandPoints, int ships) {
     }
 
     /** Zonas ordenadas desde tu reserva hasta la reserva enemiga. */
@@ -81,7 +84,16 @@ public record BattleView(
                            int info, String statusKind,   // statusKind: color del estado (null en enemigos)
                            List<WeaponView> weapons,
                            Exposure exposure,     // propios: lo que el enemigo sabe de él; enemigos: lo que sabes tú
-                           String icon) {         // insignia (/images/ships/<icon>.svg): la clase o, con solo contacto, el tamaño
+                           String icon,           // insignia (/images/ships/<icon>.svg): la clase o, con solo contacto, el tamaño
+                           Integer position) {    // posición en el eje (0-3000); solo en los propios
+
+        /** Sin posición (enemigos, contactos perdidos). */
+        public UnitCard(Long stackId, String name, String title, int ships, int hullPercent, int shieldPercent,
+                        String statusLabel, String detail, boolean enemy, boolean identified, boolean hasOrder,
+                        int info, String statusKind, List<WeaponView> weapons, Exposure exposure, String icon) {
+            this(stackId, name, title, ships, hullPercent, shieldPercent, statusLabel, detail, enemy, identified,
+                    hasOrder, info, statusKind, weapons, exposure, icon, null);
+        }
     }
 
     /**
@@ -114,7 +126,331 @@ public record BattleView(
             String silhouette,
             String throttle,             // marcha actual: "Crucero · 75 %", "Postquemadores"...
             int selectedThrottle,        // marcha elegida por el jugador (50, 75 o 100)
-            String throttleNote) {       // null, o por qué la marcha actual no es la elegida (una orden la fija)
+            String throttleNote,         // null, o por qué la marcha actual no es la elegida (una orden la fija)
+            String sensorMode,           // modo de los sensores: ACTIVE o PASSIVE (SensorMode)
+            List<SensorModeOption> sensorModes,
+            TacticView tactic,           // táctica activa, la que se está activando y las de su clase
+            GroupPanel panel) {          // la tarjeta grande del grupo (se abre al pulsarlo en el mapa)
+
+        /** La misma vista con su tarjeta grande (se construye a partir de esta). */
+        public StackView withPanel(GroupPanel p) {
+            return new StackView(id, name, className, zoneName, ships, hullPercent, shieldPercent, statusLabel,
+                    statusKind, missionLabel, weapons, exposure, givenOrder, options, targets, details, silhouette,
+                    throttle, selectedThrottle, throttleNote, sensorMode, sensorModes, tactic, p);
+        }
+    }
+
+    /**
+     * Tarjeta grande del grupo, la que se abre al pulsar un grupo en la batalla (GroupPanelBuilder; muestras en AdminCardSamples): la
+     * cabecera (insignia, nombre corto, clase y naves), el escudo y el casco con sus valores, y la sección de los
+     * propulsores (marcha, postquemadores y maniobras de emergencia, con el combustible). statusKind da el color de su
+     * situación (borde): position (en espera), combat (en combate activo: ActiveCombat.inCombat, el mismo que corta la
+     * munición y las bahías de servicio), mission, retreat o transit (en movimiento); la cabecera y los botones activos
+     * siguen el tema del jugador.
+     */
+    public record GroupPanel(String name, String className, int ships, String icon,
+                             String statusKind, String statusLabel,
+                             long shield, long shieldMax, long hull, long hullMax,
+                             Exposure exposure,             // lo que el enemigo sabe de este grupo (IntelLevel)
+                             boolean activeCombat,          // en combate activo (ActiveCombat.inCombat): el indicador rojo que parpadea
+                             String engineName,
+                             int throttle,                  // marcha actual: 50, 75 o 100
+                             int speed,                     // velocidad actual (marcha o postquemadores): StackManeuvers
+                             boolean afterburnerAvailable,  // su propulsión tiene postquemadores
+                             boolean afterburnerOn,
+                             boolean emergencyAvailable,    // su propulsión permite las maniobras de emergencia
+                             boolean emergencyOn,
+                             int fuelPercent,
+                             SensorPanel sensors,
+                             FireControlPanel fireControl,
+                             List<PanelWeapon> weapons,
+                             OrderPanel orders,             // tácticas, movimientos y misiones (columna derecha)
+                             Long stackId) {                // el grupo (para enviar sus órdenes); null en las muestras
+
+        /** El arma de esa ranura dispara a la pista de ese nombre (botones 1-2-3 de las pistas). */
+        public boolean assignedTo(int slot, String channel) {
+            return weapons != null && weapons.stream()
+                    .anyMatch(w -> w.slot() == slot && channel != null && channel.equals(w.track()));
+        }
+
+        /** Marchas que se pueden elegir. */
+        public static final List<Integer> THROTTLES = List.of(50, 75, 100);
+        /** Con este % de combustible o menos, los botones de postquemadores y maniobras avisan en rojo parpadeante. */
+        public static final int FUEL_LOW_PERCENT = 10;
+        /** Barra de combustible: verde desde este % (66-100). */
+        public static final int FUEL_GREEN_FROM = 66;
+        /** Barra de combustible: amarilla desde este % (33-65); por debajo, roja (0-32). */
+        public static final int FUEL_YELLOW_FROM = 33;
+
+        /** Color de la barra de combustible: ok (verde), mid (amarillo), low (rojo) o empty (vacío, rojo). */
+        public String fuelLevel() {
+            return fuelPercent <= 0 ? "empty"
+                    : fuelPercent < FUEL_YELLOW_FROM ? "low"
+                    : fuelPercent < FUEL_GREEN_FROM ? "mid" : "ok";
+        }
+
+        /** Está gastando combustible ahora: postquemadores o maniobras encendidos y le queda (rayas en la barra). */
+        public boolean fuelBurning() {
+            return fuelPercent > 0 && (afterburnerAvailable && afterburnerOn || emergencyAvailable && emergencyOn);
+        }
+
+        /** Las marcas de la barra, donde cambia de color. */
+        public List<Integer> fuelMarks() {
+            return List.of(FUEL_YELLOW_FROM, FUEL_GREEN_FROM);
+        }
+
+        /** Marcas del indicador de exposición: una por nivel de IntelLevel por encima de furtivo (1 … maxRank). */
+        public List<Integer> exposureMarks() {
+            return IntStream.rangeClosed(1, IntelLevel.maxRank()).boxed().toList();
+        }
+
+        /** THROTTLES, para la plantilla. */
+        public List<Integer> throttles() {
+            return THROTTLES;
+        }
+
+        public int shieldPercent() {
+            return percent(shield, shieldMax);
+        }
+
+        public int hullPercent() {
+            return percent(hull, hullMax);
+        }
+
+        /** Color del casco según lo que le queda: ok, mid o low. */
+        public String hullLevel() {
+            int p = hullPercent();
+            return p < 30 ? "low" : p < 60 ? "mid" : "ok";
+        }
+
+        /** Estado del botón de los postquemadores (fuelState). */
+        public String afterburnerState() {
+            return fuelState(afterburnerAvailable, afterburnerOn, fuelPercent);
+        }
+
+        /** Estado del botón de las maniobras de emergencia (fuelState). */
+        public String emergencyState() {
+            return fuelState(emergencyAvailable, emergencyOn, fuelPercent);
+        }
+
+        /**
+         * Estado de un botón que gasta combustible: off (su propulsión no lo tiene), empty (sin combustible: rojo
+         * fijo), low (FUEL_LOW_PERCENT o menos: rojo parpadeante), on (encendido: amarillo parpadeante) o ready
+         * (apagado y con combustible: verde).
+         */
+        public static String fuelState(boolean available, boolean on, int fuelPercent) {
+            if (!available) {
+                return "off";
+            }
+            if (fuelPercent <= 0) {
+                return "empty";
+            }
+            if (fuelPercent <= FUEL_LOW_PERCENT) {
+                return "low";
+            }
+            return on ? "on" : "ready";
+        }
+
+        private static int percent(long value, long max) {
+            return max <= 0 ? 0 : (int) Math.round(100.0 * Math.max(0, Math.min(value, max)) / max);
+        }
+    }
+
+    /**
+     * Sensores en la tarjeta grande: nombre del sensor montado, modo elegido (código de SensorMode), las lecturas de
+     * cada modo (en el orden de los botones) y los valores que no dependen del modo: foco de potencia (distancia del
+     * eje a la que ve mejor) y amplitud modulada (firma que necesita en su foco). contacts: los enemigos que detecta,
+     * de más a menos inteligencia.
+     */
+    /**
+     * Órdenes de la tarjeta grande (columna derecha): lo que hace ahora, la táctica (TacticView) y las órdenes que
+     * puede dar, por sección (OrderCategory: Movimientos y Misiones). open: se le pueden dar órdenes ahora; si no,
+     * closedReason dice por qué (espectador, plazo cerrado, en misión...).
+     */
+    public record OrderPanel(String current, String currentDetail, boolean open, String closedReason,
+                             TacticView tactic, List<PanelOrder> orders,
+                             GroupOps groups) {             // dividir y reforzar (sección Grupos); null si no se muestra
+
+        /** Secciones de órdenes, en este orden (OrderCategory); Grupos va aparte, con dividir y reforzar (GroupOps). */
+        public static final List<String> SECTIONS = java.util.Arrays.stream(OrderCategory.values())
+                .filter(c -> c != OrderCategory.GROUPS)
+                .map(OrderCategory::getLabel).toList();
+
+        /** Secciones del menú (para la plantilla, que no accede a constantes). */
+        public List<String> sections() {
+            return SECTIONS;
+        }
+
+        /** Las órdenes de una sección, en el orden del menú. */
+        public List<PanelOrder> inSection(String section) {
+            return orders.stream().filter(o -> section.equals(o.option().group())).toList();
+        }
+
+        /** La orden marcada (la dada para la próxima UT, o Mantener posición por defecto); null si ninguna. */
+        public PanelOrder selected() {
+            return orders.stream().filter(o -> o.option().selected()).findFirst().orElse(null);
+        }
+    }
+
+    /** Una orden de la tarjeta grande: su icono (Font Awesome) y sus datos (los mismos que el menú de la batalla). */
+    public record PanelOrder(String icon, OrderOption option) {
+    }
+
+    /**
+     * Sección Grupos de la tarjeta grande: dividir (separa un número de naves en un grupo nuevo, de 1 a todas menos
+     * una: SplitRules) y reforzar (la orden reinforceOrderId: se une a otro grupo propio de su clase, en su zona, en
+     * posición y sin órdenes: targets). Cada una con si se puede ahora y, si no, por qué.
+     */
+    public record GroupOps(int ships, boolean splitAvailable, String splitReason, Long reinforceOrderId,
+                           boolean reinforceAvailable, String reinforceReason, List<ReinforceTarget> targets) {
+
+        /** Lo menos que se puede separar al dividir. */
+        public static final int MIN_SPLIT = com.microgames.fallenempire.battle.orders.SplitRules.MIN_SHIPS;
+
+        /** Lo menos que se puede separar (para la plantilla). */
+        public int splitMin() {
+            return MIN_SPLIT;
+        }
+
+        /** Lo más que se puede separar: todas menos una (el grupo original no queda vacío). */
+        public int splitMax() {
+            return Math.max(MIN_SPLIT, ships - 1);
+        }
+
+        /** Valor inicial del selector: la mitad, redondeada hacia abajo, dentro de los límites. */
+        public int splitDefault() {
+            return Math.max(MIN_SPLIT, Math.min(splitMax(), ships / 2));
+        }
+    }
+
+    /** Un grupo propio de la misma clase al que se puede unir: indicativo, naves y zona. */
+    public record ReinforceTarget(Long id, String name, int ships, String zone) {
+    }
+
+    public record SensorPanel(String name, String mode, List<SensorReading> modes, int focus, int amplitude,
+                              List<SensorContact> contacts) {
+
+        /** Lecturas del modo elegido (las del primero si no está). */
+        public SensorReading current() {
+            return modes.stream().filter(m -> m.code().equals(mode)).findFirst()
+                    .orElse(modes.isEmpty() ? null : modes.get(0));
+        }
+    }
+
+    /**
+     * Un modo de los sensores con lo que da en este grupo: frecuencia de onda efectiva (texto y % del camino al
+     * objetivo por tick), emisión (% que sube su propia firma) y firma propia con ese modo (la de detección:
+     * CombatEngine.detectionSignature).
+     */
+    public record SensorReading(String code, String label, String description, String frequency,
+                                int frequencyPercent, int emission, int signature) {
+    }
+
+    /**
+     * Un enemigo que detectan los sensores del grupo: su código, la inteligencia (0-100), su nivel (IntelLevel) y su
+     * tarjeta con lo que ese nivel deja ver (la del mapa; se abre al pulsar el contacto). id: el grupo enemigo (null en
+     * las muestras); priority: es el blanco prioritario del grupo (se elige desde la tarjeta del contacto).
+     */
+    public record SensorContact(Long id, String name, int intel, Exposure level, UnitCard card, boolean priority) {
+    }
+
+    /**
+     * Computadora de tiro del grupo en la tarjeta grande (TrackingFormulas): nombre de la pieza montada, número de
+     * pistas, adquisición (lo que gana cada barra por tick), retención (% de la barra que conserva una pista cuyo
+     * blanco se pierde), las pistas y el umbral de cada arma (marcas en las barras: dispara desde ahí).
+     */
+    public record FireControlPanel(String name, int channels, String acquisition, int retentionPercent,
+                                   List<TrackView> tracks, List<WeaponMark> marks) {
+
+        /** Estado de una pista: free (sin blanco), ready (alguna arma ya puede disparar) o tracking (rastreando). */
+        public String state(TrackView t) {
+            if (t.target() == null) {
+                return "free";
+            }
+            return marks.stream().anyMatch(m -> t.percent() >= m.percent()) ? "ready" : "tracking";
+        }
+    }
+
+    /**
+     * Una pista: su nombre (Principal, Prioritaria, Oportunidad), el blanco (null si está libre) y su clase o tamaño,
+     * la barra (0-100 %), los ticks que faltan para el umbral más bajo y si el blanco lo fijó el jugador.
+     */
+    public record TrackView(String channel, String target, String targetClass, int percent, String eta,
+                            boolean requested) {
+    }
+
+    /**
+     * Un arma en la tarjeta grande. kind: weapon (dispara), service (bahía de servicio) o flare (bengalas: no disparan,
+     * desvían misiles); role: su papel en texto. stateKind da el color (fire, reload, aim, idle, dry, service, flare).
+     * track: la pista a la que dispara (null si ninguna). info: una línea para las que no disparan. Munición por nave
+     * (Ammo): magazine de magazineSize en el cargador y reserve de reserveMax en la reserva (reserveMax 0: sin reserva,
+     * como las bengalas). reloadTicks: lo que tarda en rellenar el cargador al vaciarse (Weapon.cooldownTurns);
+     * turnsToReady: lo que le queda de esa recarga. cadence: ticks entre disparo y disparo (Weapon.cadence).
+     */
+    public record PanelWeapon(int slot, String name, int mounts, String kind, String role, String state,
+                              String stateKind, String target, int turnsToReady, String track, String info,
+                              int magazine, int magazineSize, int reserve, int reserveMax, int reloadTicks,
+                              double cadence) {
+
+        /** Lleva munición que mostrar (las bahías de servicio no). */
+        public boolean hasAmmo() {
+            return !"service".equals(kind) && magazineSize > 0;
+        }
+
+        /** Munición que le queda en %: la reserva si la tiene; si no, el cargador. */
+        public int ammoPercent() {
+            if (!hasAmmo()) {
+                return -1;
+            }
+            return reserveMax > 0 ? percentOf(reserve, reserveMax) : percentOf(magazine, magazineSize);
+        }
+
+        /** Color de la munición: ok, mid (menos del 30 %), low (menos del 10 %) o empty. */
+        public String ammoLevel() {
+            int p = ammoPercent();
+            return p <= 0 && magazine <= 0 ? "empty" : p < 10 ? "low" : p < 30 ? "mid" : "ok";
+        }
+
+        /** La cadencia en texto: "2 por UT" (menor que 1), "1 por UT" o "1 cada 3 UT" (Ammo.shotsPerTurn). */
+        public String cadenceLabel() {
+            return cadenceLabel(cadence);
+        }
+
+        public static String cadenceLabel(double cadence) {
+            double c = Math.max(0, Math.round(cadence * 100) / 100.0);
+            if (c > 0 && c < 1) {
+                return Math.max(1, (int) Math.floor(1 / c + 1e-9)) + " por UT";
+            }
+            if (c <= 1) {
+                return "1 por UT";
+            }
+            String ticks = c == Math.rint(c) ? String.valueOf((long) c) : String.valueOf(c).replace('.', ',');
+            return "1 cada " + ticks + " UT";
+        }
+
+        private static int percentOf(int value, int max) {
+            return max <= 0 ? 0 : (int) Math.round(100.0 * Math.max(0, Math.min(value, max)) / max);
+        }
+    }
+
+    /** Umbral de un arma (Weapon.lockThreshold) en % de la barra de pista: su marca en las barras. */
+    public record WeaponMark(int slot, String weapon, int percent) {
+    }
+
+    /** Un modo de los sensores para elegir en la tarjeta grande. */
+    public record SensorModeOption(String code, String label, String description) {
+    }
+
+    /**
+     * Táctica del grupo: la activa (null si se canceló al elegir otra), la que se está activando con los ticks que le
+     * faltan, y las que puede elegir su clase.
+     */
+    public record TacticView(String activeName, String activeDescription, String pendingName, int ticksLeft,
+                             List<TacticOption> options) {
+    }
+
+    public record TacticOption(Long id, String name, String description, int activationTicks, boolean active,
+                               boolean pending) {
     }
 
     /**
@@ -123,18 +459,23 @@ public record BattleView(
      */
     public record Details(long hull, long hullMax, long shield, long shieldMax, long shieldRegen,
                           int armor, String agility, int signature, int speed,
-                          String sensorType, String sensorDescription, int sensors,
                           String size, String acquisition, int missileDefense, int shieldHardness,
-                          int sensorFalloff,                 // % de la potencia que se conserva por zona de distancia
-                          List<SensorRange> sensorRanges,    // equilibrio de información por distancia y tamaño del blanco
-                          String wave, String waveDescription) {   // tipo de onda de los sensores
+                          int sensorFocus,                   // foco de potencia: distancia a la que ve mejor
+                          int sensorAmplitude,               // amplitud modulada: firma de grupo que ve mejor
+                          String sensorFrequency,            // frecuencia de onda: % del camino al objetivo por tick
+                          int sensorEmission,                // emisión: % que sube su propia firma
+                          List<SensorRange> sensorRanges,    // objetivo de inteligencia por distancia y tamaño
+                          int fuelPercent,                   // combustible de los postquemadores, en %
+                          String fuelTankCost,               // suministros que cuesta llenar el depósito del grupo
+                          boolean emergencyAvailable,        // su propulsión permite las maniobras de emergencia
+                          boolean emergencyOn) {             // las tiene encendidas
     }
 
-    /** Tope de información que dan los sensores a una distancia (0 = misma zona), para blancos pequeño, mediano y grande. */
-    public record SensorRange(int distance, List<SensorCap> caps) {
+    /** Objetivo de inteligencia que dan los sensores a una distancia de referencia, para blancos pequeño, mediano y grande. */
+    public record SensorRange(String distance, List<SensorCap> caps) {
     }
 
-    /** kind: nivel que alcanza ese tope (contact, position, identified, status o full), para colorearlo. */
+    /** kind: nivel que alcanza ese objetivo (IntelLevel.kind), para colorearlo. */
     public record SensorCap(int value, String kind) {
     }
 
@@ -154,23 +495,24 @@ public record BattleView(
     public record WeaponView(int slot, String name, int mounts, int cooldownTurns, int turnsToReady,
                              String state, String stateKind, String target, String ammo,
                              int damage, int penetration, boolean missile,
-                             List<RangeCell> ranges,     // esquive por distancia (0..4) contra un blanco de agilidad 1; vacío si no se muestra
+                             List<RangeCell> ranges,     // esquive por distancia (unidades, cada 400) contra un blanco de agilidad 1; vacío si no se muestra
                              List<Fact> facts,           // ficha completa del arma; vacía en los enemigos
                              boolean service,            // bahía de servicio: repara, no dispara
                              int ammoPercent,            // munición que le queda (cargador y reserva) en %; -1 si no se muestra
                              int aimPercent,             // fijación sobre su mejor blanco respecto a su umbral, en %; -1 si no apunta
-                             List<ChannelView> channels, // canales de su computadora de tiro (vacío en enemigos y bahías)
-                             List<TargetChoice> choices) {   // blancos que puede seguir, para cambiar a uno (vacío si no se muestra)
+                             List<ChannelView> channels, // pistas de la computadora del grupo y su fijación propia (vacío en enemigos y bahías)
+                             List<TargetChoice> choices) {   // blancos que puede seguir, para fijar uno como prioritario (vacío si no se muestra)
     }
 
-    /** Un canal de la computadora de tiro: a quién sigue, su barra (% del umbral) y los turnos que le faltan. */
+    /** Una pista de la computadora de tiro (o la fijación propia del arma): a quién sigue, su barra (% del umbral del arma) y los ticks que le faltan. */
     public record ChannelView(String channel, Long targetId, String target, String targetClass, int percent,
                               String eta) {
     }
 
     /**
-     * Un blanco que el arma puede seguir: indicativo, clase o tamaño, distancia, el canal que ya lo sigue (null si
-     * ninguno), su barra y los turnos que tardaría en fijarlo si pasa al canal Sostenido; requested: ya pedido.
+     * Un blanco que el arma puede seguir: indicativo, clase o tamaño, distancia, la pista que ya lo sigue (null si
+     * ninguna), su barra respecto al umbral del arma y los ticks que tardaría como prioritario; requested: es el
+     * blanco prioritario del grupo.
      */
     public record TargetChoice(Long id, String name, String targetClass, String distance, String channel, int percent,
                                String eta, boolean requested) {

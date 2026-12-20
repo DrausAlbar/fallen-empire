@@ -22,6 +22,10 @@
         .fe-box { border: 1px solid color-mix(in srgb, var(--mg-accent) 35%, #334155); border-radius: 8px;
                   background-color: color-mix(in srgb, var(--mg-accent) 5%, transparent); }
         .fe-muted { color: #94A3B8; }
+        /* Sin fondo: se ve el de la página (tablas como la lista de partidas) */
+        .fe-plain .table-dark { --bs-table-bg: transparent;
+                                --bs-table-striped-bg: color-mix(in srgb, var(--mg-accent) 6%, transparent);
+                                --bs-table-hover-bg: color-mix(in srgb, var(--mg-accent) 10%, transparent); }
         .table-dark { --bs-table-bg: color-mix(in srgb, var(--mg-accent) 4%, #1E293B);
                       --bs-table-striped-bg: color-mix(in srgb, var(--mg-accent) 8%, #1E293B);
                       --bs-table-hover-bg: color-mix(in srgb, var(--mg-accent) 12%, #1E293B);
@@ -47,6 +51,11 @@
     <!-- Barra fija de arriba: música y, debajo, la línea de emisiones (static/js/fe-bar.js) -->
     <div th:fragment="fe_topbar" id="fe-topbar" class="fe-topbar" th:data-tracks="@{/music/tracks}" th:data-broadcast="@{/broadcast}">
         <div class="fe-tb-row">
+            <div id="fe-cast" class="fe-tb-cast d-none" aria-live="polite">
+                <div class="fe-cast-view"><div id="fe-cast-msg" class="fe-cast-msg"></div></div>
+                <span id="fe-cast-count" class="fe-cast-count"></span>
+                <button type="button" id="fe-cast-next" class="fe-cast-next" title="Siguiente mensaje"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
             <div id="fe-mu" class="fe-tb-music d-none">
                 <span id="fe-mu-eq" class="fe-tb-eq" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span id="fe-mu-title" class="fe-tb-track">—</span>
@@ -56,16 +65,9 @@
                 <input type="range" id="fe-mu-vol" class="fe-tb-vol" min="0" max="100" value="20" aria-label="Volumen de la música">
             </div>
         </div>
-        <div id="fe-cast" class="fe-tb-cast d-none" aria-live="polite">
-            <i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>
-            <div class="fe-cast-view"><div id="fe-cast-msg" class="fe-cast-msg"></div></div>
-            <span id="fe-cast-count" class="fe-cast-count"></span>
-            <button type="button" id="fe-cast-next" class="fe-cast-next" title="Siguiente mensaje"><i class="fa-solid fa-chevron-right"></i></button>
-        </div>
         <script th:src="@{/js/fe-bar.js}" defer></script>
     </div>
 <header th:fragment="fe_header">
-    <div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
     <div class="bar-bottom">
         <h2>Fallen Empire</h2>
         <p>Gestiona colonias. Conquista sectores.</p>
@@ -94,10 +96,16 @@
     </nav>
 </header>
 
-<!-- Solo los adornos (las barras del tema), sin título, enlaces ni texto: para la página de batalla -->
+<!-- Dentro de una partida (partida, pantalla previa y batalla): la barra de música y emisiones y los adornos del
+     tema, sin título, enlaces ni texto -->
 <header th:fragment="fe_header_bare" class="fe-bare-head">
     <div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
     <div class="bar-bottom" aria-hidden="true"></div>
+</header>
+
+<!-- solo la barra fija (música y emisiones), sin las barras de adorno: la batalla -->
+<header th:fragment="fe_header_topbar" class="fe-topbar-only">
+    <div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
 </header>
 
 <footer th:fragment="fe_footer_bare" class="fe-bare-foot" aria-hidden="true">

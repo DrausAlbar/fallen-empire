@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
@@ -38,42 +39,41 @@ class CombatTacticalOrdersTest {
     private final ShipClass ship = shipClass(1L, "SHIP", 100, 50, 10, 50, 1000, 1.0);
 
     @Test
-    void aMobileArtilleryFiresItsLongWeaponOnItsTurn() {
-        Weapon gun = weapon(1L, "GUN", 10, 10, 1);
-        BattleStack a = stack(10L, attacker, ship, 4, 5);
-        a.setBarrageTurn(3);
+    void groupsInTransitFireButCovertMissionsOnlyReturnFire() {
+        BattleStack moving = stack(10L, attacker, ship, 4, 5);
+        moving.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.OUTBOUND);
+        assertTrue(CombatEngine.canEngage(moving, 3), "de viaje se combate con normalidad");
 
-        TurnReport waiting = engine.resolve(state(2, List.of(a, stack(20L, defender, ship, 4, 5)), List.of()),
-                catalog(List.of(slot(ship, 2, gun, 2))), new FixedRandom());
-        assertTrue(waiting.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
-
-        TurnReport firing = engine.resolve(state(3, List.of(a, stack(21L, defender, ship, 4, 5)), List.of()),
-                catalog(List.of(slot(ship, 2, gun, 2))), new FixedRandom());
-        assertTrue(firing.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
-    }
-
-    @Test
-    void aMobileArtilleryOnlyUsesItsShortWeaponToReturnFire() {
-        BattleStack a = stack(10L, attacker, ship, 4, 5);
-        a.setBarrageTurn(5);
-        assertFalse(CombatEngine.mobileArtilleryFires(a, 1, 3));
-        assertFalse(CombatEngine.mobileArtilleryFires(a, 2, 3), "el arma 2 espera a su turno");
-        a.setLastAttackedTurn(2);
-        assertTrue(CombatEngine.mobileArtilleryFires(a, 1, 3), "le dispararon el turno anterior: devuelve el fuego");
-        assertTrue(CombatEngine.mobileArtilleryFires(a, 2, 5));
+        com.microgames.fallenempire.battle.entities.OrderType recon = new com.microgames.fallenempire.battle.entities.OrderType();
+        recon.setCovert(true);
+        BattleStack scout = stack(11L, attacker, ship, 4, 5);
+        scout.setMissionOrder(recon);
+        scout.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.OUTBOUND);
+        assertFalse(CombatEngine.canEngage(scout, 3), "encubierta: no dispara");
+        scout.setLastAttackedTurn(2);
+        assertTrue(CombatEngine.canEngage(scout, 3), "le dispararon el tick anterior: entra en combate");
+        assertFalse(CombatEngine.canEngage(stack(12L, attacker, ship, 4, 0), 3), "sin naves no dispara");
     }
 
     @Test
     void theRevealStatScalesTheGainAndRaisesTheCapOnlyAboveOne() {
+        // con una delación efectiva del 10 % por disparo, n disparos cierran 1 − 0,9ⁿ de lo que falta hasta el tope
         double quiet = infoAfterFiring(0, 0, 1.0);
-        assertEquals(quiet + 4, infoAfterFiring(8, 100, 0.5), 1e-9);          // la artillería delata la mitad
-        assertEquals(quiet + 8, infoAfterFiring(4, quiet + 5, 2.0), 1e-9);    // atraer el fuego: el doble, con más tope
-        assertEquals(quiet + 2, infoAfterFiring(8, quiet + 2, 0.5), 1e-9);    // por debajo de 1 el tope no baja
+        double half = infoAfterFiring(20, 100, 0.5);                       // la mitad por disparo
+        assertEquals(quiet + (100 - quiet) * (1 - Math.pow(0.9, shots)), half, 1e-9);
+        double twice = infoAfterFiring(5, quiet + 5, 2.0);                 // el doble, y el tope también
+        double raisedCap = Math.min(100, 2 * (quiet + 5));
+        assertEquals(quiet + (raisedCap - quiet) * (1 - Math.pow(0.9, shots)), twice, 1e-9);
+        double lowCap = infoAfterFiring(20, quiet + 2, 0.5);               // por debajo de 1 el tope no baja
+        assertEquals(quiet + 2 * (1 - Math.pow(0.9, shots)), lowCap, 1e-9);
     }
 
     /** Información del defensor sobre el atacante tras un turno en que el atacante dispara con REVEAL = factor. */
+    /** Disparos del atacante en la última llamada (todas sus andanadas). */
+    private long shots;
+
     private double infoAfterFiring(double gain, double cap, double factor) {
-        ship.setSensors(20);                // sensores flojos: lo que se sabe del que dispara no se satura
+        ship.setSensorFrequency(2);         // sensores lentos: lo que se sabe del que dispara no se satura
         Weapon w = weapon(9L, "REVEAL", 10, 10, 1);
         w.setRevealGain(gain);
         w.setRevealCap(cap);
@@ -82,14 +82,15 @@ class CombatTacticalOrdersTest {
         CombatState st = state(1, List.of(a, d), factor == 1.0 ? List.of() : List.of(reveal(a, factor)));
         st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .forEach(v -> v.setInfo(20));
+                .forEach(v -> v.setIntel(20));
 
         TurnReport r = engine.resolve(st, catalog(List.of(slot(ship, 1, w, 2))), new FixedRandom());
 
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+        shots = r.volleys().stream().filter(v -> v.shooterStackId() == 10L).mapToLong(TurnReport.VolleyReport::shots).sum();
         return st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .findFirst().orElseThrow().getInfo();
+                .findFirst().orElseThrow().getIntel();
     }
 
     @Test
@@ -107,14 +108,14 @@ class CombatTacticalOrdersTest {
         BattleStack d = stack(20L, defender, blind, 7, 5);
         BattleActiveModifier loss = reveal(a, factor);
         loss.setStat(ModifierStat.INFO_LOSS);
-        CombatState st = state(1, List.of(a, d), factor == 1.0 ? List.of() : List.of(loss));
+        CombatState st = freeIntelState(1, List.of(a, d), factor == 1.0 ? List.of() : List.of(loss));
         st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .forEach(v -> v.setInfo(90));
+                .forEach(v -> v.setIntel(90));
         engine.resolve(st, catalog(List.of()), new FixedRandom());
         return st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .findFirst().orElseThrow().getInfo();
+                .findFirst().orElseThrow().getIntel();
     }
 
     @Test
@@ -149,17 +150,16 @@ class CombatTacticalOrdersTest {
     }
 
     /**
-     * Impactos de un cañón lento (proyectil 1, seguimiento 1, giro 10) a 1 zona contra un blanco de agilidad 2, con
-     * TRACKING = factor desde el turno startsAt. Sin la orden acierta el 7 %; con x2, el 24 % (dado fijo de 0,2).
+     * Impactos de un cañón de poco seguimiento (proyectil 10, seguimiento 0,3) a 400 u contra un blanco de evasión 1,5,
+     * con TRACKING = factor desde el turno startsAt. Sin la orden acierta el 18 %; con x2, el 47 % (dado fijo de 0,2).
      */
     private long supportHits(double factor, int startsAt) {
         ShipClass agile = shipClass(7L, "AGILE", 100, 50, 10, 50, 1000, 1.0);
         agile.setSpeed(100);
         agile.setManeuverability(2);
         Weapon gun = weapon(1L, "GUN", 10, 10, 1);
-        gun.setProjectileSpeed(1);
-        gun.setTrackingSpeed(1);
-        gun.setTraverse(10);
+        gun.setProjectileSpeed(10);
+        gun.setTrackingSpeed(0.3);
         BattleStack a = stack(10L, attacker, ship, 4, 5);
         BattleStack d = stack(20L, defender, agile, 5, 5);
         BattleActiveModifier m = reveal(a, factor);
@@ -177,7 +177,7 @@ class CombatTacticalOrdersTest {
     }
 
     private double infoAfter(boolean missile, double factor) {
-        ship.setSensors(20);                // sensores flojos: lo que se sabe del que dispara no se satura
+        ship.setSensorFrequency(2);         // sensores lentos: lo que se sabe del que dispara no se satura
         Weapon w = weapon(9L, "W", 10, 10, 1);
         w.setInterceptable(missile);
         w.setRevealGain(4);
@@ -189,35 +189,11 @@ class CombatTacticalOrdersTest {
         CombatState st = state(1, List.of(a, d), factor == 1.0 ? List.of() : List.of(m));
         st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .forEach(v -> v.setInfo(20));
+                .forEach(v -> v.setIntel(20));
         engine.resolve(st, catalog(List.of(slot(ship, 1, w, 2))), new FixedRandom());
         return st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .findFirst().orElseThrow().getInfo();
-    }
-
-    @Test
-    void closeDetectionSpeedsUpTheInfoOnEnemiesInTheSameZoneOnly() {
-        double normal = infoGainedOn(4, 1.0);
-        double boosted = infoGainedOn(4, 2.0);
-        assertTrue(boosted > normal);
-        assertEquals(infoGainedOn(5, 1.0), infoGainedOn(5, 2.0), 1e-9);   // a 1 zona no cambia
-    }
-
-    /** Información del atacante sobre un enemigo en targetZone (20 al empezar), con CLOSE_DETECTION = factor. */
-    private double infoGainedOn(int targetZone, double factor) {
-        BattleStack a = stack(10L, attacker, ship, 4, 5);
-        BattleStack d = stack(20L, defender, ship, targetZone, 5);
-        BattleActiveModifier close = reveal(a, factor);
-        close.setStat(ModifierStat.CLOSE_DETECTION);
-        CombatState st = state(1, List.of(a, d), factor == 1.0 ? List.of() : List.of(close));
-        st.visibilities().stream()
-                .filter(v -> v.getObserverSide() == attacker && v.getTargetStack() == d)
-                .forEach(v -> v.setInfo(20));
-        engine.resolve(st, catalog(List.of()), new FixedRandom());
-        return st.visibilities().stream()
-                .filter(v -> v.getObserverSide() == attacker && v.getTargetStack() == d)
-                .findFirst().orElseThrow().getInfo();
+                .findFirst().orElseThrow().getIntel();
     }
 
     @Test
@@ -249,7 +225,7 @@ class CombatTacticalOrdersTest {
         assertTrue(scannedInfo(6, ModifierStat.SENSORS_FAR_ZONE) > scannedInfo(6, null));
     }
 
-    /** Información del atacante (zona 4, sensores 30) sobre un enemigo en targetZone, con la potencia de scan ×1,5. */
+    /** Inteligencia del atacante (zona 4, frecuencia 3) sobre un enemigo en targetZone tras un tick desde 0, con la frecuencia ×1,5 por zona. */
     private double scannedInfo(int targetZone, ModifierStat scan) {
         ShipClass weakSensors = shipClass(8L, "WEAK", 100, 50, 10, 50, 30, 1.0);
         BattleStack a = stack(10L, attacker, weakSensors, 4, 5);
@@ -258,14 +234,21 @@ class CombatTacticalOrdersTest {
         if (scan != null) {
             m.setStat(scan);
         }
-        CombatState st = state(1, List.of(a, d), scan == null ? List.of() : List.of(m));
+        CombatState st = freeIntelState(1, List.of(a, d), scan == null ? List.of() : List.of(m));
+        st.visibilities().forEach(v -> v.setIntel(0));   // parte de 0: sube a la velocidad de sus sensores
         engine.resolve(st, catalog(List.of()), new FixedRandom());
         return st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == attacker && v.getTargetStack() == d)
-                .findFirst().orElseThrow().getInfo();
+                .findFirst().orElseThrow().getIntel();
     }
 
     private CombatState state(int turn, List<BattleStack> stacks, List<BattleActiveModifier> modifiers) {
+        return new CombatState(turn, 4, List.of(attacker, defender), stacks, knownTo(stacks), new ArrayList<>(),
+                heldIntel(List.of(attacker, defender), modifiers));
+    }
+
+    /** Como state, pero la inteligencia gana y pierde con normalidad (para las pruebas de inteligencia). */
+    private CombatState freeIntelState(int turn, List<BattleStack> stacks, List<BattleActiveModifier> modifiers) {
         return new CombatState(turn, 4, List.of(attacker, defender), stacks, knownTo(stacks), new ArrayList<>(),
                 modifiers);
     }

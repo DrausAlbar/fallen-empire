@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "fe-db": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c", "npx", "-y", "@bytebase/dbhub@latest",
+        "--transport", "stdio",
+        "--config", "C:/Java/fallen-empire/.claude/dbhub.toml"
+      ]
+    }
+  }
+}

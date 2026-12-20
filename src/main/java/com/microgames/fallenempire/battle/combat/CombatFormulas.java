@@ -1,136 +1,206 @@
 package com.microgames.fallenempire.battle.combat;
 
+import com.microgames.fallenempire.battle.rules.BattleRules;
+
 /**
  * Constantes y fórmulas del combate. TODOS los números son PROVISIONALES: se ajustarán con el simulador de equilibrio.
  * Son funciones puras, fáciles de probar y de cambiar sin tocar el motor.
  */
 public final class CombatFormulas {
 
-    // La visibilidad (información sobre cada grupo enemigo) está en InfoFormulas.
+    // La inteligencia sobre cada grupo enemigo está en IntelFormulas e IntelLevel.
 
     // Disparo
     public static final double MAX_HIT_CHANCE = 0.95;
-    public static final double MIN_PENETRATION_FACTOR = 0.1;    // el suelo: el blindaje nunca anula el daño del todo
-    public static final double DAMAGE_VARIANCE = 0.10;          // ±10 % por andanada
+    // Blindaje: solo actúa sobre esta parte del daño de cada impacto; el resto entra siempre
+    public static final double ARMOR_AFFECTED_SHARE = 0.8;
+    // Distancia: para el esquive y la idea de "cerca / lejos" se cuenta en pasos de este tamaño (el eje / 9 zonas)
+    public static final double DISTANCE_STEP_UNITS = BattleRules.AXIS_LENGTH / 9.0;
 
-    // Grupos en tránsito: esquivan más (agilidad x2) y se ven menos
-    public static final double TRANSIT_AGILITY_MULTIPLIER = 2.0;
+    // Grupos en tránsito: se ven menos (esquivan según su velocidad real, sin multiplicador)
     public static final double TRANSIT_SIGNATURE_MULTIPLIER = 0.5;
 
-    // Información sobre el blanco en la fijación: con el suelo se fija al 40 %, con 100 al 125 %
-    public static final double MIN_INFO_ACCURACY = 0.4;
-    public static final double MAX_INFO_ACCURACY = 1.25;
+    // Inteligencia sobre el blanco en la puntería: recta de ×MIN_INTEL_ACCURACY en Posicionando (40) a
+    // ×MAX_INTEL_ACCURACY en Completado (95); por debajo, el mínimo (PROVISIONAL)
+    public static final double MIN_INTEL_ACCURACY = 0.6;
+    public static final double MAX_INTEL_ACCURACY = 1.1;
 
-    // Puntería: contra una firma igual a la resolución del arma acierta el 75 % (1 / (1 + SIGNATURE_SCALE)); la
-    // pendiente es SIGNATURE_EXPONENT (con 2, la mitad de firma deja el 43 % y el doble, el 92 %)
+    // Inteligencia sobre el blanco en la fijación: con 0 se fija al 40 %, con Completado (95) al 125 %
+    public static final double MIN_INTEL_LOCK = 0.4;
+    public static final double MAX_INTEL_LOCK = 1.25;
+
+    // Tamaño contra resolución: contra una nave del tamaño (firma de serie) de la resolución del arma acierta el 75 %
+    // (1 / (1 + SIGNATURE_SCALE)); la pendiente es SIGNATURE_EXPONENT (la mitad deja el 43 %; más grande, hasta 1)
     public static final double SIGNATURE_SCALE = 1.0 / 3.0;
     public static final double SIGNATURE_EXPONENT = 2.0;
-    // Puntería según el nivel de información (en saltos): posición fijada, identificado, estado e información completa
-    public static final double INFO_HIT_POSITION = 0.5;
-    public static final double INFO_HIT_IDENTIFIED = 0.8;
-    public static final double INFO_HIT_STATUS = 1.0;
-    public static final double INFO_HIT_FULL = 1.2;
 
-    // Adquisición: una incursión fija a su objetivo más rápido
-    public static final double STRIKE_ACQUISITION_MULTIPLIER = 2.0;
+    // Firma del grupo contra la firma mínima del arma: (firma / mínima)^SIGNATURE_BONUS_EXPONENT, entre
+    // SIGNATURE_BONUS_MIN y SIGNATURE_BONUS_MAX (PROVISIONAL). Más firma (postquemadores, emisión, naves), más fácil
+    public static final double SIGNATURE_BONUS_EXPONENT = 0.5;
+    public static final double SIGNATURE_BONUS_MIN = 0.5;
+    public static final double SIGNATURE_BONUS_MAX = 1.5;
 
-    // Defensa contra misiles: cuanto más lejos se lanza el misil, más fácil es evitarlo. A esta distancia (en zonas)
-    // la defensa llega a su máximo; lanzado desde la misma zona rinde solo esta fracción.
-    public static final int MISSILE_DEFENSE_FULL_DISTANCE = 2;
+    // Defensa contra misiles: cuanto más lejos se lanza el misil, más fácil es evitarlo. A esta distancia (unidades del
+    // eje) la defensa llega a su máximo; lanzado a quemarropa rinde solo esta fracción.
+    public static final double MISSILE_DEFENSE_FULL_DISTANCE = 700;
     public static final double MISSILE_DEFENSE_CLOSE_FACTOR = 2.0 / 3.0;
-    // Probabilidad máxima del antiaéreo de un destructor de derribar un misil (60 % lanzado desde su misma zona)
+    // Probabilidad del antiaéreo de derribar un misil de velocidad de referencia lanzado desde lejos
     public static final double INTERCEPT_MAX_CHANCE = 0.6;
+    // Velocidad de referencia de los misiles (la del torpedo): uno más rápido es más difícil de derribar (referencia /
+    // velocidad), uno más lento, más fácil; con tope MISSILE_SPEED_MAX_FACTOR
+    public static final double MISSILE_REFERENCE_SPEED = 100;
+    public static final double MISSILE_SPEED_MAX_FACTOR = 2.0;
     // Un misil (arma interceptable) que pasa las defensas impacta con esta probabilidad: su riesgo es la intercepción
     public static final double MISSILE_HIT_CHANCE = 1.0;
 
     // Elección de blanco: el tamaño que prefiere el arma (su prioridad de objetivo) vale más
     public static final double PREFERRED_TARGET_WEIGHT = 1.5;
 
-    // Escudo: fracción máxima del daño que la penetración hace atravesar
-    public static final double MAX_SHIELD_BLEED = 0.8;
-    // Paso mínimo: aunque la penetración no supere el escudo, siempre pasa una parte pequeña, que crece con la
-    // penetración del arma y tiende a MIN_BLEED_MAX (autocañón 1,8 %, cañón pesado 10 %, batería principal 15 %).
-    public static final double MIN_BLEED_MAX = 0.2;
-    public static final double MIN_BLEED_HALF_PENETRATION = 40.0;
+    // Escudo: con escudo en pie, esta parte de cada impacto va al escudo (reducida por su dureza) y el resto
+    // (SHIELD_BLEED_SHARE) pasa siempre al casco, donde actúa el blindaje
+    public static final double SHIELD_AFFECTED_SHARE = 0.8;
+    public static final double SHIELD_BLEED_SHARE = 1 - SHIELD_AFFECTED_SHARE;
 
-    // Fuego focalizado y disperso: esta fracción de las naves que disparan (redondeando hacia arriba) concentra sus
+    // Fuego focalizado y disperso: esta fracción de las naves que disparan (redondeando hacia abajo) concentra sus
     // armas en una nave cada vez; el resto dispara cada impacto contra una nave al azar del grupo blanco.
-    public static final double FOCUS_FRACTION = 1.0 / 4.0;
+    public static final double FOCUS_FRACTION = 0.2;
 
     // Recursos del bando
-    public static final double MORALE_LOSS_FACTOR = 50.0;       // perder todo el casco en un turno = -50 de moral
     public static final int COMMAND_POINTS_PER_ROUND = 1;
 
     private CombatFormulas() {
     }
 
     /**
-     * Probabilidad de impacto por disparo: puntería (firma contra resolución × nivel de información) × esquive ×
+     * Probabilidad de impacto por disparo: puntería (firma contra resolución × nivel de inteligencia) × esquive ×
      * modificador de precisión (órdenes y estrategias), entre 0 y MAX_HIT_CHANCE.
      */
-    public static double hitChance(double signatureFactor, double infoFactor, double dodgeFactor, double accuracyModifier) {
-        return clamp(signatureFactor * infoFactor * dodgeFactor * accuracyModifier, 0, MAX_HIT_CHANCE);
+    public static double hitChance(double sizeFactor, double signatureBonus, double intelFactor, double dodgeFactor,
+                                   double accuracyModifier) {
+        return clamp(sizeFactor * signatureBonus * intelFactor * dodgeFactor * accuracyModifier, 0, MAX_HIT_CHANCE);
     }
 
     /**
-     * Fracción del daño que la penetración hace atravesar el escudo (va al casco aunque quede escudo):
-     * 1 - dureza efectiva / penetración, con un mínimo que depende solo del arma (minShieldBleed) y un tope de
-     * MAX_SHIELD_BLEED. La dureza efectiva es la dureza de la clase por la fracción de escudo que le queda a la nave,
-     * así que un escudo desgastado deja pasar más. Con el escudo lleno, un cañón medio (25) hace pasar el 60 % contra
-     * un caza ligero (dureza 10); contra un destructor (40) solo pasa su mínimo, 7,7 %.
+     * Bonificación de la firma: (firma del grupo blanco / firma mínima del arma)^SIGNATURE_BONUS_EXPONENT, entre
+     * SIGNATURE_BONUS_MIN y SIGNATURE_BONUS_MAX. Positiva si se le ve más de lo que el arma necesita, negativa si
+     * menos. Sin firma mínima, ×1.
      */
-    public static double shieldBleed(double penetration, double hardness, double shieldFraction) {
-        if (shieldFraction <= 0) {
+    public static double signatureBonus(double groupSignature, double minSignature) {
+        if (minSignature <= 0) {
             return 1.0;
         }
-        if (penetration <= 0) {
-            return 0.0;
+        if (groupSignature <= 0) {
+            return SIGNATURE_BONUS_MIN;
         }
-        double effective = hardness * Math.min(1.0, shieldFraction);
-        return clamp(Math.max(minShieldBleed(penetration), 1 - effective / penetration), 0, MAX_SHIELD_BLEED);
+        return clamp(Math.pow(groupSignature / minSignature, SIGNATURE_BONUS_EXPONENT), SIGNATURE_BONUS_MIN,
+                SIGNATURE_BONUS_MAX);
     }
 
-    /** Parte del daño que siempre atraviesa el escudo: MIN_BLEED_MAX * pen / (pen + MIN_BLEED_HALF_PENETRATION). */
-    public static double minShieldBleed(double penetration) {
-        if (penetration <= 0) {
-            return 0.0;
-        }
-        return MIN_BLEED_MAX * penetration / (penetration + MIN_BLEED_HALF_PENETRATION);
+    /** Evasión de un blanco: velocidad actual / 100 × maniobrabilidad. */
+    public static double evasion(double currentSpeed, double maneuverability) {
+        return Math.max(0, currentSpeed) / 100.0 * Math.max(0, maneuverability);
     }
 
-    /** Naves de un grupo que hacen fuego focalizado: FOCUS_FRACTION de ellas, redondeando hacia arriba. */
+    /**
+     * Parte del daño que la dureza del escudo deja llegar al escudo: penetración / dureza efectiva, como mucho 1. La
+     * dureza efectiva es la de la clase por la fracción de escudo que le queda a la nave (un escudo desgastado es más
+     * blando). Sin dureza, todo.
+     */
+    public static double shieldHardnessFactor(double penetration, double hardness, double shieldFraction) {
+        double effective = hardness * clamp(shieldFraction, 0, 1);
+        if (effective <= 0) {
+            return 1.0;
+        }
+        return clamp(Math.max(0, penetration) / effective, 0, 1);
+    }
+
+    /** Resultado de un impacto sobre una nave: lo que quita al escudo, al casco y la parte del casco que llegó con el
+     * escudo en pie (penetrated). */
+    public record Impact(double shield, double hull, double penetrated) {
+        public double total() {
+            return shield + hull;
+        }
+    }
+
+    /**
+     * Reparte un impacto sobre una nave con shieldLeft de escudo (de maxShield) y hullLeft de casco. Sin escudo, todo
+     * va al casco por el blindaje. Con escudo: SHIELD_AFFECTED_SHARE del impacto va al escudo, reducido por su dureza
+     * (shieldHardnessFactor); si el escudo no aguanta, la parte del impacto que no cubre pasa al casco. El resto
+     * (SHIELD_BLEED_SHARE) pasa siempre al casco. Lo que llega al casco se multiplica por el blindaje (armorFactor).
+     * Nada pasa del escudo y el casco que quedan.
+     */
+    public static Impact impact(double damage, double penetration, double hardness, double shieldLeft, double maxShield,
+                                double armorFactor, double hullLeft) {
+        if (damage <= 0) {
+            return new Impact(0, 0, 0);
+        }
+        if (shieldLeft <= 1e-9) {
+            return new Impact(0, Math.min(hullLeft, damage * armorFactor), 0);
+        }
+        double shieldPart = damage * SHIELD_AFFECTED_SHARE;
+        double toShield = shieldPart * shieldHardnessFactor(penetration, hardness,
+                maxShield > 0 ? shieldLeft / maxShield : 1.0);
+        double absorbed = Math.min(shieldLeft, toShield);
+        double uncovered = toShield > absorbed ? shieldPart * (1 - absorbed / toShield) : 0;   // lo que el escudo no cubrió
+        double bleed = damage * SHIELD_BLEED_SHARE * armorFactor;
+        double hull = Math.min(hullLeft, bleed + uncovered * armorFactor);
+        return new Impact(absorbed, hull, Math.min(hull, bleed));
+    }
+
+    /** Naves de un grupo que hacen fuego focalizado: FOCUS_FRACTION de ellas, redondeando hacia abajo. */
     public static int focusShips(int ships) {
         return focusShips(ships, 1.0);
     }
 
     /**
      * Naves de un grupo que hacen fuego focalizado con el modificador FOCUS_FIRE: FOCUS_FRACTION × factor de ellas
-     * (como mucho todas), redondeando hacia arriba.
+     * (como mucho todas), redondeando hacia abajo.
      */
     public static int focusShips(int ships, double factor) {
         if (ships <= 0) {
             return 0;
         }
         double fraction = clamp(FOCUS_FRACTION * factor, 0, 1);
-        return Math.min(ships, (int) Math.ceil(ships * fraction - 1e-9));
+        return Math.min(ships, (int) Math.floor(ships * fraction + 1e-9));
     }
 
     /**
-     * Fracción de la defensa contra misiles según la distancia (en zonas) desde la que se lanzó el misil: lanzado
-     * desde la misma zona rinde MISSILE_DEFENSE_CLOSE_FACTOR y sube linealmente hasta el máximo (1) a
-     * MISSILE_DEFENSE_FULL_DISTANCE zonas.
+     * Fracción de la defensa contra misiles según la distancia (unidades) desde la que se lanzó el misil: a quemarropa
+     * rinde MISSILE_DEFENSE_CLOSE_FACTOR y sube linealmente hasta el máximo (1) a MISSILE_DEFENSE_FULL_DISTANCE.
      */
-    public static double missileDefenseFactor(int distance) {
-        double t = clamp((double) Math.max(0, distance) / MISSILE_DEFENSE_FULL_DISTANCE, 0, 1);
+    public static double missileDefenseFactor(double distanceUnits) {
+        double t = clamp(Math.max(0, distanceUnits) / MISSILE_DEFENSE_FULL_DISTANCE, 0, 1);
         return MISSILE_DEFENSE_CLOSE_FACTOR + (1 - MISSILE_DEFENSE_CLOSE_FACTOR) * t;
     }
 
+    /**
+     * Velocidad del misil frente a las defensas: MISSILE_REFERENCE_SPEED / velocidad (más rápido, más difícil de
+     * derribar), con tope MISSILE_SPEED_MAX_FACTOR. Sin velocidad, 1. Multiplica el antiaéreo y la defensa propia.
+     */
+    public static double missileSpeedFactor(double missileSpeed) {
+        if (missileSpeed <= 0) {
+            return 1.0;
+        }
+        return clamp(MISSILE_REFERENCE_SPEED / missileSpeed, 0, MISSILE_SPEED_MAX_FACTOR);
+    }
+
+    /** Probabilidad de que una defensa (antiaéreo o propia) derribe un misil: base × distancia × velocidad, tope 1. */
+    public static double missileStopChance(double baseChance, double distanceUnits, double missileSpeed) {
+        return clamp(baseChance * missileDefenseFactor(distanceUnits) * missileSpeedFactor(missileSpeed), 0, 1);
+    }
+
+    /** Distancia en pasos (DISTANCE_STEP_UNITS) para el esquive: 0 en el mismo punto, 1 a un paso... */
+    public static double distanceSteps(double distanceUnits) {
+        return Math.max(0, distanceUnits) / DISTANCE_STEP_UNITS;
+    }
+
 
     /**
-     * Firma del blanco frente a la resolución del arma: 1 / (1 + SIGNATURE_SCALE × (resolución / firma)^k). Vale el
-     * 75 % con firma = resolución, se acerca a 1 con blancos más grandes y a 0 con los más pequeños. Sin resolución, 1.
+     * Tamaño del blanco (firma de serie de su clase, por nave) frente a la resolución del arma:
+     * 1 / (1 + SIGNATURE_SCALE × (resolución / tamaño)^k). Vale el 75 % con tamaño = resolución, se acerca a 1 con
+     * blancos más grandes y a 0 con los más pequeños: solo resta. Sin resolución, 1.
      */
-    public static double signatureFactor(double signature, double resolution) {
+    public static double sizeFactor(double signature, double resolution) {
         if (resolution <= 0) {
             return 1.0;
         }
@@ -141,45 +211,34 @@ public final class CombatFormulas {
     }
 
     /**
-     * Puntería según el nivel de información, en saltos: solo contacto 0 (no se dispara), posición fijada ×0,5,
-     * identificado ×0,8, estado ×1,0 e información completa ×1,2.
+     * Puntería según la inteligencia, sin saltos: recta de MIN_INTEL_ACCURACY en Posicionando (40) a
+     * MAX_INTEL_ACCURACY en Completado (95); por debajo de Posicionando, el mínimo (no se rastrea).
      */
-    public static double infoLevelFactor(double info) {
-        if (info >= InfoFormulas.FULL_INFO) {
-            return INFO_HIT_FULL;
-        }
-        if (info >= InfoFormulas.STATUS_INFO) {
-            return INFO_HIT_STATUS;
-        }
-        if (info >= InfoFormulas.IDENTIFIED_INFO) {
-            return INFO_HIT_IDENTIFIED;
-        }
-        if (info >= InfoFormulas.POSITION_INFO) {
-            return INFO_HIT_POSITION;
-        }
-        return 0.0;
+    public static double intelAccuracyFactor(double intel) {
+        double from = IntelLevel.POSITIONING.threshold();
+        double t = clamp((intel - from) / (IntelLevel.COMPLETE.threshold() - from), 0, 1);
+        return MIN_INTEL_ACCURACY + (MAX_INTEL_ACCURACY - MIN_INTEL_ACCURACY) * t;
     }
 
     /**
-     * Esquive: lo que el blanco no consigue apartarse. Dos efectos de la distancia d (zonas) contra la agilidad G del
-     * blanco (velocidad / 100 × maniobrabilidad):
-     *  - de lejos, el tiempo de vuelo: 1 / (1 + (G × (d + 1) / (velocidad del proyectil × seguimiento))²);
-     *  - de cerca, el giro de la montura: 1 / (1 + (G / ((d + 1) × giro))²).
-     * El producto es máximo a √(velocidad × seguimiento / giro) - 1 zonas (idealDistance): la distancia media es la
-     * más peligrosa. Sin agilidad, 1; sin proyectil, seguimiento o giro contra un blanco ágil, 0.
+     * Esquive: lo que el blanco no consigue apartarse, con su evasión E (velocidad actual / 100 × maniobrabilidad) y la
+     * distancia d (pasos: distanceSteps):
+     *  - de lejos, el vuelo del proyectil: 1 / (1 + (E × (d + 1) / velocidad del proyectil)²);
+     *  - de cerca, el seguimiento de la montura: 1 / (1 + (E / ((d + 1) × seguimiento))²).
+     * El producto es máximo a √(velocidad / seguimiento) - 1 pasos (idealDistance), sea cual sea el blanco; lo ágil que
+     * puede ser un blanco al que aún acierta lo da velocidad × seguimiento. Sin evasión, 1; sin proyectil o
+     * seguimiento contra un blanco que esquiva, 0.
      */
-    public static double dodgeFactor(double agility, int distance, double projectileSpeed, double tracking,
-                                     double traverse) {
-        if (agility <= 0) {
+    public static double dodgeFactor(double evasion, double distance, double projectileSpeed, double tracking) {
+        if (evasion <= 0) {
             return 1.0;
         }
-        double vt = projectileSpeed * tracking;
-        if (vt <= 0 || traverse <= 0) {
+        if (projectileSpeed <= 0 || tracking <= 0) {
             return 0.0;
         }
         double span = 1 + Math.max(0, distance);
-        double flight = agility * span / vt;
-        double turn = agility / (span * traverse);
+        double flight = evasion * span / projectileSpeed;
+        double turn = evasion / (span * tracking);
         return 1.0 / (1.0 + flight * flight) / (1.0 + turn * turn);
     }
 
@@ -198,47 +257,32 @@ public final class CombatFormulas {
         return Math.max(1, (int) Math.round(SPEED_SCALE * Math.sqrt(thrust / Math.max(1, signature))));
     }
 
-    /** Distancia (zonas) a la que el arma esquiva menos: √(velocidad × seguimiento / giro) - 1, como mínimo 0. */
-    public static double idealDistance(double projectileSpeed, double tracking, double traverse) {
-        if (traverse <= 0 || projectileSpeed * tracking <= 0) {
+    /**
+     * Distancia (pasos) a la que el blanco esquiva menos: √(velocidad del proyectil / seguimiento) - 1, como mínimo 0.
+     * No depende del blanco.
+     */
+    public static double idealDistance(double projectileSpeed, double tracking) {
+        if (projectileSpeed <= 0 || tracking <= 0) {
             return 0.0;
         }
-        return Math.max(0, Math.sqrt(projectileSpeed * tracking / traverse) - 1);
+        return Math.max(0, Math.sqrt(projectileSpeed / tracking) - 1);
+    }
+
+    /** Cuanto más se sabe del blanco, antes se fija: lineal de ×0,4 con 0 a ×1,25 con Completado (95). */
+    public static double intelLockFactor(double intel) {
+        double t = intel / IntelLevel.COMPLETE.threshold();
+        return MIN_INTEL_LOCK + (MAX_INTEL_LOCK - MIN_INTEL_LOCK) * clamp(t, 0, 1);
     }
 
     /**
-     * Cuanto más se sabe del blanco, antes se fija (velocidad de fijación): lineal entre el suelo de información y la
-     * información completa (90; 100 no se alcanza nunca).
+     * Fracción del daño que pasa el blindaje: la parte que no le afecta (1 - ARMOR_AFFECTED_SHARE) entra siempre y la
+     * otra se reduce a penetración / blindaje (sin suelo). Penetración ≥ blindaje: todo.
      */
-    public static double infoFactor(double info) {
-        double t = (info - InfoFormulas.INFO_FLOOR) / (InfoFormulas.FULL_INFO - InfoFormulas.INFO_FLOOR);
-        return MIN_INFO_ACCURACY + (MAX_INFO_ACCURACY - MIN_INFO_ACCURACY) * clamp(t, 0, 1);
-    }
-
-    /** Fracción del daño que pasa el blindaje: penetración / blindaje, entre el suelo y 1. */
     public static double armorFactor(double penetration, double armor) {
         if (armor <= 0) {
             return 1.0;
         }
-        return clamp(penetration / armor, MIN_PENETRATION_FACTOR, 1.0);
-    }
-
-    /** r01 en [0,1) -> factor en [1 - V, 1 + V). Con r01 = 0,5 vale exactamente 1. */
-    public static double variance(double r01) {
-        return 1.0 - DAMAGE_VARIANCE + 2 * DAMAGE_VARIANCE * r01;
-    }
-
-    /**
-     * Distancia efectiva de un disparo: |zonas| más la penalización de alcance de las dos zonas (las Reservas suman 1),
-     * tanto si el blanco está en una Reserva como si se dispara desde ella. Dentro de la misma zona no hay penalización:
-     * es combate a corta distancia.
-     */
-    public static int effectiveDistance(int shooterZone, int targetZone, int shooterReachPenalty,
-                                        int targetReachPenalty) {
-        if (shooterZone == targetZone) {
-            return 0;
-        }
-        return Math.abs(shooterZone - targetZone) + shooterReachPenalty + targetReachPenalty;
+        return 1 - ARMOR_AFFECTED_SHARE + ARMOR_AFFECTED_SHARE * clamp(penetration / armor, 0, 1.0);
     }
 
     public static double clamp(double value, double min, double max) {

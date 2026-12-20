@@ -123,6 +123,10 @@
     function render(item) {
         msg.className = 'fe-cast-msg fe-cast-' + item.kind;
         msg.textContent = '';
+        const ico = document.createElement('i');   // el icono de emisión va junto al mensaje
+        ico.className = 'fa-solid fa-tower-broadcast fe-cast-ico';
+        ico.setAttribute('aria-hidden', 'true');
+        msg.appendChild(ico);
         const kind = document.createElement('span');
         kind.className = 'fe-cast-kind';
         const icon = document.createElement('i');

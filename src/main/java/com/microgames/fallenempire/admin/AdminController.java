@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.admin;
 
+import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.broadcast.BroadcastKind;
 import com.microgames.fallenempire.broadcast.BroadcastService;
 
@@ -82,7 +83,7 @@ public class AdminController {
     @GetMapping({ "", "/" })
     public String index(@AuthenticationPrincipal GamePrincipal principal) {
         requireStaff(principal);
-        return "redirect:/admin/ships";
+        return "redirect:/admin/balance";
     }
 
     @GetMapping("/ships")
@@ -120,6 +121,17 @@ public class AdminController {
         requireStaff(principal);
         model.addAttribute("tab", "balance");
         model.addAttribute("values", catalog.values());
+        return "admin";
+    }
+
+    /** Matriz de combate: puntería de cada arma contra cada clase y lo que tarda cada clase en destruir a cada otra. */
+    @GetMapping("/matrix")
+    public String matrix(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+        requireStaff(principal);
+        model.addAttribute("tab", "matrix");
+        model.addAttribute("columns", catalog.classColumns());
+        model.addAttribute("hitMatrix", catalog.hitMatrix());
+        model.addAttribute("killMatrix", catalog.killMatrix());
         return "admin";
     }
 
@@ -194,6 +206,7 @@ public class AdminController {
         model.addAttribute("tab", "cards");
         model.addAttribute("ownCards", cardSamples.own());
         model.addAttribute("enemyCards", cardSamples.enemy());
+        model.addAttribute("groupPanels", cardSamples.panels());
         return "admin";
     }
 
@@ -223,7 +236,7 @@ public class AdminController {
                             @RequestParam(name = "weapon", required = false) String weaponCode,
                             @RequestParam(name = "info", required = false) String info, Model model) {
         requireStaff(principal);
-        AdminCatalogService.InfoLevel level = parseLevel(info);
+        IntelLevel level = parseLevel(info);
         Weapon w = catalog.weapon(weaponCode == null ? "ARTILLERY" : weaponCode);
         model.addAttribute("tab", "mechanics");
         model.addAttribute("sections", catalog.mechanics());
@@ -244,11 +257,11 @@ public class AdminController {
         return "redirect:/admin/mechanics";
     }
 
-    private static AdminCatalogService.InfoLevel parseLevel(String info) {
+    private static IntelLevel parseLevel(String info) {
         try {
-            return info == null ? AdminCatalogService.InfoLevel.STATUS : AdminCatalogService.InfoLevel.valueOf(info);
+            return info == null ? IntelLevel.EVALUATING : IntelLevel.valueOf(info);
         } catch (IllegalArgumentException e) {
-            return AdminCatalogService.InfoLevel.STATUS;
+            return IntelLevel.EVALUATING;
         }
     }
 

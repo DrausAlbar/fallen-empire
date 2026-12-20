@@ -58,14 +58,21 @@ public record TurnReport(
                                double shieldDamage, double hullDamage, double penetrated) {
     }
 
-    /** Lo que una bahía de servicio reparó a un grupo propio: casco y escudo. */
-    public record RepairReport(Long supportStackId, Long targetStackId, double hull, double shield) {
+    /**
+     * Servicio de las bahías: casco y escudo reparados, suministros gastados en munición, y combustible recargado (% por
+     * nave) con los suministros que costó.
+     */
+    public record RepairReport(Long supportStackId, Long targetStackId, double hull, double shield, double supplies,
+                               double fuel, double fuelSupplies) {
+        public RepairReport(Long supportStackId, Long targetStackId, double hull, double shield, double supplies) {
+            this(supportStackId, targetStackId, hull, shield, supplies, 0, 0);
+        }
     }
 
     public record StackLoss(Long stackId, int shipsLost, double hullLost, double shieldLost) {
     }
 
-    public record SideStatus(SideRole role, double morale, double supplies, int commandPoints, int ships) {
+    public record SideStatus(SideRole role, double supplies, int commandPoints, int ships) {
     }
 
     public boolean finished() {

@@ -16,13 +16,17 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 /**
- * Fijación de la computadora de tiro de un arma (ranura) de un grupo sobre un blanco que sigue uno de sus canales.
- * Solo existe mientras algún canal lo sigue: al soltarlo se borra y la barra se pierde.
+ * Rastreo de un grupo sobre un blanco: una pista del pool de su computadora de tiro (ranura 0, canal PRINCIPAL,
+ * PRIORITY u OPPORTUNITY) o la fijación propia de un arma (su ranura, canal WEAPON). Al soltarla se borra y la barra
+ * se pierde; si su blanco deja de verse, la barra baja poco a poco (TrackingFormulas).
  */
 @Entity
 @Table(name = "fe_battle_lock",
        uniqueConstraints = @UniqueConstraint(columnNames = { "attacker_stack_id", "slot", "target_stack_id" }))
 public class BattleAcquisition {
+
+    /** Ranura de las pistas del pool del grupo. */
+    public static final int POOL_SLOT = 0;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,7 +42,7 @@ public class BattleAcquisition {
     @JoinColumn(name = "target_stack_id")
     private BattleStack targetStack;
 
-    /** Ranura del arma cuya computadora sigue el blanco. */
+    /** Ranura: 0 = pista del pool del grupo (POOL_SLOT); 1 o 2 = fijación propia del arma de esa ranura. */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 1")
     private int slot = 1;
 
@@ -47,7 +51,7 @@ public class BattleAcquisition {
     @Column(length = 20, columnDefinition = "VARCHAR(20) NULL")
     private TrackingChannel channel;
 
-    /** 0-1; dispara cuando llega a 1. */
+    /** Barra 0-1: la pista, contra el umbral de cada arma; la fijación propia, lista en 1. */
     @Column(nullable = false)
     private double progress = 0.0;
 

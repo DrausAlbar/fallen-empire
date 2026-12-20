@@ -86,6 +86,11 @@ public final class CombatState {
         return StackManeuvers.zoneAt(stack, turn);
     }
 
+    /** Posición del grupo en el eje este turno (unidades, 0-3000), también a mitad de viaje. */
+    public int positionOf(BattleStack stack) {
+        return StackManeuvers.positionAt(stack, turn);
+    }
+
     public List<BattleStack> allStacks() {
         return stacks.stream().sorted(Comparator.comparing(BattleStack::getId)).toList();
     }

@@ -36,7 +36,37 @@ public class BattleSchemaCleanup {
             new String[] { "fe_ship_class", "acquisition" },            // 0.0.2d: pasa a la computadora de tiro de cada arma
             new String[] { "fe_order_type", "fast_return" },            // 0.0.2d: la vuelta rápida pasa a los postquemadores
             new String[] { "fe_weapon", "supply_per_shot" },            // 0.0.2d: munición (se paga al reponerla)
-            new String[] { "fe_ship_class", "supply_per_turn" });       // 0.0.2d: los suministros no se ganan
+            new String[] { "fe_ship_class", "supply_per_turn" },        // 0.0.2d: los suministros no se ganan
+            new String[] { "fe_battle_visibility", "visibility_level" }, // 0.0.2f: inteligencia; el nivel se deriva
+            new String[] { "fe_battle_visibility", "info" },            // 0.0.2f: pasa a intel
+            new String[] { "fe_battle_visibility", "last_zone" },       // 0.0.2f: retroceder ya no resta
+            new String[] { "fe_battle_zone", "reach_penalty" },         // 0.0.2f: la distancia va en unidades
+            new String[] { "fe_battle_zone", "travel_units_from_previous" },   // 0.0.2f: anchos en BattleRules
+            new String[] { "fe_ship_class", "missile_defense" },   // 0.0.2f: la sustituyen las bengalas (tercera ranura)
+            new String[] { "fe_battle_zone", "detection_modifier" },    // 0.0.2f: sustituido por la actividad de la zona
+            new String[] { "fe_order_type", "detection_factor" },       // 0.0.2f: el sigilo es bajar la firma
+            new String[] { "fe_order_type", "recon_zone_info" },        // 0.0.2f: el reconocimiento suma INTEL_TARGET
+            new String[] { "fe_order_type", "recon_next_zone_info" },
+            new String[] { "fe_weapon", "min_visibility" },             // 0.0.2f: pasa a min_intel (convertMinIntel)
+            new String[] { "fe_ship_class", "sensors" },                // 0.0.2f: sensores nuevos (foco, amplitud,
+            new String[] { "fe_ship_class", "sensor_type" },            //        frecuencia y emisión)
+            new String[] { "fe_ship_class", "wave_type" },
+            new String[] { "fe_equipment", "power" },
+            new String[] { "fe_equipment", "sensor_type" },
+            new String[] { "fe_equipment", "wave_type" },
+            new String[] { "fe_ship_class_weapon", "acquisition" },   // 0.0.2f: una computadora de tiro por grupo
+            new String[] { "fe_ship_class_weapon", "channels" },      //        (ShipClass.trackAcquisition y trackChannels)
+            new String[] { "fe_battle_stack", "slot1_target_request" }, // 0.0.2f: el jugador elige el blanco prioritario
+            new String[] { "fe_battle_stack", "slot2_target_request" },
+            new String[] { "fe_weapon", "range_zones" },              // 0.0.2f: alcance en unidades (convertRangeUnits)
+            new String[] { "fe_weapon", "traverse" },                 // 0.0.2f: el esquive de cerca lo da el seguimiento
+            new String[] { "fe_battle_side", "morale" },              // 0.0.2f: la moral pasa a la clase y al grupo
+            new String[] { "fe_ship_class", "resupply_ammo" });        // 0.0.2f: reabastecen las bahías
+
+    /** Estadísticas de modificador que ya no existen: sus filas se borran antes de que Hibernate las lea. */
+    private static final List<String> REMOVED_STATS = List.of("CLOSE_DETECTION");   // 0.0.2f
+    private static final List<String> MODIFIER_TABLES = List.of("fe_battle_modifier", "fe_order_type_modifier",
+            "fe_strategy_type_modifier", "fe_tactic_modifier");
 
     /**
      * {tabla, columna, definición}: columnas creadas como ENUM nativo que necesitan valores nuevos. Hibernate no
@@ -47,7 +77,9 @@ public class BattleSchemaCleanup {
             new String[] { "fe_battle_modifier", "stat", "VARCHAR(30) NOT NULL" },        // 0.0.2b: REVEAL
             new String[] { "fe_order_type_modifier", "stat", "VARCHAR(30) NOT NULL" },
             new String[] { "fe_strategy_type_modifier", "stat", "VARCHAR(30) NOT NULL" },
-            new String[] { "fe_battle", "end_reason", "VARCHAR(30) NULL" });                // 0.0.2c: TURN_LIMIT
+            new String[] { "fe_battle", "end_reason", "VARCHAR(30) NULL" },                // 0.0.2c: TURN_LIMIT
+            new String[] { "fe_battle_modifier", "modifier_source", "VARCHAR(20) NOT NULL" }, // 0.0.2f: TACTIC
+            new String[] { "fe_tactic_modifier", "stat", "VARCHAR(30) NOT NULL" });
 
     private final JdbcTemplate jdbc;
 
@@ -57,31 +89,122 @@ public class BattleSchemaCleanup {
 
     @PostConstruct
     void cleanSchema() {
+        convertMinIntel();
+        lowerScanningMinIntel();
+        convertRangeUnits();
+        dropWeaponChannelLocks();
+        deleteRemovedStats();
         dropRemovedColumns();
         dropRemovedTables();
         convertEnumColumns();
+        renameStats();
         dropShipEquipmentUniqueKey();
         remapThrottles();
-        remapSensorTypes();
     }
 
     /**
-     * 0.0.2e: los sensores pasan a tres frecuencias: proximidad → alta, largo alcance y red de mando → baja (antes de
-     * que Hibernate lea las filas, que ya no tendrían un valor válido).
+     * 0.0.2f: la visibilidad mínima de las armas (nivel 0/1/2) pasa a inteligencia mínima: contacto 20, posición fijada
+     * → Analizando 60, identificado → Escaneando 80. Antes de borrar min_visibility.
      */
-    private void remapSensorTypes() {
-        for (String table : List.of("fe_equipment", "fe_ship_class")) {
-            try {
-                int n = jdbc.update("UPDATE " + table + " SET sensor_type = CASE sensor_type"
-                        + " WHEN 'PROXIMITY' THEN 'HIGH_FREQUENCY' ELSE 'LOW_FREQUENCY' END"
-                        + " WHERE sensor_type IN ('PROXIMITY', 'LONG_RANGE', 'COMMAND_NETWORK')");
-                if (n > 0) {
-                    log.info("Frecuencia de los sensores convertida: {} filas de {}", n, table);
+    private void convertMinIntel() {
+        if (!columnExists("fe_weapon", "min_visibility") || !columnExists("fe_weapon", "min_intel")) {
+            return;
+        }
+        int n = jdbc.update("UPDATE fe_weapon SET min_intel = CASE min_visibility WHEN 0 THEN 20 WHEN 2 THEN 80"
+                + " ELSE 60 END");
+        log.info("Inteligencia mínima de las armas convertida: {} armas", n);
+    }
+
+    /**
+     * 0.0.2f: las armas que pedían Escaneando (80) pasan a Posicionando (40), lo mínimo con lo que se rastrea. Una sola
+     * vez: en el mismo arranque que borra fe_ship_class_weapon.acquisition (después se puede volver a elegir 80).
+     */
+    private void lowerScanningMinIntel() {
+        if (!columnExists("fe_ship_class_weapon", "acquisition") || !columnExists("fe_weapon", "min_intel")) {
+            return;
+        }
+        int n = jdbc.update("UPDATE fe_weapon SET min_intel = 40 WHERE min_intel = 80");
+        log.info("Inteligencia mínima de las armas de Escaneando a Posicionando: {} armas", n);
+    }
+
+    /**
+     * 0.0.2f: el alcance de las armas pasa de zonas a unidades del eje (RANGE_UNITS_BY_ZONES[zonas]). Antes de borrar
+     * range_zones; solo las que aún no tienen alcance en unidades.
+     */
+    static final int[] RANGE_UNITS_BY_ZONES = { 350, 650, 1000, 1350, 1700 };
+
+    /** Alcance en unidades que equivale a un alcance antiguo en zonas. */
+    public static int unitsForZones(int zones) {
+        return RANGE_UNITS_BY_ZONES[Math.max(0, Math.min(RANGE_UNITS_BY_ZONES.length - 1, zones))];
+    }
+
+    private void convertRangeUnits() {
+        if (!columnExists("fe_weapon", "range_zones") || !columnExists("fe_weapon", "range_units")) {
+            return;
+        }
+        int n = 0;
+        for (int z = 0; z < RANGE_UNITS_BY_ZONES.length; z++) {
+            n += jdbc.update("UPDATE fe_weapon SET range_units = ? WHERE range_units = 0 AND range_zones = ?",
+                    RANGE_UNITS_BY_ZONES[z], z);
+        }
+        jdbc.update("UPDATE fe_weapon SET range_units = ? WHERE range_units = 0 AND range_zones > ?",
+                RANGE_UNITS_BY_ZONES[RANGE_UNITS_BY_ZONES.length - 1], RANGE_UNITS_BY_ZONES.length - 1);
+        log.info("Alcance de las armas en unidades: {} armas", n);
+    }
+
+    /**
+     * 0.0.2f: el rastreo pasa de una computadora por arma (canales en la ranura 1 o 2) a un pool de pistas del grupo
+     * (ranura 0) y la fijación propia de los misiles (canal WEAPON): las filas antiguas se borran (sus barras no valen).
+     */
+    private void dropWeaponChannelLocks() {
+        try {
+            int n = jdbc.update("DELETE FROM fe_battle_lock WHERE slot <> 0 AND (channel IS NULL OR channel <> 'WEAPON')");
+            if (n > 0) {
+                log.info("Fijaciones antiguas por arma borradas: {}", n);
+            }
+        } catch (DataAccessException e) {
+            // tabla aún sin crear
+        }
+    }
+
+    /** {antiguo, nuevo}: estadísticas de modificador que cambian de nombre (después de pasar las columnas a VARCHAR). */
+    private static final List<String[]> RENAMED_STATS = List.<String[]>of(
+            new String[] { "EXPOSURE", "TRACKABILITY" });   // 0.0.2f: facilidad de fijación
+
+    private void renameStats() {
+        for (String table : MODIFIER_TABLES) {
+            for (String[] r : RENAMED_STATS) {
+                try {
+                    int n = jdbc.update("UPDATE " + table + " SET stat = ? WHERE stat = ?", r[1], r[0]);
+                    if (n > 0) {
+                        log.info("Modificadores renombrados: {} filas {} → {} en {}", n, r[0], r[1], table);
+                    }
+                } catch (DataAccessException e) {
+                    // tabla aún sin crear
                 }
-            } catch (DataAccessException e) {
-                // tabla aún sin crear (base de datos nueva): no hay nada que convertir
             }
         }
+    }
+
+    private void deleteRemovedStats() {
+        for (String table : MODIFIER_TABLES) {
+            for (String stat : REMOVED_STATS) {
+                try {
+                    int n = jdbc.update("DELETE FROM " + table + " WHERE stat = ?", stat);
+                    if (n > 0) {
+                        log.info("Modificadores retirados: {} filas {} de {}", n, stat, table);
+                    }
+                } catch (DataAccessException e) {
+                    // tabla aún sin crear
+                }
+            }
+        }
+    }
+
+    private boolean columnExists(String table, String column) {
+        Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns "
+                + "WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", Integer.class, table, column);
+        return found != null && found > 0;
     }
 
     /**
@@ -150,7 +273,8 @@ public class BattleSchemaCleanup {
     /** Tablas fe_* que ya no tienen entidad (update nunca las borra). */
     private static final List<String> REMOVED_TABLES = List.of(
             "fe_weapon_range",                                          // 0.0.2d: la distancia ya no usa tabla de eficacia
-            "fe_battle_acquisition");                                   // 0.0.2d: fijaciones por arma y canal (fe_battle_lock)
+            "fe_battle_acquisition",                                    // 0.0.2d: fijaciones por arma y canal (fe_battle_lock)
+            "fe_damage_multiplier");                                    // 0.0.2f: matriz de eficacia entre clases, siempre vacía
 
     private void dropRemovedTables() {
         for (String table : REMOVED_TABLES) {

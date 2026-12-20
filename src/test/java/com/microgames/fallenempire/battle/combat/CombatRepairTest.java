@@ -96,17 +96,21 @@ class CombatRepairTest {
     }
 
     @Test
-    void onlyGroupsInPositionInItsZoneAreRepairedAndOnlyWhileItIsInPosition() {
+    void onlyGroupsInRangeAndOutOfCombatAreServicedAndOnlyByABayThatIsNotTravelling() {
         BattleStack s = stack(10L, attacker, support, 4, 2);
-        BattleStack travelling = stack(11L, attacker, ship, 4, 2);
-        travelling.setHullPool(100);
-        travelling.setStatus(StackStatus.ON_MISSION);
-        BattleStack elsewhere = stack(12L, attacker, ship, 3, 2);
+        BattleStack fighting = stack(11L, attacker, ship, 4, 2);
+        fighting.setHullPool(100);
+        ActiveCombat.mark(fighting, 1);                          // combate activo: no se le repara
+        BattleStack elsewhere = stack(12L, attacker, ship, 3, 2);   // a 400 u: fuera del alcance de la bahía (350)
         elsewhere.setHullPool(100);
+        BattleStack onMission = stack(13L, attacker, ship, 4, 2);
+        onMission.setHullPool(150);
+        onMission.setStatus(StackStatus.ON_MISSION);             // en misión, pero a su alcance y sin combate: sí
 
-        resolve(List.of(s, travelling, elsewhere, enemyFarAway()));
-        assertEquals(100, travelling.getHullPool(), 1e-9);
+        resolve(List.of(s, fighting, elsewhere, onMission, enemyFarAway()));
+        assertEquals(100, fighting.getHullPool(), 1e-9);
         assertEquals(100, elsewhere.getHullPool(), 1e-9);
+        assertEquals(200, onMission.getHullPool(), 1e-9);
 
         BattleStack moving = stack(20L, attacker, support, 4, 2);
         moving.setStatus(StackStatus.IN_TRANSIT);

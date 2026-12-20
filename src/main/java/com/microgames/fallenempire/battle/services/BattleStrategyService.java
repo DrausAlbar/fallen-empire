@@ -46,7 +46,8 @@ public class BattleStrategyService {
 
     /** Estrategias que se pueden elegir, por id (la de por defecto primero). */
     public List<StrategyType> available() {
-        return strategyTypes.findAll().stream()
+        // En rediseño: solo la de por defecto
+        return strategyTypes.findAll().stream().filter(StrategyType::isDefaultStrategy)
                 .sorted(Comparator.comparing((StrategyType t) -> !t.isDefaultStrategy())
                         .thenComparing(StrategyType::getId))
                 .toList();
@@ -77,7 +78,8 @@ public class BattleStrategyService {
             activeModifiers.deleteBySideIdAndModifierSource(side.getId(), ModifierSource.STRATEGY);
             if (next != null) {
                 side.setCommandPoints(side.getCommandPoints() - next.getCommandCost());
-                for (StrategyTypeModifier m : strategyModifiers.findByStrategyTypeId(next.getId())) {
+                // En rediseño: las estrategias no tienen efectos (no se copian sus modificadores)
+                for (StrategyTypeModifier m : List.<StrategyTypeModifier>of()) {
                     BattleActiveModifier copy = new BattleActiveModifier();
                     copy.setSide(side);
                     copy.setStack(null);   // todos los grupos del bando
@@ -101,6 +103,9 @@ public class BattleStrategyService {
     /** El jugador elige la estrategia del próximo ciclo. Vacío = guardada; si no, los errores. */
     @Transactional
     public List<String> choose(Long gameId, Long userId, Long strategyId) {
+        if (!com.microgames.fallenempire.battle.rules.BattleRules.STRATEGIES_ENABLED) {
+            return List.of("Las estrategias están desactivadas mientras se rediseñan.");
+        }
         // Se bloquea la partida igual que hace el tic: la elección no se cuela mientras se resuelve el turno.
         if (games.findByIdForUpdate(gameId).isEmpty()) {
             return List.of("La partida no existe.");

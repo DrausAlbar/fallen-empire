@@ -13,24 +13,29 @@ import com.microgames.fallenempire.game.repository.GameTypeRepository;
 public class SeederGameType {
 
     @Bean
-    CommandLineRunner initGameTypes(GameTypeRepository repository) {
+    CommandLineRunner initGameTypes(GameTypeRepository repository,
+                                    com.microgames.fallenempire.game.repository.GameRepository games) {
         return args -> {
-            if (!repository.existsByCode("STANDARD")) {
-                repository.save(new GameType("STANDARD", "Partida estándar", false,
-                        2, 20, 4.0, VictoryType.SECTOR_POINTS));
-            }
-            // Pruebas de batalla: dos jugadores, batallas seguidas con flotas iguales, al mejor de 5.
+            // Único tipo de partida: la partida normal de dos jugadores (código interno BATTLE_TEST), a x1, con
+            // batallas seguidas con flotas iguales, al mejor de 5.
             if (!repository.existsByCode(GameService.BATTLE_TEST_TYPE_CODE)) {
-                repository.save(new GameType(GameService.BATTLE_TEST_TYPE_CODE, "Pruebas de batalla", false,
+                repository.save(new GameType(GameService.BATTLE_TEST_TYPE_CODE, "Partida normal", false,
                         2, 2, GameService.BATTLE_TEST_SPEED, VictoryType.BATTLE_WINS));
             }
-            // La velocidad de las pruebas de batalla cambió de x15 a x10: el tipo ya creado se pone al día.
             repository.findByCode(GameService.BATTLE_TEST_TYPE_CODE)
-                    .filter(t -> t.getMaxSpeedFactor() != GameService.BATTLE_TEST_SPEED)
+                    .filter(t -> t.getMaxSpeedFactor() != GameService.BATTLE_TEST_SPEED
+                            || !"Partida normal".equals(t.getName()))
                     .ifPresent(t -> {
                         t.setMaxSpeedFactor(GameService.BATTLE_TEST_SPEED);
+                        t.setName("Partida normal");
                         repository.save(t);
                     });
+            // Los demás tipos se borraron (las partidas estándar y las de desarrollo); solo si nadie los usa.
+            for (String old : java.util.List.of("STANDARD", "TEST")) {
+                repository.findByCode(old)
+                        .filter(t -> !games.existsByGameTypeCode(old))
+                        .ifPresent(repository::delete);
+            }
         };
     }
 }

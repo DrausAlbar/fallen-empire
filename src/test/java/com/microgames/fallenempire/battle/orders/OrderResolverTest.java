@@ -42,9 +42,9 @@ class OrderResolverTest {
     @Test
     void validRequestedOrderIsUsed() {
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
-        ResolvedOrder r = resolve(s, request(s, assault, 50, null), ctx());
+        ResolvedOrder r = resolve(s, request(s, assault, 100, null), ctx());
         assertEquals("ASSAULT", r.orderType().getCode());
-        assertEquals(50, r.percent());
+        assertEquals(100, r.percent());
         assertEquals(OrderSource.PLAYER, r.source());
         assertNull(r.rejected());
     }
@@ -140,7 +140,7 @@ class OrderResolverTest {
     @Test
     void fallBackGoesToAChosenZoneBehindTheGroup() {
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 3, 10, StackStatus.IN_POSITION);
-        BattleOrder far = request(s, fallBack, 50, null);
+        BattleOrder far = request(s, fallBack, 100, null);
         far.setTargetZone(0);
         ResolvedOrder r = resolve(s, far, ctx());
         assertEquals("FALL_BACK", r.orderType().getCode());
@@ -191,21 +191,22 @@ class OrderResolverTest {
     void classNotAllowedIsRejected() {
         recon.getAllowedClasses().add(fighter);
         BattleStack s = stack(1L, SideRole.ATTACKER, cruiser, 2, 10, StackStatus.IN_POSITION);
-        ResolvedOrder r = resolve(s, request(s, recon, 25, null), ctx());
+        ResolvedOrder r = resolve(s, request(s, recon, 100, null), ctx());
         assertEquals(OrderRejection.CLASS_NOT_ALLOWED, r.rejected());
     }
 
     @Test
-    void percentAboveOrderMaximumIsRejected() {
+    void onlyTheWholeGroupCanTakeAnOrder() {
+        // Para mandar una parte, antes se divide (SplitRules): la orden con un porcentaje se rechaza.
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
-        ResolvedOrder r = resolve(s, request(s, recon, 50, null), ctx());   // RECON admite como máximo 25
+        ResolvedOrder r = resolve(s, request(s, assault, 50, null), ctx());
         assertEquals(OrderRejection.PERCENT_INVALID, r.rejected());
     }
 
     @Test
-    void singleShipCanStillExecuteTheMinimumPercent() {
+    void aSingleShipGroupCanTakeOrders() {
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 1, StackStatus.IN_POSITION);
-        ResolvedOrder r = resolve(s, request(s, recon, 25, null), ctx());
+        ResolvedOrder r = resolve(s, request(s, recon, 100, null), ctx());
         assertEquals("RECON", r.orderType().getCode());
     }
 
@@ -218,10 +219,9 @@ class OrderResolverTest {
     }
 
     @Test
-    void splittingIsRejectedWhenTheSideIsAtTheGroupLimit() {
+    void theGroupLimitDoesNotBlockOrders() {
         BattleStack s = stack(1L, SideRole.ATTACKER, fighter, 2, 10, StackStatus.IN_POSITION);
         OrderContext full = ctx(Map.of(), Set.of(), 30, List.of(hold));
-        assertEquals(OrderRejection.GROUP_LIMIT, resolve(s, request(s, assault, 50, null), full).rejected());
         assertEquals("ASSAULT", resolve(s, request(s, assault, 100, null), full).orderType().getCode());
     }
 
@@ -286,7 +286,7 @@ class OrderResolverTest {
         OrderType strike = orderType(6L, "STRIKE", OrderBehavior.STRIKE, 100, 1);
         BattleStack a = stack(1L, SideRole.ATTACKER, fighter, 7, 4, StackStatus.IN_POSITION);   // 7 + 1 = 9: fuera del eje
         BattleStack prize = stack(9L, SideRole.DEFENDER, cruiser, 8, 1, StackStatus.IN_POSITION);
-        OrderContext located = new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(9L, 1));
+        OrderContext located = new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(9L, 60.0));
 
         // el destino es la zona del objetivo, no el desplazamiento de la orden
         ResolvedOrder ok = resolve(a, request(a, strike, 100, prize), located);

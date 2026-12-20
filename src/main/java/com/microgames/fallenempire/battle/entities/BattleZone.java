@@ -28,16 +28,7 @@ public class BattleZone {
     @Column(nullable = false, length = 60)
     private String name;
 
-    /** Unidades de distancia desde la zona anterior (solo para el tiempo de viaje). */
-    @Column(nullable = false)
-    private int travelUnitsFromPrevious;
 
-    /** Distancia extra para disparar hacia esta zona o desde ella (las Reservas suman 1). Ver CombatFormulas.effectiveDistance. */
-    @Column(nullable = false)
-    private int reachPenalty = 0;
-
-    @Column(nullable = false)
-    private double detectionModifier = 1.0;
 
     public Long getId() { return id; }
     public int getAxisIndex() { return axisIndex; }
@@ -46,10 +37,4 @@ public class BattleZone {
     public void setCode(String code) { this.code = code; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
-    public int getTravelUnitsFromPrevious() { return travelUnitsFromPrevious; }
-    public void setTravelUnitsFromPrevious(int travelUnitsFromPrevious) { this.travelUnitsFromPrevious = travelUnitsFromPrevious; }
-    public int getReachPenalty() { return reachPenalty; }
-    public void setReachPenalty(int reachPenalty) { this.reachPenalty = reachPenalty; }
-    public double getDetectionModifier() { return detectionModifier; }
-    public void setDetectionModifier(double detectionModifier) { this.detectionModifier = detectionModifier; }
 }

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.microgames.fallenempire.battle.combat.InfoFormulas;
+import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -21,10 +21,10 @@ import com.microgames.fallenempire.battle.entities.OrderType;
  * @param sideGroupCount       número actual de grupos del bando
  * @param hold                 orden HOLD, último recurso garantizado
  * @param randomPool           órdenes con inRandomPool, ordenadas por id para que el azar sea reproducible
- * @param enemyLevels          stackId enemigo -> nivel de visibilidad que tiene este bando (0, 1, 2)
+ * @param enemyIntel           stackId enemigo -> inteligencia (0-100) que tiene este bando de él
  * @param committedStackIds    grupos con una orden pedida este turno distinta de HOLD (no pueden recibir refuerzos)
  * @param reinforcedStackIds   grupos a los que otro pidió reforzar este turno (solo pueden mantener posición)
- * @param exposureInfo         stackId propio -> información (0-100) que tiene el ENEMIGO de él
+ * @param exposureInfo         stackId propio -> inteligencia (0-100) que tiene el ENEMIGO de él
  */
 public record OrderContext(
         int currentTurn,
@@ -33,22 +33,22 @@ public record OrderContext(
         int sideGroupCount,
         OrderType hold,
         List<OrderType> randomPool,
-        Map<Long, Integer> enemyLevels,
+        Map<Long, Double> enemyIntel,
         Set<Long> committedStackIds,
         Set<Long> reinforcedStackIds,
         Map<Long, Double> exposureInfo) {
 
     public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
                         int sideGroupCount, OrderType hold, List<OrderType> randomPool,
-                        Map<Long, Integer> enemyLevels, Set<Long> committedStackIds, Set<Long> reinforcedStackIds) {
-        this(currentTurn, cooldownsByStack, reinforcingStackIds, sideGroupCount, hold, randomPool, enemyLevels,
+                        Map<Long, Double> enemyIntel, Set<Long> committedStackIds, Set<Long> reinforcedStackIds) {
+        this(currentTurn, cooldownsByStack, reinforcingStackIds, sideGroupCount, hold, randomPool, enemyIntel,
                 committedStackIds, reinforcedStackIds, Map.of());
     }
 
     public OrderContext(int currentTurn, Map<Long, Map<Long, Integer>> cooldownsByStack, Set<Long> reinforcingStackIds,
                         int sideGroupCount, OrderType hold, List<OrderType> randomPool,
-                        Map<Long, Integer> enemyLevels) {
-        this(currentTurn, cooldownsByStack, reinforcingStackIds, sideGroupCount, hold, randomPool, enemyLevels,
+                        Map<Long, Double> enemyIntel) {
+        this(currentTurn, cooldownsByStack, reinforcingStackIds, sideGroupCount, hold, randomPool, enemyIntel,
                 Set.of(), Set.of());
     }
 
@@ -79,12 +79,13 @@ public record OrderContext(
         return cooldownsByStack.getOrDefault(stackId, Map.of()).getOrDefault(orderTypeId, 0);
     }
 
-    public int enemyLevel(Long stackId) {
-        return enemyLevels.getOrDefault(stackId, 0);
+    /** Nivel de inteligencia que tiene este bando de un grupo enemigo; sin dato, furtivo. */
+    public IntelLevel enemyLevel(Long stackId) {
+        return IntelLevel.of(enemyIntel.getOrDefault(stackId, 0.0));
     }
 
-    /** Lo que el enemigo sabe de un grupo propio (0-100); sin dato, el suelo de la información (furtivo). */
+    /** Lo que el enemigo sabe de un grupo propio (0-100); sin dato, 0 (furtivo). */
     public double exposureInfo(Long stackId) {
-        return exposureInfo.getOrDefault(stackId, InfoFormulas.INFO_FLOOR);
+        return exposureInfo.getOrDefault(stackId, 0.0);
     }
 }

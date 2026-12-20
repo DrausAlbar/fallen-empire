@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
@@ -55,24 +56,25 @@ class CombatEngineTest {
 
     @Test
     void shieldAbsorbsDamageBeforeTheHull() {
+        ship.setShieldHardness(0);                     // sin dureza: el 80 % de cada impacto va entero al escudo
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
 
         TurnReport r = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
 
-        // 10 impactos x 10 = 100 de daño bruto. El arma (penetración 10) siempre hace pasar el 4 % al casco.
-        // Focalizado (2 paquetes de 20): el escudo de la nave en el punto de mira pierde 38,4 y el casco 1,6.
-        // Disperso (6 impactos): la nave que los recibe agota su escudo (50) y pierde 10 de casco.
+        // 10 impactos x 10 = 100 de daño bruto; de cada impacto, el 80 % al escudo y el 20 % al casco.
+        // Focalizado (1 nave, paquete de 20): 16 al escudo y 4 al casco.
+        // Disperso (8 impactos de 10 a la misma nave): 6 impactos le quitan 48 de escudo y 12 de casco; el 7.º agota
+        // los 2 que quedan y lo que no cubren (6) pasa al casco con su 20 % (2); el 8.º, entero al casco (10).
         assertEquals(2, r.volleys().size());
         assertEquals(100.0, r.volleys().get(0).damage(), 1e-9);
-        assertEquals(250.0 - 38.4 - 50.0, d.getShieldPool(), 1e-9);
-        assertEquals(500.0 - 100.0 + 38.4 + 50.0, d.getHullPool(), 1e-9);   // lo que no absorbe el escudo
-        // El informe de la andanada contra d separa lo que quitó al escudo, al casco y lo que penetró: todo lo del
-        // casco pasó a través del escudo (las naves aún tenían escudo al recibir cada impacto).
+        assertEquals(250.0 - 16.0 - 50.0, d.getShieldPool(), 1e-9);
+        assertEquals(500.0 - 4.0 - 30.0, d.getHullPool(), 1e-9);
+        // El informe separa escudo, casco y lo que llegó al casco con el escudo aún en pie (el 20 %).
         TurnReport.VolleyReport onD = r.volleys().stream().filter(v -> v.targetStackId() == 20L).findFirst().orElseThrow();
-        assertEquals(88.4, onD.shieldDamage(), 1e-9);
-        assertEquals(11.6, onD.hullDamage(), 1e-9);
-        assertEquals(11.6, onD.penetrated(), 1e-9);
+        assertEquals(66.0, onD.shieldDamage(), 1e-9);
+        assertEquals(34.0, onD.hullDamage(), 1e-9);
+        assertEquals(4.0 + 6 * 2.0 + 2.0, onD.penetrated(), 1e-9);
         assertEquals(5, d.getShipCount());
         assertFalse(r.finished());
     }
@@ -93,46 +95,54 @@ class CombatEngineTest {
         assertEquals(3, d.getShipCount());
         TurnReport.StackLoss loss = r.losses().stream().filter(l -> l.stackId() == 20L).findFirst().orElseThrow();
         assertEquals(2, loss.shipsLost());
-        // moral: perdió 260 de 500 de casco (52 %) -> 50 x 0,52 = 26
-        assertEquals(74.0, defender.getMorale(), 1e-9);
     }
 
     @Test
     void armorReducesTheDamageThatPassesTheShields() {
         ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 40, 50, 1000, 1.0);
-        Weapon light = weapon(6L, "LIGHT", 10, 10, 1);       // penetración 10 contra blindaje 40 -> factor 0,25
+        Weapon light = weapon(6L, "LIGHT", 10, 10, 1);       // penetración 10 contra blindaje 40: 20 % + 80 % × 0,25 = 0,4
         BattleStack a = stack(10L, attacker, armored, 3, 5);
         BattleStack d = stack(20L, defender, armored, 4, 5);
 
         engine.resolve(state(1, a, d), catalog(List.of(slot(armored, 1, light, 2))), new FixedRandom());
 
-        // 100 de daño bruto x 0,25 = 25 sobre el casco
-        assertEquals(500.0 - 25.0, d.getHullPool(), 1e-9);
+        // 100 de daño bruto x 0,4 = 40 sobre el casco
+        assertEquals(500.0 - 40.0, d.getHullPool(), 1e-9);
     }
 
     @Test
     void damageModifierOfAGroupOnlyAffectsThatGroup() {
+        ship.setShieldHardness(0);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         BattleActiveModifier doubleDamage = modifier(attacker, a, ModifierStat.DAMAGE, ModifierOperation.MULTIPLY, 2.0);
 
         engine.resolve(stateWith(1, List.of(a, d), List.of(doubleDamage)), catalog(List.of(gunSlot)), new FixedRandom());
 
-        // el grupo bufado hace el doble (impactos de 20): los 2 paquetes de 40 vacían el escudo de una nave (50) y los
-        // 6 impactos dispersos, el de otra. El enemigo hace el daño normal: 38,4 + 50 de escudo (el 4 % pasa al casco).
-        assertEquals(250.0 - 50.0 - 50.0, d.getShieldPool(), 1e-9);
-        assertEquals(250.0 - 88.4, a.getShieldPool(), 1e-9);     // el enemigo no
+        // el grupo bufado hace el doble (impactos de 20): el paquete de 40 quita 32 de escudo a una nave y los 8
+        // impactos dispersos vacían el de otra. El enemigo hace el daño normal: 16 + 50 de escudo.
+        assertEquals(250.0 - 32.0 - 50.0, d.getShieldPool(), 1e-9);
+        assertEquals(250.0 - 66.0, a.getShieldPool(), 1e-9);     // el enemigo no
     }
 
     @Test
-    void shieldsRegenerateAfterTheBattleUpToTheMaximum() {
+    void shieldsDoNotRegenerateInActiveCombatButDoAfterwardsUpToTheMaximum() {
         ship.setShieldRegen(4);
+        ship.setShieldHardness(0);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
 
         engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
+        assertEquals(184.0, d.getShieldPool(), 1e-9, "le acaban de disparar: no regenera");
 
-        assertEquals(161.6 + 5 * 4, d.getShieldPool(), 1e-9);
+        StatResolver stats = new StatResolver(List.of(), 1);
+        CombatEngine.regenerateShield(stats, d, 1 + ActiveCombat.ACTIVE_COMBAT_TICKS - 1);
+        assertEquals(184.0, d.getShieldPool(), 1e-9, "sigue en combate activo");
+        CombatEngine.regenerateShield(stats, d, 1 + ActiveCombat.ACTIVE_COMBAT_TICKS);
+        assertEquals(184.0 + 5 * 4, d.getShieldPool(), 1e-9);
+        d.setShieldPool(249);
+        CombatEngine.regenerateShield(stats, d, 50);
+        assertEquals(250.0, d.getShieldPool(), 1e-9, "como mucho el máximo");
     }
 
     @Test
@@ -169,7 +179,8 @@ class CombatEngineTest {
         BattleSide def = side(2L, SideRole.DEFENDER);
         BattleStack a = stack(10L, att, gunner, 3, 20);
         BattleStack d = stack(20L, def, target, 4, 20);
-        engine.resolve(new CombatState(1, 4, List.of(att, def), List.of(a, d), knownTo(List.of(a, d)), new ArrayList<>(), List.of()),
+        engine.resolve(new CombatState(1, 4, List.of(att, def), List.of(a, d), knownTo(List.of(a, d)), new ArrayList<>(),
+                heldIntel(List.of(att, def), List.of())),
                 catalog(List.of(slot(gunner, 1, gun, 4))), new java.util.Random(seed));
         return new double[] {d.getShipCount(), d.getHullPool(), d.getShieldPool()};
     }
@@ -186,11 +197,11 @@ class CombatEngineTest {
         CombatState st = state(1, a, d);
         TurnReport r = engine.resolve(st, catalog(List.of(slot(bare, 1, strong, 2))), new FixedRandom());
 
-        // atacante: 20 disparos x 0,95 x 100 = 1900 contra 100 de casco -> destruido
-        // defensor: 2 disparos x 0,95 x 100 = 190 contra 1000 -> quedan 810 -> 9 naves
+        // atacante: 20 disparos de 100 contra 100 de casco -> destruido
+        // defensor: 2 disparos de 100 (sin dado de daño) contra 10 naves de 100 -> caen 2
         assertEquals(List.of(20L), r.destroyedStackIds());
         assertEquals(1, st.destroyedStacks().size());
-        assertEquals(9, a.getShipCount());
+        assertEquals(8, a.getShipCount());
         assertEquals(BattleEndReason.ANNIHILATION, r.endReason());
         assertEquals(SideRole.ATTACKER, r.winner());
     }
@@ -209,28 +220,13 @@ class CombatEngineTest {
     }
 
     @Test
-    void aSideWithZeroMoraleLoses() {
-        defender.setMorale(10);
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
-        Weapon heavy = weapon(5L, "HEAVY", 30, 10, 1);
-        BattleStack a = stack(10L, attacker, bare, 3, 5);
-        BattleStack d = stack(20L, defender, bare, 4, 5);
-
-        TurnReport r = engine.resolve(state(1, a, d), catalog(List.of(slot(bare, 1, heavy, 2))), new FixedRandom());
-
-        assertEquals(0.0, defender.getMorale(), 1e-9);
-        assertEquals(BattleEndReason.MORALE, r.endReason());
-        assertEquals(SideRole.ATTACKER, r.winner());
-    }
-
-    @Test
     void atTheTurnLimitTheSideWithThreeToTwoHullWins() {
         ShipClass bare = shipClass(5L, "BARE", 100, 0, 10, 50, 1000, 1.0);
         Weapon blank = weapon(5L, "BLANK", 0, 10, 1);
         BattleStack a = stack(10L, attacker, bare, 0, 6);
         BattleStack d = stack(20L, defender, bare, 8, 4);
 
-        TurnReport r = engine.resolve(state(BattleRules.MAX_TURNS, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
+        TurnReport r = engine.resolve(state(BattleRules.MAX_TICKS, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
                 new FixedRandom());
 
         // 6000 de casco contra 4000: justo 3 a 2
@@ -245,7 +241,7 @@ class CombatEngineTest {
         BattleStack a = stack(10L, attacker, bare, 0, 5);
         BattleStack d = stack(20L, defender, bare, 8, 4);
 
-        TurnReport r = engine.resolve(state(BattleRules.MAX_TURNS, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
+        TurnReport r = engine.resolve(state(BattleRules.MAX_TICKS, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
                 new FixedRandom());
 
         assertEquals(BattleEndReason.TURN_LIMIT, r.endReason());
@@ -259,7 +255,7 @@ class CombatEngineTest {
         BattleStack a = stack(10L, attacker, bare, 0, 6);
         BattleStack d = stack(20L, defender, bare, 8, 1);
 
-        TurnReport r = engine.resolve(state(BattleRules.MAX_TURNS - 1, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
+        TurnReport r = engine.resolve(state(BattleRules.MAX_TICKS - 1, a, d), catalog(List.of(slot(bare, 1, blank, 2))),
                 new FixedRandom());
 
         assertNull(r.endReason());
@@ -315,34 +311,34 @@ class CombatEngineTest {
 
     @Test
     void aWeaponThatNeedsIdentificationCannotShootAtATargetOnlySeenAsAPosition() {
-        // información 40 y sensores flojos (baja a unos 36 este turno): posición fijada, sin identificar
-        ship.setSensors(20);
+        // inteligencia 70 y sensores lentos (apenas cambia este tick): Analizando, sin Escanear
+        ship.setSensorFrequency(2);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         assertTrue(engine.resolve(positionOnly(a, d), catalog(List.of(gunSlot)), new FixedRandom()).volleys().isEmpty());
 
-        gun.setMinVisibility(1);                                  // un arma que solo necesita la posición sí dispara
-        gun.setLockThreshold(0.5);   // con info 36 la fijación avanza 0,67 por turno: un umbral bajo dispara ya
+        gun.setMinIntel(IntelLevel.ANALYZING.threshold());     // un arma que solo pide Analizando sí dispara
+        gun.setLockThreshold(0.5);   // con un umbral bajo la fijación llega en el mismo tick
         BattleStack a2 = stack(11L, attacker, ship, 3, 5);
         BattleStack d2 = stack(21L, defender, ship, 4, 5);
         assertEquals(2, engine.resolve(positionOnly(a2, d2), catalog(List.of(gunSlot)), new FixedRandom()).volleys().size());
     }
 
     private CombatState positionOnly(BattleStack... stacks) {
-        return new CombatState(1, 4, List.of(attacker, defender), List.of(stacks), knownTo(List.of(stacks), 40),
+        return new CombatState(1, 4, List.of(attacker, defender), List.of(stacks), knownTo(List.of(stacks), 70),
                 new ArrayList<>(), List.of());
     }
 
     @Test
-    void aGroupInTransitDoesNotFire() {
+    void aGroupInTransitKeepsFiring() {
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         a.setStatus(StackStatus.IN_TRANSIT);
         BattleStack d = stack(20L, defender, ship, 4, 5);
 
         TurnReport r = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
 
-        assertTrue(r.volleys().stream().noneMatch(v -> v.shooterStackId() == 10L));
-        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 20L));   // el otro sí le dispara
+        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L), "de viaje también dispara");
+        assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 20L));
     }
 
     @Test
@@ -368,7 +364,7 @@ class CombatEngineTest {
     }
 
     @Test
-    void aControlledRetreatFiresButAWithdrawalDoesNot() {
+    void aControlledRetreatAndAWithdrawalBothFire() {
         BattleStack a = stack(10L, attacker, ship, 4, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         // Repliegue controlado de la 4 a la 3 (en misión, sin orden de misión): sigue combatiendo
@@ -377,7 +373,7 @@ class CombatEngineTest {
         TurnReport fighting = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
         assertTrue(fighting.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
 
-        // Retirada (en tránsito): no dispara
+        // Retirada (en tránsito): también dispara (no es una misión encubierta)
         BattleStack b = stack(11L, attacker, ship, 4, 5);
         b.setStatus(StackStatus.IN_TRANSIT);
         b.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.RETURNING);
@@ -385,7 +381,7 @@ class CombatEngineTest {
         b.setArrivesAtTurn(3);
         BattleStack e = stack(21L, defender, ship, 4, 5);
         TurnReport withdrawing = engine.resolve(state(1, b, e), catalog(List.of(gunSlot)), new FixedRandom());
-        assertTrue(withdrawing.volleys().stream().noneMatch(v -> v.shooterStackId() == 11L));
+        assertTrue(withdrawing.volleys().stream().anyMatch(v -> v.shooterStackId() == 11L));
     }
 
     private static com.microgames.fallenempire.battle.maneuvers.ZoneGeometry geometryOneTurn() {
@@ -394,15 +390,23 @@ class CombatEngineTest {
 
     @Test
     void firingRevealsTheShooterUpToTheWeaponCap() {
+        // cada disparo cierra gain % de lo que falta hasta el tope
         double quiet = defenderInfoAboutTheShooterAfterFiring(0, 0);
-        assertEquals(quiet + 7, defenderInfoAboutTheShooterAfterFiring(7, 100), 1e-9);   // suma su delación
-        assertEquals(quiet + 4, defenderInfoAboutTheShooterAfterFiring(50, quiet + 4), 1e-9);   // hasta su tope
+        double tenPercent = defenderInfoAboutTheShooterAfterFiring(10, 100);
+        assertTrue(shots > 1);
+        assertEquals(quiet + (100 - quiet) * (1 - Math.pow(0.9, shots)), tenPercent, 1e-9);
+        double nearCap = defenderInfoAboutTheShooterAfterFiring(50, quiet + 4);
+        assertEquals(quiet + 4 * (1 - Math.pow(0.5, shots)), nearCap,
+ 1e-9);   // se acerca a su tope sin pasarlo
         assertEquals(quiet, defenderInfoAboutTheShooterAfterFiring(50, quiet - 1), 1e-9);   // si ya sabía más, nada
     }
 
-    /** Información del defensor sobre el atacante tras un turno en que el atacante dispara su arma. */
+    /** Inteligencia del defensor sobre el atacante tras un tick en que el atacante dispara su arma. */
+    /** Disparos del atacante en la última llamada (todas sus andanadas). */
+    private long shots;
+
     private double defenderInfoAboutTheShooterAfterFiring(double gain, double cap) {
-        ship.setSensors(20);                // sensores flojos: lo que se sabe del que dispara no se satura
+        ship.setSensorFrequency(2);         // sensores lentos: lo que se sabe del que dispara no se satura
         Weapon w = weapon(9L, "REVEAL", 10, 10, 1);
         w.setRevealGain(gain);
         w.setRevealCap(cap);
@@ -411,34 +415,36 @@ class CombatEngineTest {
         CombatState st = state(1, a, d);
         st.visibilities().stream()          // el defensor apenas conocía al atacante
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .forEach(v -> v.setInfo(20));
+                .forEach(v -> v.setIntel(20));
 
         TurnReport r = engine.resolve(st, catalog(List.of(slot(ship, 1, w, 2))), new FixedRandom());
 
         assertTrue(r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
+        shots = r.volleys().stream().filter(v -> v.shooterStackId() == 10L).mapToLong(TurnReport.VolleyReport::shots).sum();
         return st.visibilities().stream()
                 .filter(v -> v.getObserverSide() == defender && v.getTargetStack() == a)
-                .findFirst().orElseThrow().getInfo();
+                .findFirst().orElseThrow().getIntel();
     }
 
     // ---------- Intercepción ----------
 
     @Test
-    void aDestroyerCoversItsZoneAndTheNextOneAheadButNotThoseBehind() {
+    void anAntiAirCoversTheTargetsItsRangeReaches() {
         ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
         missile.setInterceptable(true);
         ShipClass escort = shipClass(3L, "ESCORT", 100, 0, 200, 50, 1000, 1.0);   // blindado: no es buen blanco
         Weapon antiAir = weapon(3L, "AA", 1, 1, 0);
         antiAir.setInterceptCapacity(1);
+        antiAir.setRangeUnits(450);                                                // de centro a centro, 1 zona
         ShipClass bare = shipClass(4L, "BARE", 100, 0, 0, 50, 1000, 1.0);
         CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(escort, 1, antiAir, 4)));
 
-        // el defensor avanza bajando el índice: con el destructor en la 5, la 4 es la zona siguiente hacia el enemigo
-        assertEquals(4, interceptedBy(cat, launcher, escort, bare, 5, 4));   // 1 zona por delante: cubierta (75 %)
-        assertEquals(4, interceptedBy(cat, launcher, escort, bare, 4, 4));   // su propia zona: cubierta (60 %)
-        assertEquals(0, interceptedBy(cat, launcher, escort, bare, 6, 4));   // 2 zonas por delante: fuera de su alcance
-        assertEquals(0, interceptedBy(cat, launcher, escort, bare, 4, 5));   // detrás de él: ya no la cubre
+        // Centros: zona 4 a 1500, zona 5 a 1900, zona 6 a 2200. Cubre lo que su alcance alcanza, delante o detrás.
+        assertEquals(4, interceptedBy(cat, launcher, escort, bare, 5, 4));   // a 400 u: cubierta
+        assertEquals(4, interceptedBy(cat, launcher, escort, bare, 4, 4));   // en su posición: cubierta
+        assertEquals(0, interceptedBy(cat, launcher, escort, bare, 6, 4));   // a 700 u: fuera de su alcance
+        assertEquals(4, interceptedBy(cat, launcher, escort, bare, 4, 5));   // detrás, a 400 u: también
     }
 
     /** Misiles que intercepta un destructor en guardZone contra 4 misiles lanzados desde la zona 4 a un blanco. */
@@ -461,6 +467,7 @@ class CombatEngineTest {
         ShipClass escort = shipClass(3L, "ESCORT", 100, 0, 200, 50, 1000, 1.0);
         Weapon antiAir = weapon(3L, "AA", 1, 1, 0);
         antiAir.setInterceptCapacity(1);
+        antiAir.setRangeUnits(450);                                                // de centro a centro, 1 zona
         ShipClass bare = shipClass(4L, "BARE", 100, 0, 0, 50, 1000, 1.0);
         CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(escort, 1, antiAir, 4)));
 
@@ -491,13 +498,13 @@ class CombatEngineTest {
     }
 
     @Test
-    void aShipDodgesMissilesMoreEasilyTheFurtherAwayTheyAreLaunched() {
+    void flaresDivertMissilesMoreEasilyTheFurtherAwayTheyAreLaunched() {
         ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
         missile.setInterceptable(true);
         ShipClass fighter = shipClass(4L, "FIGHTER", 100, 0, 0, 50, 1000, 1.0);
-        fighter.setMissileDefense(0.6);
-        CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2)));
+        Weapon flares = flares(9L, 0.6, 4);
+        CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(fighter, 3, flares, 1)));
 
         // desde la misma zona esquiva el 40 % (el dado fijo de 0,5 no basta): impactan los 4 misiles
         TurnReport close = engine.resolve(state(1, stack(10L, attacker, launcher, 4, 2),
@@ -513,6 +520,36 @@ class CombatEngineTest {
     }
 
     @Test
+    void withoutFlaresLeftNothingDivertsTheMissiles() {
+        ShipClass launcher = shipClass(2L, "LAUNCHER", 100, 0, 10, 50, 1000, 1.0);
+        Weapon missile = weapon(2L, "MISSILE", 10, 10, 2);
+        missile.setInterceptable(true);
+        ShipClass fighter = shipClass(4L, "FIGHTER", 100, 0, 0, 50, 1000, 1.0);
+        Weapon flares = flares(9L, 0.6, 1);   // 1 bengala por nave
+        CombatCatalog cat = catalog(List.of(slot(launcher, 1, missile, 2), slot(fighter, 3, flares, 1)));
+        BattleStack target = stack(21L, defender, fighter, 4, 1);   // a 2 zonas; 1 nave: 1 bengala en total
+
+        TurnReport r = engine.resolve(state(1, stack(11L, attacker, launcher, 2, 2), target), cat, new FixedRandom());
+        assertEquals(1, r.volleys().get(0).intercepted());   // la única bengala desvía el primero
+        assertEquals(3, r.volleys().get(0).hits(), 1e-9);    // los otros 3 impactan
+        assertEquals(0, target.magazine(3), 1e-9);
+    }
+
+    @Test
+    void flaresNeverFireAtTargets() {
+        Weapon flares = flares(9L, 0.6, 4);
+        assertTrue(flares.isPassive());
+    }
+
+    private static Weapon flares(long id, double chance, int magazine) {
+        Weapon w = weapon(id, "FLARES", 0, 0, 0);
+        w.setSelfDefense(chance);
+        w.setMagazineSize(magazine);
+        w.setAmmoCapacity(0);
+        return w;
+    }
+
+    @Test
     void antiAirCapacityInTheTargetZoneCancelsInterceptableShots() {
         ShipClass attackerClass = shipClass(2L, "ATT", 100, 0, 10, 50, 1000, 1.0);
         Weapon missile = weapon(2L, "MISSILE", 10, 10, 1);
@@ -520,6 +557,7 @@ class CombatEngineTest {
         ShipClass defenderClass = shipClass(3L, "DEF", 100, 0, 10, 50, 1000, 1.0);
         Weapon antiAir = weapon(3L, "AA", 1, 1, 1);
         antiAir.setInterceptCapacity(1);
+        antiAir.setRangeUnits(450);                                                // de centro a centro, 1 zona
 
         BattleStack a = stack(10L, attacker, attackerClass, 3, 5);       // 5 naves x 2 montajes = 10 misiles
         BattleStack d = stack(20L, defender, defenderClass, 4, 1);       // 1 nave x 4 montajes = intercepta 4
@@ -559,13 +597,13 @@ class CombatEngineTest {
 
     private CombatState stateWith(int turn, List<BattleStack> stacks, List<BattleActiveModifier> modifiers) {
         return new CombatState(turn, 4, List.of(attacker, defender), stacks, knownTo(stacks), new ArrayList<>(),
-                modifiers);
+                heldIntel(List.of(attacker, defender), modifiers));
     }
 
     /** Siguiente turno reutilizando las filas de visibilidad y adquisición del anterior. */
     private CombatState next(int turn, CombatState previous, BattleStack... stacks) {
         return new CombatState(turn, 4, List.of(attacker, defender), List.of(stacks),
-                previous.visibilities(), previous.acquisitions(), List.of());
+                previous.visibilities(), previous.acquisitions(), heldIntel(List.of(attacker, defender), List.of()));
     }
 
     private static BattleActiveModifier modifier(BattleSide side, BattleStack stack, ModifierStat stat,

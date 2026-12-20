@@ -1,7 +1,6 @@
 package com.microgames.fallenempire.battle.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
 
@@ -10,9 +9,7 @@ import org.junit.jupiter.api.Test;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
-import com.microgames.fallenempire.battle.entities.SensorType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
-import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 
 class ShipComponentsTest {
 
@@ -44,44 +41,44 @@ class ShipComponentsTest {
         Equipment thruster = piece(EquipmentType.PROPULSION);
         thruster.setThrust(7.5);
         Equipment sensor = piece(EquipmentType.SENSOR);
-        sensor.setPower(95.4);
-        sensor.setSensorType(SensorType.LOW_FREQUENCY);
+        sensor.setSensorFocus(900);
+        sensor.setSensorAmplitude(4800);
+        sensor.setSensorFrequency(3);
+        sensor.setSensorEmission(10);
 
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(thruster, 2), new ShipComponents.Mount(sensor, 1)));
 
         assertEquals(61, c.getSpeed());
-        assertEquals(95, c.getSensors());
-        assertEquals(SensorType.LOW_FREQUENCY, c.getSensorType());
+        assertEquals(900, c.getSensorFocus(), 1e-9);
+        assertEquals(4800, c.getSensorAmplitude(), 1e-9);
+        assertEquals(3, c.getSensorFrequency(), 1e-9);
+        assertEquals(10, c.getSensorEmission(), 1e-9);
 
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(thruster, 2)));
-        assertEquals(0, c.getSensors());
-        assertNull(c.getSensorType());
+        assertEquals(0, c.getSensorFrequency(), 1e-9);
+        assertEquals(0, c.getSensorAmplitude(), 1e-9);
     }
 
     @Test
-    void eachWeaponSlotGetsTheChannelsAndAcquisitionOfItsOwnFireControl() {
-        ShipClassWeapon first = new ShipClassWeapon();
-        first.setSlot(1);
-        ShipClassWeapon second = new ShipClassWeapon();
-        second.setSlot(2);
-        Equipment fast = piece(EquipmentType.FIRE_CONTROL);
-        fast.setChannels(3);
-        fast.setAcquisition(0.6);
-        Equipment slow = piece(EquipmentType.FIRE_CONTROL);
-        slow.setChannels(2);
-        slow.setAcquisition(0.25);
+    void theGroupTakesTheChannelsAndAcquisitionOfItsFireControl() {
+        ShipClass c = new ShipClass();
+        c.setSignature(4800);
+        Equipment slotted = piece(EquipmentType.FIRE_CONTROL);
+        slotted.setChannels(2);
+        slotted.setAcquisition(0.25);
+        Equipment group = piece(EquipmentType.FIRE_CONTROL);
+        group.setChannels(3);
+        group.setAcquisition(0.6);
 
-        List<ShipClassWeapon> changed = ShipComponents.applyFireControl(List.of(first, second),
-                List.of(new ShipComponents.Mount(fast, 1, 1), new ShipComponents.Mount(slow, 1, 2)));
+        // la del grupo (sin ranura) manda sobre una que aún esté montada en una ranura
+        ShipComponents.apply(c, List.of(new ShipComponents.Mount(slotted, 1, 1), new ShipComponents.Mount(group, 1, null)));
+        assertEquals(3, c.getTrackChannels());
+        assertEquals(0.6, c.getTrackAcquisition(), 1e-9);
 
-        assertEquals(2, changed.size());
-        assertEquals(0.6, first.getAcquisition(), 1e-9);
-        assertEquals(3, first.getChannels());
-        assertEquals(0.25, second.getAcquisition(), 1e-9);
-        assertEquals(2, second.getChannels());
-        // sin cambios, no hay nada que guardar
-        assertEquals(0, ShipComponents.applyFireControl(List.of(first, second),
-                List.of(new ShipComponents.Mount(fast, 1, 1), new ShipComponents.Mount(slow, 1, 2))).size());
+        // si solo hay una en ranura, vale esa
+        ShipComponents.apply(c, List.of(new ShipComponents.Mount(slotted, 1, 2)));
+        assertEquals(2, c.getTrackChannels());
+        assertEquals(0.25, c.getTrackAcquisition(), 1e-9);
     }
 
     private static Equipment piece(EquipmentType type) {

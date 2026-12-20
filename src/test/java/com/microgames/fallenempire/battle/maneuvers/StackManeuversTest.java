@@ -60,6 +60,18 @@ class StackManeuversTest {
     }
 
     @Test
+    void theSplitPartKeepsTheFuelAndAMergeAveragesIt() {
+        BattleStack parent = stack(2, 10);
+        parent.setFuel(40);
+        BattleStack child = StackManeuvers.split(parent, 4);
+        assertEquals(40, child.getFuel(), 1e-9);
+
+        BattleStack receptor = stack(2, 6);   // 6 naves al 100 % y 4 al 40 %
+        StackManeuvers.merge(receptor, child);
+        assertEquals(76, receptor.getFuel(), 1e-9);
+    }
+
+    @Test
     void mergeAddsShipsAndKeepsTheLatestSlotReadyTurn() {
         BattleStack receptor = stack(2, 5);
         receptor.setSlot1ReadyAtTurn(3);
@@ -107,7 +119,7 @@ class StackManeuversTest {
         assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 6).kind());
         assertEquals(3, StackManeuvers.zoneAt(s, 6));
         assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(s, 7).kind());
-        assertEquals(3, StackManeuvers.zoneAt(s, 7));
+        assertEquals(4, StackManeuvers.zoneAt(s, 7));                // eje real: Tierra de nadie empieza en 1250
         assertEquals(MissionOutcome.Kind.ARRIVED, StackManeuvers.advance(s, 8).kind());
         assertEquals(4, StackManeuvers.zoneAt(s, 8));
         assertEquals(4, s.getZoneIndex());
@@ -165,15 +177,14 @@ class StackManeuversTest {
     }
 
     @Test
-    void cancellingWhileTravellingCountsWhatWasTravelledPlusTheExtraZone() {
+    void cancellingWhileTravellingGoesStraightFromWhereItIs() {
         BattleStack s = stack(2, 10);
         launch(s, recon, 5);                                     // llegaría al turno 8
-        StackManeuvers.cancelMission(s, 6, geometry);            // lleva 1 turno + de la 2 a la 1 (1 turno)
+        StackManeuvers.cancelMission(s, 6, geometry);            // en línea recta desde donde está hasta la 1
 
-        assertEquals(8, s.getArrivesAtTurn());
-        StackManeuvers.advance(s, 7);
+        assertEquals(7, s.getArrivesAtTurn());
         assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
-        StackManeuvers.advance(s, 8);
+        StackManeuvers.advance(s, 7);
         assertEquals(1, s.getZoneIndex());
         assertEquals(StackStatus.IN_POSITION, s.getStatus());
     }
@@ -218,7 +229,7 @@ class StackManeuversTest {
         launch(s, recon, 5);
         StackManeuvers.advance(s, 8);
         StackManeuvers.advance(s, 11);                           // empieza la vuelta: de la 4 a la 2, llega al 14
-        assertEquals(3, StackManeuvers.zoneAt(s, 12));
+        assertEquals(4, StackManeuvers.zoneAt(s, 12));          // eje real: aún en Tierra de nadie (desde 1250)
 
         StackManeuvers.cancelMission(s, 12, geometry);           // detectado de vuelta: se retira
         assertEquals(3, s.getZoneIndex());                       // parte de la zona por la que pasaba

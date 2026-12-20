@@ -12,20 +12,20 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
  *       el escudo vistos con su estado (75).</li>
  *   <li>Se pierde: el enfriamiento de sus armas (información completa, 90), que solo vale en el momento.</li>
  * </ul>
- * Bajo 15 el grupo es furtivo y no sale en el mapa; si ya se le vio, queda su último contacto en la zona donde se le
+ * Bajo Contacto el grupo es furtivo y no sale en el mapa; si ya se le vio, queda su último contacto en la zona donde se le
  * vio, durante GHOST_TURNS turnos. Puro: sin repositorios.
  */
 public final class ContactMemory {
 
     /** Turnos que se mantiene en el mapa el último contacto de un grupo que se ha vuelto furtivo. */
-    public static final int GHOST_TURNS = 10;
+    public static final int GHOST_TURNS = 20;
 
     private ContactMemory() {
     }
 
     /** Si el grupo sale en el mapa con esa información (si no, es furtivo). */
     public static boolean visible(double info) {
-        return info >= InfoFormulas.STEALTH_INFO;
+        return IntelLevel.reached(info, IntelLevel.CONTACT);
     }
 
     /**
@@ -39,15 +39,15 @@ public final class ContactMemory {
         c.setSize(target.getShipClass().getSize());
         c.setLastSeenTurn(turn);
         c.setLastSeenZone(zone);
-        if (info >= InfoFormulas.IDENTIFIED_INFO) {
+        if (IntelLevel.reached(info, IntelLevel.SCANNING)) {
             c.setKnownClass(target.getShipClass());
         }
-        if (info >= InfoFormulas.POSITION_INFO) {
+        if (IntelLevel.reached(info, IntelLevel.ANALYZING)) {
             c.setCountSeen(target.getShipCount());
             c.setCountInfo(info);
             c.setCountTurn(turn);
         }
-        if (info >= InfoFormulas.STATUS_INFO) {
+        if (IntelLevel.reached(info, IntelLevel.EVALUATING)) {
             c.setHullPercent(percent(target.getHullPool(),
                     (double) target.getShipCount() * target.getShipClass().getHull()));
             c.setShieldPercent(percent(target.getShieldPool(),

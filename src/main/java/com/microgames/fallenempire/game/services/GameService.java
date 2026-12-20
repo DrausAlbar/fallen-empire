@@ -44,7 +44,7 @@ public class GameService {
 
     /** Pruebas de batalla: el único tipo de partida que ven los jugadores; el resto, solo el personal. */
     public static final String BATTLE_TEST_TYPE_CODE = "BATTLE_TEST";
-    public static final double BATTLE_TEST_SPEED = 10.0;
+    public static final double BATTLE_TEST_SPEED = 1.0;
     /** Pruebas de batalla al mejor de 5: como mucho 5 batallas; gana quien tenga más victorias (puede haber empate). */
     public static final int BATTLE_TEST_BEST_OF = 5;
 

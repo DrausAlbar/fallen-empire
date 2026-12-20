@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.battle.combat;
 
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
+import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
@@ -28,94 +29,103 @@ import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
 
-/** Computadora de tiro: canales Prioritario, Oportunidad y Sostenido, una por arma, y la barra que se pierde al soltar. */
+/**
+ * Computadora de tiro del grupo: pool de pistas (principal, prioritaria y oportunidad) en la ranura 0, umbral de pista
+ * de cada arma y fijación propia de los misiles, que se gasta al disparar.
+ */
 class CombatTrackingTest {
+
+    private static final int POOL = BattleAcquisition.POOL_SLOT;
 
     private final CombatEngine engine = new CombatEngine();
 
     private final BattleSide attacker = side(1L, SideRole.ATTACKER);
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
 
-    // adquisición baja (0,2): nadie llega a disparar en estos turnos, solo se mira lo que siguen los canales
+    // subida 0,2 por tick (× 1,25 con inteligencia completa): una pista tarda 4 ticks en llenarse
     private final ShipClass ship = shipClass(1L, "SHIP", 100, 0, 0, 50, 1000, 0.2);
-    // penetración 10: blindaje 0 deja pasar todo, 11 un 91 % (menos de un 25 % peor) y 20 la mitad
-    private final ShipClass bare = shipClass(2L, "BARE", 100, 0, 0, 50, 1000, 0.2);
-    private final ShipClass plated = shipClass(3L, "PLATED", 100, 0, 11, 50, 1000, 0.2);
-    private final ShipClass armored = shipClass(4L, "ARMORED", 100, 0, 20, 50, 1000, 0.2);
+    // penetración 10: blindaje 0 deja pasar todo, 11 un 91 % (poco mejor) y 20 la mitad (el doble de bueno)
+    private final ShipClass bare = shipClass(2L, "BARE", 1000, 0, 0, 50, 1000, 0.2);
+    private final ShipClass plated = shipClass(3L, "PLATED", 1000, 0, 11, 50, 1000, 0.2);
+    private final ShipClass armored = shipClass(4L, "ARMORED", 1000, 0, 20, 50, 1000, 0.2);
     private final Weapon gun = weapon(1L, "GUN", 1, 10, 1);
     private final ShipClassWeapon gunSlot = slot(ship, 1, gun, 1);
 
     @Test
-    void eachChannelFollowsADifferentTargetAndTheRestAreNotTracked() {
+    void theGroupFollowsUpToThreeTargetsWithOnePoolForAllItsWeapons() {
+        ShipClassWeapon second = slot(ship, 2, weapon(2L, "CANNON", 1, 10, 1), 1);
         BattleStack a = stack(10L, attacker, ship, 4, 1);
         List<BattleStack> all = List.of(a, stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1),
                 stack(22L, defender, bare, 4, 1), stack(23L, defender, bare, 4, 1));
 
         CombatState st = state(1, all, new ArrayList<>());
-        engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
+        engine.resolve(st, catalog(List.of(gunSlot, second)), new FixedRandom());
 
-        Map<TrackingChannel, Long> channels = channels(st, a, 1);
-        assertEquals(3, channels.size());
-        assertEquals(3, channels.values().stream().distinct().count());   // tres blancos distintos, el cuarto sin barra
+        Map<TrackingChannel, Long> pool = pool(st, a);
+        assertEquals(3, pool.size());
+        assertEquals(3, pool.values().stream().distinct().count());   // tres blancos distintos, el cuarto sin pista
+        // los cañones no tienen fijación propia: no hay filas en sus ranuras
+        assertTrue(st.acquisitions().stream().noneMatch(x -> x.getAttackerStack() == a && x.getSlot() != POOL));
     }
 
     @Test
-    void thePriorityChannelKeepsItsTargetUnlessTheNewOneIsAQuarterBetter() {
-        // Turno 1: solo se ve el grupo con algo de blindaje; turno 2 aparece uno sin blindaje (un 15 % mejor): no
-        // compensa cambiar, así que la barra sobre el primero sigue subiendo (el Sostenido lo adopta).
+    void fewerTracksUseTheFirstRoles() {
+        ShipClass small = shipClass(5L, "SMALL", 100, 0, 0, 50, 1000, 0.2);
+        small.setTrackChannels(1);
+        BattleStack a = stack(10L, attacker, small, 4, 1);
+        List<BattleStack> all = List.of(a, stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1));
+
+        CombatState st = state(1, all, new ArrayList<>());
+        engine.resolve(st, catalog(List.of(slot(small, 1, gun, 1))), new FixedRandom());
+
+        assertEquals(List.of(TrackingChannel.PRINCIPAL), List.copyOf(pool(st, a).keySet()));
+    }
+
+    @Test
+    void thePrincipalKeepsItsTargetAndBarWhenASlightlyBetterOneAppears() {
         BattleStack a = stack(10L, attacker, ship, 4, 1);
         BattleStack first = stack(20L, defender, plated, 4, 1);
         CombatState t1 = state(1, List.of(a, first), new ArrayList<>());
         engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
-        double rate = progress(t1, a, 1, first);
+        double rate = progress(t1, a, POOL, first);
         assertTrue(rate > 0);
+        assertEquals(TrackingChannel.PRINCIPAL, row(t1, a, POOL, first).getChannel());
 
-        BattleStack better = stack(21L, defender, bare, 4, 1);
+        BattleStack better = stack(21L, defender, bare, 4, 1);   // un 10 % mejor: no compensa
         CombatState t2 = state(2, List.of(a, first, better), t1.acquisitions());
         engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
-        assertEquals(2 * rate, progress(t2, a, 1, first), 1e-9);
-        assertEquals(TrackingChannel.SUSTAINED, row(t2, a, 1, first).getChannel());
+        assertEquals(TrackingChannel.PRINCIPAL, row(t2, a, POOL, first).getChannel());
+        assertEquals(2 * rate, progress(t2, a, POOL, first), 1e-9);
+        assertEquals(TrackingChannel.PRIORITY, row(t2, a, POOL, better).getChannel());
     }
 
     @Test
-    void thePriorityChannelSwitchesToAMuchBetterTargetAndLosesTheBar() {
+    void aMuchBetterPriorityReplacesThePrincipalWhenItsBarCatchesUpAndNoBarIsLost() {
         BattleStack a = stack(10L, attacker, ship, 4, 1);
         BattleStack first = stack(20L, defender, armored, 4, 1);   // la mitad de daño: el nuevo es el doble de bueno
-        CombatState t1 = state(1, List.of(a, first), new ArrayList<>());
-        engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
-        double rate = progress(t1, a, 1, first);
+        List<BattleAcquisition> locks = new ArrayList<>();
+        CombatState st = state(1, List.of(a, first), locks);
+        engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
 
         BattleStack better = stack(21L, defender, bare, 4, 1);
-        CombatState t2 = state(2, List.of(a, first, better), t1.acquisitions());
-        engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
-
-        assertEquals(TrackingChannel.PRIORITY, row(t2, a, 1, better).getChannel());
-        // la Oportunidad vuelve a seguir al primero, pero desde cero: la barra que tenía se perdió
-        assertEquals(rate, progress(t2, a, 1, first), 1e-9);
+        int turn = 2;
+        for (; turn <= 10; turn++) {
+            st = state(turn, List.of(a, first, better), st.acquisitions());
+            engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
+            if (row(st, a, POOL, better).getChannel() == TrackingChannel.PRINCIPAL) {
+                break;
+            }
+            // mientras su barra no alcanza a la principal, la principal sigue con su blanco
+            assertEquals(TrackingChannel.PRINCIPAL, row(st, a, POOL, first).getChannel());
+        }
+        assertTrue(turn <= 10, "la prioritaria nunca pasó a principal");
+        // se cambian los papeles: el blanco anterior queda en la prioritaria con su barra llena
+        assertEquals(TrackingChannel.PRIORITY, row(st, a, POOL, first).getChannel());
+        assertEquals(1.0, progress(st, a, POOL, first), 1e-9);
     }
 
     @Test
-    void theSustainedChannelAdoptsTheTargetWithTheMostBarWhenItsOwnIsGone() {
-        BattleStack a = stack(10L, attacker, ship, 4, 1);
-        BattleStack first = stack(20L, defender, plated, 4, 1);
-        CombatState t1 = state(1, List.of(a, first), new ArrayList<>());
-        engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
-        BattleStack second = stack(21L, defender, bare, 4, 1);
-        CombatState t2 = state(2, List.of(a, first, second), t1.acquisitions());
-        engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
-        double secondBar = progress(t2, a, 1, second);   // lo sigue otro canal desde el turno 2
-
-        // el blanco del Sostenido desaparece: adopta el de más barra y la conserva
-        CombatState t3 = state(3, List.of(a, second), t2.acquisitions());
-        engine.resolve(t3, catalog(List.of(gunSlot)), new FixedRandom());
-        assertEquals(TrackingChannel.SUSTAINED, row(t3, a, 1, second).getChannel());
-        assertTrue(progress(t3, a, 1, second) > secondBar);
-    }
-
-    @Test
-    void aTargetChosenByThePlayerMovesToTheSustainedChannelWithItsBarAndFreesTheOther() {
-        // Turno 1: tres blancos, uno por canal. Turno 2: el jugador pide el del Prioritario: pasa al Sostenido con su
-        // barra, el antiguo del Sostenido se suelta y el Prioritario busca otro. La petición se borra.
+    void theTargetChosenByThePlayerTakesThePriorityTrackWithItsBarAndThenThePrincipal() {
         BattleStack a = stack(10L, attacker, ship, 4, 1);
         List<BattleStack> enemies = List.of(stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1),
                 stack(22L, defender, bare, 4, 1));
@@ -123,88 +133,164 @@ class CombatTrackingTest {
         all.add(0, a);
         CombatState t1 = state(1, all, new ArrayList<>());
         engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
-        Map<TrackingChannel, Long> before = channels(t1, a, 1);
-        BattleStack chosen = enemies.stream().filter(e -> e.getId().equals(before.get(TrackingChannel.PRIORITY)))
-                .findFirst().orElseThrow();
-        double bar = progress(t1, a, 1, chosen);
+        Map<TrackingChannel, Long> before = pool(t1, a);
+        BattleStack chosen = byId(enemies, before.get(TrackingChannel.OPPORTUNITY));
+        double bar = progress(t1, a, POOL, chosen);
 
-        a.setSlot1TargetRequest(chosen.getId());
+        a.setPriorityTargetId(chosen.getId());
         CombatState t2 = state(2, all, t1.acquisitions());
         engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
-        assertEquals(TrackingChannel.SUSTAINED, row(t2, a, 1, chosen).getChannel());
-        assertEquals(2 * bar, progress(t2, a, 1, chosen), 1e-9);
-        // el blanco que tenía el Sostenido se soltó: si otro canal lo vuelve a coger, empieza de cero
-        BattleStack old = enemies.stream().filter(e -> e.getId().equals(before.get(TrackingChannel.SUSTAINED)))
-                .findFirst().orElseThrow();
-        BattleAcquisition oldRow = rowOrNull(t2, a, 1, old);
-        assertTrue(oldRow == null || Math.abs(oldRow.getProgress() - bar) < 1e-9);
-        assertNull(a.getSlot1TargetRequest());
+        // la oportunidad lo seguía: pasa a la prioritaria con su barra y, como su barra (la de oportunidad sube más
+        // deprisa) ya alcanza a la de la principal, el blanco del jugador pasa a principal sin margen
+        assertEquals(TrackingChannel.PRINCIPAL, row(t2, a, POOL, chosen).getChannel());
+        assertTrue(progress(t2, a, POOL, chosen) > bar);
+        assertEquals(chosen.getId(), a.getPriorityTargetId());   // se mantiene hasta que se cambie
     }
 
     @Test
-    void aTargetNobodyFollowedStartsFromZeroInTheSustainedChannel() {
+    void thePlayersPriorityTargetIsForgottenWhenDestroyed() {
         BattleStack a = stack(10L, attacker, ship, 4, 1);
-        List<BattleStack> enemies = List.of(stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1),
-                stack(22L, defender, bare, 4, 1), stack(23L, defender, bare, 4, 1));
-        List<BattleStack> all = new ArrayList<>(enemies);
-        all.add(0, a);
-        CombatState t1 = state(1, all, new ArrayList<>());
-        engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
-        Map<TrackingChannel, Long> before = channels(t1, a, 1);
-        BattleStack free = enemies.stream().filter(e -> !before.containsValue(e.getId())).findFirst().orElseThrow();
-        double rate = progress(t1, a, 1, enemies.stream().filter(e -> before.containsValue(e.getId()))
-                .findFirst().orElseThrow());
-
-        a.setSlot1TargetRequest(free.getId());
-        CombatState t2 = state(2, all, t1.acquisitions());
-        engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
-        assertEquals(TrackingChannel.SUSTAINED, row(t2, a, 1, free).getChannel());
-        assertEquals(rate, progress(t2, a, 1, free), 1e-9);
+        BattleStack dead = stack(20L, defender, bare, 4, 0);
+        BattleStack d = stack(21L, defender, bare, 4, 1);
+        a.setPriorityTargetId(dead.getId());
+        CombatState st = state(1, List.of(a, dead, d), new ArrayList<>());
+        engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
+        assertNull(a.getPriorityTargetId());
     }
 
     @Test
-    void aTargetOutOfReachIsDroppedAndItsBarIsLost() {
+    void aTargetOutOfReachLosesItsBarGraduallyAndKeepsTheRestIfItComesBack() {
         BattleStack a = stack(10L, attacker, ship, 4, 1);
         BattleStack d = stack(20L, defender, bare, 4, 1);
         CombatState t1 = state(1, List.of(a, d), new ArrayList<>());
         engine.resolve(t1, catalog(List.of(gunSlot)), new FixedRandom());
-        double rate = progress(t1, a, 1, d);
+        double rate = progress(t1, a, POOL, d);
 
         d.setZoneIndex(7);   // fuera del alcance del arma (1 zona)
         CombatState t2 = state(2, List.of(a, d), t1.acquisitions());
         engine.resolve(t2, catalog(List.of(gunSlot)), new FixedRandom());
-        assertNull(rowOrNull(t2, a, 1, d));
-        assertTrue(t2.droppedAcquisitions().stream().anyMatch(x -> x.getTargetStack() == d));
+        assertEquals(TrackingFormulas.decayed(rate, TrackingFormulas.DEFAULT_RETENTION), progress(t2, a, POOL, d), 1e-9);
 
-        d.setZoneIndex(4);   // vuelve: empieza de cero
+        d.setZoneIndex(4);   // vuelve: sigue desde lo que le quedaba
         CombatState t3 = state(3, List.of(a, d), t2.acquisitions());
         engine.resolve(t3, catalog(List.of(gunSlot)), new FixedRandom());
-        assertEquals(rate, progress(t3, a, 1, d), 1e-9);
+        assertEquals(TrackingFormulas.decayed(rate, TrackingFormulas.DEFAULT_RETENTION) + rate, progress(t3, a, POOL, d), 1e-9);
     }
 
     @Test
-    void eachWeaponHasItsOwnComputerAndBothMayFollowTheSameTarget() {
-        Weapon cannon = weapon(2L, "CANNON", 1, 10, 1);
-        ShipClassWeapon second = slot(ship, 2, cannon, 1);
-        second.setAcquisition(0.4);   // la computadora del arma 2 fija el doble de rápido
+    void eachComputerKeepsALostTrackWithItsOwnRetention() {
+        ShipClass heavy = shipClass(8L, "HEAVYFC", 100, 0, 0, 50, 1000, 0.2);
+        heavy.setTrackRetention(0.9);
+        BattleStack a = stack(10L, attacker, heavy, 4, 1);
+        BattleStack d = stack(20L, defender, bare, 4, 1);
+        List<ShipClassWeapon> loadout = List.of(slot(heavy, 1, gun, 1));
+        CombatState t1 = state(1, List.of(a, d), new ArrayList<>());
+        engine.resolve(t1, catalog(loadout), new FixedRandom());
+        double bar = progress(t1, a, POOL, d);
+
+        d.setZoneIndex(7);
+        CombatState t2 = state(2, List.of(a, d), t1.acquisitions());
+        engine.resolve(t2, catalog(loadout), new FixedRandom());
+        assertEquals(0.9 * bar, progress(t2, a, POOL, d), 1e-9);
+    }
+
+    @Test
+    void theOpportunityTrackRisesWithItsComputersBonus() {
+        ShipClass keen = shipClass(9L, "KEEN", 100, 0, 0, 50, 1000, 0.1);
+        keen.setTrackOpportunityBonus(2.0);
+        BattleStack a = stack(10L, attacker, keen, 4, 1);
+        List<BattleStack> all = List.of(a, stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1),
+                stack(22L, defender, bare, 4, 1));
+        CombatState st = state(1, all, new ArrayList<>());
+        engine.resolve(st, catalog(List.of(slot(keen, 1, gun, 1))), new FixedRandom());
+        Map<TrackingChannel, Long> pool = pool(st, a);
+        double principal = progress(st, a, POOL, byId(all, pool.get(TrackingChannel.PRINCIPAL)));
+        double opportunity = progress(st, a, POOL, byId(all, pool.get(TrackingChannel.OPPORTUNITY)));
+        assertEquals(2.0 * principal, opportunity, 1e-9);
+    }
+
+    @Test
+    void aTrackWithAlmostNoBarLeftIsDropped() {
         BattleStack a = stack(10L, attacker, ship, 4, 1);
         BattleStack d = stack(20L, defender, bare, 4, 1);
+        d.setZoneIndex(7);
+        BattleAcquisition faint = new BattleAcquisition();
+        faint.setAttackerStack(a);
+        faint.setTargetStack(d);
+        faint.setSlot(POOL);
+        faint.setChannel(TrackingChannel.PRINCIPAL);
+        faint.setProgress(0.06);   // retención 0,75 → 0,045, por debajo de 0,05
+        List<BattleAcquisition> locks = new ArrayList<>(List.of(faint));
+
+        CombatState st = state(1, List.of(a, d), locks);
+        engine.resolve(st, catalog(List.of(gunSlot)), new FixedRandom());
+        assertNull(rowOrNull(st, a, POOL, d));
+        assertTrue(st.droppedAcquisitions().contains(faint));
+    }
+
+    @Test
+    void eachWeaponFiresWhenTheTrackReachesItsOwnThreshold() {
+        Weapon light = weapon(2L, "LIGHT", 1, 10, 1);
+        light.setLockThreshold(0.25);
+        Weapon heavy = weapon(3L, "HEAVY", 1, 10, 1);
+        heavy.setLockThreshold(1.0);
+        ShipClass two = shipClass(6L, "TWO", 100, 0, 0, 50, 1000, 0.2);
+        BattleStack a = stack(10L, attacker, two, 4, 1);
+        BattleStack d = stack(20L, defender, bare, 4, 1);
+        List<ShipClassWeapon> loadout = List.of(slot(two, 1, light, 1), slot(two, 2, heavy, 1));
 
         CombatState st = state(1, List.of(a, d), new ArrayList<>());
-        engine.resolve(st, catalog(List.of(gunSlot, second)), new FixedRandom());
+        engine.resolve(st, catalog(loadout), new FixedRandom());
+        // la pista sube 0,25 en el primer tick: el arma ligera ya dispara en el segundo; la pesada, cuando se llena
+        st = state(2, List.of(a, d), st.acquisitions());
+        engine.resolve(st, catalog(loadout), new FixedRandom());
+        assertEquals(2, a.getSlot1FiredTurn());
+        assertNull(a.getSlot2FiredTurn());
+    }
 
-        assertEquals(2 * progress(st, a, 1, d), progress(st, a, 2, d), 1e-9);
+    @Test
+    void aMissileBuildsItsOwnLockFromTheTrackAndSpendsItWhenItFires() {
+        Weapon missile = weapon(2L, "MISSILE", 1, 10, 1);
+        missile.setLockThreshold(0.25);
+        missile.setLockTicks(2);   // con la pista completa, 2 ticks
+        ShipClass fighter = shipClass(7L, "FIGHTER", 100, 0, 0, 50, 1000, 0.8);   // pista llena en 1 tick
+        BattleStack a = stack(10L, attacker, fighter, 4, 1);
+        BattleStack d = stack(20L, defender, bare, 4, 1);
+        List<ShipClassWeapon> loadout = List.of(slot(fighter, 1, missile, 1));
+
+        CombatState st = state(1, List.of(a, d), new ArrayList<>());
+        engine.resolve(st, catalog(loadout), new FixedRandom());
+        BattleAcquisition lock = row(st, a, 1, d);
+        assertEquals(TrackingChannel.WEAPON, lock.getChannel());
+        assertNull(a.getSlot1FiredTurn());   // la pista está lista, pero la fijación propia aún no
+
+        int fired = 0;
+        for (int turn = 2; turn <= 6; turn++) {
+            st = state(turn, List.of(a, d), st.acquisitions());
+            engine.resolve(st, catalog(loadout), new FixedRandom());
+            if (a.getSlot1FiredTurn() != null && a.getSlot1FiredTurn() == turn) {
+                fired++;
+                assertEquals(0.0, progress(st, a, 1, d), 1e-9);   // se gastó al disparar: vuelve a fijar desde cero
+            }
+        }
+        // con la pista llena tarda 2 ticks en cada lanzamiento: dispara en tick alterno, no cada tick
+        assertEquals(3, fired);   // ticks 2, 4 y 6
     }
 
     // ---------- Ayudas ----------
 
     private CombatState state(int turn, List<BattleStack> stacks, List<BattleAcquisition> locks) {
-        return new CombatState(turn, 4, List.of(attacker, defender), stacks, knownTo(stacks), locks, List.of());
+        return new CombatState(turn, 4, List.of(attacker, defender), stacks, knownTo(stacks), locks,
+                heldIntel(List.of(attacker, defender), List.of()));
     }
 
-    private static Map<TrackingChannel, Long> channels(CombatState st, BattleStack shooter, int slot) {
+    private static BattleStack byId(List<BattleStack> stacks, Long id) {
+        return stacks.stream().filter(s -> s.getId().equals(id)).findFirst().orElseThrow();
+    }
+
+    private static Map<TrackingChannel, Long> pool(CombatState st, BattleStack shooter) {
         return st.acquisitions().stream()
-                .filter(x -> x.getAttackerStack() == shooter && x.getSlot() == slot)
+                .filter(x -> x.getAttackerStack() == shooter && x.getSlot() == POOL)
                 .collect(Collectors.toMap(BattleAcquisition::getChannel, x -> x.getTargetStack().getId()));
     }
 

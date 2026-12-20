@@ -37,6 +37,13 @@ public class BattleStack {
     @Column(nullable = false)
     private int zoneIndex;
 
+    /**
+     * Posición en el eje del campo (0-3000, maneuvers/ZoneGeometry). En viaje, la de donde salió en este tramo (la
+     * actual se calcula con StackManeuvers.positionAt). null = el centro de su zona; setZoneIndex la vuelve a null.
+     */
+    @Column
+    private Integer position;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private StackStatus status = StackStatus.IN_POSITION;
@@ -57,6 +64,9 @@ public class BattleStack {
     @Column(nullable = false)
     private int slot2ReadyAtTurn = 0;
 
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int slot3ReadyAtTurn = 0;
+
     /**
      * Marcha del grupo, en % de lo que dan sus propulsores (la velocidad de la clase es el 100 %): 75 es la de
      * crucero, sin cambiar la firma; más rápido, más agilidad y más firma (StackManeuvers.throttleFactor y
@@ -64,6 +74,32 @@ public class BattleStack {
      */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 75")
     private int throttle = 75;
+
+    /** Moral del grupo (0-100), la de su clase al crearlo. Aún no se usa. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 100")
+    private double morale = 100;
+
+    /**
+     * Combustible de los postquemadores, en % por nave (0-100). Se gasta con ellos encendidos y, a 0, no se pueden
+     * encender; lo recargan las bahías de servicio (Fuel).
+     */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 100")
+    private double fuel = 100;
+
+    /**
+     * Maniobras de emergencia encendidas por el jugador (solo si su propulsión las permite): más maniobrabilidad a
+     * cambio de combustible. Se apagan solas al quedarse sin combustible (Fuel).
+     */
+    @Column(name = "emergency_maneuvers", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean emergencyManeuvers = false;
+
+    /**
+     * Modo de los sensores que elige el jugador (SensorMode): activos (emiten) o pasivos (no emiten, ven peor). Los
+     * grupos empiezan en pasivo (SensorMode.INITIAL).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sensor_mode", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'PASSIVE'")
+    private SensorMode sensorMode = SensorMode.INITIAL;
 
     /**
      * Munición de cada arma, por nave (media del grupo): lo que queda en el cargador y en la reserva. -1 = aún sin
@@ -77,6 +113,10 @@ public class BattleStack {
     private double slot2Magazine = -1;
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
     private double slot2Ammo = -1;
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
+    private double slot3Magazine = -1;
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
+    private double slot3Ammo = -1;
 
     /** Marcha elegida para el viaje de la misión en curso (50, 75, 100 o -1: postquemadores). Null = la del grupo. */
     @Column
@@ -86,9 +126,16 @@ public class BattleStack {
     @Column
     private Integer afterburnerFromTurn;
 
-    /** Último turno en que le disparó alguna arma enemiga (la artillería móvil devuelve el fuego con su arma 1). */
+    /** Último tick en que le disparó alguna arma enemiga (las misiones encubiertas solo devuelven el fuego). */
     @Column
     private Integer lastAttackedTurn;
+
+    /**
+     * Último tick en que disparó o le dispararon (también misiles derribados): el combate activo dura
+     * CombatRules.ACTIVE_COMBAT_TICKS desde entonces y, mientras dura, no recibe munición ni reparaciones.
+     */
+    @Column(name = "last_combat_turn")
+    private Integer lastCombatTurn;
 
     /** Último blanco de cada arma y turno en que disparó (para mostrar qué hace cada arma). */
     @Column
@@ -103,15 +150,18 @@ public class BattleStack {
     @Column
     private Integer slot2FiredTurn;
 
-    /**
-     * Blanco que el jugador ha pedido para cada arma (id del grupo enemigo): al resolver el turno pasa al canal
-     * Sostenido de su computadora de tiro y la petición se borra (CombatEngine.trackSlot).
-     */
     @Column
-    private Long slot1TargetRequest;
+    private Long slot3TargetId;
 
     @Column
-    private Long slot2TargetRequest;
+    private Integer slot3FiredTurn;
+
+    /**
+     * Blanco prioritario que ha elegido el jugador (id del grupo enemigo): su computadora de tiro lo lleva en la pista
+     * prioritaria hasta que el jugador lo cambie o el blanco desaparezca (CombatEngine.updateTracks). null = elige ella.
+     */
+    @Column(name = "priority_target_id")
+    private Long priorityTargetId;
 
     /** Nombre corto del grupo (p. ej. "CL-3"): se asigna al crearlo o al separarse; al unirse se queda el del receptor. */
     @Column(length = 20)
@@ -172,6 +222,29 @@ public class BattleStack {
     @Column
     private Integer effectUntilTurn;
 
+    // ---------- Táctica (BattleTacticService) ----------
+
+    /** Táctica activa: sus bonificaciones valen mientras siga activa. null = aún sin asignar (la de por defecto). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "active_tactic_id")
+    private Tactic activeTactic;
+
+    /** Táctica elegida que aún se está activando (sin la anterior, que se canceló al elegirla). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pending_tactic_id")
+    private Tactic pendingTactic;
+
+    /** Tick en que se activa la táctica pendiente. */
+    @Column
+    private Integer tacticReadyAtTurn;
+
+    public Tactic getActiveTactic() { return activeTactic; }
+    public void setActiveTactic(Tactic activeTactic) { this.activeTactic = activeTactic; }
+    public Tactic getPendingTactic() { return pendingTactic; }
+    public void setPendingTactic(Tactic pendingTactic) { this.pendingTactic = pendingTactic; }
+    public Integer getTacticReadyAtTurn() { return tacticReadyAtTurn; }
+    public void setTacticReadyAtTurn(Integer tacticReadyAtTurn) { this.tacticReadyAtTurn = tacticReadyAtTurn; }
+
     public OrderType getEffectOrder() { return effectOrder; }
     public void setEffectOrder(OrderType effectOrder) { this.effectOrder = effectOrder; }
     public Integer getEffectUntilTurn() { return effectUntilTurn; }
@@ -183,7 +256,9 @@ public class BattleStack {
     public ShipClass getShipClass() { return shipClass; }
     public void setShipClass(ShipClass shipClass) { this.shipClass = shipClass; }
     public int getZoneIndex() { return zoneIndex; }
-    public void setZoneIndex(int zoneIndex) { this.zoneIndex = zoneIndex; }
+    public void setZoneIndex(int zoneIndex) { this.zoneIndex = zoneIndex; this.position = null; }
+    public Integer getPosition() { return position; }
+    public void setPosition(Integer position) { this.position = position; }
     public StackStatus getStatus() { return status; }
     public void setStatus(StackStatus status) { this.status = status; }
     public int getShipCount() { return shipCount; }
@@ -217,12 +292,22 @@ public class BattleStack {
     public void setSlot2Ammo(double slot2Ammo) { this.slot2Ammo = slot2Ammo; }
     public int getThrottle() { return throttle; }
     public void setThrottle(int throttle) { this.throttle = throttle; }
+    public double getMorale() { return morale; }
+    public void setMorale(double morale) { this.morale = morale; }
+    public double getFuel() { return fuel; }
+    public void setFuel(double fuel) { this.fuel = fuel; }
+    public boolean isEmergencyManeuvers() { return emergencyManeuvers; }
+    public void setEmergencyManeuvers(boolean emergencyManeuvers) { this.emergencyManeuvers = emergencyManeuvers; }
+    public SensorMode getSensorMode() { return SensorMode.orDefault(sensorMode); }
+    public void setSensorMode(SensorMode sensorMode) { this.sensorMode = SensorMode.orDefault(sensorMode); }
     public Integer getMissionThrottle() { return missionThrottle; }
     public void setMissionThrottle(Integer missionThrottle) { this.missionThrottle = missionThrottle; }
     public Integer getAfterburnerFromTurn() { return afterburnerFromTurn; }
     public void setAfterburnerFromTurn(Integer afterburnerFromTurn) { this.afterburnerFromTurn = afterburnerFromTurn; }
     public Integer getLastAttackedTurn() { return lastAttackedTurn; }
     public void setLastAttackedTurn(Integer lastAttackedTurn) { this.lastAttackedTurn = lastAttackedTurn; }
+    public Integer getLastCombatTurn() { return lastCombatTurn; }
+    public void setLastCombatTurn(Integer lastCombatTurn) { this.lastCombatTurn = lastCombatTurn; }
     public Integer getSlot1FiredTurn() { return slot1FiredTurn; }
     public void setSlot1FiredTurn(Integer slot1FiredTurn) { this.slot1FiredTurn = slot1FiredTurn; }
     public Long getSlot2TargetId() { return slot2TargetId; }
@@ -230,24 +315,53 @@ public class BattleStack {
     public Integer getSlot2FiredTurn() { return slot2FiredTurn; }
     public void setSlot2FiredTurn(Integer slot2FiredTurn) { this.slot2FiredTurn = slot2FiredTurn; }
 
-    public Long getSlot1TargetRequest() { return slot1TargetRequest; }
-    public void setSlot1TargetRequest(Long slot1TargetRequest) { this.slot1TargetRequest = slot1TargetRequest; }
+    /** Número de ranuras de arma que puede tener un grupo (1 a SLOTS). */
+    public static final int SLOTS = 3;
 
-    public Long getSlot2TargetRequest() { return slot2TargetRequest; }
-    public void setSlot2TargetRequest(Long slot2TargetRequest) { this.slot2TargetRequest = slot2TargetRequest; }
+    // ---------- Estado de cada ranura por su número (1 a SLOTS): todo el código lo usa a través de estos ----------
 
-    /** Blanco pedido por el jugador para el arma de esa ranura (1 o 2); null si no hay petición. */
-    public Long getTargetRequest(int slot) {
-        return slot == 1 ? slot1TargetRequest : slot == 2 ? slot2TargetRequest : null;
+    public int readyAt(int slot) {
+        return switch (slot) { case 1 -> slot1ReadyAtTurn; case 2 -> slot2ReadyAtTurn; default -> slot3ReadyAtTurn; };
     }
 
-    public void setTargetRequest(int slot, Long targetId) {
-        if (slot == 1) {
-            slot1TargetRequest = targetId;
-        } else if (slot == 2) {
-            slot2TargetRequest = targetId;
-        }
+    public void setReadyAt(int slot, int turn) {
+        switch (slot) { case 1 -> slot1ReadyAtTurn = turn; case 2 -> slot2ReadyAtTurn = turn; default -> slot3ReadyAtTurn = turn; }
     }
+
+    public double magazine(int slot) {
+        return switch (slot) { case 1 -> slot1Magazine; case 2 -> slot2Magazine; default -> slot3Magazine; };
+    }
+
+    public void setMagazine(int slot, double v) {
+        switch (slot) { case 1 -> slot1Magazine = v; case 2 -> slot2Magazine = v; default -> slot3Magazine = v; }
+    }
+
+    public double ammo(int slot) {
+        return switch (slot) { case 1 -> slot1Ammo; case 2 -> slot2Ammo; default -> slot3Ammo; };
+    }
+
+    public void setAmmo(int slot, double v) {
+        switch (slot) { case 1 -> slot1Ammo = v; case 2 -> slot2Ammo = v; default -> slot3Ammo = v; }
+    }
+
+    public Long targetId(int slot) {
+        return switch (slot) { case 1 -> slot1TargetId; case 2 -> slot2TargetId; default -> slot3TargetId; };
+    }
+
+    public void setTargetId(int slot, Long id) {
+        switch (slot) { case 1 -> slot1TargetId = id; case 2 -> slot2TargetId = id; default -> slot3TargetId = id; }
+    }
+
+    public Integer firedTurn(int slot) {
+        return switch (slot) { case 1 -> slot1FiredTurn; case 2 -> slot2FiredTurn; default -> slot3FiredTurn; };
+    }
+
+    public void setFiredTurn(int slot, Integer turn) {
+        switch (slot) { case 1 -> slot1FiredTurn = turn; case 2 -> slot2FiredTurn = turn; default -> slot3FiredTurn = turn; }
+    }
+
+    public Long getPriorityTargetId() { return priorityTargetId; }
+    public void setPriorityTargetId(Long priorityTargetId) { this.priorityTargetId = priorityTargetId; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public void setSlot2ReadyAtTurn(int slot2ReadyAtTurn) { this.slot2ReadyAtTurn = slot2ReadyAtTurn; }

@@ -39,19 +39,7 @@ public class ShipClassWeapon {
     @Column(nullable = false)
     private int mounts;
 
-    /** De la computadora de tiro de la ranura (ShipComponents.applyFireControl): fijación por turno. */
-    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double acquisition = 0;
-
-    /** De la computadora de tiro de la ranura: canales de seguimiento. */
-    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 3")
-    private int channels = 3;
-
     public Long getId() { return id; }
-    public double getAcquisition() { return acquisition; }
-    public void setAcquisition(double acquisition) { this.acquisition = acquisition; }
-    public int getChannels() { return channels; }
-    public void setChannels(int channels) { this.channels = channels; }
     public ShipClass getShipClass() { return shipClass; }
     public void setShipClass(ShipClass shipClass) { this.shipClass = shipClass; }
     public int getSlot() { return slot; }

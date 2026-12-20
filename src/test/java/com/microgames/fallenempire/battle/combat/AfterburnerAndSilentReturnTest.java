@@ -33,7 +33,7 @@ class AfterburnerAndSilentReturnTest {
         BattleStack s = stack(attack());
         assertEquals(112, StackManeuvers.speed(s), "a crucero (75 %), el 75 % de la velocidad de la clase");
         assertEquals(1.0, StackManeuvers.throttleSignatureFactor(s), 1e-9, "a crucero la firma no cambia");
-        assertEquals(1.0, StackManeuvers.throttleAgilityFactor(s), 1e-9, "a crucero, la agilidad de la clase");
+        assertEquals(112.5, StackManeuvers.currentSpeed(s), 1e-9, "para esquivar cuenta la velocidad a la que va");
         s.setThrottle(100);
         assertEquals(1.0, StackManeuvers.throttleFactor(s), 1e-9);
         assertEquals(150, StackManeuvers.speed(s), "al 100 %, la velocidad de la clase");
@@ -45,6 +45,7 @@ class AfterburnerAndSilentReturnTest {
         s.setBarrageTurn(null);
         s.setMissionPhase(MissionPhase.RETURNING);
         assertEquals(1.0, StackManeuvers.throttleFactor(s), 1e-9, "con postquemadores la marcha no cuenta");
+        assertEquals(225, StackManeuvers.currentSpeed(s), 1e-9, "esquiva a la velocidad de los postquemadores");
     }
 
     @Test

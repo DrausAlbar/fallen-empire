@@ -27,3 +27,6 @@ target/
 *.env
 pass.txt
 application-local.properties
+
+### Claude Code (configuración personal) ###
+.claude/settings.local.json

@@ -57,6 +57,7 @@ public class GameType {
     public Long getId() { return id; }
     public String getCode() { return code; }
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public boolean isPremium() { return premium; }
     public int getMinPlayers() { return minPlayers; }
     public int getMaxPlayersLimit() { return maxPlayersLimit; }

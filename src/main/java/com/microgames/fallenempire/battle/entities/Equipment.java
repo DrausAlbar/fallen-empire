@@ -10,8 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Pieza de equipamiento del catálogo (fe_equipment). Un sensor tiene su tipo (cuánto conserva por zona de distancia)
- * y su potencia; un propulsor, su empuje. Los valores de la nave salen de lo que lleva montado (ShipComponents). Los
+ * Pieza de equipamiento del catálogo (fe_equipment). Un sensor tiene su foco de potencia, su amplitud modulada, su
+ * frecuencia de onda y su emisión; un propulsor, su empuje. Los valores de la nave salen de lo que lleva montado (ShipComponents). Los
  * demás tipos (maniobras, generador de escudo) usarán sus propios valores cuando existan.
  */
 @Entity
@@ -32,27 +32,37 @@ public class Equipment {
     @Column(nullable = false, length = 30, columnDefinition = "VARCHAR(30) NOT NULL")
     private EquipmentType type;
 
-    /** Potencia: en los sensores, el tope de información a distancia 0 contra un blanco de firma 100. */
+    /** Solo sensores. Foco de potencia: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double power = 0;
+    private double sensorFocus = 0;
+
+    /** Amplitud modulada: firma de grupo que el sensor ve mejor (unidades de firma). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double sensorAmplitude = 0;
+
+    /** Frecuencia de onda: velocidad a la que se gana inteligencia (3 = 3 % del camino al objetivo por tick). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double sensorFrequency = 0;
+
+    /** Emisión: % que el sensor encendido sube la firma de la nave para que la detecten (10 = +10 %). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double sensorEmission = 0;
 
     /** Solo computadoras de tiro: canales de seguimiento (blancos que sigue a la vez). */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int channels = 0;
 
-    /** Solo computadoras de tiro: fijación que gana por turno sobre cada blanco seguido (0-1). */
+    /** Solo computadoras de tiro: lo que gana cada pista por tick (× TrackingFormulas.TRACK_RATE_SCALE). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double acquisition = 0;
 
-    /** Solo sensores: proximidad, largo alcance o red de mando. */
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20, columnDefinition = "VARCHAR(20) NULL")
-    private SensorType sensorType;
+    /** Solo computadoras de tiro: parte de la barra que conserva por tick una pista cuyo blanco ya no se puede seguir (0-1). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0.75")
+    private double retention = 0.75;
 
-    /** Solo sensores: tipo de onda (qué firmas ven bien). */
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20, columnDefinition = "VARCHAR(20) NULL")
-    private WaveType waveType;
+    /** Solo computadoras de tiro: multiplica la subida de la pista de oportunidad. */
+    @Column(name = "opportunity_bonus", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1.5")
+    private double opportunityBonus = 1.5;
 
     /** Solo propulsión: empuje por propulsor. Velocidad = 100 × √(empuje total / firma). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
@@ -65,6 +75,13 @@ public class Equipment {
     /** Solo propulsión: multiplicador de la firma con los postquemadores encendidos. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
     private double afterburnerSignature = 1;
+
+    /**
+     * Solo propulsión: permite las maniobras de emergencia (Fuel.EMERGENCY_MANEUVERABILITY). null = aún sin fijar por el
+     * seeder (cuenta como no), así el seeder no pisa lo que se cambie en la herramienta.
+     */
+    @Column(name = "emergency_maneuvers", columnDefinition = "BOOLEAN NULL")
+    private Boolean emergencyManeuvers;
 
     /** Valor de la pieza (coste futuro), para el equilibrio. */
     @Column(name = "equipment_value", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
@@ -80,22 +97,32 @@ public class Equipment {
     public void setName(String name) { this.name = name; }
     public EquipmentType getType() { return type; }
     public void setType(EquipmentType type) { this.type = type; }
-    public double getPower() { return power; }
-    public void setPower(double power) { this.power = power; }
+    public double getSensorFocus() { return sensorFocus; }
+    public void setSensorFocus(double sensorFocus) { this.sensorFocus = sensorFocus; }
+    public double getSensorAmplitude() { return sensorAmplitude; }
+    public void setSensorAmplitude(double sensorAmplitude) { this.sensorAmplitude = sensorAmplitude; }
+    public double getSensorFrequency() { return sensorFrequency; }
+    public void setSensorFrequency(double sensorFrequency) { this.sensorFrequency = sensorFrequency; }
+    public double getSensorEmission() { return sensorEmission; }
+    public void setSensorEmission(double sensorEmission) { this.sensorEmission = sensorEmission; }
     public int getChannels() { return channels; }
     public void setChannels(int channels) { this.channels = channels; }
     public double getAcquisition() { return acquisition; }
     public void setAcquisition(double acquisition) { this.acquisition = acquisition; }
-    public SensorType getSensorType() { return sensorType; }
-    public void setSensorType(SensorType sensorType) { this.sensorType = sensorType; }
-    public WaveType getWaveType() { return waveType; }
-    public void setWaveType(WaveType waveType) { this.waveType = waveType; }
+    public double getRetention() { return retention; }
+    public void setRetention(double retention) { this.retention = retention; }
+    public double getOpportunityBonus() { return opportunityBonus; }
+    public void setOpportunityBonus(double opportunityBonus) { this.opportunityBonus = opportunityBonus; }
     public double getThrust() { return thrust; }
     public void setThrust(double thrust) { this.thrust = thrust; }
     public double getAfterburnerThrust() { return afterburnerThrust; }
     public void setAfterburnerThrust(double afterburnerThrust) { this.afterburnerThrust = afterburnerThrust; }
     public double getAfterburnerSignature() { return afterburnerSignature; }
     public void setAfterburnerSignature(double afterburnerSignature) { this.afterburnerSignature = afterburnerSignature; }
+    public boolean isEmergencyManeuvers() { return Boolean.TRUE.equals(emergencyManeuvers); }
+    public void setEmergencyManeuvers(boolean emergencyManeuvers) { this.emergencyManeuvers = emergencyManeuvers; }
+    /** null si el seeder aún no lo ha fijado. */
+    public Boolean getEmergencyManeuversSetting() { return emergencyManeuvers; }
     public double getValue() { return value; }
     public void setValue(double value) { this.value = value; }
     public String getDescription() { return description; }

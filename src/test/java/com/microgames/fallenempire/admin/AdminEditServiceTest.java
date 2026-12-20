@@ -161,17 +161,19 @@ class AdminEditServiceTest {
         form.put("value", "12,5");
         form.put("preferredSize", "LARGE");
         for (String key : List.of("damage", "penetration", "cooldownTurns", "resolution", "projectileSpeed",
-                "trackingSpeed", "traverse", "rangeZones", "lockThreshold", "minVisibility", "interceptCapacity",
+                "trackingSpeed", "minSignature", "rangeUnits", "missileSpeed", "resupplyBudget", "lockThreshold", "lockTicks", "interceptCapacity",
                 "revealGain", "revealCap", "repairHull", "repairShield", "ammoCapacity", "magazineSize", "cadence",
                 "ammoCost")) {
             form.put(key, "1");
         }
         form.put("projectileSpeed", "2,5");
+        form.put("minIntel", "SCANNING");
 
         List<String> errors = service.saveWeapon("ARTILLERY", form);
 
         assertTrue(errors.isEmpty(), errors.toString());
         assertEquals(2.5, artillery.getProjectileSpeed(), 1e-9);
+        assertEquals(80, artillery.getMinIntel(), 1e-9);   // se elige por nivel: Escaneando (80)
         assertEquals(12.5, artillery.getValue(), 1e-9);
         assertEquals(false, artillery.isInterceptable());
         verify(weapons).save(artillery);
@@ -209,11 +211,12 @@ class AdminEditServiceTest {
         form.put("shieldRegen", "40");
         form.put("shieldHardness", "55");
         form.put("armor", "50");
-        form.put("missileDefense", "0.25");
         form.put("maneuverability", "1");
         form.put("signature", "40");
         form.put("acquisition", "0.4");
         form.put("commandRadius", "0");
+        form.put("targetPriority", "1");
+        form.put("morale", "100");
         form.put("resupplyAmmo", "0");
         form.put("slot1.weapon", "");
         form.put("slot1.mounts", "0");

@@ -48,7 +48,7 @@ class TurnSummaryBuilderTest {
                     List.of(new TurnReport.StackLoss(2L, 3, 410.4, 300.2),
                             new TurnReport.StackLoss(10L, 20, 2400, 1200)),
                     List.of(10L), List.of(), List.of(),
-                    List.of(new TurnReport.SideStatus(SideRole.ATTACKER, 87.4, 0, 0, 27)),
+                    List.of(new TurnReport.SideStatus(SideRole.ATTACKER, 0, 0, 27)),
                     null, null));
 
     private static final Map<String, String> ORDERS = Map.of("HOLD", "Mantener posición", "ADVANCE", "Avance");
@@ -92,7 +92,7 @@ class TurnSummaryBuilderTest {
         assertEquals("NO_TARGET", fighters.weapons().get(0).state());
         assertEquals(List.of("Misiles recibidos: 12 de 40 detenidos"), fighters.others());
 
-        assertEquals("Moral 87 · 27 naves", r.fleet());
+        assertEquals("27 naves", r.fleet());
         assertNull(r.result());
     }
 
@@ -146,8 +146,8 @@ class TurnSummaryBuilderTest {
                 10L, new StackInfo(SideRole.DEFENDER, "Destructor", "DE-1", "K07", 8, 40, null, List.of()));
         BattleTurnLogData data = new BattleTurnLogData(TURN, 0, List.of(), List.of(),
                 new TurnReport(TURN, List.of(), List.of(), List.of(), List.of(),
-                        List.of(new TurnReport.RepairReport(1L, 2L, 400, 250),
-                                new TurnReport.RepairReport(1L, 1L, 0, 150)),
+                        List.of(new TurnReport.RepairReport(1L, 2L, 400, 250, 0),
+                                new TurnReport.RepairReport(1L, 1L, 0, 150, 0)),
                         List.of(), null, null));
         Map<String, String> names = Map.of("ANTI_AIR", "Antiaéreo", "SERVICE_BAY", "Bahía de servicio");
 
