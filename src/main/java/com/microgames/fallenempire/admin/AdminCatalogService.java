@@ -1,5 +1,7 @@
 package com.microgames.fallenempire.admin;
 
+import com.microgames.fallenempire.battle.missions.common.Retreat;
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -11,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.microgames.fallenempire.battle.combat.Ammo;
-import com.microgames.fallenempire.battle.combat.CombatEngine;
 import com.microgames.fallenempire.battle.combat.ActiveCombat;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.combat.Countermeasures;
@@ -39,11 +40,12 @@ import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepositor
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
-import com.microgames.fallenempire.battle.maneuvers.Bombing;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
-import com.microgames.fallenempire.battle.objective.ObjectiveRules;
+import com.microgames.fallenempire.battle.missions.bombing.Bombing;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
+import com.microgames.fallenempire.battle.core.ObjectiveRules;
 import com.microgames.fallenempire.battle.rules.BattleRules;
+import com.microgames.fallenempire.battle.mechanics.sensors.SensorPowerFormula;
 
 /**
  * Fichas de la herramienta de administración: el catálogo de naves, armas y equipamiento tal como está en la BD, y
@@ -534,7 +536,7 @@ public class AdminCatalogService {
                     double sig = target.getSignature() * factor;
                     double thermal = EmissionFormulas.groupThermal(target.getThermalEmission(), 1.0, 1.0, ships);
                     double electronic = EmissionFormulas.groupElectronic(target.getSensorEmission(),
-                            SensorMode.ACTIVE.emission(), CombatEngine.sensorPower(target, SensorMode.ACTIVE,
+                            SensorMode.ACTIVE.emission(), SensorPowerFormula.effective(target, SensorMode.ACTIVE,
                                     SensorPower.NORMAL), 1.0, ships);
                     List<Integer> radar = new ArrayList<>();
                     List<Integer> heat = new ArrayList<>();
@@ -667,7 +669,7 @@ public class AdminCatalogService {
     /**
      * Un impacto del arma (sin la variación del ±10 %) contra una nave de cada clase con el escudo lleno: lo que
      * absorbe el escudo y lo que llega al casco, y los impactos seguidos que hacen falta para destruirla (el escudo se
-     * desgasta y deja pasar más), como en CombatEngine.
+     * desgasta y deja pasar más), como en DamagePhase.
      */
     @Transactional(readOnly = true)
     public List<AdminView.DamageRow> damageTable(Weapon w) {
@@ -779,10 +781,10 @@ public class AdminCatalogService {
                         rule("Avance por tick", "velocidad × " + num(BattleRules.TRAVEL_SPEED_FACTOR) + " unidades",
                                 "Cada flota empieza en el centro de su retaguardia; los viajes van en línea recta al "
                                         + "centro de la zona de destino."),
-                        rule("Marcha", StackManeuvers.THROTTLE_CHOICES + " %", "Velocidad × marcha / 100, agilidad × "
-                                + "marcha / " + StackManeuvers.CRUISE_THROTTLE + " y emisión térmica × marcha / "
-                                + StackManeuvers.CRUISE_THROTTLE + " (mínimo ×" + num(EmissionFormulas.THROTTLE_THERMAL_FLOOR)
-                                + "; crucero = " + StackManeuvers.CRUISE_THROTTLE
+                        rule("Marcha", Throttle.THROTTLE_CHOICES + " %", "Velocidad × marcha / 100, agilidad × "
+                                + "marcha / " + Throttle.CRUISE_THROTTLE + " y emisión térmica × marcha / "
+                                + Throttle.CRUISE_THROTTLE + " (mínimo ×" + num(EmissionFormulas.THROTTLE_THERMAL_FLOOR)
+                                + "; crucero = " + Throttle.CRUISE_THROTTLE
                                 + " %)."),
                         rule("Postquemadores", "empuje × postquemador, emisión térmica × postquemador",
                                 "El jugador los enciende y apaga a mano (botón PQ): en posición dan más evasión y "
@@ -1073,7 +1075,7 @@ public class AdminCatalogService {
                                 + "queda donde está, en misión y combatiendo; se cancela con la Retirada. "
                                 + "Reconocimiento y Bombardeo: ver sus secciones. Al terminar una misión, cumplida o "
                                 + "fracasada, los controles quedan libres (la retirada por fracaso no los da: va sola)."),
-                        rule("Misión cancelada", "vuelve a su origen al " + StackManeuvers.CANCELLED_THROTTLE
+                        rule("Misión cancelada", "vuelve a su origen al " + MissionLifecycle.CANCELLED_THROTTLE
                                 + " % de marcha", "Estado común a todas las misiones: todo bloqueado (solo las "
                                 + "bengalas); si le disparan, fracasa y se retira. Al llegar empieza el enfriamiento. El bombardeo cancelado no: "
                                 + "vuelve con los controles libres y sin enfriamiento."),
@@ -1083,7 +1085,7 @@ public class AdminCatalogService {
                         rule("Tácticas", "Combate estándar", "Bonificaciones constantes del grupo; al cambiarla tarda "
                                 + "sus ticks de activación."),
                         rule("Enfriamiento", "empieza al terminar la orden", "Tras una retirada de emergencia, +"
-                                + StackManeuvers.WITHDRAW_ORDER_PENALTY_TURNS + " tick a las demás órdenes."),
+                                + Retreat.WITHDRAW_ORDER_PENALTY_TURNS + " tick a las demás órdenes."),
                         rule("Dividir", "de 1 nave a todas menos una", "Al momento, en posición y sin orden en curso: "
                                 + "las naves elegidas pasan a un grupo nuevo en la misma zona, con la táctica, la "
                                 + "munición, el combustible y los enfriamientos del original, y reciben sus propias "
@@ -1160,7 +1162,7 @@ public class AdminCatalogService {
     private static AdminView.Section bombingSection() {
         return section("bombardeo", "fa-bomb", "Misión: Bombardeo (caza pesado)",
                 "Espera al torpedo, va sin dejarse ver hasta la zona anterior a la de un grupo enemigo, lo ataca y "
-                        + "vuelve. Reglas en Bombing; las armas, en FireControl; la pista Objetivo, en CombatEngine.",
+                        + "vuelve. Reglas en Bombing; las armas, en FireControl; la pista Objetivo, en TrackingPhase.",
                 List.of(
                         rule("Requisitos", "exposición por debajo de " + Bombing.EXPOSED_LEVEL.display()
                                 + " · combustible ≥ " + num(Bombing.MIN_FUEL) + " %", "Además, en espera de órdenes, "
@@ -1242,7 +1244,7 @@ public class AdminCatalogService {
     /** Agilidad base de la clase: velocidad / 100 × maniobrabilidad (sin modificadores). */
     /** Evasión de referencia de una clase: a su marcha de crucero, sin postquemadores. */
     private static double agility(ShipClass c) {
-        return CombatFormulas.evasion(c.getSpeed() * StackManeuvers.CRUISE_THROTTLE / 100.0, c.getManeuverability());
+        return CombatFormulas.evasion(c.getSpeed() * Throttle.CRUISE_THROTTLE / 100.0, c.getManeuverability());
     }
 
     /** Número con hasta dos decimales y coma decimal. */

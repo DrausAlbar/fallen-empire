@@ -1,0 +1,508 @@
+/* Tarjeta grande del grupo (groupPanel en fragments/battle_cards.html). El parpadeo no usa animaciones CSS sino el reloj global de static/js/group-panel.js (clase gp-blink-off en <html>). */
+    /* fondo: muy oscuro y algo translúcido (se intuye lo que hay detrás, desenfocado) */
+    .gp { --st:#64748B; position:relative; width:1290px; max-width:100%; color:#E2E8F0; font-size:.8rem; line-height:1.3;
+          background:color-mix(in srgb, var(--mg-accent, #38BDF8) 3%, rgba(3,4,7,.8));
+          backdrop-filter:blur(8px) saturate(1.1); -webkit-backdrop-filter:blur(8px) saturate(1.1);
+          border:2px solid var(--st); border-radius:10px;   /* sin overflow:hidden: la tarjeta de un contacto sale por fuera */
+          box-shadow:0 10px 28px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--st) 25%, transparent);
+          transition:border-color .3s, box-shadow .3s; }
+    /* situación del grupo */
+    .gp-st-position { --st:#4ADE80; }   /* en espera */
+    .gp-st-combat { --st:#F43F5E; }     /* en combate activo */
+    .gp-st-mission { --st:#38BDF8; }    /* en misión */
+    .gp-st-retreat { --st:#C084FC; }    /* en retirada */
+    .gp-st-cancelled { --st:#F472B6; } /* misión cancelada */
+    .gp-st-transit { --st:#FACC15; }    /* en movimiento */
+    .gp-st-returning { --st:#A78BFA; }
+    .gp-st-fallback { --st:#FB923C; }
+    .gp-st-ordered { --st:#E2E8F0; }
+    /* cabecera: colores del tema; doble clic, la tarjeta vuelve a su sitio */
+    .gp-head { display:flex; align-items:center; gap:10px; padding:7px 12px 7px 10px; cursor:grab; border-radius:8px 8px 0 0;
+               user-select:none; -webkit-user-select:none; touch-action:none;
+               background:linear-gradient(180deg, color-mix(in srgb, var(--mg-accent, #38BDF8) 38%, #0B1120),
+                                                  color-mix(in srgb, var(--mg-accent, #38BDF8) 22%, #0B1120));
+               border-bottom:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 55%, transparent); }
+    /* toda la tarjeta se arrastra (salvo controles); la de un contacto, aparte y también entera */
+    .gp { cursor:grab; }
+    .gp.dragging, .gp.dragging .gp-head { cursor:grabbing; }
+    .gp .gp-pop { cursor:grab; }
+    .gp .gp-pop.dragging { cursor:grabbing; }
+    .gp-badge { flex:none; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:44px; }
+    .gp-ico { display:block; width:32px; height:32px; background-color:color-mix(in srgb, var(--mg-accent, #38BDF8) 55%, #F8FAFC);
+              -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat; }
+    .gp-code { font-size:.64rem; font-weight:bold; letter-spacing:.05em; line-height:1; padding:2px 5px;
+               border-radius:4px; background:rgba(2,6,23,.55); color:#F8FAFC;
+               border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 45%, #475569); }
+    .gp-id { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .gp-title { display:flex; align-items:baseline; gap:8px; min-width:0; }
+    .gp-class { font-weight:bold; font-size:1rem; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .gp-count { flex:none; margin-left:auto; font-weight:bold; font-size:.95rem; color:#F8FAFC; font-variant-numeric:tabular-nums; }
+    /* combate activo (ActiveCombat): INDICADOR, no se pulsa; apagado en gris oscuro, encendido en
+       rojo y parpadeando con el reloj global (gp-blink-off) */
+    /* INDICADOR (luz de panel): piloto redondo a la izquierda y texto; sin marco de botón, no reacciona al ratón */
+    .gp-combat { display:flex; align-items:center; justify-content:center; gap:7px; margin-top:8px; padding:3px 8px;
+                 color:#334155; font-size:.7rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+                 user-select:none; -webkit-user-select:none; cursor:default;
+                 transition:color .12s linear, text-shadow .12s linear; }
+    .gp-combat::before { content:""; flex:none; width:9px; height:9px; border-radius:50%;
+                         background:#1E293B; box-shadow:inset 0 1px 2px rgba(0,0,0,.8);
+                         transition:background-color .12s linear, box-shadow .12s linear; }
+    .gp-combat i { display:none; }
+    .gp-combat.on { color:#FECACA; text-shadow:0 0 6px rgba(248,113,113,.8); }
+    .gp-combat.on::before { background:#EF4444; box-shadow:0 0 8px 2px rgba(239,68,68,.7), inset 0 -1px 2px rgba(127,29,29,.6); }
+    html.gp-blink-off .gp-combat.on { color:#7F1D1D; text-shadow:none; }
+    html.gp-blink-off .gp-combat.on::before { background:#7F1D1D; box-shadow:inset 0 1px 2px rgba(0,0,0,.6); }
+    /* escudo y casco: sección con el mismo marco que los propulsores; barras continuas con efectos (--bar: su color) */
+    .gp-sec.gp-vitals { display:flex; flex-direction:column; gap:7px; padding:8px 10px; }
+    .gp-vital { --bar:#38BDF8; display:grid; grid-template-columns:16px minmax(0,1fr) auto; align-items:center; gap:8px; }
+    .gp-vital > i { text-align:center; font-size:.75rem; color:var(--bar); transition:color .3s;
+                    filter:drop-shadow(0 0 3px color-mix(in srgb, var(--bar) 60%, transparent)); }
+    .gp-bar { position:relative; height:9px; border-radius:5px; overflow:hidden; background:rgba(30,41,59,.85);
+              box-shadow:inset 0 1px 2px rgba(0,0,0,.6), 0 0 6px color-mix(in srgb, var(--bar) 22%, transparent); }
+    /* rastro del daño: una sombra clara que baja después que la barra */
+    .gp-bar-ghost { position:absolute; inset:0 auto 0 0; border-radius:5px;
+                    background:color-mix(in srgb, var(--bar) 35%, #F8FAFC);  opacity:.45;
+                    transition:width .8s ease .5s; }
+    /* relleno: color con brillo de cristal arriba y sombra abajo */
+    .gp-bar > span { position:relative; display:block; height:100%; border-radius:5px; overflow:hidden;
+                     background-color:var(--bar);
+                     background-image:linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.1) 45%, rgba(0,0,0,.18));
+                     box-shadow:inset 0 0 4px rgba(255,255,255,.25);
+                     transition:width .4s ease, background-color .3s; }
+    .gp-num { min-width:104px; text-align:right; font-size:.72rem; color:#CBD5E1; font-variant-numeric:tabular-nums; }
+    .gp-num b { color:#F1F5F9; font-weight:600; }
+    /* inteligencia del enemigo sobre el grupo: icono, nivel y marcas, planos y sin brillo; de gris pálido, por azul,
+       a rojo suave (--exp) */
+    .gp-intel { --exp:#CBD5E1; display:grid; grid-template-columns:16px auto minmax(0,1fr); align-items:center; gap:8px;
+                margin-top:2px; padding-top:7px; border-top:1px dashed rgba(71,85,105,.55); }
+    .gp-intel > i { text-align:center; font-size:.72rem; color:var(--exp); }
+    .gp-intel-label { font-size:.7rem; font-weight:600; color:var(--exp); white-space:nowrap; }
+    .gp-intel-pips { display:flex; gap:3px; }
+    .gp-intel-pips i { flex:1; height:6px; border-radius:2px; background:rgba(51,65,85,.65);
+                       transition:background-color .3s; }
+    .gp-intel-pips i.on { background:var(--exp); }
+    .gpx-stealth, .gpx-lost { --exp:#94A3B8; }
+    .gpx-contact { --exp:#D4D8DE; }      /* gris pálido */
+    .gpx-analyzing { --exp:#BFDBFE; }    /* azul muy claro */
+    .gpx-position { --exp:#93C5FD; }     /* azul */
+    .gpx-identified { --exp:#A5B4FC; }   /* azul violáceo */
+    .gpx-status { --exp:#E9A8C4; }       /* rosado */
+    .gpx-full { --exp:#F09595; }         /* rojo suave */
+    /* escudo: un reflejo de energía que lo recorre */
+    .gp-shield .gp-bar > span::after { content:""; position:absolute; inset:0;
+        background:linear-gradient(100deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+        background-size:250% 100%; animation:gp-sheen 3s linear infinite; }
+    @keyframes gp-sheen { from { background-position:150% 0; } to { background-position:-50% 0; } }
+    /* casco: verde, amarillo o rojo; con poco casco late despacio */
+    .gp-pos { --bar:#CBD5E1; }
+    .gp-pos-label { font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; color:#94A3B8; }
+    .gp-hull { --bar:#4ADE80; }
+    .gp-hull.hull-mid { --bar:#FACC15; }
+    .gp-hull.hull-low { --bar:#F87171; }
+    .gp-hull.hull-low .gp-bar > span { animation:gp-pulse 1.6s ease-in-out infinite; }
+    @keyframes gp-pulse { 50% { filter:brightness(1.35); box-shadow:inset 0 0 6px rgba(255,255,255,.45); } }
+    /* cuatro columnas: grupo, propulsores y sensores | armas | órdenes | ficha de la orden elegida. Por debajo de
+       1340 px las órdenes y su ficha bajan juntas a una fila propia; por debajo de 800 px, todo en una columna */
+    .gp-body { display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr) minmax(0,250px) minmax(0,250px); }
+    .gp-col { position:relative; min-width:0; padding-top:8px; }
+    /* línea decorativa entre columnas: vertical, del color del tema, que se desvanece en los extremos; cuando una
+       columna baja a su propia fila, la línea pasa a ser horizontal encima de ella */
+    .gp-body { --gp-sep:color-mix(in srgb, var(--mg-accent, #38BDF8) 55%, transparent); }
+    .gp-col + .gp-col::before { content:""; position:absolute; left:0; top:14px; bottom:14px; width:1px;
+                                pointer-events:none;
+                                background:linear-gradient(180deg, transparent, var(--gp-sep) 20%, var(--gp-sep) 80%, transparent);
+                                box-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 35%, transparent); }
+    /* ficha de la orden elegida: su propia columna, a la derecha de las órdenes */
+    .gp-side .gp-ord-info { margin-top:4px; padding-top:0; border-top:0; }
+    @media (max-width: 1339.98px) {
+        .gp-body { grid-template-columns:minmax(0,380px) minmax(0,1fr); }
+        .gp-col + .gp-col-orders::before { top:0; bottom:auto; left:14px; right:14px; width:auto; height:1px;
+            background:linear-gradient(90deg, transparent, var(--gp-sep) 20%, var(--gp-sep) 80%, transparent); }
+    }
+    @media (max-width: 800px) {
+        .gp-body { grid-template-columns:minmax(0,1fr); }
+        .gp-col + .gp-col-right::before, .gp-col + .gp-col-detail::before { top:0; bottom:auto; left:14px; right:14px;
+            width:auto; height:1px;
+            background:linear-gradient(90deg, transparent, var(--gp-sep) 20%, var(--gp-sep) 80%, transparent); }
+    }
+    /* órdenes: lectura de lo que hace ahora, tácticas (botón con piloto), movimientos y misiones (botones con
+       icono) y la ficha de la orden elegida con el botón de darla */
+    .gp-now { display:flex; flex-direction:column; align-items:center; gap:1px; padding:5px 6px; border-radius:6px;
+              text-align:center; }
+    .gp-now span { font-size:.52rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; }
+    .gp-now b { font-size:.82rem; color:var(--st); }
+    .gp-now small { font-size:.64rem; color:#94A3B8; }
+    .gp-ord-closed { margin-top:6px; font-size:.66rem; color:#94A3B8; text-align:center; }
+    .gp-ord-closed i { color:#64748B; }
+    .gp-ord-head { margin:9px 0 4px; font-size:.58rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; }
+    .gp-tactics { display:flex; flex-direction:column; gap:4px; }
+    .gp-tac { display:flex; align-items:center; gap:7px; width:100%; padding:4px 8px; border-radius:6px;
+              border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+              background:rgba(0,0,0,.3); color:#CBD5E1; font-size:.7rem; text-align:left; cursor:pointer;
+              box-shadow:0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, transparent);
+              transition:background-color .15s, color .15s; }
+    .gp-tac b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+    .gp-tac span { margin-left:auto; flex:none; font-size:.62rem; color:#64748B; font-variant-numeric:tabular-nums; }
+    .gp-tac:hover:not(:disabled) { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-tac:disabled { cursor:not-allowed; opacity:.55; }
+    /* LED: piloto redondo con borde (oscuro, con un halo claro alrededor: se ve en todos los temas). Apagado por
+       defecto; encendido, su color y un brillo. Lo usan las tácticas y el interruptor de modo de los sensores. */
+    .gp-led { display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; box-sizing:border-box;
+              border:1px solid rgba(15,23,42,.85); background:#1E293B;
+              box-shadow:0 0 0 1px rgba(255,255,255,.3), inset 0 1px 2px rgba(0,0,0,.8);
+              transition:background-color .15s, box-shadow .15s; }
+    /* piloto de la táctica: apagado; verde fijo si está activa; amarillo parpadeando mientras se activa */
+    .gp-tac.active { color:#F8FAFC; }
+    .gp-tac.active span { color:#4ADE80; }
+    .gp-tac.active .gp-led { background:#4ADE80;
+                             box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 0 6px 1px rgba(74,222,128,.65); }
+    .gp-tac.pending span { color:#FACC15; }
+    .gp-tac.pending .gp-led { background:#FACC15;
+                              box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 0 6px 1px rgba(250,204,21,.6); }
+    html.gp-blink-off .gp-tac.pending .gp-led { background:#713F12;
+                                                box-shadow:0 0 0 1px rgba(255,255,255,.3), inset 0 1px 2px rgba(0,0,0,.6); }
+    .gp-ord-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px; }
+    .gp-ord { position:relative; display:flex; align-items:center; gap:6px; min-width:0; padding:5px 8px;
+              border-radius:6px; border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+              background:rgba(0,0,0,.3); color:#CBD5E1; font-size:.7rem; text-align:left; cursor:pointer;
+              box-shadow:0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, transparent);
+              transition:background-color .15s, color .15s; }
+    .gp-ord > i:first-child { flex:none; width:14px; text-align:center; font-size:.72rem; color:var(--mg-accent, #38BDF8); }
+    .gp-ord span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .gp-ord:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-ord.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A); font-weight:700; }
+    .gp-ord.active > i:first-child { color:var(--mg-on-accent, #0F172A); }
+    /* bloqueada: apagada y sin brillo, con candado; se puede elegir para ver la razón */
+    .gp-ord.locked { color:#64748B; box-shadow:none; border-color:rgba(71,85,105,.5); }
+    .gp-ord.locked > i:first-child { color:#475569; }
+    .gp-ord.locked.active { background:rgba(71,85,105,.45); color:#CBD5E1; }
+    .gp-ord-lock { margin-left:auto; flex:none; font-size:.58rem; color:#64748B; }
+    .gp-ord-info { display:none; margin-top:9px; padding-top:8px; border-top:1px dashed rgba(71,85,105,.6); }
+    .gp-ord-info.shown { display:block; }
+    .gp-ord-title { font-weight:700; font-size:.78rem; color:#F8FAFC; }
+    .gp-ord-title i { color:var(--mg-accent, #38BDF8); }
+    .gp-ord-hint { margin-top:3px; font-size:.66rem; color:#94A3B8; }
+    .gp-ord-reason { margin-top:4px; font-size:.66rem; color:#FCA5A5; }
+    .gp-ord-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 8px; margin:6px 0 0; padding:5px 7px;
+                    border-radius:6px; font-size:.64rem; }
+    .gp-ord-facts dt { color:#64748B; font-weight:400; }
+    .gp-ord-facts dd { margin:0; color:#E2E8F0; }
+    .gp-ord-row { display:grid; grid-template-columns:52px auto minmax(0,1fr); align-items:center; gap:6px; margin-top:7px; }
+    /* dividir: selector de naves (− número +) y cómo quedan los dos grupos */
+    .gp-step { display:inline-flex; align-items:center; gap:4px; }
+    .gp-step button { width:26px; height:24px; padding:0; border-radius:5px; font-size:.62rem; cursor:pointer;
+                      border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+                      background:rgba(0,0,0,.3); color:var(--mg-accent, #38BDF8);
+                      box-shadow:0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, transparent); }
+    .gp-step button:hover:not(:disabled) { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-step button:disabled { color:#475569; box-shadow:none; border-color:rgba(71,85,105,.5); cursor:not-allowed; }
+    .gp-step b { min-width:38px; height:24px; display:inline-flex; align-items:center; justify-content:center;
+                 border-radius:5px; font-size:.85rem; font-weight:800; color:var(--mg-accent, #38BDF8); }
+    .gp-split-result { display:flex; align-items:center; justify-content:space-around; margin-top:7px; padding:5px 7px;
+                       border-radius:6px; }
+    .gp-split-result > div { display:flex; flex-direction:column; align-items:center; }
+    .gp-split-result span { font-size:.52rem; letter-spacing:.07em; text-transform:uppercase; color:#64748B; }
+    .gp-split-result b { font-size:.9rem; color:#E2E8F0; }
+    .gp-split-result i { font-size:.7rem; color:#475569; }
+    /* reforzar: grupos de su clase para elegir (uno) */
+    .gp-rtargets { display:flex; flex-direction:column; gap:4px; margin-top:7px; }
+    .gp-rtarget { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; width:100%;
+                  padding:4px 8px; border-radius:6px; font-size:.7rem; text-align:left; cursor:pointer; color:#CBD5E1;
+                  border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+                  background:rgba(0,0,0,.3);
+                  box-shadow:0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, transparent); }
+    .gp-rtarget span { color:#94A3B8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .gp-rtarget em { font-style:normal; color:#94A3B8; font-variant-numeric:tabular-nums; }
+    .gp-rtarget:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-rtarget.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A); }
+    .gp-rtarget.active span, .gp-rtarget.active em { color:var(--mg-on-accent, #0F172A); }
+    .gp-ord-unit { font-size:.66rem; color:#64748B; }
+    .gp-give { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:9px; padding:6px;
+               border-radius:6px; border:1px solid var(--mg-accent, #38BDF8); background:var(--mg-accent, #38BDF8);
+               color:var(--mg-on-accent, #0F172A); font-size:.74rem; font-weight:800; letter-spacing:.04em;
+               text-transform:uppercase; cursor:pointer;
+               box-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 28%, transparent); }
+    .gp-give:hover:not(:disabled) { filter:brightness(1.12); }
+    .gp-give:disabled { background:rgba(0,0,0,.3); color:#475569; border-color:rgba(71,85,105,.5); box-shadow:none;
+                        cursor:not-allowed; }
+    .gp-give.sent { background:rgba(0,0,0,.35); color:var(--mg-accent, #38BDF8); }
+    /* computadora de tiro: pistas con su blanco, la barra (marcas: umbral de cada arma) y lo que falta */
+    .gp-tracks { display:flex; flex-direction:column; gap:5px; margin-top:9px; }
+    .gp-track { display:grid; grid-template-columns:70px 78px minmax(0,1fr) 8px 30px auto; align-items:center; gap:7px;
+                font-size:.7rem; --tk:var(--mg-accent, #38BDF8); }
+    .gp-track.tk-ready { --tk:#4ADE80; }
+    .gp-tk-ch { display:flex; align-items:center; gap:3px; color:#94A3B8; white-space:nowrap; }
+    .gp-tk-ch i { font-size:.58rem; color:#FACC15; }
+    .gp-tk-target { display:flex; flex-direction:column; min-width:0; line-height:1.15; }
+    .gp-tk-target b { color:#E2E8F0; font-weight:700; }
+    .gp-tk-target small { font-size:.6rem; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .gp-track.tk-free .gp-tk-target b { color:#475569; font-weight:600; }
+    .gp-tk-bar { position:relative; height:8px; border-radius:4px; background:rgba(30,41,59,.85);
+                 box-shadow:inset 0 1px 2px rgba(0,0,0,.6); }
+    .gp-tk-bar > span { display:block; height:100%; border-radius:4px; background-color:var(--tk);
+                        background-image:linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.08) 45%, rgba(0,0,0,.15));
+                        transition:width .4s ease, background-color .3s; }
+    .gp-tk-mark { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; border-radius:1px;
+                  background:rgba(248,250,252,.75); box-shadow:0 0 2px rgba(0,0,0,.8); }
+    .gp-tk-state { text-align:right; color:#94A3B8; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .gp-track.tk-ready .gp-tk-state { color:#4ADE80; font-weight:700; }
+    .gp-tk-legend { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:8px; font-size:.6rem; color:#64748B; }
+    .gp-tk-legend b { display:inline-block; min-width:13px; padding:0 3px; border-radius:3px; text-align:center;
+                      background:#94A3B8; color:#0F172A; font-weight:700; }
+    /* indicadores 1-2-3 de cada pista: qué armas le disparan (solo indican, no se pulsan) */
+    .gp-tk-assign { display:inline-flex; gap:2px; user-select:none; -webkit-user-select:none; cursor:default; }
+    /* INDICADOR: pilotos redondos con el número del arma; apagados, hundidos; encendidos, con luz del tema */
+    .gp-tk-assign > span { width:16px; height:16px; display:inline-flex; align-items:center; justify-content:center;
+                           border-radius:50%; font-size:.56rem; font-weight:800; line-height:1;
+                           background:rgba(0,0,0,.45); color:#334155; box-shadow:inset 0 1px 2px rgba(0,0,0,.8);
+                           transition:background-color .2s, color .2s, box-shadow .2s; }
+    .gp-tk-assign > span.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A);
+                                  box-shadow:0 0 6px 1px color-mix(in srgb, var(--mg-accent, #38BDF8) 65%, transparent); }
+    .gp-tk-assign.free > span { opacity:.35; }
+    /* armas: una ficha por ranura; el color del estado en el icono y el texto (--w) */
+    .gp-weapons { display:flex; flex-direction:column; gap:5px; }
+    .gp-wpn { --w:#64748B; padding:5px 7px; border-radius:6px; background:rgba(0,0,0,.28);
+              border:1px solid rgba(71,85,105,.45); border-left:3px solid var(--w); font-size:.7rem; }
+    .gpw-fire { --w:#F87171; }
+    .gpw-reload { --w:#60A5FA; }
+    .gpw-aim { --w:#FACC15; }
+    .gpw-idle { --w:#64748B; }
+    .gpw-dry { --w:#EF4444; }
+    .gpw-service { --w:#34D399; }
+    .gpw-flare { --w:#C4B5FD; }
+    .gp-wpn-head { display:flex; align-items:center; gap:6px; }
+    .gp-wpn-slot { flex:none; min-width:15px; padding:0 4px; border-radius:3px; text-align:center; font-size:.6rem;
+                   font-weight:800; background:#94A3B8; color:#0F172A; }
+    .gp-wpn-name { font-weight:700; color:#E2E8F0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .gp-wpn-role { margin-left:auto; flex:none; font-size:.56rem; letter-spacing:.06em; text-transform:uppercase; color:#64748B; }
+    .gp-wpn-line { display:flex; align-items:center; gap:8px; margin-top:3px; }
+    .gp-wpn-state { display:inline-flex; align-items:center; gap:4px; color:var(--w); font-weight:700; white-space:nowrap; }
+    .gp-wpn-target { color:#CBD5E1; font-weight:600; }
+    .gp-wpn-info { margin-top:2px; font-size:.64rem; color:#94A3B8; }
+    /* datos del arma: cargador, reserva, recarga y cadencia, en casillas iguales */
+    .gp-wpn-stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(0,1fr)); gap:4px; margin-top:5px; }
+    .gp-wst { display:flex; flex-direction:column; align-items:center; gap:0; padding:2px 3px; border-radius:4px; }
+    .gp-wst span { font-size:.5rem; letter-spacing:.07em; text-transform:uppercase; color:#64748B; }
+    .gp-wst b { font-size:.68rem; font-weight:700; color:#E2E8F0; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .gp-wst.on { box-shadow:0 0 0 1px rgba(96,165,250,.55), inset 0 0 7px rgba(0,0,0,.95),
+                            inset 0 0 1px 1px rgba(96,165,250,.3); }
+    .gp-wst.on b { color:#60A5FA; }
+    .gp-wpn-ammo { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px; margin-top:4px; }
+    .gp-wpn-ammo > div { height:3px; border-radius:2px; background:rgba(51,65,85,.75); overflow:hidden; }
+    .gp-wpn-ammo > div > span { display:block; height:100%; background:#94A3B8; transition:width .4s ease; }
+    .gp-wpn-ammo b { font-size:.6rem; font-weight:600; color:#94A3B8; font-variant-numeric:tabular-nums; }
+    .gp-wpn-ammo.ammo-mid > div > span { background:#FACC15; }
+    .gp-wpn-ammo.ammo-low > div > span { background:#F87171; }
+    .gp-wpn-ammo.ammo-empty b, .gp-wpn-ammo.ammo-low b { color:#F87171; }
+    /* secciones de la tarjeta */
+    .gp-sec { margin:0 8px 8px; padding:4px 10px 8px; border-radius:8px;
+              background:rgba(30,41,59,.42); border:1px solid rgba(71,85,105,.5); }
+    .gp-sec-name { text-align:center; font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B;
+                   margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    /* propulsores: marcha (segmentos redondeados) y, algo separados, postquemadores y maniobras (cuadrados, juntos) */
+    /* tres columnas iguales a los lados: la potencia centrada con su etiqueta encima y PQ/ME a la derecha */
+    .gp-power { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; }
+    .gp-power-label { justify-self:start; color:#94A3B8; font-size:.74rem; }
+    /* etiqueta pequeña encima de los botones (Potencia, Modo): ocupa la columna central de .gp-power */
+    .gp-seg-col { grid-column:2; display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .gp-seg-col > .gp-power-label { font-size:.68rem; line-height:1; }
+    .gp-seg { display:inline-flex; border:1px solid rgba(148,163,184,.4); border-radius:999px; overflow:hidden; }
+    .gp-seg button { min-width:42px; padding:3px 10px; border:0; background:transparent; color:#CBD5E1;
+                     font-size:.74rem; font-variant-numeric:tabular-nums; cursor:pointer;
+                     transition:background-color .15s, color .15s; }
+    .gp-seg button + button { border-left:1px solid rgba(148,163,184,.3); }
+    .gp-seg button:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 18%, transparent); }
+    .gp-seg button.active { background:var(--mg-accent, #38BDF8); color:var(--mg-on-accent, #0F172A); font-weight:bold; }
+    /* sensores: 4 LECTURAS iguales (pantallas hundidas, no se pulsan); el valor, color del tema */
+    .gp-readouts { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin-top:8px; }
+    /* modo de los sensores: interruptor vertical a la izquierda (Activo arriba, Pasivo abajo) con su piloto */
+    .gp-seg.gp-switch { justify-self:start; flex-direction:column-reverse; border-radius:5px; }
+    /* como PQ y ME: fondo oscuro y texto en color; el elegido, claro y con su piloto verde; el otro, gris con el piloto
+       rojo */
+    .gp-switch button { display:flex; align-items:center; gap:6px; min-width:0; padding:3px 9px 3px 7px;
+                        font-size:.66rem; font-weight:800; letter-spacing:.02em; text-align:left;
+                        background-color:rgba(0,0,0,.3); color:#94A3B8; }
+    .gp-switch button + button { border-left:0; border-bottom:1px solid rgba(148,163,184,.3); }
+    .gp-switch button:hover { background-color:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-switch button.active { background-color:rgba(0,0,0,.3); color:#F8FAFC; font-weight:800;
+                               text-shadow:0 0 6px rgba(74,222,128,.45); }
+    .gp-switch .gp-led { --led:#EF4444; background:var(--led);
+                         box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 0 4px var(--led); }
+    .gp-switch button.active .gp-led { --led:#4ADE80;
+                                       box-shadow:0 0 0 1px rgba(255,255,255,.35), 0 0 6px var(--led); }
+    /* potencia y barrido de los sensores: se eligen siempre; en Pasivo no actúan y salen apagados (y la lectura de
+       la potencia, también apagada) */
+    .gp-seg.gp-off { box-shadow:none !important; border-color:rgba(148,163,184,.25) !important; }
+    .gp-seg.gp-off button { color:#64748B; filter:grayscale(1); }
+    .gp-seg.gp-off button.active { background:rgba(148,163,184,.28); color:#CBD5E1; }
+    .gp-readout.gp-dim b { color:#64748B; }
+    .gp-readout { display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 4px; border-radius:5px; }
+    .gp-readout span { font-size:.56rem; letter-spacing:.07em; text-transform:uppercase; color:#94A3B8; }
+    .gp-readout b { font-size:.85rem; font-weight:800; color:var(--mg-accent, #38BDF8); font-variant-numeric:tabular-nums;
+                    transition:color .2s; }
+    /* lo que delata al grupo, a la derecha del modo: firma, emisión electrónica (gris en pasivo) y térmica */
+    .gp-sigcol { justify-self:end; display:flex; flex-direction:column; gap:3px; width:64px; }
+    .gp-signature, .gp-emission, .gp-thermal { width:100%; }
+    .gp-signature, .gp-thermal { height:18px; display:flex; align-items:center; justify-content:center; gap:4px; border-radius:5px;
+                    color:var(--mg-accent, #38BDF8); font-size:.78rem; font-weight:800; }
+    .gp-signature i, .gp-thermal i { font-size:.62rem; opacity:.8; }
+    .gp-thermal { color:#F59E0B; --scr:#F59E0B; }   /* su pantalla, teñida de naranja */
+    .gp-emission { height:18px; display:flex; align-items:center; justify-content:center;
+                   gap:4px; border-radius:5px; color:var(--mg-accent, #38BDF8);
+                   font-size:.74rem; font-weight:800; transition:color .2s; }
+    .gp-emission i { font-size:.62rem; opacity:.8; }
+    .gp-emission.off { color:#475569; }
+    /* emitiendo (sensor activo): brilla y parpadea con el reloj global (gp-blink-off), en fase con los demás pilotos */
+    .gp-emission:not(.off) { text-shadow:0 0 6px color-mix(in srgb, var(--mg-accent, #38BDF8) 80%, transparent); }
+    html.gp-blink-off .gp-emission:not(.off) { color:color-mix(in srgb, var(--mg-accent, #38BDF8) 25%, transparent);
+                                               text-shadow:none; }
+    /* contactos: rejilla de 4 por fila (CONTACTOS POR FILA); si hay más, bajan a la siguiente */
+    .gp-contacts-head { margin:8px 0 4px; font-size:.58rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; }
+    .gp-contacts-empty { font-size:.68rem; color:#475569; text-align:center; padding:2px 0; }
+    /* dos bloques: recolectando (arriba) y compartiendo, separados por la misma raya que la de la visibilidad */
+    .gp-contacts-group.gp-sharing { margin-top:8px; border-top:1px dashed rgba(71,85,105,.55); }
+    .gp-contacts-group.gp-sharing .gp-contacts-head { margin-top:7px; }
+    .gp-contacts { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; }
+    /* cada contacto es un <details>: se abre al pulsarlo (la actualización de la página conserva open) */
+    .gp-contact { position:relative; min-width:0; }
+    .gp:has(.gp-contact[open]) { position:relative; z-index:40; }   /* por encima de lo que venga después */
+    .gp-contact[open] { z-index:30; }
+    .gp-contact > summary { list-style:none; display:flex; align-items:center; gap:4px; min-width:0; padding:2px 5px;
+                            border-radius:5px; background:rgba(0,0,0,.3); border:1px solid rgba(71,85,105,.55);
+                            font-size:.66rem; user-select:none; -webkit-user-select:none; cursor:pointer;
+                            white-space:nowrap; transition:border-color .15s, background-color .15s; }
+    .gp-contact > summary::-webkit-details-marker { display:none; }
+    .gp-contact > summary:hover { border-color:var(--exp, #CBD5E1); }
+    .gp-contact[open] > summary { border-color:var(--exp, #CBD5E1); background:color-mix(in srgb, var(--exp, #CBD5E1) 12%, rgba(0,0,0,.3)); }
+    .gp-contact summary > i { font-size:.6rem; color:var(--exp, #CBD5E1); }
+    .gp-contact summary > b { color:#E2E8F0; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .gp-contact summary > span { margin-left:auto; display:inline-flex; align-items:center; gap:1px;
+                                 color:var(--exp, #CBD5E1); font-variant-numeric:tabular-nums; }
+    /* tendencia respecto a la UT anterior (feGroupPanel.trends): sube, baja o igual; vacía si aún no hay con qué
+       comparar */
+    .gp-trend { display:inline-flex; align-items:center; justify-content:center; min-width:8px; font-size:.6rem;
+                line-height:1; }
+    .gp-trend:empty { visibility:hidden; }
+    .gp-trend.tr-up { color:#4ADE80; }
+    .gp-trend.tr-down { color:#F87171; }
+    .gp-trend.tr-eq { color:#64748B; font-size:.5rem; }
+    /* tarjeta pequeña del contacto: bajo él; en las dos columnas de la derecha se abre hacia la izquierda */
+    .gp-pop { position:absolute; top:calc(100% + 4px); left:0; width:230px; padding:6px; border-radius:8px;
+              background:rgba(3,4,7,.96); border:1px solid color-mix(in srgb, var(--exp, #CBD5E1) 45%, #334155);
+              box-shadow:0 10px 24px rgba(0,0,0,.65); cursor:default; }
+    .gp-contact:nth-child(4n) .gp-pop, .gp-contact:nth-child(4n-1) .gp-pop { left:auto; right:0; }
+    .gp-pop-head { display:flex; align-items:center; gap:5px; margin-bottom:5px; font-size:.66rem; color:var(--exp, #CBD5E1); }
+    .gp-pop-head .gp-x { margin-left:auto; }
+    .gp-pop .unit { width:100%; }
+    /* fuentes de señal del contacto: la señal bruta de cada canal en la última UT (equilibrio) */
+    .gp-sig { margin-top:6px; padding-top:5px; border-top:1px dashed rgba(71,85,105,.55); }
+    .gp-sig-head { font-size:.55rem; letter-spacing:.08em; text-transform:uppercase; color:#64748B; margin-bottom:3px; }
+    .gp-sig-row { display:flex; align-items:center; gap:5px; font-size:.64rem; color:#475569; line-height:1.45; }
+    .gp-sig-row > i { font-size:.42rem; }
+    .gp-sig-row > b { margin-left:auto; font-weight:600; font-variant-numeric:tabular-nums; }
+    .gp-sig-row.heard { color:#CBD5E1; }
+    .gp-sig-row.heard > i { color:#94A3B8; }
+    .gp-sig-row.lead { color:#F8FAFC; }
+    .gp-sig-row.lead > i { color:var(--exp, #CBD5E1); }
+    /* en la batalla: fijar o quitar el contacto como blanco prioritario (BOTÓN) */
+    .gp-prio { display:flex; align-items:center; justify-content:center; gap:5px; width:100%; margin-top:6px; padding:4px 6px;
+               border-radius:5px; font-size:.68rem; font-weight:600; color:#E2E8F0; background:rgba(0,0,0,.3);
+               border:1px solid color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4));
+               box-shadow:0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, transparent); cursor:pointer; }
+    .gp-prio i { color:#64748B; }
+    .gp-prio.active i { color:#FACC15; }
+    .gp-prio:hover { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-prio:active { transform:translateY(1px); }
+    /* botones de cerrar (X): la tarjeta grande y la del contacto */
+    .gp-x { flex:none; padding:2px 5px; border:0; border-radius:4px; background:none; color:#94A3B8;
+            font-size:.85rem; line-height:1; cursor:pointer; transition:color .15s, background-color .15s; }
+    .gp-x:hover { color:#F8FAFC; background:rgba(255,255,255,.08); }
+    .gp-close { align-self:flex-start; margin:-2px -6px 0 2px; }
+    /* velocidad actual: en la columna izquierda de .gp-power, pegada a la potencia */
+    .gp-engine .gp-speed { grid-column:1; justify-self:end; align-self:end; }
+    .gp-speed i { font-size:.8rem; opacity:.75; }
+    .gp-speed { min-width:76px; height:30px; padding:0 8px; display:flex; align-items:center; justify-content:center;
+                gap:6px; border-radius:6px; color:var(--mg-accent, #38BDF8); font-size:1.05rem; font-weight:800;
+                letter-spacing:.03em; }
+    /* PQ y ME: al final de la fila del combustible */
+    .gp-fbtns { flex:none; display:flex; border-radius:5px; margin-left:4px; }
+    /* aura suave en los bordes de las botoneras, del color del tema (baja: no debe competir con los indicadores) */
+    .gp-seg, .gp-fbtns { box-shadow:0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 16%, transparent),
+                                    inset 0 0 4px color-mix(in srgb, var(--mg-accent, #38BDF8) 12%, transparent); }
+    .gp-seg, .gp-fbtn { border-color:color-mix(in srgb, var(--mg-accent, #38BDF8) 40%, rgba(148,163,184,.4)) !important; }
+    .gp-fbtn { width:32px; height:28px; padding:0; border:1px solid rgba(148,163,184,.4); background:rgba(0,0,0,.3);
+               font-size:.72rem; font-weight:800; letter-spacing:.02em; cursor:pointer;
+               transition:color .12s linear, text-shadow .12s linear; }
+    /* combustible: fila propia bajo la potencia; icono (su color, --fuel, según el nivel), barra y % del color del
+       tema, y PQ y ME */
+    .gp-fuelrow { --fuel:#4ADE80; --fuelbar:var(--mg-accent, #38BDF8); display:flex; align-items:center; gap:8px;
+                  margin:9px 0 0; }
+    .gp-fuelrow.fuel-mid { --fuel:#FACC15; }
+    .gp-fuelrow.fuel-low { --fuel:#F87171; }
+    .gp-fuelrow.fuel-empty { --fuel:#EF4444; }
+    .gp-fuelrow > i { flex:none; font-size:.72rem; color:var(--fuel); transition:color .3s; }
+    .gp-fb-pct { flex:none; min-width:38px; text-align:right; font-size:.72rem; font-weight:700; color:var(--fuelbar);
+                 font-variant-numeric:tabular-nums; transition:color .3s; }
+    .gp-fuelbar { position:relative; flex:1; min-width:0;
+                  filter:drop-shadow(0 0 3px color-mix(in srgb, var(--fuelbar) 55%, transparent)); }
+    /* 10 segmentos: la máscara recorta los huecos del fondo y del relleno (el último puede quedar a medias) */
+    .gp-fb-track { height:9px; background:rgba(51,65,85,.6);
+                   -webkit-mask:repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+                   mask:repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
+    .gp-fb-track > span { display:block; height:100%; background-color:var(--fuelbar);
+                          background-image:linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.08) 45%, rgba(0,0,0,.12));
+                          transition:width .4s ease, background-color .3s; }
+    /* gastándose: rayas diagonales que corren hacia la izquierda (fase sincronizada en static/js/group-panel.js) */
+    .gp-fuelrow.burning .gp-fb-track > span {
+        background-image:linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.08) 45%, rgba(0,0,0,.12)),
+                         linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%,
+                                         rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%);
+        background-size:100% 100%, 12px 12px;
+        animation:gp-flow .8s linear infinite; }
+    @keyframes gp-flow { from { background-position:0 0, 12px 0; } to { background-position:0 0, 0 0; } }
+    /* marcas donde cambia el color (33 y 66 %) */
+    .gp-fb-mark { position:absolute; top:-3px; bottom:-3px; width:1px; margin-left:-1px; border-radius:1px;
+                  background:rgba(226,232,240,.55); }
+    .gp-fbtn:first-child { border-radius:5px 0 0 5px; }
+    .gp-fbtn + .gp-fbtn { border-left:0; border-radius:0 5px 5px 0; }
+    .gp-fbtn:hover:not(:disabled) { background:color-mix(in srgb, var(--mg-accent, #38BDF8) 14%, rgba(0,0,0,.3)); }
+    .gp-fbtn.fs-ready { color:#4ADE80; }
+    .gp-fbtn.fs-on { color:#FACC15; text-shadow:0 0 6px rgba(250,204,21,.6); }
+    .gp-fbtn.fs-low { color:#F87171; text-shadow:0 0 6px rgba(248,113,113,.6); }
+    .gp-fbtn.fs-empty { color:#EF4444; cursor:not-allowed; }
+    .gp-fbtn.fs-off { color:#475569; cursor:not-allowed; text-decoration:line-through; }
+    /* parpadeo: solo las letras (el botón y su borde no cambian) */
+    html.gp-blink-off .gp-fbtn.fs-on { color:rgba(250,204,21,.18); text-shadow:none; }
+    html.gp-blink-off .gp-fbtn.fs-low { color:rgba(248,113,113,.18); text-shadow:none; }
+    /* ===== Tipos de pieza, iguales en todos los diseños =====
+       BOTÓN (se pulsa y elige un valor, como la potencia): relieve (luz arriba, sombra abajo), borde con un aura suave
+         del color del tema, se ilumina al pasar y se hunde al pulsar. El aura es exclusiva de los botones.
+       INTERRUPTOR (Activo/Pasivo) y BOTÓN DE ACTIVACIÓN (PQ, ME): fondo oscuro, texto de color según su estado.
+       INDICADOR (pantalla de información, no se pulsa): una pequeña pantalla. Bisel fino alrededor, cristal oscuro
+         teñido del tema con un brillo de fósforo en el centro, líneas de barrido, reflejo arriba y el texto con un
+         ligero resplandor de su propio color. Nombre pequeño en gris y valor con cifras de ancho fijo.
+       LED (encendido/apagado): piloto redondo de panel (.gp-led, .gp-combat, .gp-tk-assign). */
+    .gp-speed, .gp-signature, .gp-emission, .gp-thermal, .gp-readout, .gp-wst, .gp-now, .gp-ord-facts, .gp-step b,
+    .gp-split-result {
+        background:
+            linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.015) 34%, rgba(255,255,255,0) 35%),
+            repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px),
+            radial-gradient(120% 150% at 50% 40%, color-mix(in srgb, var(--scr, var(--mg-accent, #38BDF8)) 13%, #04080F) 0%, #020409 78%);
+        border:1px solid rgba(1,3,7,.95);
+        box-shadow:0 0 0 1px rgba(148,163,184,.17), 0 1px 0 1px rgba(255,255,255,.05),
+                   inset 0 0 7px rgba(0,0,0,.95), inset 0 0 1px 1px color-mix(in srgb, var(--scr, var(--mg-accent, #38BDF8)) 14%, transparent);
+        text-shadow:0 0 5px color-mix(in srgb, currentColor 55%, transparent);
+        font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none; cursor:default; }
+    /* los nombres pequeños de la pantalla, sin resplandor (solo brilla el valor) */
+    .gp-readout span, .gp-wst span, .gp-now span, .gp-split-result span, .gp-ord-facts dt { text-shadow:none; }
+    .gp-seg button, .gp-fbtn, .gp-contact > summary, .gp-tac, .gp-ord, .gp-give, .gp-step button, .gp-rtarget {
+        background-image:linear-gradient(to bottom, rgba(255,255,255,.07), rgba(255,255,255,0) 55%, rgba(0,0,0,.18)); }
+    .gp-seg button:active, .gp-fbtn:active:not(:disabled), .gp-contact > summary:active,
+    .gp-tac:active:not(:disabled), .gp-ord:active, .gp-give:active:not(:disabled), .gp-step button:active:not(:disabled),
+    .gp-rtarget:active {
+        background-image:linear-gradient(to bottom, rgba(0,0,0,.3), rgba(0,0,0,.1)); transform:translateY(1px); }
+    .gp-seg button.active { background-image:linear-gradient(to bottom, rgba(255,255,255,.22), rgba(255,255,255,0) 60%); }
+    .gp-contact > summary { box-shadow:0 0 5px color-mix(in srgb, var(--exp, #CBD5E1) 25%, transparent),
+                                       inset 0 1px 0 rgba(255,255,255,.06); }
+    .gp-contact > summary:hover { box-shadow:0 0 8px color-mix(in srgb, var(--exp, #CBD5E1) 45%, transparent),
+                                             inset 0 1px 0 rgba(255,255,255,.08); }

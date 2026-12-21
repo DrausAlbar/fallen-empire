@@ -8,11 +8,11 @@ import com.microgames.fallenempire.battle.entities.Weapon;
  * el cargador (disparos seguidos) y la reserva. Cada disparo del arma gasta 1 del cargador; al vaciarse, se recarga
  * desde la reserva y el arma pasa cooldownTurns turnos sin disparar. Mientras queda cargador, entre disparo y disparo
  * espera su cadencia. Sin cargador ni reserva, el arma no dispara. La reserva se repone con suministros
- * (CombatEngine.resupply).
+ * (Resupply).
  */
 public final class Ammo {
 
-    static final double EPS = 1e-9;
+    public static final double EPS = 1e-9;
 
     private Ammo() {
     }

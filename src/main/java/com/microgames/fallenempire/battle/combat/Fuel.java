@@ -5,10 +5,10 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 
 /**
  * Combustible de los propulsores de un grupo, en % por nave (0-100; todas las naves gastan a la vez, así que se
- * guarda la media). Se gasta BURN_PER_TICK por tick con los postquemadores encendidos (StackManeuvers.afterburnersOn)
+ * guarda la media). Se gasta BURN_PER_TICK por tick con los postquemadores encendidos (Afterburners.afterburnersOn)
  * y EmergencyManeuvers.FUEL_PER_TICK con las maniobras de emergencia (se suman). A 0, los postquemadores no se
  * encienden (el grupo viaja a su velocidad normal) y las maniobras de emergencia se apagan. Lo recargan las bahías de servicio
- * (CombatEngine.service): a los grupos que reparan o reabastecen y, si no tienen nada que hacer, a los que les falte.
+ * (ServicePhase): a los grupos que reparan o reabastecen y, si no tienen nada que hacer, a los que les falte.
  * Llenar el depósito de una nave cuesta su empuje total / 100 en suministros (ShipClass.fuelTankCost). Puro.
  */
 public final class Fuel {
@@ -20,7 +20,7 @@ public final class Fuel {
     /** Suministros por punto de empuje que cuesta llenar el depósito: 100 de empuje, 1 de coste. */
     public static final double COST_PER_THRUST = 1.0 / 100;
 
-    static final double EPS = 1e-9;
+    public static final double EPS = 1e-9;
 
     private Fuel() {
     }

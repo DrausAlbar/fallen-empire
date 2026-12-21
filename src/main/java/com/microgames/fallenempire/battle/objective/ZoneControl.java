@@ -1,15 +1,15 @@
 package com.microgames.fallenempire.battle.objective;
 
-import com.microgames.fallenempire.battle.combat.CombatEngine;
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.SideRole;
-import com.microgames.fallenempire.battle.maneuvers.MissionControls;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.missions.common.MissionControls;
+import com.microgames.fallenempire.battle.mechanics.signature.Signatures;
 
 /**
- * Quién manda en una zona: la suma de la firma de serie (CombatEngine.baseGroupSignature: firma de la clase × factor
+ * Quién manda en una zona: la suma de la firma de serie (Signatures.baseGroupSignature: firma de la clase × factor
  * del número de naves, sin modificadores, marcha ni emisión) de los grupos de cada bando que están parados en ella.
  * Puro: solo lee el estado del turno.
  */
@@ -24,7 +24,7 @@ public final class ZoneControl {
      */
     public static boolean holds(CombatState st, BattleStack s, int zone) {
         return s.getShipCount() > 0
-                && !StackManeuvers.traveling(s)
+                && !Movement.traveling(s)
                 && !MissionControls.controlsLocked(s)
                 && st.zoneOf(s) == zone;
     }
@@ -34,7 +34,7 @@ public final class ZoneControl {
         double total = 0;
         for (BattleStack s : st.stacksOf(side)) {
             if (holds(st, s, zone)) {
-                total += CombatEngine.baseGroupSignature(s);
+                total += Signatures.baseGroupSignature(s);
             }
         }
         return total;

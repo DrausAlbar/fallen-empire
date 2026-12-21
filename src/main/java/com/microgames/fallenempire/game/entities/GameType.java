@@ -10,7 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
+import com.microgames.fallenempire.battle.core.ObjectiveSettings;
 
 /** Catálogo de tipos de partida. Un tipo de pago es una fila con premium = true y otros límites. */
 @Entity

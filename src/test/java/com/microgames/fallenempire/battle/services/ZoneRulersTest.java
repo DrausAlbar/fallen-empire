@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.entities.SideRole;
-import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 
 /** Regla de distancias del mapa: posiciones desde la reserva propia y distancias entre centros vecinos. */
 class ZoneRulersTest {

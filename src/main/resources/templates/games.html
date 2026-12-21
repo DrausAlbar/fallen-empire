@@ -83,36 +83,8 @@
             </div>
         </form>
     </dialog>
-    <style>
-        .fe-del-dlg { padding:0; border:1px solid #F87171; border-radius:12px; background:rgba(15,23,42,.98); color:#E2E8F0;
-                      width:min(420px, calc(100vw - 24px)); box-shadow:0 10px 40px rgba(0,0,0,.7); }
-        .fe-del-dlg::backdrop { background:rgba(2,6,23,.7); backdrop-filter:blur(2px); }
-        .fe-del-head { padding:10px 14px; font-weight:bold; color:#FCA5A5; background:rgba(248,113,113,.12);
-                       border-bottom:1px solid rgba(248,113,113,.4); }
-        .fe-del-body { padding:12px 14px; }
-        .fe-del-foot { display:flex; justify-content:flex-end; gap:8px; padding:10px 14px; border-top:1px solid rgba(51,65,85,.9); }
-    </style>
-    <script th:if="${currentStaff}">
-        (function () {
-            const dlg = document.getElementById('fe-del-dlg');
-            const form = document.getElementById('fe-del-form');
-            const input = document.getElementById('fe-del-confirm');
-            const ok = document.getElementById('fe-del-ok');
-            document.querySelectorAll('.fe-del-btn').forEach(function (b) {
-                b.addEventListener('click', function () {
-                    form.action = b.dataset.action;
-                    document.getElementById('fe-del-name').textContent = b.dataset.name;   // texto, nunca HTML
-                    input.value = '';
-                    ok.disabled = true;
-                    dlg.showModal();
-                    input.focus();
-                });
-            });
-            input.addEventListener('input', function () { ok.disabled = input.value.trim().toUpperCase() !== 'BORRAR'; });
-            form.addEventListener('submit', function (e) { if (ok.disabled) { e.preventDefault(); } });
-            document.getElementById('fe-del-cancel').addEventListener('click', function () { dlg.close(); });
-        })();
-    </script>
+    <link rel="stylesheet" th:href="@{/css/games.css}">
+    <script th:if="${currentStaff}" th:src="@{/js/games-delete.js}"></script>
 </main>
 
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer}"></footer>

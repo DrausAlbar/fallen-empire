@@ -39,7 +39,7 @@ public class BattleStack {
 
     /**
      * Posición en el eje del campo (0-3000, maneuvers/ZoneGeometry). En viaje, la de donde salió en este tramo (la
-     * actual se calcula con StackManeuvers.positionAt). null = el centro de su zona; setZoneIndex la vuelve a null.
+     * actual se calcula con Movement.positionAt). null = el centro de su zona; setZoneIndex la vuelve a null.
      */
     @Column
     private Integer position;
@@ -69,7 +69,7 @@ public class BattleStack {
 
     /**
      * Marcha del grupo, en % de lo que dan sus propulsores (la velocidad de la clase es el 100 %): 75 es la de
-     * crucero, sin cambiar la emisión térmica; más rápido, más agilidad y más calor (StackManeuvers.throttleFactor y
+     * crucero, sin cambiar la emisión térmica; más rápido, más agilidad y más calor (Throttle.throttleFactor y
      * EmissionFormulas.throttleFactor).
      */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 75")
@@ -97,7 +97,7 @@ public class BattleStack {
      * Postquemadores encendidos a mano por el jugador (botón PQ): van a la velocidad de los postquemadores, en posición
      * (más evasión y la firma de los postquemadores) o en viaje (el resto del trayecto, más rápido). Gastan
      * Fuel.BURN_PER_TICK y se apagan solos al quedarse sin combustible. Las órdenes también los encienden por su cuenta
-     * (StackManeuvers.afterburnersWanted).
+     * (Afterburners.afterburnersWanted).
      */
     @Column(name = "afterburners", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
     private boolean afterburners = false;
@@ -185,7 +185,7 @@ public class BattleStack {
 
     /**
      * Blanco prioritario que ha elegido el jugador (id del grupo enemigo): su computadora de tiro lo lleva en la pista
-     * prioritaria hasta que el jugador lo cambie o el blanco desaparezca (CombatEngine.updateTracks). null = elige ella.
+     * prioritaria hasta que el jugador lo cambie o el blanco desaparezca (TrackingPhase). null = elige ella.
      */
     @Column(name = "priority_target_id")
     private Long priorityTargetId;
@@ -197,7 +197,7 @@ public class BattleStack {
     @Column(name = "mission_target_id")
     private Long missionTargetId;
 
-    /** Tick en que el enemigo detectó la misión en la ida (bombardeo: maneuvers.Bombing). null = sin detectar. */
+    /** Tick en que el enemigo detectó la misión en la ida (bombardeo: missions.bombing.Bombing). null = sin detectar. */
     @Column(name = "mission_detected_at_turn")
     private Integer missionDetectedAtTurn;
 
@@ -280,7 +280,7 @@ public class BattleStack {
     public void setShieldPool(double shieldPool) { this.shieldPool = shieldPool; }
     /**
      * Multiplicador de velocidad de sus modificadores activos (estrategias): no se guarda, lo fijan el turno y la vista
-     * antes de calcular viajes (StackManeuvers.speed).
+     * antes de calcular viajes (Throttle.speed).
      */
     @jakarta.persistence.Transient
     private double speedFactor = 1.0;

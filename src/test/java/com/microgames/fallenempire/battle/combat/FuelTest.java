@@ -1,5 +1,9 @@
 package com.microgames.fallenempire.battle.combat;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
+import com.microgames.fallenempire.battle.missions.common.Retreat;
+import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,8 +14,7 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
-import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 
 /** Combustible de los postquemadores: coste del depósito, gasto por tick y qué pasa al acabarse. */
 class FuelTest {
@@ -27,10 +30,10 @@ class FuelTest {
     void itBurnsOnlyWithTheAfterburnersOn() {
         BattleStack s = stack();
         s.setMissionPhase(MissionPhase.ON_STATION);
-        StackManeuvers.burnFuel(s, 5, null);
+        Afterburners.burnFuel(s, 5, null);
         assertEquals(100, s.getFuel(), 1e-9, "sin postquemadores no gasta");
         s.setMissionPhase(MissionPhase.RETURNING);
-        StackManeuvers.burnFuel(s, 5, null);
+        Afterburners.burnFuel(s, 5, null);
         assertEquals(100 - Fuel.BURN_PER_TICK, s.getFuel(), 1e-9);
     }
 
@@ -39,10 +42,10 @@ class FuelTest {
         BattleStack s = stack();
         s.setMissionPhase(MissionPhase.RETURNING);
         s.setFuel(0);
-        assertFalse(StackManeuvers.afterburnersOn(s));
-        assertTrue(StackManeuvers.afterburnersWanted(s));
-        assertEquals(150, StackManeuvers.afterburnerSpeed(s), "a su velocidad normal");
-        assertEquals(150, StackManeuvers.withdrawSpeed(s));
+        assertFalse(Afterburners.afterburnersOn(s));
+        assertTrue(Afterburners.afterburnersWanted(s));
+        assertEquals(150, Afterburners.afterburnerSpeed(s), "a su velocidad normal");
+        assertEquals(150, Retreat.withdrawSpeed(s));
     }
 
     @Test
@@ -50,9 +53,9 @@ class FuelTest {
         BattleStack s = stack();
         s.setFuel(0);
         s.setMissionPhase(MissionPhase.OUTBOUND);
-        s.setMissionThrottle(StackManeuvers.AFTERBURNER_CHOICE);
-        assertEquals(100, StackManeuvers.throttle(s));
-        assertEquals(150, StackManeuvers.speed(s));
+        s.setMissionThrottle(Throttle.AFTERBURNER_CHOICE);
+        assertEquals(100, Throttle.throttle(s));
+        assertEquals(150, Throttle.speed(s));
     }
 
     @Test
@@ -63,18 +66,18 @@ class FuelTest {
         s.setZoneIndex(6);
         s.setPosition(g.center(6));
         s.setOriginZone(1);
-        int travel = g.travelTurnsFrom(g.center(6), 1, StackManeuvers.afterburnerSpeed(s));
+        int travel = g.travelTurnsFrom(g.center(6), 1, Afterburners.afterburnerSpeed(s));
         s.setMissionTravelTurns(travel);
         s.setArrivesAtTurn(10 + travel);
         s.setFuel(Fuel.BURN_PER_TICK);   // le queda un tick
 
-        int before = StackManeuvers.positionAt(s, 11, g);
-        StackManeuvers.burnFuel(s, 11, g);
+        int before = Movement.positionAt(s, 11, g);
+        Afterburners.burnFuel(s, 11, g);
 
         assertEquals(0, s.getFuel(), 1e-9);
-        assertFalse(StackManeuvers.afterburnersOn(s));
-        assertEquals(before, StackManeuvers.positionAt(s, 11, g), "sigue desde donde estaba");
-        int left = g.travelTurnsFrom(before, 1, StackManeuvers.speed(s));
+        assertFalse(Afterburners.afterburnersOn(s));
+        assertEquals(before, Movement.positionAt(s, 11, g), "sigue desde donde estaba");
+        int left = g.travelTurnsFrom(before, 1, Throttle.speed(s));
         assertEquals(12 + left, s.getArrivesAtTurn(), "el resto, a la velocidad normal");
         assertTrue(s.getArrivesAtTurn() > 10 + travel, "llega más tarde");
     }
@@ -98,10 +101,10 @@ class FuelTest {
         BattleStack s = stack();
         s.getShipClass().setEmergencyManeuvers(true);
         s.setEmergencyManeuvers(true);
-        StackManeuvers.burnFuel(s, 5, null);
+        Afterburners.burnFuel(s, 5, null);
         assertEquals(99, s.getFuel(), 1e-9);
         s.setMissionPhase(MissionPhase.RETURNING);   // con los postquemadores encendidos: 2 + 1
-        StackManeuvers.burnFuel(s, 6, null);
+        Afterburners.burnFuel(s, 6, null);
         assertEquals(96, s.getFuel(), 1e-9);
     }
 
@@ -111,7 +114,7 @@ class FuelTest {
         s.getShipClass().setEmergencyManeuvers(true);
         s.setEmergencyManeuvers(true);
         s.setFuel(0.5);
-        StackManeuvers.burnFuel(s, 5, null);
+        Afterburners.burnFuel(s, 5, null);
         assertEquals(0, s.getFuel(), 1e-9);
         assertFalse(s.isEmergencyManeuvers(), "se apagan solas");
     }
@@ -128,13 +131,13 @@ class FuelTest {
     void theShownSpeedIsTheAfterburnerSpeedWhileTheyBurn() {
         BattleStack s = stack();
         s.setThrottle(75);
-        assertEquals(112, StackManeuvers.travelSpeed(s), "sin misión: su marcha (150 × 0,75)");
+        assertEquals(112, Throttle.travelSpeed(s), "sin misión: su marcha (150 × 0,75)");
         s.setMissionPhase(MissionPhase.OUTBOUND);
-        s.setMissionThrottle(StackManeuvers.AFTERBURNER_CHOICE);
-        assertTrue(StackManeuvers.afterburnersOn(s));
-        assertEquals(225, StackManeuvers.travelSpeed(s), "con los postquemadores, su velocidad");
+        s.setMissionThrottle(Throttle.AFTERBURNER_CHOICE);
+        assertTrue(Afterburners.afterburnersOn(s));
+        assertEquals(225, Throttle.travelSpeed(s), "con los postquemadores, su velocidad");
         s.setFuel(0);
-        assertEquals(150, StackManeuvers.travelSpeed(s), "sin combustible, a toda marcha");
+        assertEquals(150, Throttle.travelSpeed(s), "sin combustible, a toda marcha");
     }
 
     @Test
@@ -143,15 +146,15 @@ class FuelTest {
         s.setMissionOrder(null);
         s.setMissionPhase(MissionPhase.NONE);
         s.setThrottle(75);
-        StackManeuvers.setAfterburners(s, true, 10, ZoneGeometry.STANDARD);
-        assertTrue(StackManeuvers.afterburnersOn(s));
-        assertEquals(225, StackManeuvers.travelSpeed(s), "en posición, a la velocidad de los postquemadores");
-        assertEquals(225, StackManeuvers.currentSpeed(s), 1e-9, "la que usa la evasión");
+        Afterburners.setAfterburners(s, true, 10, ZoneGeometry.STANDARD);
+        assertTrue(Afterburners.afterburnersOn(s));
+        assertEquals(225, Throttle.travelSpeed(s), "en posición, a la velocidad de los postquemadores");
+        assertEquals(225, Throttle.currentSpeed(s), 1e-9, "la que usa la evasión");
 
         s.setFuel(Fuel.BURN_PER_TICK);
-        StackManeuvers.burnFuel(s, 11, ZoneGeometry.STANDARD);
+        Afterburners.burnFuel(s, 11, ZoneGeometry.STANDARD);
         assertFalse(s.isAfterburners(), "se apagan solos sin combustible");
-        assertEquals(112, StackManeuvers.travelSpeed(s), "vuelve a su marcha");
+        assertEquals(112, Throttle.travelSpeed(s), "vuelve a su marcha");
     }
 
     @Test
@@ -163,15 +166,15 @@ class FuelTest {
         s.setZoneIndex(1);
         s.setPosition(g.center(1));
         s.setDestinationZone(7);
-        int travel = g.travelTurnsFrom(g.center(1), 7, StackManeuvers.speed(s));
+        int travel = g.travelTurnsFrom(g.center(1), 7, Throttle.speed(s));
         s.setMissionTravelTurns(travel);
         s.setArrivesAtTurn(10 + travel);
 
-        StackManeuvers.setAfterburners(s, true, 12, g);
+        Afterburners.setAfterburners(s, true, 12, g);
         int on = s.getArrivesAtTurn();
         assertTrue(on < 10 + travel, "con los postquemadores llega antes");
 
-        StackManeuvers.setAfterburners(s, false, 13, g);
+        Afterburners.setAfterburners(s, false, 13, g);
         assertTrue(s.getArrivesAtTurn() > on, "al apagarlos, más tarde");
     }
 
@@ -179,10 +182,10 @@ class FuelTest {
     void aMissionStartedWithManualAfterburnersTravelsWithThem() {
         BattleStack s = stack();
         s.setAfterburners(true);
-        assertEquals(225, StackManeuvers.missionSpeed(s, null, 50));
-        assertEquals(225, StackManeuvers.missionSpeed(s, null));
+        assertEquals(225, Throttle.missionSpeed(s, null, 50));
+        assertEquals(225, Throttle.missionSpeed(s, null));
         s.setFuel(0);
-        assertEquals(75, StackManeuvers.missionSpeed(s, null, 50), "sin combustible, la marcha elegida");
+        assertEquals(75, Throttle.missionSpeed(s, null, 50), "sin combustible, la marcha elegida");
     }
 
     private static BattleStack stack() {

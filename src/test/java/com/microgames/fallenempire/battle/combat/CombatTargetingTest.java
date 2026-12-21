@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.combat;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
@@ -25,7 +26,6 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
 /** Paso 3-5 del rediseño: posición durante el viaje, fijación por arma y elección de blanco. */
 class CombatTargetingTest {
@@ -42,17 +42,17 @@ class CombatTargetingTest {
     @Test
     void aTravellingGroupAdvancesThroughTheZonesProportionally() {
         BattleStack s = travelling(10L, attacker, 2, 6, 4, 10);   // sale de 2 hacia 6, llega en el turno 10
-        assertEquals(2, StackManeuvers.zoneAt(s, 6));             // turno de salida
-        assertEquals(3, StackManeuvers.zoneAt(s, 7));
-        assertEquals(4, StackManeuvers.zoneAt(s, 8));
-        assertEquals(5, StackManeuvers.zoneAt(s, 9));
-        assertEquals(6, StackManeuvers.zoneAt(s, 10));
+        assertEquals(2, Movement.zoneAt(s, 6));             // turno de salida
+        assertEquals(3, Movement.zoneAt(s, 7));
+        assertEquals(4, Movement.zoneAt(s, 8));
+        assertEquals(5, Movement.zoneAt(s, 9));
+        assertEquals(6, Movement.zoneAt(s, 10));
 
         BattleStack back = travelling(11L, defender, 6, 2, 4, 10); // hacia atrás: trunca hacia el origen
-        assertEquals(5, StackManeuvers.zoneAt(back, 7));
+        assertEquals(5, Movement.zoneAt(back, 7));
 
         BattleStack still = stack(12L, attacker, ship, 3, 5);      // sin misión: su zona
-        assertEquals(3, StackManeuvers.zoneAt(still, 7));
+        assertEquals(3, Movement.zoneAt(still, 7));
     }
 
     @Test

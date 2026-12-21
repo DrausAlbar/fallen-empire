@@ -2,6 +2,7 @@ package com.microgames.fallenempire.battle.objective;
 
 import java.util.List;
 
+import com.microgames.fallenempire.battle.core.ObjectiveRules;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 
 /**

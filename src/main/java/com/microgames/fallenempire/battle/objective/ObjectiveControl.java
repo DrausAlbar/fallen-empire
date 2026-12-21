@@ -3,6 +3,7 @@ package com.microgames.fallenempire.battle.objective;
 import java.util.List;
 
 import com.microgames.fallenempire.battle.combat.CombatState;
+import com.microgames.fallenempire.battle.core.ObjectiveSettings;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.SideRole;
 
@@ -10,7 +11,7 @@ import com.microgames.fallenempire.battle.entities.SideRole;
  * Junta las piezas del objetivo en un tick, tras el combate (los destruidos ya no cuentan), con las reglas de la
  * batalla (CombatState.objective, que vienen de su tipo de partida): firma de cada bando en la zona (ZoneControl),
  * toma del control (Capture) y pérdida de moral al cerrar la ronda (MoraleDrain). El fin por moral lo decide
- * CombatEngine con Morale.broken. Puro: modifica solo los bandos del estado.
+ * BattleEnd con Morale.broken. Puro: modifica solo los bandos del estado.
  */
 public final class ObjectiveControl {
 

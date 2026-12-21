@@ -53,7 +53,7 @@ public class Weapon {
 
     /**
      * Solo bahías: suministros que reparte por tick cada montura de cada nave para reponer munición a otro grupo
-     * (CombatEngine.resupply). > 0 = arma de servicio (no dispara).
+     * (Resupply). > 0 = arma de servicio (no dispara).
      */
     @Column(name = "resupply_budget", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double resupplyBudget = 0;
@@ -121,7 +121,7 @@ public class Weapon {
 
     /**
      * Más de 0: el arma es antiaérea e intercepta misiles. Los misiles que atiende por tick y montura ya no salen de
-     * aquí sino de su cadencia (Ammo.shotsPerTurn); ver CombatEngine.baseInterceptCapacity.
+     * aquí sino de su cadencia (Ammo.shotsPerTurn); ver MissileDefense.baseInterceptCapacity.
      */
     @Column(nullable = false)
     private int interceptCapacity = 0;
@@ -165,7 +165,7 @@ public class Weapon {
     public void setTrackingSpeed(double trackingSpeed) { this.trackingSpeed = trackingSpeed; }
     /**
      * Emisión por disparo (una montura de una nave): la andanada emite esto × disparos^0,68 (IntelFormulas.volleyEmission)
-     * por su canal (emissionType), y si el pasivo enemigo la oye su inteligencia salta (CombatEngine.pulse). 0 = no
+     * por su canal (emissionType), y si el pasivo enemigo la oye su inteligencia salta (FirePulse.run). 0 = no
      * delata (bengalas, bahías).
      */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
@@ -178,7 +178,7 @@ public class Weapon {
 
     /**
      * Bahía de servicio: casco y escudo que repara cada montura por turno, tras el combate, al grupo propio más
-     * dañado de su zona (ver CombatEngine.repair). Un arma que repara no dispara.
+     * dañado de su zona (ver Repair). Un arma que repara no dispara.
      */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double repairHull = 0;

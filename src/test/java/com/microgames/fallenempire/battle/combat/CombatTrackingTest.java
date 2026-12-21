@@ -374,7 +374,7 @@ class CombatTrackingTest {
     @Test
     void theStrikingBomberFiresItsTorpedoAtTheMissionTargetAndReportsIt() {
         ShipClass bomber = bomber();
-        Weapon torpedo = weapon(3L, com.microgames.fallenempire.battle.maneuvers.Bombing.STRIKE_WEAPON_CODE, 1, 10, 1);
+        Weapon torpedo = weapon(3L, com.microgames.fallenempire.battle.missions.bombing.Bombing.STRIKE_WEAPON_CODE, 1, 10, 1);
         BattleStack a = stack(10L, attacker, bomber, 4, 1);
         BattleStack weak = stack(20L, defender, armored, 4, 1);   // el que menos daño espera: solo por la misión
         BattleStack b = stack(21L, defender, bare, 4, 1);

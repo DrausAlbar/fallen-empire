@@ -1,5 +1,9 @@
 package com.microgames.fallenempire.battle.maneuvers;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
+import com.microgames.fallenempire.battle.missions.common.MissionControls;
+import com.microgames.fallenempire.battle.missions.bombing.Bombing;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -7,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.microgames.fallenempire.battle.combat.FireControl;
+import com.microgames.fallenempire.battle.missions.common.FireControl;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
@@ -43,7 +47,7 @@ class BombingTest {
         assertTrue(MissionControls.afterburnersLocked(s));
         assertTrue(FireControl.weaponsLocked(s), "solo las bengalas");
         assertTrue(FireControl.keepsTracking(s), "sigue las pistas para atacar al llegar");
-        assertEquals(Bombing.MISSION_THROTTLE, StackManeuvers.throttle(s));
+        assertEquals(Bombing.MISSION_THROTTLE, Throttle.throttle(s));
         assertEquals(Bombing.SENSOR_MODE, MissionControls.sensorMode(s));
     }
 
@@ -61,7 +65,7 @@ class BombingTest {
         assertFalse(FireControl.weaponLocked(s, cannon));
         assertTrue(MissionControls.controlsLocked(s), "la marcha la sigue fijando la misión");
         assertFalse(MissionControls.afterburnersLocked(s), "postquemadores y maniobras, a mano");
-        assertEquals(Bombing.DETECTED_THROTTLE, StackManeuvers.throttle(s));
+        assertEquals(Bombing.DETECTED_THROTTLE, Throttle.throttle(s));
     }
 
     @Test
@@ -92,7 +96,7 @@ class BombingTest {
         assertTrue(Bombing.cancelled(s));
         assertFalse(MissionControls.controlsLocked(s));
         assertFalse(FireControl.weaponsLocked(s));
-        assertEquals(60, StackManeuvers.throttle(s), "la marcha la elige el jugador");
+        assertEquals(60, Throttle.throttle(s), "la marcha la elige el jugador");
         assertEquals(Reconnaissance.Outcome.NONE, Reconnaissance.outcome(s, 100, true), "si le disparan, no fracasa");
     }
 

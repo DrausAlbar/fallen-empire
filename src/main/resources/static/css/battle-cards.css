@@ -1,0 +1,131 @@
+/* Tarjetas de los grupos en el mapa de la batalla y su muestra en la herramienta: insignias, barras, estado de las armas, exposición y color del borde según el estado (antes fragments/battle_cards.html :: cardStyles). */
+    /* Estilo de la tarjeta grande (.gp): fondo muy oscuro y algo translúcido, borde con el color de la situación
+       (--st), cabecera con el color del bando (--hd: el tema en las propias, rojo en las enemigas) */
+    .unit { --hd:var(--mg-accent, #38BDF8); --st:var(--hd);
+            border-radius:8px; padding:5px 6px; font-size:.75rem; line-height:1.25; border:2px solid var(--st);
+            background:color-mix(in srgb, var(--hd) 3%, rgba(3,4,7,.8));
+            backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+            box-shadow:0 4px 12px rgba(0,0,0,.45), 0 0 0 1px color-mix(in srgb, var(--st) 25%, transparent);
+            container-type:inline-size; min-width:0; transition:border-color .3s, background-color .15s; }
+    .unit-own { cursor:pointer; }
+    /* icono de la clase (SVG como máscara: toma el color del bando) */
+    .ship-ico { display:inline-block; width:15px; height:15px; margin-right:4px; vertical-align:-3px;
+                background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat;
+                mask:var(--icon) center / contain no-repeat; }
+    .unit-own .ship-ico { color:var(--mg-accent, #38BDF8); }
+    .unit-enemy .ship-ico { color:#F87171; }
+    .ship-ico-lg { width:30px; height:30px; vertical-align:-9px; margin-right:6px; color:var(--mg-accent, #38BDF8); }
+    .unit-own:hover, .unit-own:focus { background:color-mix(in srgb, var(--hd) 10%, rgba(3,4,7,.85)); outline:none; }
+    .unit-own.selected { box-shadow:0 0 0 2px #F8FAFC, 0 4px 12px rgba(0,0,0,.45); }
+    .unit-enemy { --hd:#F87171; --st:rgba(248,113,113,.75); }
+    .unit-lost { --hd:#64748B; --st:#64748B; border-style:dashed; opacity:.8; }
+    .unit-lost .ship-ico { color:#94A3B8; }
+    .unit-unknown { background:rgba(148,163,184,.08); border:1px dashed #94A3B8; color:#CBD5E1; }
+    .unit-title { font-weight:bold; display:flex; justify-content:space-between; gap:4px; }
+    .unit-sub { color:#94A3B8; font-size:.68rem; }
+    .bar { height:4px; background:#334155; border-radius:2px; margin-top:3px; overflow:hidden; }
+    .bar > span { display:block; height:100%; }
+    .bar-hull > span { background:#4ADE80; }
+    .bar-shield > span { background:#38BDF8; }
+    .order-flag { color:#FACC15; }
+    .st { font-weight:bold; }
+    .st-position { color:#4ADE80; }     /* en posición: espera órdenes, verde llamativo */
+    .st-mission { color:#38BDF8; }
+    .st-transit { color:#FACC15; }
+    .st-returning { color:#C084FC; }
+    .st-fallback { color:#FB923C; }
+    .st-retreat { color:#F87171; }
+    .st-cancelled { color:#F472B6; }   /* misión cancelada: vuelve a su origen con todo bloqueado */
+    .st-ordered { color:#E2E8F0; }      /* orden dada para el próximo turno: ya no espera órdenes */
+    /* inteligencia (lo que el enemigo sabe de un grupo propio, o lo que se sabe de uno enemigo): la paleta clara de
+       la tarjeta grande, de gris pálido por azules a rojo suave, sin brillo */
+    .exposure { font-size:.62rem; display:flex; align-items:center; gap:3px; flex-wrap:wrap; }
+    .exp-icon { width:1.1em; text-align:center; }
+    /* niveles de exposición: 5 marcas, encendidas hasta el nivel actual con su color */
+    .exp-pips { display:inline-flex; gap:2px; }
+    .exp-pips i { display:inline-block; width:6px; height:6px; border-radius:2px; background:rgba(51,65,85,.65); }
+    .exp-pips i.on { background:currentColor; }
+    .exp-stealth { color:#94A3B8; }
+    .exp-lost { color:#94A3B8; }
+    .exp-contact { color:#D4D8DE; }
+    .exp-analyzing { color:#BFDBFE; }
+    .exp-position { color:#93C5FD; }
+    .exp-identified { color:#A5B4FC; }
+    .exp-status { color:#E9A8C4; }
+    .exp-full { color:#F09595; font-weight:bold; }
+    /* nombre corto del grupo y estado de sus armas */
+    .unit-name { display:inline-block; font-size:.62rem; font-weight:bold; padding:0 4px; margin-right:3px;
+                 border-radius:3px; background:#0F172A; color:#F8FAFC; border:1px solid #475569; letter-spacing:.03em; }
+    .wpn-reload { color:#FBBF24; }
+    .wpn-fire { color:#F87171; }
+    .wpn-locked { color:#4ADE80; }
+    .wpn-aim { color:#38BDF8; }
+    .wpn-idle { color:#94A3B8; }
+    .wpn-service { color:#34D399; }
+    .wpn-dry { color:#F87171; }
+    /* ---------- Tarjeta de grupo (compacta) ---------- */
+    /* cabecera: a la izquierda el nombre del grupo sobre la insignia; a la derecha la clase y el nivel */
+    .uc-head { display:flex; align-items:center; gap:6px; min-width:0; }
+    .uc-badge { flex:none; display:flex; flex-direction:column; align-items:center; gap:1px; min-width:30px; }
+    .uc-badge .unit-name { font-size:.6rem; line-height:1; margin:0; }
+    .uc-head .ship-ico { flex:none; margin-right:0; width:22px; height:22px; vertical-align:middle; }
+    .uc-id { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.2; }
+    .uc-line { display:flex; align-items:center; gap:4px; min-width:0; }
+    .uc-line2 { justify-content:center; gap:8px; font-size:.66rem; }
+    .uc-class { font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
+    .uc-head .unit-name { margin-right:0; flex:none; }
+    .uc-count { flex:none; font-weight:bold; font-variant-numeric:tabular-nums; }
+    .uc-pos { flex:none; color:#94A3B8; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .uc-pos i { font-size:.58rem; margin-right:2px; opacity:.8; }
+    .uc-exp { flex:none; display:inline-flex; align-items:center; gap:2px; font-size:.62rem; }
+    .uc-exp .exp-pips i { width:4px; height:6px; }
+    .uc-detail { color:#CBD5E1; font-size:.64rem; text-align:center; }
+    .uc-bars .bar { height:4px; margin-top:2px; }
+    .uc-bars { margin-top:2px; }
+    .bar-hull.hull-mid > span { background:#FACC15; }
+    .bar-hull.hull-low > span { background:#F87171; }
+    .uc-wpns { display:flex; flex-direction:column; gap:2px; margin-top:4px; }
+    .uc-wpn { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; column-gap:4px;
+              font-size:.62rem; line-height:1.2; padding:1px 3px 0; border-radius:3px; background:rgba(15,23,42,.55); }
+    .uc-slot { font-weight:bold; font-size:.56rem; color:#0F172A; background:#94A3B8; border-radius:2px; padding:0 3px; }
+    .uc-wname { color:#E2E8F0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .uc-state { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; font-weight:bold; }
+    .uc-target { color:#CBD5E1; white-space:nowrap; }
+    .uc-ammo { grid-column:1 / -1; height:2px; margin:1px 0 1px; background:#334155; border-radius:1px; overflow:hidden; }
+    .uc-ammo > span { display:block; height:100%; background:#94A3B8; }
+    .uc-ammo.ammo-mid > span { background:#FACC15; }
+    .uc-ammo.ammo-low > span { background:#F87171; }
+    .wk-fire .uc-state { color:#F87171; }
+    .wk-reload .uc-state { color:#60A5FA; }
+    .wk-aim .uc-state { color:#FACC15; }
+    .wk-idle .uc-state { color:#64748B; }
+    .wk-dry .uc-state, .wk-dry .uc-wname { color:#F87171; }
+    .wk-service .uc-state { color:#34D399; }
+    .wk-flare .uc-state { color:#C4B5FD; }     /* bengalas: no disparan, desvían misiles */
+    /* estado u orden del grupo propio: el color del borde */
+    .bd-position { --st:#4ADE80; }
+    .bd-mission { --st:#38BDF8; }
+    .bd-transit { --st:#FACC15; }
+    .bd-returning { --st:#C084FC; }
+    .bd-fallback { --st:#FB923C; }
+    .bd-retreat { --st:#F87171; }
+    .bd-cancelled { --st:#F472B6; }
+    .bd-ordered { --st:#E2E8F0; }
+    /* cabecera de borde a borde con el color del bando, como la de la tarjeta grande */
+    .uc-head { margin:-5px -6px 4px; padding:4px 6px; border-radius:6px 6px 0 0;
+               background:linear-gradient(180deg, color-mix(in srgb, var(--hd) 38%, #0B1120),
+                                                  color-mix(in srgb, var(--hd) 22%, #0B1120));
+               border-bottom:1px solid color-mix(in srgb, var(--hd) 55%, transparent); }
+    .uc-head .ship-ico { color:color-mix(in srgb, var(--hd) 55%, #F8FAFC); }
+    .uc-badge .unit-name { padding:1px 4px; border-radius:4px; background:rgba(2,6,23,.55); color:#F8FAFC;
+                           border:1px solid color-mix(in srgb, var(--hd) 45%, #475569); letter-spacing:.05em; }
+    .uc-class, .uc-count { color:#F8FAFC; }
+    /* escudo y casco: barras hundidas con brillo de cristal, como las de la tarjeta grande */
+    .uc-bars .bar { height:5px; margin-top:3px; border-radius:3px; background:rgba(30,41,59,.85);
+                    box-shadow:inset 0 1px 2px rgba(0,0,0,.7); }
+    .uc-bars .bar > span { border-radius:3px; transition:width .4s ease;
+                           background-image:linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 55%, rgba(0,0,0,.15)); }
+    .uc-bars .bar-shield > span { background-color:#38BDF8; }
+    .uc-bars .bar-hull > span { background-color:#4ADE80; }
+    .uc-bars .bar-hull.hull-mid > span { background-color:#FACC15; }
+    .uc-bars .bar-hull.hull-low > span { background-color:#F87171; }

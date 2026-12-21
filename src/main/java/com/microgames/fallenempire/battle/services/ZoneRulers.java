@@ -5,7 +5,7 @@ import java.util.List;
 
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.entities.SideRole;
-import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 
 /**
  * Regla de distancias del mapa de la batalla: para cada zona, dónde empieza, su centro y dónde acaba, medidos desde la

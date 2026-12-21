@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.annotation.Configuration;
 
-import com.microgames.fallenempire.battle.combat.CombatEngine;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.BattleSettings;
@@ -21,7 +20,6 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EmissionType;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
-import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
 import com.microgames.fallenempire.battle.entities.ShipClassEquipment;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
@@ -45,9 +43,10 @@ import com.microgames.fallenempire.battle.repository.WeaponRepository;
 import com.microgames.fallenempire.battle.repository.EquipmentRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
-import com.microgames.fallenempire.battle.maneuvers.Bombing;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.bombing.Bombing;
 import com.microgames.fallenempire.battle.rules.BattleRules;
+import com.microgames.fallenempire.battle.mechanics.service.Resupply;
 
 /**
  * Datos iniciales del catálogo de batalla. Todos los números son PROVISIONALES:
@@ -1068,11 +1067,11 @@ public class SeederBattleCatalog {
 
     /** Misión "Reabastecimiento": el grupo se queda donde está 12 ticks y las bahías le dan munición primero. */
     private void ensureResupplyMission(OrderTypeRepository repo) {
-        if (repo.existsByCode(CombatEngine.RESUPPLY_ORDER_CODE)) {
+        if (repo.existsByCode(Resupply.RESUPPLY_ORDER_CODE)) {
             return;
         }
         OrderType o = new OrderType();
-        o.setCode(CombatEngine.RESUPPLY_ORDER_CODE);
+        o.setCode(Resupply.RESUPPLY_ORDER_CODE);
         o.setName("Reabastecimiento");
         o.setCategory(OrderCategory.MISSION);
         o.setMenuOrder(2);
@@ -2070,7 +2069,7 @@ public class SeederBattleCatalog {
             new Object[] { "FALL_BACK", OrderCategory.MOVEMENT, 3 },
             new Object[] { "WITHDRAW", OrderCategory.MOVEMENT, 4 },
             new Object[] { "PATROL", OrderCategory.MISSION, 1 },
-            new Object[] { CombatEngine.RESUPPLY_ORDER_CODE, OrderCategory.MISSION, 2 },
+            new Object[] { Resupply.RESUPPLY_ORDER_CODE, OrderCategory.MISSION, 2 },
             new Object[] { "REINFORCE", OrderCategory.GROUPS, 1 });
 
     private void ensureOrderCategories(OrderTypeRepository repo) {

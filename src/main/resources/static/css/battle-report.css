@@ -1,0 +1,66 @@
+/* Informe de batalla por rondas (fragments/battle_report.html). */
+    .rr { display:none; }
+    .rr.rr-active { display:block; }
+    .rr-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+    .rr-nav { border:1px solid #475569; background:none; color:#E2E8F0; border-radius:6px; width:28px; height:26px;
+              line-height:1; cursor:pointer; }
+    .rr-nav:hover:not(:disabled) { border-color:var(--mg-accent); color:var(--mg-accent); }
+    .rr-nav:disabled { opacity:.35; cursor:default; }
+    .rr-title { font-weight:600; }
+    .rr-live { font-weight:normal; font-size:.75rem; color:#4ADE80; margin-left:4px; }
+    .rr-modes { margin-left:auto; display:inline-flex; border:1px solid #475569; border-radius:6px; overflow:hidden; }
+    .rr-modes button { border:0; background:none; color:#94A3B8; font-size:.75rem; padding:3px 10px; cursor:pointer; }
+    .rr-modes button.on { background:color-mix(in srgb, var(--mg-accent) 25%, transparent); color:#F8FAFC; }
+    .rr-wrap .rr-view-ut { display:none; }
+    .rr-wrap.rr-mode-ut .rr-view-ut { display:block; }
+    .rr-wrap.rr-mode-ut .rr-view-round { display:none; }
+    .rr-sec { font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:#94A3B8; margin:10px 0 4px; }
+    .rr-sub { color:#94A3B8; }
+    .rr-quiet { font-size:.8rem; color:#94A3B8; }
+    /* avisos: banda destacada, separada de los hechos */
+    .rr-warn { border:1px solid rgba(250,204,21,.55); background:rgba(250,204,21,.08); border-radius:8px;
+               padding:6px 10px; font-size:.8rem; }
+    .rr-warn > div + div { margin-top:2px; }
+    .rr-item { font-size:.8rem; display:flex; gap:6px; align-items:baseline; }
+    .rr-item + .rr-item { margin-top:2px; }
+    .rr-ut { color:#64748B; font-size:.7rem; min-width:52px; font-variant-numeric:tabular-nums; }
+    .rr-ico { width:1.1em; text-align:center; }
+    .rr-k-loss .rr-ico, .rr-k-mission-fail .rr-ico { color:#F87171; }
+    .rr-k-kill .rr-ico, .rr-k-mission-ok .rr-ico { color:#4ADE80; }
+    .rr-k-retreat .rr-ico, .rr-k-mission-cancel .rr-ico { color:#FB923C; }
+    .rr-k-objective .rr-ico, .rr-k-end .rr-ico { color:var(--mg-accent); }
+    .rr-k-critical .rr-ico, .rr-k-ammo .rr-ico, .rr-k-fuel .rr-ico { color:#FACC15; }
+    /* balance */
+    .rr-bal { width:100%; font-size:.75rem; border-collapse:collapse; }
+    .rr-bal th { color:#94A3B8; font-weight:normal; text-align:right; padding:2px 6px; border-bottom:1px solid #334155;
+                 white-space:nowrap; }
+    .rr-bal td { text-align:right; padding:3px 6px; border-bottom:1px solid rgba(51,65,85,.5);
+                 font-variant-numeric:tabular-nums; }
+    .rr-bal th:first-child, .rr-bal td:first-child { text-align:left; }
+    .rr-bal .rr-own { color:var(--mg-accent); font-weight:600; }
+    .rr-bal .rr-enemy { color:#F87171; font-weight:600; }
+    .rr-loss { color:#F87171; font-weight:bold; }
+    .rr-tot { font-size:.75rem; color:#CBD5E1; margin-top:4px; }
+    .rr-classes { font-size:.72rem; margin-top:2px; }
+    .rr-classes > summary { cursor:pointer; color:#94A3B8; }
+    /* combate: las mismas tarjetas que en el mapa (.unit), plegadas en una línea */
+    .rr-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:6px; }
+    .rr-card > summary { list-style:none; cursor:pointer; }
+    .rr-card > summary::-webkit-details-marker { display:none; }
+    .rr-card .rr-caret { font-size:.6rem; color:#94A3B8; transition:transform .2s; }
+    .rr-card[open] .rr-caret { transform:rotate(180deg); }
+    .rr-stats { display:flex; flex-wrap:wrap; gap:2px 10px; font-size:.7rem; color:#CBD5E1; margin-top:2px; }
+    .rr-fire { width:100%; font-size:.68rem; border-collapse:collapse; margin-top:4px; }
+    .rr-fire th { color:#94A3B8; font-weight:normal; text-align:right; padding:1px 3px; border-bottom:1px solid #334155; }
+    .rr-fire td { text-align:right; padding:2px 3px; border-bottom:1px solid rgba(51,65,85,.45);
+                  font-variant-numeric:tabular-nums; }
+    .rr-fire th:first-child, .rr-fire td:first-child, .rr-fire th:nth-child(2), .rr-fire td:nth-child(2) { text-align:left; }
+    .rr-shield { color:#38BDF8; }
+    .rr-armor { color:#CBD5E1; }
+    .rr-hull { color:#FB923C; }
+    .rr-missiles { font-size:.68rem; margin-top:4px; color:#CBD5E1; }
+    .rr-list { font-size:.78rem; }
+    .rr-list > div + div { margin-top:2px; }
+    .rr-result { font-weight:bold; font-size:.85rem; margin-top:8px; }
+    .rr-utbox + .rr-utbox { margin-top:6px; padding-top:6px; border-top:1px dashed rgba(51,65,85,.7); }
+    .rr-uthead { font-size:.72rem; color:#94A3B8; margin-bottom:2px; }

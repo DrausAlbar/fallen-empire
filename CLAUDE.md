@@ -52,7 +52,9 @@ Código, comentarios, UI y commits en **español**.
 - **Batalla** (`battle/`): tick de 5 s reales (`BattleRules`; internamente "turno"), ronda = 60 ticks, fase = 6 rondas,
   máximo 200 rondas. Pipeline en `BattleTurnService.resolveTurn`: estrategias y tácticas → órdenes (`orders/`) →
   maniobras (`maneuvers/`) → combate → persistencia y misiones → informe (`report/RoundReportBuilder`).
-- **Combate** (`combat/`): `CombatEngine.resolve(CombatState, CombatCatalog, rng)` es **puro, sin repositorios**.
+- **Combate** (`combat/`): `CombatEngine.resolve(CombatState, CombatCatalog, rng)` es **puro, sin repositorios**, y
+  solo junta las fases en orden con un `CombatContext`; cada fase vive en su mecánica (`battle/mechanics/<mecánica>`:
+  intel, tracking, gunnery, missiles, damage, service, ammo…; capas y reglas en `docs/reestructuracion.md`).
   Fórmulas en piezas aparte: `CombatFormulas` (impacto, escudo, blindaje, misiles), `IntelFormulas` + `IntelLevel`
   (inteligencia), `TrackingFormulas` (computadora de tiro), `Ammo` (munición), `Countermeasures` (bengalas),
   `TargetEstimate`, `ActiveCombat`, `StatResolver` (modificadores). Ranuras de arma por número (`BattleStack.SLOTS`).
@@ -61,7 +63,8 @@ Código, comentarios, UI y commits en **español**.
 - **Herramienta** (`admin/`, solo personal): `AdminCatalogService` (equilibrio a igual valor, matriz, mecánicas),
   `AdminEditService` (edición validada), plantillas `admin.html` y `fragments/admin_fr.html`.
 - **UI de batalla**: `BattleController`, `BattleViewService` → `BattleView`, `battle.html`; tarjetas compartidas en
-  `fragments/battle_cards.html`. La página no se recarga: sondea `/battle/state` y sustituye trozos.
+  `fragments/battle_cards.html`. La página no se recarga: sondea `/battle/state` y sustituye trozos. CSS y JS de las
+  páginas en `static/css` y `static/js` (uno por página o pieza), nunca dentro de las plantillas.
 - **Partidas** (`BATTLE_TEST`, "Partida normal"): al mejor de 5 (`BattleSeriesService`), pantalla previa
   (`battle-ready.html`), historial `PlayerStatsService`. Borrado por el personal en `GameDeletionService`: **si se añade
   una tabla que cuelgue de una partida, añadirla ahí**.

@@ -13,7 +13,7 @@ package com.microgames.fallenempire.battle.combat;
  *     de la pista de su blanco (mejor pista, más rápido) y se gasta al disparar: cada lanzamiento hay que volver a
  *     fijar. Corre a la vez que la cadencia: dispara cuando están listas las dos.
  *
- * Cada pieza es una función propia para poder cambiarla sin tocar las demás; CombatEngine solo las junta.
+ * Cada pieza es una función propia para poder cambiarla sin tocar las demás; TrackingPhase las junta.
  */
 public final class TrackingFormulas {
 

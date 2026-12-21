@@ -1,0 +1,54 @@
+REVISIONES PENDIENTES
+=====================
+
+Posibles errores encontrados durante la reestructuración (docs/reestructuracion.md). No se arreglan dentro de ella:
+cada uno se revisa aparte, se confirma en una partida y, si se arregla, va en su propio commit regenerando a propósito
+las huellas afectadas (./mvnw test -Dtest='*GoldenTest' -Dgolden.update=true y revisar el diff).
+
+Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, estado.
+
+--------------------------------------------------------------------------------------------------------------------
+1. Una retirada que termina sale como "Misión cumplida" en el informe
+   Visto: 2026-12-21, en src/test/resources/golden/report.txt (tick 21, bando atacante).
+   Qué pasa: un reconocimiento que fracasa (tick 13) se retira. Al llegar, OrderExecutionService.advanceMissions
+   recibe FINISHED y anota MISSION_ENDED, y MissionsSection lo redacta como
+   "Misión cumplida: CL-15 (Misión). Ha completado su misión". Sale sin nombre de misión porque
+   Retreat.beginRetreat (antes StackManeuvers.beginRetreat) ya la ha quitado. Probablemente pasa igual al terminar una Retirada (WITHDRAW) o un
+   Repliegue (FALL_BACK).
+   Cómo comprobarlo: en una partida, mandar un reconocimiento, dejar que le disparen y mirar el informe de la ronda
+   cuando termina de retirarse. Repetir con una Retirada y con un Repliegue.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------
+2. Comprobar a ojo las páginas tras sacar el CSS y el JS de las plantillas (reestructuración, pasos 1.1 y 1.2)
+   Visto: 2026-12-21. No es un error conocido: es una comprobación que no se puede automatizar (hace falta entrar por
+   la web). El contenido movido es idéntico byte a byte y está en el mismo sitio de cada página, así que debería verse
+   y funcionar igual; el riesgo es una ruta mal puesta o la caché del navegador.
+   Cómo comprobarlo (en local, ./mvnw spring-boot:run y entrar por la web; con F12 > Red, que no haya ningún 404 en
+   /game/css/... ni /game/js/...):
+     - Inicio, lista de partidas (como personal: el diálogo de borrar), nueva partida (cambiar el tipo), una partida en
+       espera (reloj y recarga cada 10 s).
+     - Pantalla previa de la batalla: selector de flota.
+     - Batalla: tarjetas, tarjeta grande del grupo (parpadeo, botones, arrastre), mapa, órdenes, informe de rondas, y
+       que la página siga actualizándose sola; al terminar una batalla de la serie, que recargue cada 5 s.
+     - Herramienta de administración: pestañas Tarjetas (zona de pruebas de la tarjeta grande), simulador de un arma,
+       duelos, edición y Mecánicas.
+     - El color del tema del perfil se sigue aplicando (botones, paneles, tablas).
+   Si algo se ve sin estilo tras actualizar el servidor, probar antes Ctrl+F5 (caché del navegador).
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------
+
+3. [Reestructuración 5.3] Enfriamientos y herencia al dividir/unir grupos movidos a componentes nuevos
+   Archivos: battle/orders/execution/OrderCooldowns.java y StackStateTransfer.java (antes dentro de
+   OrderExecutionService). El código se copió igual (solo se juntó la búsqueda repetida del enfriamiento en
+   cooldownFor), pero usa la base de datos y los tests no lo cubren, ni tampoco que Spring arranque con los
+   componentes nuevos.
+   Cómo comprobarlo (en local, una partida de prueba):
+     - Que el juego arranca sin errores de Spring.
+     - Dividir un grupo: el grupo nuevo tiene los mismos enfriamientos y el enemigo lo sigue viendo igual.
+     - Reforzar (unir) un grupo con otro: se queda el mayor enfriamiento de cada orden y el enemigo no pierde su
+       fijación ni lo que sabía.
+     - Cancelar una misión y dar la orden Retirada: la orden cancelada no se puede repetir hasta terminar de
+       retirarse, y después todas las órdenes (salvo Mantener, Repliegue y Retirada) suman 1 UT de enfriamiento.
+     - Terminar una misión con enfriamiento: no se puede repetir hasta que pase.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------

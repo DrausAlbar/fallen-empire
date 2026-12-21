@@ -9,7 +9,7 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 
 /**
  * Valores de serie de un sensor (los de una pieza de equipamiento o los que su clase copia de ella) y el único sitio
- * donde se monta lo que ve de un blanco (IntelFormulas.Observation). Lo usan el motor (CombatEngine.intelTarget), la
+ * donde se monta lo que ve de un blanco (IntelFormulas.Observation). Lo usan el motor (IntelPhase.intelTarget), la
  * tarjeta del grupo y la herramienta, para que todos calculen igual: si cambian los valores del sensor o cómo se
  * observa, solo se toca aquí.
  *
@@ -52,7 +52,7 @@ public record SensorProfile(double cone, double frequency, double power, double 
     }
 
     /**
-     * Lo que ve de un blanco. powerFactor: potencia efectiva (CombatEngine.sensorPower o normalPower); speedFactor:
+     * Lo que ve de un blanco. powerFactor: potencia efectiva (SensorPowerFormula.effective o normalPower); speedFactor:
      * modificadores de la velocidad de escaneo (SENSORS y por zonas); rangeFactor: SENSOR_RANGE.
      */
     public IntelFormulas.Observation observe(double powerFactor, SensorSweep sweep, double speedFactor,

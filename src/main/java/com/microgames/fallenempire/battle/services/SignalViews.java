@@ -9,7 +9,7 @@ import com.microgames.fallenempire.battle.entities.IntelChannel;
 
 /**
  * Fuentes de señal de un contacto para su tarjeta pequeña: la señal bruta que captó el bando en el último tick por
- * cada canal (BattleVisibility, CombatEngine.recordSignals), marcando el que dio el objetivo más alto. Para el
+ * cada canal (BattleVisibility, IntelPhase.recordSignals), marcando el que dio el objetivo más alto. Para el
  * equilibrio: es el valor tal cual, sin convertir a inteligencia.
  */
 public final class SignalViews {

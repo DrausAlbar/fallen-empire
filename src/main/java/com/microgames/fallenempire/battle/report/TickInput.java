@@ -6,7 +6,6 @@ import java.util.Set;
 
 import com.microgames.fallenempire.battle.combat.TurnReport;
 import com.microgames.fallenempire.battle.maneuvers.ManeuverEvent;
-import com.microgames.fallenempire.battle.services.BattleTurnLogData;
 
 /**
  * Todo lo ocurrido en un UT, para redactar el informe de los dos bandos. Puro (sin BD).

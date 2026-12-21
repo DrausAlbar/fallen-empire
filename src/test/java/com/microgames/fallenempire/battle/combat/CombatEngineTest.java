@@ -1,5 +1,9 @@
 package com.microgames.fallenempire.battle.combat;
 
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
+import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
+import com.microgames.fallenempire.battle.missions.common.Retreat;
+import com.microgames.fallenempire.battle.missions.common.FireControl;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.heldIntel;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.knownTo;
@@ -33,7 +37,8 @@ import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.objective.ObjectiveRules;
+import com.microgames.fallenempire.battle.core.ObjectiveRules;
+import com.microgames.fallenempire.battle.mechanics.damage.ShieldRegeneration;
 
 /**
  * Escenarios base: dos grupos de la misma clase enfrentados en zonas contiguas (3 y 4).
@@ -138,12 +143,12 @@ class CombatEngineTest {
         assertEquals(184.0, d.getShieldPool(), 1e-9, "le acaban de disparar: no regenera");
 
         StatResolver stats = new StatResolver(List.of(), 1);
-        CombatEngine.regenerateShield(stats, d, 1 + ActiveCombat.ACTIVE_COMBAT_TICKS - 1);
+        ShieldRegeneration.regenerate(stats, d, 1 + ActiveCombat.ACTIVE_COMBAT_TICKS - 1);
         assertEquals(184.0, d.getShieldPool(), 1e-9, "sigue en combate activo");
-        CombatEngine.regenerateShield(stats, d, 1 + ActiveCombat.ACTIVE_COMBAT_TICKS);
+        ShieldRegeneration.regenerate(stats, d, 1 + ActiveCombat.ACTIVE_COMBAT_TICKS);
         assertEquals(184.0 + 5 * 4, d.getShieldPool(), 1e-9);
         d.setShieldPool(249);
-        CombatEngine.regenerateShield(stats, d, 50);
+        ShieldRegeneration.regenerate(stats, d, 50);
         assertEquals(250.0, d.getShieldPool(), 1e-9, "como mucho el máximo");
     }
 
@@ -367,7 +372,7 @@ class CombatEngineTest {
         advance.setCode("ADVANCE");
         advance.setMovementMode(com.microgames.fallenempire.battle.entities.MovementMode.ADVANCE);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
-        // Avance en curso: ida hacia la zona 4, que dura 2 turnos (como lo deja StackManeuvers.startMission)
+        // Avance en curso: ida hacia la zona 4, que dura 2 turnos (como lo deja MissionLifecycle.startMission)
         a.setMissionOrder(advance);
         a.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.OUTBOUND);
         a.setStatus(StackStatus.ON_MISSION);
@@ -387,7 +392,7 @@ class CombatEngineTest {
         BattleStack a = stack(10L, attacker, ship, 4, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         // Repliegue controlado de la 4 a la 3 (en misión, sin orden de misión): sigue combatiendo
-        com.microgames.fallenempire.battle.maneuvers.StackManeuvers.retreat(a, 3, 1, geometryOneTurn());
+        Retreat.retreat(a, 3, 1, geometryOneTurn());
         assertEquals(StackStatus.ON_MISSION, a.getStatus());
         TurnReport fighting = engine.resolve(state(1, a, d), catalog(List.of(gunSlot)), new FixedRandom());
         assertTrue(fighting.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L));
@@ -403,8 +408,8 @@ class CombatEngineTest {
         assertTrue(withdrawing.volleys().stream().noneMatch(v -> v.shooterStackId() == 11L));
     }
 
-    private static com.microgames.fallenempire.battle.maneuvers.ZoneGeometry geometryOneTurn() {
-        return com.microgames.fallenempire.battle.maneuvers.ZoneGeometry.of(0, 1, 1, 1, 1, 1, 1, 1, 1);
+    private static com.microgames.fallenempire.battle.rules.ZoneGeometry geometryOneTurn() {
+        return com.microgames.fallenempire.battle.rules.ZoneGeometry.of(0, 1, 1, 1, 1, 1, 1, 1, 1);
     }
 
     @Test

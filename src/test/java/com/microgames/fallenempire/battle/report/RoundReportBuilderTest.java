@@ -17,7 +17,6 @@ import com.microgames.fallenempire.battle.maneuvers.ManeuverEvent;
 import com.microgames.fallenempire.battle.objective.ObjectiveReport;
 import com.microgames.fallenempire.battle.report.RoundReport.GroupCombat;
 import com.microgames.fallenempire.battle.report.RoundReport.ReportItem;
-import com.microgames.fallenempire.battle.services.BattleTurnLogData;
 
 class RoundReportBuilderTest {
 

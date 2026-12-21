@@ -1,5 +1,9 @@
 package com.microgames.fallenempire.battle.maneuvers;
 
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
+import com.microgames.fallenempire.battle.missions.common.MissionOutcome;
+import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,7 +41,7 @@ class AdvanceOrderTest {
         BattleStack s = stack(2, 150);
         launch(s, 5);
 
-        MissionOutcome end = StackManeuvers.advance(s, 6);
+        MissionOutcome end = MissionLifecycle.advance(s, 6);
 
         assertEquals(MissionOutcome.Kind.FINISHED, end.kind());
         assertEquals(advance, end.finishedOrder());               // sin cooldown: el servicio no anota ninguno
@@ -54,10 +58,10 @@ class AdvanceOrderTest {
         assertEquals(9, slow.getArrivesAtTurn());
 
         for (int next = 6; next <= 8; next++) {
-            assertEquals(MissionOutcome.Kind.NONE, StackManeuvers.advance(slow, next).kind());
+            assertEquals(MissionOutcome.Kind.NONE, MissionLifecycle.advance(slow, next).kind());
             assertEquals(2, slow.getZoneIndex());
         }
-        assertEquals(MissionOutcome.Kind.FINISHED, StackManeuvers.advance(slow, 9).kind());
+        assertEquals(MissionOutcome.Kind.FINISHED, MissionLifecycle.advance(slow, 9).kind());
         assertEquals(3, slow.getZoneIndex());
     }
 
@@ -65,23 +69,23 @@ class AdvanceOrderTest {
     void aSlowAdvanceChangesZoneHalfwayThroughTheTrip() {
         BattleStack slow = stack(2, 40);                          // 4 turnos de viaje: turnos 5, 6, 7 y 8
         launch(slow, 5);
-        assertEquals(2, StackManeuvers.zoneAt(slow, 5));          // turno de la orden: aún en el origen
-        assertEquals(2, StackManeuvers.zoneAt(slow, 6));          // 1/4 del viaje
-        assertEquals(3, StackManeuvers.zoneAt(slow, 7));          // mitad del viaje: ya cuenta en la zona nueva
-        assertEquals(3, StackManeuvers.zoneAt(slow, 8));
+        assertEquals(2, Movement.zoneAt(slow, 5));          // turno de la orden: aún en el origen
+        assertEquals(2, Movement.zoneAt(slow, 6));          // 1/4 del viaje
+        assertEquals(3, Movement.zoneAt(slow, 7));          // mitad del viaje: ya cuenta en la zona nueva
+        assertEquals(3, Movement.zoneAt(slow, 8));
 
         BattleStack fast = stack(2, 150);                          // 1 turno: combate en el origen y llega
         launch(fast, 5);
-        assertEquals(2, StackManeuvers.zoneAt(fast, 5));
-        StackManeuvers.advance(fast, 6);
-        assertEquals(3, StackManeuvers.zoneAt(fast, 6));
+        assertEquals(2, Movement.zoneAt(fast, 5));
+        MissionLifecycle.advance(fast, 6);
+        assertEquals(3, Movement.zoneAt(fast, 6));
     }
 
     @Test
     void itsModifiersLastExactlyWhileTheGroupIsMoving() {
         // viaje de 4 turnos lanzado en el 5: ida en los turnos 5, 6, 7 y 8; llega al empezar el 9
-        assertEquals(8, StackManeuvers.missionLastTurn(advance, 4, 5));
-        assertEquals(5, StackManeuvers.missionLastTurn(advance, 1, 5));
+        assertEquals(8, MissionLifecycle.missionLastTurn(advance, 4, 5));
+        assertEquals(5, MissionLifecycle.missionLastTurn(advance, 1, 5));
     }
 
     @Test
@@ -97,7 +101,7 @@ class AdvanceOrderTest {
         SideRole role = s.getSide().getSideRole();
         int destination = BattleRules.destinationZone(role, s.getZoneIndex(), advance.getZoneOffset());
         int travel = geometry.travelTurns(s.getZoneIndex(), destination, s.getShipClass().getSpeed());
-        StackManeuvers.startMission(s, advance, destination, travel, currentTurn);
+        MissionLifecycle.startMission(s, advance, destination, travel, currentTurn);
     }
 
     private static BattleStack stack(int zone, int speed) {

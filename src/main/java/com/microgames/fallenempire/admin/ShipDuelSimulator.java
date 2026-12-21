@@ -118,7 +118,7 @@ public final class ShipDuelSimulator {
 
     /**
      * Misiles que puede atender una nave por tick con sus antiaéreos: disparos por tick de su cadencia × monturas
-     * (como CombatEngine.baseInterceptCapacity, sin modificadores).
+     * (como MissileDefense.baseInterceptCapacity, sin modificadores).
      */
     static double interceptPerShip(List<ShipClassWeapon> loadout) {
         double total = 0;

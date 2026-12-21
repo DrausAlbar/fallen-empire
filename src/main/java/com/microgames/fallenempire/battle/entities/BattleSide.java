@@ -13,7 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-import com.microgames.fallenempire.battle.objective.ObjectiveRules;
+import com.microgames.fallenempire.battle.core.ObjectiveRules;
 
 /**
  * Un bando de la batalla y sus estadísticas de flota.

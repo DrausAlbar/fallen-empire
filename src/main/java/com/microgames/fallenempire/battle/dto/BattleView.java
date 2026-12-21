@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.dto;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -182,12 +183,12 @@ public record BattleView(
     public record GroupPanel(String name, String className, int ships, String icon,
                              String statusKind, String statusLabel,
                              long shield, long shieldMax, long hull, long hullMax,
-                             Integer position,              // posición en el eje (0-3000): StackManeuvers.positionAt; null en las muestras sin ella
+                             Integer position,              // posición en el eje (0-3000): Movement.positionAt; null en las muestras sin ella
                              Exposure exposure,             // lo que el enemigo sabe de este grupo (IntelLevel)
                              boolean activeCombat,          // en combate activo (ActiveCombat.inCombat): el indicador rojo que parpadea
                              String engineName,
                              int throttle,                  // marcha actual: 50, 75 o 100
-                             int speed,                     // velocidad actual (marcha o postquemadores): StackManeuvers
+                             int speed,                     // velocidad actual (marcha o postquemadores): MissionLifecycle
                              boolean afterburnerAvailable,  // su propulsión tiene postquemadores
                              boolean afterburnerOn,
                              boolean emergencyAvailable,    // su propulsión permite las maniobras de emergencia
@@ -432,7 +433,7 @@ public record BattleView(
 
     /**
      * Un botón de los sensores (un modo o una potencia) con lo que da en este grupo: emisión electrónica del grupo
-     * (CombatEngine.electronicEmission; 0 en Pasivo), firma de radar (CombatEngine.radarSignature, igual en todos) y
+     * (Signatures.electronicEmission; 0 en Pasivo), firma de radar (Signatures.radarSignature, igual en todos) y
      * potencia efectiva (la del sensor × el ajuste, en la escala de 100).
      */
     public record SensorReading(String code, String label, String description, int emission, int signature,

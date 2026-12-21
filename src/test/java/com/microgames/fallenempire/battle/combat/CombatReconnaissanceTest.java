@@ -28,7 +28,8 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
+import com.microgames.fallenempire.battle.mechanics.signature.Signatures;
 
 /**
  * Reconocimiento en combate: armas bloqueadas, responde el mismo tick en que le disparan y fracasa, se cancela al
@@ -118,10 +119,10 @@ class CombatReconnaissanceTest {
         scout.setSensorEmission(50);
         recon.setSensorMode(SensorMode.ACTIVE);   // lo que eligió el jugador no cuenta
         StatResolver stats = new StatResolver(List.of(), 1);
-        assertEquals(0, CombatEngine.electronicEmission(stats, recon), 1e-9);
+        assertEquals(0, Signatures.electronicEmission(stats, recon), 1e-9);
         recon.setMissionPhase(MissionPhase.NONE);
         recon.setMissionOrder(null);
-        assertTrue(CombatEngine.electronicEmission(stats, recon) > 0, "sin misión, en activo emite");
+        assertTrue(Signatures.electronicEmission(stats, recon) > 0, "sin misión, en activo emite");
     }
 
     // ---------- Ayudas ----------

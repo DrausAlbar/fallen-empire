@@ -8,7 +8,6 @@ import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.maneuvers.ManeuverEvent;
 import com.microgames.fallenempire.battle.report.RoundReport.MissionLine;
 import com.microgames.fallenempire.battle.report.RoundReport.OrderEntry;
-import com.microgames.fallenempire.battle.services.BattleTurnLogData;
 
 /**
  * Misiones y órdenes de los grupos propios (las del enemigo no se ven): misiones cumplidas, fallidas, canceladas o

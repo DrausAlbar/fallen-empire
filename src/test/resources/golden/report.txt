@@ -1,0 +1,613 @@
+T1 ATTACKER
+  avisos []
+T1 DEFENDER
+  avisos []
+T2 ATTACKER
+  avisos []
+T2 DEFENDER
+  avisos []
+T3 ATTACKER
+  avisos []
+T3 DEFENDER
+  avisos []
+T4 ATTACKER
+  avisos []
+T4 DEFENDER
+  avisos []
+T5 ATTACKER
+  avisos []
+T5 DEFENDER
+  avisos []
+T6 ATTACKER
+  avisos []
+T6 DEFENDER
+  avisos []
+T7 ATTACKER
+  avisos []
+T7 DEFENDER
+  avisos []
+T8 ATTACKER
+  avisos []
+T8 DEFENDER
+  avisos []
+T9 ATTACKER
+  avisos []
+T9 DEFENDER
+  avisos []
+T10 ATTACKER
+  avisos []
+T10 DEFENDER
+  avisos []
+T11 ATTACKER
+  avisos []
+T11 DEFENDER
+  avisos []
+T12 ATTACKER
+  avisos []
+T12 DEFENDER
+  avisos []
+T13 ATTACKER
+  UT UtEntry[turn=13, facts=[ReportItem[key=null, kind=mission-fail, text=Misión fallida: CL-15 (RECONNAISSANCE). Le han atacado durante la misión.]], warnings=[]]
+  avisos []
+T13 DEFENDER
+  avisos []
+T14 ATTACKER
+  avisos []
+T14 DEFENDER
+  avisos []
+T15 ATTACKER
+  avisos []
+T15 DEFENDER
+  UT UtEntry[turn=15, facts=[ReportItem[key=null, kind=loss, text=Primera baja: pierdes 1 nave.]], warnings=[ReportItem[key=critical:22, kind=critical, text=CL-22: 9 naves en estado crítico (casco al 46 %)]]]
+  avisos [ReportItem[key=critical:22, kind=critical, text=CL-22: 9 naves en estado crítico (casco al 46 %)]]
+T16 ATTACKER
+  avisos []
+T16 DEFENDER
+  avisos [ReportItem[key=critical:22, kind=critical, text=CL-22: 2 naves en estado crítico (casco al 46 %)]]
+T17 ATTACKER
+  UT UtEntry[turn=17, facts=[ReportItem[key=null, kind=kill, text=Grupo enemigo C86 aniquilado.]], warnings=[]]
+  avisos []
+T17 DEFENDER
+  UT UtEntry[turn=17, facts=[ReportItem[key=null, kind=loss, text=Tu grupo CL-22 (LIGHT_FIGHTER) ha sido aniquilado.]], warnings=[]]
+  avisos []
+T18 ATTACKER
+  UT UtEntry[turn=18, facts=[ReportItem[key=null, kind=mission-fail, text=Misión fallida: CP-11 (BOMBING). No ha logrado lanzar el torpedo a su objetivo.]], warnings=[]]
+  avisos []
+T18 DEFENDER
+  avisos []
+T19 ATTACKER
+  avisos []
+T19 DEFENDER
+  avisos []
+T20 ATTACKER
+  UT UtEntry[turn=20, facts=[ReportItem[key=null, kind=loss, text=Primera baja: pierdes 1 nave.]], warnings=[]]
+  avisos []
+T20 DEFENDER
+  avisos []
+T21 ATTACKER
+  UT UtEntry[turn=21, facts=[ReportItem[key=null, kind=mission-ok, text=Misión cumplida: CL-15 (Misión). Ha completado su misión.]], warnings=[ReportItem[key=critical:11, kind=critical, text=CP-11: 9 naves en estado crítico (casco al 47 %)], ReportItem[key=ammo:reserve:11:TORPEDO, kind=ammo, text=CP-11: reserva de TORPEDO vacía, solo le queda el cargador]]]
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 9 naves en estado crítico (casco al 47 %)], ReportItem[key=ammo:reserve:11:TORPEDO, kind=ammo, text=CP-11: reserva de TORPEDO vacía, solo le queda el cargador]]
+T21 DEFENDER
+  avisos []
+T22 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 9 naves en estado crítico (casco al 41 %)], ReportItem[key=ammo:reserve:11:TORPEDO, kind=ammo, text=CP-11: reserva de TORPEDO vacía, solo le queda el cargador]]
+T22 DEFENDER
+  avisos []
+T23 ATTACKER
+  UT UtEntry[turn=23, facts=[], warnings=[ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]]
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 9 naves en estado crítico (casco al 33 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T23 DEFENDER
+  avisos []
+T24 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 9 naves en estado crítico (casco al 28 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T24 DEFENDER
+  avisos []
+T25 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 25 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T25 DEFENDER
+  avisos []
+T26 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 22 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T26 DEFENDER
+  avisos []
+T27 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T27 DEFENDER
+  UT UtEntry[turn=27, facts=[], warnings=[ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 46 %)]]]
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 46 %)]]
+T28 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T28 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 46 %)]]
+T29 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T29 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 46 %)]]
+T30 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T30 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 34 %)]]
+T31 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T31 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 34 %)]]
+T32 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T32 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 34 %)]]
+T33 ATTACKER
+  UT UtEntry[turn=33, facts=[ReportItem[key=null, kind=mission-ok, text=Misión cumplida: CP-11 (BOMBING). Ha completado su misión.]], warnings=[]]
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T33 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 19 %)]]
+T34 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T34 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 19 %)]]
+T35 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara]]
+T35 DEFENDER
+  avisos [ReportItem[key=critical:23, kind=critical, text=AC-23: 1 nave en estado crítico (casco al 19 %)]]
+T36 ATTACKER
+  UT UtEntry[turn=36, facts=[ReportItem[key=null, kind=kill, text=Primera baja enemiga confirmada: 1 nave destruidas.], ReportItem[key=null, kind=kill, text=Grupo enemigo E05 (BATTLESHIP) aniquilado.]], warnings=[ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 43 %)]]]
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 14 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 43 %)]]
+T36 DEFENDER
+  UT UtEntry[turn=36, facts=[ReportItem[key=null, kind=loss, text=Tu grupo AC-23 (BATTLESHIP) ha sido aniquilado.]], warnings=[]]
+  avisos []
+T37 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 26 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 43 %)]]
+T37 DEFENDER
+  UT UtEntry[turn=37, facts=[], warnings=[ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 49 %)]]]
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 49 %)]]
+T38 ATTACKER
+  avisos [ReportItem[key=critical:11, kind=critical, text=CP-11: 8 naves en estado crítico (casco al 39 %)], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 43 %)]]
+T38 DEFENDER
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 49 %)]]
+T39 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 34 %)]]
+T39 DEFENDER
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 34 %)]]
+T40 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 34 %)]]
+T40 DEFENDER
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 34 %)]]
+T41 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 33 %)]]
+T41 DEFENDER
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 28 %)]]
+T42 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 24 %)]]
+T42 DEFENDER
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 18 %)]]
+T43 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 23 %)]]
+T43 DEFENDER
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 12 %)]]
+T44 ATTACKER
+  UT UtEntry[turn=44, facts=[], warnings=[ReportItem[key=ammo:reserve:10:LIGHT_MISSILE, kind=ammo, text=CL-10: reserva de LIGHT_MISSILE vacía, solo le queda el cargador]]]
+  avisos [ReportItem[key=ammo:reserve:10:LIGHT_MISSILE, kind=ammo, text=CL-10: reserva de LIGHT_MISSILE vacía, solo le queda el cargador], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 23 %)]]
+T44 DEFENDER
+  avisos [ReportItem[key=critical:20, kind=critical, text=CR-20: 3 naves en estado crítico (casco al 10 %)]]
+T45 ATTACKER
+  UT UtEntry[turn=45, facts=[ReportItem[key=null, kind=kill, text=Grupo enemigo A48 (CRUISER) aniquilado.]], warnings=[]]
+  avisos [ReportItem[key=ammo:reserve:10:LIGHT_MISSILE, kind=ammo, text=CL-10: reserva de LIGHT_MISSILE vacía, solo le queda el cargador], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 13 %)]]
+T45 DEFENDER
+  UT UtEntry[turn=45, facts=[ReportItem[key=null, kind=loss, text=Tu grupo CR-20 (CRUISER) ha sido aniquilado.]], warnings=[]]
+  avisos []
+T46 ATTACKER
+  UT UtEntry[turn=46, facts=[], warnings=[ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara]]]
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 2 naves en estado crítico (casco al 6 %)]]
+T46 DEFENDER
+  avisos []
+T47 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:13, kind=critical, text=AC-13: 1 nave en estado crítico (casco al 6 %)]]
+T47 DEFENDER
+  UT UtEntry[turn=47, facts=[ReportItem[key=null, kind=kill, text=Primera baja enemiga confirmada: 1 nave destruidas.]], warnings=[]]
+  avisos []
+T48 ATTACKER
+  UT UtEntry[turn=48, facts=[], warnings=[ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 48 %)]]]
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 48 %)], ReportItem[key=critical:13, kind=critical, text=AC-13: 1 nave en estado crítico (casco al 6 %)]]
+T48 DEFENDER
+  avisos []
+T49 ATTACKER
+  UT UtEntry[turn=49, facts=[ReportItem[key=null, kind=loss, text=Tu grupo AC-13 (BATTLESHIP) ha sido aniquilado.]], warnings=[]]
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 48 %)]]
+T49 DEFENDER
+  UT UtEntry[turn=49, facts=[ReportItem[key=null, kind=kill, text=Grupo enemigo S32 (BATTLESHIP) aniquilado.]], warnings=[]]
+  avisos []
+T50 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 43 %)]]
+T50 DEFENDER
+  avisos []
+T51 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 42 %)]]
+T51 DEFENDER
+  avisos []
+T52 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 37 %)]]
+T52 DEFENDER
+  avisos []
+T53 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 37 %)]]
+T53 DEFENDER
+  avisos []
+T54 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 33 %)]]
+T54 DEFENDER
+  UT UtEntry[turn=54, facts=[], warnings=[ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 50 %)]]]
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 50 %)]]
+T55 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 33 %)]]
+T55 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 41 %)]]
+T56 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 30 %)]]
+T56 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 39 %)]]
+T57 ATTACKER
+  avisos [ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 30 %)]]
+T57 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 31 %)]]
+T58 ATTACKER
+  UT UtEntry[turn=58, facts=[], warnings=[ReportItem[key=critical:10, kind=critical, text=CL-10: 16 naves en estado crítico (casco al 46 %)]]]
+  avisos [ReportItem[key=critical:10, kind=critical, text=CL-10: 16 naves en estado crítico (casco al 46 %)], ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 25 %)]]
+T58 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 29 %)]]
+T59 ATTACKER
+  avisos [ReportItem[key=critical:10, kind=critical, text=CL-10: 16 naves en estado crítico (casco al 41 %)], ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 25 %)]]
+T59 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 21 %)]]
+T60 ATTACKER
+  avisos [ReportItem[key=critical:10, kind=critical, text=CL-10: 16 naves en estado crítico (casco al 33 %)], ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 21 %)]]
+T60 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 20 %)]]
+== RONDA 1 ATTACKER (guardado)
+{"round":1,"lastTurn":60,"own":{"shipsDestroyed":4,"valueDestroyed":30382,"groupsDestroyed":1,"shipsDamaged":23,"shipsCritical":21,"shipsRetreated":2,"moraleLost":0,"byClass":[{"className":"BATTLESHIP","ships":2,"value":24766},
+{"className":"HEAVY_FIGHTER","ships":2,"value":5616}],
+"empty":false},"enemy":{"shipsDestroyed":4,"valueDestroyed":33538,"groupsDestroyed":3,"shipsDamaged":5,"shipsCritical":4,"shipsRetreated":0,"moraleLost":0,"byClass":[{"className":"BATTLESHIP","ships":1,"value":12383},
+{"className":"CRUISER","ships":3,"value":21155}],
+"empty":false},"ownTotals":{"shipsDestroyed":4,"valueDestroyed":30382,"fleetValue":99693},"enemyTotals":{"shipsDestroyed":4,"valueDestroyed":33538,"fleetValue":0},"uts":[{"turn":13,"facts":[{"key":null,"kind":"mission-fail","text":"Misión fallida: CL-15 (RECONNAISSANCE). Le han atacado durante la misión."}],
+"warnings":[]},
+{"turn":17,"facts":[{"key":null,"kind":"kill","text":"Grupo enemigo C86 aniquilado."}],
+"warnings":[]},
+{"turn":18,"facts":[{"key":null,"kind":"mission-fail","text":"Misión fallida: CP-11 (BOMBING). No ha logrado lanzar el torpedo a su objetivo."}],
+"warnings":[]},
+{"turn":20,"facts":[{"key":null,"kind":"loss","text":"Primera baja: pierdes 1 nave."}],
+"warnings":[]},
+{"turn":21,"facts":[{"key":null,"kind":"mission-ok","text":"Misión cumplida: CL-15 (Misión). Ha completado su misión."}],
+"warnings":[{"key":"critical:11","kind":"critical","text":"CP-11: 9 naves en estado crítico (casco al 47 %)"},
+{"key":"ammo:reserve:11:TORPEDO","kind":"ammo","text":"CP-11: reserva de TORPEDO vacía, solo le queda el cargador"}]},
+{"turn":23,"facts":[],
+"warnings":[{"key":"ammo:dry:11:TORPEDO","kind":"ammo","text":"CP-11: sin munición de TORPEDO, ya no dispara"}]},
+{"turn":33,"facts":[{"key":null,"kind":"mission-ok","text":"Misión cumplida: CP-11 (BOMBING). Ha completado su misión."}],
+"warnings":[]},
+{"turn":36,"facts":[{"key":null,"kind":"kill","text":"Primera baja enemiga confirmada: 1 nave destruidas."},
+{"key":null,"kind":"kill","text":"Grupo enemigo E05 (BATTLESHIP) aniquilado."}],
+"warnings":[{"key":"critical:13","kind":"critical","text":"AC-13: 2 naves en estado crítico (casco al 43 %)"}]},
+{"turn":44,"facts":[],
+"warnings":[{"key":"ammo:reserve:10:LIGHT_MISSILE","kind":"ammo","text":"CL-10: reserva de LIGHT_MISSILE vacía, solo le queda el cargador"}]},
+{"turn":45,"facts":[{"key":null,"kind":"kill","text":"Grupo enemigo A48 (CRUISER) aniquilado."}],
+"warnings":[]},
+{"turn":46,"facts":[],
+"warnings":[{"key":"ammo:dry:10:LIGHT_MISSILE","kind":"ammo","text":"CL-10: sin munición de LIGHT_MISSILE, ya no dispara"}]},
+{"turn":48,"facts":[],
+"warnings":[{"key":"critical:12","kind":"critical","text":"DE-12: 5 naves en estado crítico (casco al 48 %)"}]},
+{"turn":49,"facts":[{"key":null,"kind":"loss","text":"Tu grupo AC-13 (BATTLESHIP) ha sido aniquilado."}],
+"warnings":[]},
+{"turn":58,"facts":[],
+"warnings":[{"key":"critical:10","kind":"critical","text":"CL-10: 16 naves en estado crítico (casco al 46 %)"}]}],
+"activeWarnings":[{"key":"critical:10","kind":"critical","text":"CL-10: 16 naves en estado crítico (casco al 33 %)"},
+{"key":"ammo:dry:10:LIGHT_MISSILE","kind":"ammo","text":"CL-10: sin munición de LIGHT_MISSILE, ya no dispara"},
+{"key":"ammo:dry:11:TORPEDO","kind":"ammo","text":"CP-11: sin munición de TORPEDO, ya no dispara"},
+{"key":"critical:12","kind":"critical","text":"DE-12: 5 naves en estado crítico (casco al 21 %)"}],
+"combat":[{"name":"CP-11","className":"HEAVY_FIGHTER","shipsLost":2,"destroyed":false,"fired":[{"other":"C86","otherClass":null,"weapon":"ASSAULT_CANNON","shots":100,"hits":64,"shield":300,"armor":0,"hull":1181},
+{"other":"E05","otherClass":"BATTLESHIP","weapon":"ASSAULT_CANNON","shots":20,"hits":19,"shield":3,"armor":92,"hull":37},
+{"other":"E05","otherClass":"BATTLESHIP","weapon":"TORPEDO","shots":28,"hits":6,"shield":93,"armor":0,"hull":452},
+{"other":"A48","otherClass":"CRUISER","weapon":"ASSAULT_CANNON","shots":162,"hits":154,"shield":43,"armor":670,"hull":379}],
+"received":[{"other":"A48","otherClass":"CRUISER","weapon":"MEDIUM_CANNON","shots":66,"hits":21,"shield":266,"armor":0,"hull":615},
+{"other":"B67","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":40,"hits":9,"shield":405,"armor":0,"hull":421},
+{"other":"C86","otherClass":null,"weapon":"LIGHT_MISSILE","shots":22,"hits":4,"shield":93,"armor":0,"hull":72},
+{"other":"B67","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":164,"hits":115,"shield":199,"armor":337,"hull":507},
+{"other":"C86","otherClass":null,"weapon":"AUTOCANNON","shots":82,"hits":37,"shield":24,"armor":90,"hull":98},
+{"other":"E05","otherClass":"BATTLESHIP","weapon":"SECONDARY_BATTERY","shots":56,"hits":10,"shield":136,"armor":0,"hull":332},
+{"other":"E05","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":9,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"F24","otherClass":"CAPITAL","weapon":"HEAVY_BATTERY","shots":8,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"F24","otherClass":"CAPITAL","weapon":"SECONDARY_BATTERY","shots":36,"hits":4,"shield":75,"armor":0,"hull":90}],
+"missilesOut":{"launched":28,"shotDown":22,"flared":0,"hits":6,"empty":false},"missilesIn":{"launched":22,"shotDown":0,"flared":18,"hits":4,"empty":false}},
+{"name":"DE-12","className":"DESTROYER","shipsLost":0,"destroyed":false,"fired":[{"other":"A48","otherClass":"CRUISER","weapon":"HEAVY_CANNON","shots":130,"hits":120,"shield":646,"armor":528,"hull":2754},
+{"other":"A48","otherClass":"CRUISER","weapon":"ANTI_AIR","shots":100,"hits":93,"shield":11,"armor":222,"hull":86},
+{"other":"B67","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":300,"hits":281,"shield":49,"armor":784,"hull":395},
+{"other":"B67","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":70,"hits":60,"shield":542,"armor":0,"hull":1726}],
+"received":[{"other":"A48","otherClass":"CRUISER","weapon":"MAIN_BATTERY","shots":18,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"F24","otherClass":"CAPITAL","weapon":"HEAVY_BATTERY","shots":20,"hits":1,"shield":24,"armor":0,"hull":47},
+{"other":"B67","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":152,"hits":100,"shield":980,"armor":0,"hull":2880},
+{"other":"A48","otherClass":"CRUISER","weapon":"MEDIUM_CANNON","shots":102,"hits":78,"shield":157,"armor":113,"hull":745},
+{"other":"F24","otherClass":"CAPITAL","weapon":"SECONDARY_BATTERY","shots":20,"hits":15,"shield":35,"armor":22,"hull":143}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"CL-15","className":"LIGHT_FIGHTER","shipsLost":0,"destroyed":false,"fired":[{"other":"C86","otherClass":null,"weapon":"LIGHT_MISSILE","shots":2,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"C86","otherClass":null,"weapon":"AUTOCANNON","shots":4,"hits":1,"shield":0,"armor":3,"hull":18}],
+"received":[{"other":"A48","otherClass":null,"weapon":"MEDIUM_CANNON","shots":6,"hits":2,"shield":37,"armor":0,"hull":22}],
+"missilesOut":{"launched":2,"shotDown":0,"flared":2,"hits":0,"empty":false},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"AC-13","className":"BATTLESHIP","shipsLost":2,"destroyed":true,"fired":[{"other":"E05","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":36,"hits":28,"shield":1705,"armor":0,"hull":3590},
+{"other":"A48","otherClass":"CRUISER","weapon":"MAIN_BATTERY","shots":18,"hits":11,"shield":987,"armor":0,"hull":1253},
+{"other":"A48","otherClass":"CRUISER","weapon":"SECONDARY_BATTERY","shots":40,"hits":40,"shield":56,"armor":140,"hull":212},
+{"other":"B67","otherClass":"DESTROYER","weapon":"SECONDARY_BATTERY","shots":24,"hits":19,"shield":37,"armor":27,"hull":182},
+{"other":"F24","otherClass":"CAPITAL","weapon":"MAIN_BATTERY","shots":3,"hits":2,"shield":33,"armor":0,"hull":244}],
+"received":[{"other":"A48","otherClass":"CRUISER","weapon":"MAIN_BATTERY","shots":54,"hits":50,"shield":2997,"armor":0,"hull":6100},
+{"other":"E05","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":15,"hits":6,"shield":260,"armor":0,"hull":732},
+{"other":"F24","otherClass":"CAPITAL","weapon":"HEAVY_BATTERY","shots":10,"hits":10,"shield":274,"armor":217,"hull":727},
+{"other":"B67","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":8,"hits":8,"shield":69,"armor":481,"hull":602}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"CL-10","className":"LIGHT_FIGHTER","shipsLost":0,"destroyed":false,"fired":[{"other":"B67","otherClass":"DESTROYER","weapon":"LIGHT_MISSILE","shots":208,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"B67","otherClass":"DESTROYER","weapon":"AUTOCANNON","shots":640,"hits":606,"shield":79,"armor":1761,"hull":782}],
+"received":[{"other":"B67","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":272,"hits":216,"shield":582,"armor":0,"hull":991},
+{"other":"F24","otherClass":"CAPITAL","weapon":"SECONDARY_BATTERY","shots":60,"hits":14,"shield":302,"armor":0,"hull":289}],
+"missilesOut":{"launched":208,"shotDown":208,"flared":0,"hits":0,"empty":false},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"AP-14","className":"SUPPORT_SHIP","shipsLost":0,"destroyed":false,"fired":[],
+"received":[{"other":"A48","otherClass":"CRUISER","weapon":"MEDIUM_CANNON","shots":30,"hits":29,"shield":39,"armor":0,"hull":319},
+{"other":"F24","otherClass":"CAPITAL","weapon":"HEAVY_BATTERY","shots":10,"hits":8,"shield":139,"armor":0,"hull":373}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}}],
+"missions":[{"turn":13,"group":"CL-15","mission":"RECONNAISSANCE","outcome":"Fallida","reason":"Le han atacado durante la misión","consequence":"Se retira con castigo","kind":"mission-fail"},
+{"turn":18,"group":"CP-11","mission":"BOMBING","outcome":"Fallida","reason":"No ha logrado lanzar el torpedo a su objetivo","consequence":"Vuelve a su origen","kind":"mission-fail"},
+{"turn":21,"group":"CL-15","mission":"Misión","outcome":"Cumplida","reason":"Ha completado su misión","consequence":"Queda libre para nuevas órdenes","kind":"mission-ok"},
+{"turn":33,"group":"CP-11","mission":"BOMBING","outcome":"Cumplida","reason":"Ha completado su misión","consequence":"Queda libre para nuevas órdenes","kind":"mission-ok"}],
+"orders":[{"turn":1,"group":"CP-11","order":"BOMBING","rejected":null},
+{"turn":1,"group":"CL-15","order":"RECONNAISSANCE","rejected":null}],
+"result":null}
+== RONDA 1 DEFENDER (guardado)
+{"round":1,"lastTurn":60,"own":{"shipsDestroyed":14,"valueDestroyed":53332,"groupsDestroyed":3,"shipsDamaged":5,"shipsCritical":4,"shipsRetreated":0,"moraleLost":0,"byClass":[{"className":"BATTLESHIP","ships":1,"value":12383},
+{"className":"CRUISER","ships":3,"value":21155},
+{"className":"LIGHT_FIGHTER","ships":10,"value":19794}],
+"empty":false},"enemy":{"shipsDestroyed":2,"valueDestroyed":24766,"groupsDestroyed":1,"shipsDamaged":23,"shipsCritical":21,"shipsRetreated":0,"moraleLost":0,"byClass":[{"className":"BATTLESHIP","ships":2,"value":24766}],
+"empty":false},"ownTotals":{"shipsDestroyed":14,"valueDestroyed":53332,"fleetValue":30034},"enemyTotals":{"shipsDestroyed":2,"valueDestroyed":24766,"fleetValue":0},"uts":[{"turn":15,"facts":[{"key":null,"kind":"loss","text":"Primera baja: pierdes 1 nave."}],
+"warnings":[{"key":"critical:22","kind":"critical","text":"CL-22: 9 naves en estado crítico (casco al 46 %)"}]},
+{"turn":17,"facts":[{"key":null,"kind":"loss","text":"Tu grupo CL-22 (LIGHT_FIGHTER) ha sido aniquilado."}],
+"warnings":[]},
+{"turn":27,"facts":[],
+"warnings":[{"key":"critical:23","kind":"critical","text":"AC-23: 1 nave en estado crítico (casco al 46 %)"}]},
+{"turn":36,"facts":[{"key":null,"kind":"loss","text":"Tu grupo AC-23 (BATTLESHIP) ha sido aniquilado."}],
+"warnings":[]},
+{"turn":37,"facts":[],
+"warnings":[{"key":"critical:20","kind":"critical","text":"CR-20: 3 naves en estado crítico (casco al 49 %)"}]},
+{"turn":45,"facts":[{"key":null,"kind":"loss","text":"Tu grupo CR-20 (CRUISER) ha sido aniquilado."}],
+"warnings":[]},
+{"turn":47,"facts":[{"key":null,"kind":"kill","text":"Primera baja enemiga confirmada: 1 nave destruidas."}],
+"warnings":[]},
+{"turn":49,"facts":[{"key":null,"kind":"kill","text":"Grupo enemigo S32 (BATTLESHIP) aniquilado."}],
+"warnings":[]},
+{"turn":54,"facts":[],
+"warnings":[{"key":"critical:21","kind":"critical","text":"DE-21: 4 naves en estado crítico (casco al 50 %)"}]}],
+"activeWarnings":[{"key":"critical:21","kind":"critical","text":"DE-21: 4 naves en estado crítico (casco al 20 %)"}],
+"combat":[{"name":"CR-20","className":"CRUISER","shipsLost":3,"destroyed":true,"fired":[{"other":"P94","otherClass":"HEAVY_FIGHTER","weapon":"MEDIUM_CANNON","shots":66,"hits":21,"shield":266,"armor":0,"hull":615},
+{"other":"R13","otherClass":null,"weapon":"MAIN_BATTERY","shots":18,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"U70","otherClass":null,"weapon":"MEDIUM_CANNON","shots":6,"hits":2,"shield":37,"armor":0,"hull":22},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":54,"hits":50,"shield":2997,"armor":0,"hull":6100},
+{"other":"R13","otherClass":"DESTROYER","weapon":"MEDIUM_CANNON","shots":102,"hits":78,"shield":157,"armor":113,"hull":745},
+{"other":"T51","otherClass":"SUPPORT_SHIP","weapon":"MEDIUM_CANNON","shots":30,"hits":29,"shield":39,"armor":0,"hull":319}],
+"received":[{"other":"P94","otherClass":"HEAVY_FIGHTER","weapon":"ASSAULT_CANNON","shots":162,"hits":154,"shield":43,"armor":670,"hull":379},
+{"other":"R13","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":130,"hits":120,"shield":646,"armor":528,"hull":2754},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":18,"hits":11,"shield":987,"armor":0,"hull":1253},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"SECONDARY_BATTERY","shots":40,"hits":40,"shield":56,"armor":140,"hull":212},
+{"other":"R13","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":100,"hits":93,"shield":11,"armor":222,"hull":86}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"DE-21","className":"DESTROYER","shipsLost":0,"destroyed":false,"fired":[{"other":"P94","otherClass":null,"weapon":"HEAVY_CANNON","shots":40,"hits":9,"shield":405,"armor":0,"hull":421},
+{"other":"P94","otherClass":"HEAVY_FIGHTER","weapon":"ANTI_AIR","shots":164,"hits":115,"shield":199,"armor":337,"hull":507},
+{"other":"R13","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":152,"hits":100,"shield":980,"armor":0,"hull":2880},
+{"other":"O75","otherClass":"LIGHT_FIGHTER","weapon":"ANTI_AIR","shots":272,"hits":216,"shield":582,"armor":0,"hull":991},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"HEAVY_CANNON","shots":8,"hits":8,"shield":69,"armor":481,"hull":602}],
+"received":[{"other":"O75","otherClass":"LIGHT_FIGHTER","weapon":"LIGHT_MISSILE","shots":208,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"O75","otherClass":"LIGHT_FIGHTER","weapon":"AUTOCANNON","shots":640,"hits":606,"shield":79,"armor":1761,"hull":782},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"SECONDARY_BATTERY","shots":24,"hits":19,"shield":37,"armor":27,"hull":182},
+{"other":"R13","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":300,"hits":281,"shield":49,"armor":784,"hull":395},
+{"other":"R13","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":70,"hits":60,"shield":542,"armor":0,"hull":1726}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":208,"shotDown":208,"flared":0,"hits":0,"empty":false}},
+{"name":"CL-22","className":"LIGHT_FIGHTER","shipsLost":10,"destroyed":true,"fired":[{"other":"P94","otherClass":null,"weapon":"LIGHT_MISSILE","shots":22,"hits":4,"shield":93,"armor":0,"hull":72},
+{"other":"P94","otherClass":null,"weapon":"AUTOCANNON","shots":82,"hits":37,"shield":24,"armor":90,"hull":98}],
+"received":[{"other":"P94","otherClass":null,"weapon":"ASSAULT_CANNON","shots":100,"hits":64,"shield":300,"armor":0,"hull":1181},
+{"other":"U70","otherClass":null,"weapon":"LIGHT_MISSILE","shots":2,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"U70","otherClass":null,"weapon":"AUTOCANNON","shots":4,"hits":1,"shield":0,"armor":3,"hull":18}],
+"missilesOut":{"launched":22,"shotDown":0,"flared":18,"hits":4,"empty":false},"missilesIn":{"launched":2,"shotDown":0,"flared":2,"hits":0,"empty":false}},
+{"name":"AC-23","className":"BATTLESHIP","shipsLost":1,"destroyed":true,"fired":[{"other":"P94","otherClass":"HEAVY_FIGHTER","weapon":"SECONDARY_BATTERY","shots":56,"hits":10,"shield":136,"armor":0,"hull":332},
+{"other":"P94","otherClass":null,"weapon":"MAIN_BATTERY","shots":9,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":15,"hits":6,"shield":260,"armor":0,"hull":732}],
+"received":[{"other":"P94","otherClass":null,"weapon":"ASSAULT_CANNON","shots":20,"hits":19,"shield":3,"armor":92,"hull":37},
+{"other":"P94","otherClass":"HEAVY_FIGHTER","weapon":"TORPEDO","shots":28,"hits":6,"shield":93,"armor":0,"hull":452},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":36,"hits":28,"shield":1705,"armor":0,"hull":3590}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":28,"shotDown":22,"flared":0,"hits":6,"empty":false}},
+{"name":"CA-24","className":"CAPITAL","shipsLost":0,"destroyed":false,"fired":[{"other":"P94","otherClass":null,"weapon":"HEAVY_BATTERY","shots":8,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"P94","otherClass":"HEAVY_FIGHTER","weapon":"SECONDARY_BATTERY","shots":36,"hits":4,"shield":75,"armor":0,"hull":90},
+{"other":"R13","otherClass":"DESTROYER","weapon":"HEAVY_BATTERY","shots":20,"hits":1,"shield":24,"armor":0,"hull":47},
+{"other":"S32","otherClass":"BATTLESHIP","weapon":"HEAVY_BATTERY","shots":10,"hits":10,"shield":274,"armor":217,"hull":727},
+{"other":"R13","otherClass":"DESTROYER","weapon":"SECONDARY_BATTERY","shots":20,"hits":15,"shield":35,"armor":22,"hull":143},
+{"other":"O75","otherClass":"LIGHT_FIGHTER","weapon":"SECONDARY_BATTERY","shots":60,"hits":14,"shield":302,"armor":0,"hull":289},
+{"other":"T51","otherClass":"SUPPORT_SHIP","weapon":"HEAVY_BATTERY","shots":10,"hits":8,"shield":139,"armor":0,"hull":373}],
+"received":[{"other":"S32","otherClass":"BATTLESHIP","weapon":"MAIN_BATTERY","shots":3,"hits":2,"shield":33,"armor":0,"hull":244}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}}],
+"missions":[],
+"orders":[],
+"result":null}
+T61 ATTACKER
+  avisos [ReportItem[key=critical:10, kind=critical, text=CL-10: 14 naves en estado crítico (casco al 24 %)], ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 21 %)]]
+T61 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 13 %)]]
+T62 ATTACKER
+  avisos [ReportItem[key=critical:10, kind=critical, text=CL-10: 11 naves en estado crítico (casco al 15 %)], ReportItem[key=ammo:dry:10:LIGHT_MISSILE, kind=ammo, text=CL-10: sin munición de LIGHT_MISSILE, ya no dispara], ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 18 %)]]
+T62 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 4 naves en estado crítico (casco al 11 %)]]
+T63 ATTACKER
+  UT UtEntry[turn=63, facts=[ReportItem[key=null, kind=loss, text=Tu grupo CL-10 (LIGHT_FIGHTER) ha sido aniquilado.]], warnings=[]]
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 18 %)]]
+T63 DEFENDER
+  UT UtEntry[turn=63, facts=[ReportItem[key=null, kind=kill, text=Grupo enemigo O75 (LIGHT_FIGHTER) aniquilado.]], warnings=[]]
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 3 naves en estado crítico (casco al 5 %)]]
+T64 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)]]
+T64 DEFENDER
+  avisos [ReportItem[key=critical:21, kind=critical, text=DE-21: 3 naves en estado crítico (casco al 4 %)]]
+T65 ATTACKER
+  UT UtEntry[turn=65, facts=[ReportItem[key=null, kind=kill, text=Grupo enemigo B67 (DESTROYER) aniquilado.]], warnings=[]]
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)]]
+T65 DEFENDER
+  UT UtEntry[turn=65, facts=[ReportItem[key=null, kind=loss, text=Tu grupo DE-21 (DESTROYER) ha sido aniquilado.]], warnings=[]]
+  avisos []
+T66 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)]]
+T66 DEFENDER
+  avisos []
+T67 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)]]
+T67 DEFENDER
+  avisos []
+T68 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)]]
+T68 DEFENDER
+  avisos []
+T69 ATTACKER
+  UT UtEntry[turn=69, facts=[], warnings=[ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 45 %)]]]
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 45 %)]]
+T69 DEFENDER
+  avisos []
+T70 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 43 %)]]
+T70 DEFENDER
+  avisos []
+T71 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 38 %)]]
+T71 DEFENDER
+  avisos []
+T72 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 36 %)]]
+T72 DEFENDER
+  avisos []
+T73 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 30 %)]]
+T73 DEFENDER
+  UT UtEntry[turn=73, facts=[], warnings=[ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 46 %)]]]
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 46 %)]]
+T74 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 28 %)]]
+T74 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 45 %)]]
+T75 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 22 %)]]
+T75 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 36 %)]]
+T76 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 21 %)]]
+T76 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 35 %)]]
+T77 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 17 %)]]
+T77 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 25 %)]]
+T78 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 15 %)]]
+T78 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 24 %)]]
+T79 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 9 %)]]
+T79 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 14 %)]]
+T80 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 2 naves en estado crítico (casco al 7 %)]]
+T80 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 13 %)]]
+T81 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 1 nave en estado crítico (casco al 4 %)]]
+T81 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 3 %)]]
+T82 ATTACKER
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=critical:14, kind=critical, text=AP-14: 1 nave en estado crítico (casco al 0 %)]]
+T82 DEFENDER
+  avisos [ReportItem[key=critical:24, kind=critical, text=CA-24: 1 nave en estado crítico (casco al 1 %)]]
+T83 ATTACKER
+  UT UtEntry[turn=83, facts=[ReportItem[key=null, kind=loss, text=Tu grupo AP-14 (SUPPORT_SHIP) ha sido aniquilado.], ReportItem[key=null, kind=kill, text=Grupo enemigo F24 (CAPITAL) aniquilado.], ReportItem[key=null, kind=end, text=La batalla ha terminado (aniquilación): victoria.]], warnings=[ReportItem[key=ammo:reserve:15:LIGHT_MISSILE, kind=ammo, text=CL-15: reserva de LIGHT_MISSILE vacía, solo le queda el cargador]]]
+  avisos [ReportItem[key=ammo:dry:11:TORPEDO, kind=ammo, text=CP-11: sin munición de TORPEDO, ya no dispara], ReportItem[key=critical:12, kind=critical, text=DE-12: 5 naves en estado crítico (casco al 15 %)], ReportItem[key=ammo:reserve:15:LIGHT_MISSILE, kind=ammo, text=CL-15: reserva de LIGHT_MISSILE vacía, solo le queda el cargador]]
+  resultado La batalla ha terminado (aniquilación): victoria.
+T83 DEFENDER
+  UT UtEntry[turn=83, facts=[ReportItem[key=null, kind=kill, text=Grupo enemigo T51 (SUPPORT_SHIP) aniquilado.], ReportItem[key=null, kind=loss, text=Tu grupo CA-24 (CAPITAL) ha sido aniquilado.], ReportItem[key=null, kind=end, text=La batalla ha terminado (aniquilación): derrota.]], warnings=[]]
+  avisos []
+  resultado La batalla ha terminado (aniquilación): derrota.
+== RONDA 2 ATTACKER (guardado)
+{"round":2,"lastTurn":83,"own":{"shipsDestroyed":18,"valueDestroyed":48906,"groupsDestroyed":2,"shipsDamaged":5,"shipsCritical":5,"shipsRetreated":0,"moraleLost":0,"byClass":[{"className":"LIGHT_FIGHTER","ships":16,"value":31670},
+{"className":"SUPPORT_SHIP","ships":2,"value":17236}],
+"empty":false},"enemy":{"shipsDestroyed":5,"valueDestroyed":30034,"groupsDestroyed":2,"shipsDamaged":0,"shipsCritical":0,"shipsRetreated":0,"moraleLost":0,"byClass":[{"className":"CAPITAL","ships":1,"value":10542},
+{"className":"DESTROYER","ships":4,"value":19492}],
+"empty":false},"ownTotals":{"shipsDestroyed":22,"valueDestroyed":79288,"fleetValue":50787},"enemyTotals":{"shipsDestroyed":9,"valueDestroyed":63572,"fleetValue":0},"uts":[{"turn":63,"facts":[{"key":null,"kind":"loss","text":"Tu grupo CL-10 (LIGHT_FIGHTER) ha sido aniquilado."}],
+"warnings":[]},
+{"turn":65,"facts":[{"key":null,"kind":"kill","text":"Grupo enemigo B67 (DESTROYER) aniquilado."}],
+"warnings":[]},
+{"turn":69,"facts":[],
+"warnings":[{"key":"critical:14","kind":"critical","text":"AP-14: 2 naves en estado crítico (casco al 45 %)"}]},
+{"turn":83,"facts":[{"key":null,"kind":"loss","text":"Tu grupo AP-14 (SUPPORT_SHIP) ha sido aniquilado."},
+{"key":null,"kind":"kill","text":"Grupo enemigo F24 (CAPITAL) aniquilado."},
+{"key":null,"kind":"end","text":"La batalla ha terminado (aniquilación): victoria."}],
+"warnings":[{"key":"ammo:reserve:15:LIGHT_MISSILE","kind":"ammo","text":"CL-15: reserva de LIGHT_MISSILE vacía, solo le queda el cargador"}]}],
+"activeWarnings":[{"key":"ammo:dry:11:TORPEDO","kind":"ammo","text":"CP-11: sin munición de TORPEDO, ya no dispara"},
+{"key":"critical:12","kind":"critical","text":"DE-12: 5 naves en estado crítico (casco al 15 %)"},
+{"key":"ammo:reserve:15:LIGHT_MISSILE","kind":"ammo","text":"CL-15: reserva de LIGHT_MISSILE vacía, solo le queda el cargador"}],
+"combat":[{"name":"CL-10","className":"LIGHT_FIGHTER","shipsLost":16,"destroyed":true,"fired":[{"other":"B67","otherClass":"DESTROYER","weapon":"AUTOCANNON","shots":82,"hits":76,"shield":12,"armor":221,"hull":97}],
+"received":[{"other":"B67","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":46,"hits":35,"shield":76,"armor":0,"hull":605},
+{"other":"F24","otherClass":"CAPITAL","weapon":"SECONDARY_BATTERY","shots":12,"hits":5,"shield":0,"armor":0,"hull":37}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"DE-12","className":"DESTROYER","shipsLost":0,"destroyed":false,"fired":[{"other":"B67","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":30,"hits":24,"shield":246,"armor":0,"hull":535},
+{"other":"B67","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":100,"hits":91,"shield":16,"armor":210,"hull":106},
+{"other":"F24","otherClass":"CAPITAL","weapon":"ANTI_AIR","shots":360,"hits":339,"shield":0,"armor":986,"hull":353},
+{"other":"F24","otherClass":"CAPITAL","weapon":"HEAVY_CANNON","shots":90,"hits":84,"shield":99,"armor":576,"hull":1583}],
+"received":[{"other":"B67","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":14,"hits":8,"shield":106,"armor":0,"hull":230},
+{"other":"B67","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":22,"hits":21,"shield":6,"armor":59,"hull":29}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"AP-14","className":"SUPPORT_SHIP","shipsLost":2,"destroyed":true,"fired":[{"other":"B67","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":20,"hits":18,"shield":4,"armor":38,"hull":20},
+{"other":"F24","otherClass":"CAPITAL","weapon":"ANTI_AIR","shots":68,"hits":64,"shield":0,"armor":186,"hull":62}],
+"received":[{"other":"F24","otherClass":"CAPITAL","weapon":"HEAVY_BATTERY","shots":24,"hits":20,"shield":462,"armor":0,"hull":884},
+{"other":"F24","otherClass":"CAPITAL","weapon":"SECONDARY_BATTERY","shots":80,"hits":79,"shield":151,"armor":0,"hull":825}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"CL-15","className":"LIGHT_FIGHTER","shipsLost":0,"destroyed":false,"fired":[{"other":"B67","otherClass":"DESTROYER","weapon":"LIGHT_MISSILE","shots":4,"hits":0,"shield":0,"armor":0,"hull":0},
+{"other":"F24","otherClass":"CAPITAL","weapon":"LIGHT_MISSILE","shots":18,"hits":18,"shield":9,"armor":126,"hull":184},
+{"other":"F24","otherClass":"CAPITAL","weapon":"AUTOCANNON","shots":12,"hits":12,"shield":0,"armor":26,"hull":8}],
+"received":[],
+"missilesOut":{"launched":22,"shotDown":4,"flared":0,"hits":18,"empty":false},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}},
+{"name":"CP-11","className":"HEAVY_FIGHTER","shipsLost":0,"destroyed":false,"fired":[{"other":"F24","otherClass":"CAPITAL","weapon":"ASSAULT_CANNON","shots":48,"hits":46,"shield":2,"armor":141,"hull":70}],
+"received":[],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true}}],
+"missions":[],
+"orders":[],
+"result":"La batalla ha terminado (aniquilación): victoria."}
+== RONDA 2 DEFENDER (guardado)
+{"round":2,"lastTurn":83,"own":{"shipsDestroyed":5,"valueDestroyed":30034,"groupsDestroyed":2,"shipsDamaged":0,"shipsCritical":0,"shipsRetreated":0,"moraleLost":0,"byClass":[{"className":"CAPITAL","ships":1,"value":10542},
+{"className":"DESTROYER","ships":4,"value":19492}],
+"empty":false},"enemy":{"shipsDestroyed":18,"valueDestroyed":48906,"groupsDestroyed":2,"shipsDamaged":5,"shipsCritical":5,"shipsRetreated":0,"moraleLost":0,"byClass":[{"className":"LIGHT_FIGHTER","ships":16,"value":31670},
+{"className":"SUPPORT_SHIP","ships":2,"value":17236}],
+"empty":false},"ownTotals":{"shipsDestroyed":19,"valueDestroyed":83366,"fleetValue":0},"enemyTotals":{"shipsDestroyed":20,"valueDestroyed":73672,"fleetValue":0},"uts":[{"turn":63,"facts":[{"key":null,"kind":"kill","text":"Grupo enemigo O75 (LIGHT_FIGHTER) aniquilado."}],
+"warnings":[]},
+{"turn":65,"facts":[{"key":null,"kind":"loss","text":"Tu grupo DE-21 (DESTROYER) ha sido aniquilado."}],
+"warnings":[]},
+{"turn":73,"facts":[],
+"warnings":[{"key":"critical:24","kind":"critical","text":"CA-24: 1 nave en estado crítico (casco al 46 %)"}]},
+{"turn":83,"facts":[{"key":null,"kind":"kill","text":"Grupo enemigo T51 (SUPPORT_SHIP) aniquilado."},
+{"key":null,"kind":"loss","text":"Tu grupo CA-24 (CAPITAL) ha sido aniquilado."},
+{"key":null,"kind":"end","text":"La batalla ha terminado (aniquilación): derrota."}],
+"warnings":[]}],
+"activeWarnings":[],
+"combat":[{"name":"DE-21","className":"DESTROYER","shipsLost":4,"destroyed":true,"fired":[{"other":"O75","otherClass":"LIGHT_FIGHTER","weapon":"ANTI_AIR","shots":46,"hits":35,"shield":76,"armor":0,"hull":605},
+{"other":"R13","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":14,"hits":8,"shield":106,"armor":0,"hull":230},
+{"other":"R13","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":22,"hits":21,"shield":6,"armor":59,"hull":29}],
+"received":[{"other":"R13","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":30,"hits":24,"shield":246,"armor":0,"hull":535},
+{"other":"O75","otherClass":"LIGHT_FIGHTER","weapon":"AUTOCANNON","shots":82,"hits":76,"shield":12,"armor":221,"hull":97},
+{"other":"R13","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":100,"hits":91,"shield":16,"armor":210,"hull":106},
+{"other":"T51","otherClass":"SUPPORT_SHIP","weapon":"ANTI_AIR","shots":20,"hits":18,"shield":4,"armor":38,"hull":20},
+{"other":"U70","otherClass":"LIGHT_FIGHTER","weapon":"LIGHT_MISSILE","shots":4,"hits":0,"shield":0,"armor":0,"hull":0}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":4,"shotDown":4,"flared":0,"hits":0,"empty":false}},
+{"name":"CA-24","className":"CAPITAL","shipsLost":1,"destroyed":true,"fired":[{"other":"O75","otherClass":"LIGHT_FIGHTER","weapon":"SECONDARY_BATTERY","shots":12,"hits":5,"shield":0,"armor":0,"hull":37},
+{"other":"T51","otherClass":"SUPPORT_SHIP","weapon":"HEAVY_BATTERY","shots":24,"hits":20,"shield":462,"armor":0,"hull":884},
+{"other":"T51","otherClass":"SUPPORT_SHIP","weapon":"SECONDARY_BATTERY","shots":80,"hits":79,"shield":151,"armor":0,"hull":825}],
+"received":[{"other":"R13","otherClass":"DESTROYER","weapon":"ANTI_AIR","shots":360,"hits":339,"shield":0,"armor":986,"hull":353},
+{"other":"T51","otherClass":"SUPPORT_SHIP","weapon":"ANTI_AIR","shots":68,"hits":64,"shield":0,"armor":186,"hull":62},
+{"other":"U70","otherClass":"LIGHT_FIGHTER","weapon":"LIGHT_MISSILE","shots":18,"hits":18,"shield":9,"armor":126,"hull":184},
+{"other":"R13","otherClass":"DESTROYER","weapon":"HEAVY_CANNON","shots":90,"hits":84,"shield":99,"armor":576,"hull":1583},
+{"other":"P94","otherClass":"HEAVY_FIGHTER","weapon":"ASSAULT_CANNON","shots":48,"hits":46,"shield":2,"armor":141,"hull":70},
+{"other":"U70","otherClass":"LIGHT_FIGHTER","weapon":"AUTOCANNON","shots":12,"hits":12,"shield":0,"armor":26,"hull":8}],
+"missilesOut":{"launched":0,"shotDown":0,"flared":0,"hits":0,"empty":true},"missilesIn":{"launched":18,"shotDown":0,"flared":0,"hits":18,"empty":false}}],
+"missions":[],
+"orders":[],
+"result":"La batalla ha terminado (aniquilación): derrota."}

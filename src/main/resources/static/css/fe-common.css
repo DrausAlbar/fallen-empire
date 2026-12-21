@@ -1,0 +1,35 @@
+/* Estilos comunes de todas las páginas con el color del tema (--mg-accent y --mg-base los fija fragments/fe_fr.html :: fe_head). */
+        .fe-btn { background-color: var(--mg-accent); color: var(--mg-on-accent); font-weight: bold; }
+        .fe-btn:hover { background-color: var(--mg-accent); color: var(--mg-on-accent); filter: brightness(1.1); }
+        .fe-you { color: var(--mg-accent); }
+        /* Paneles, tablas, botones secundarios y formularios con el color del tema */
+        .fe-panel { background-color: color-mix(in srgb, var(--mg-accent) 6%, #1E293B); border-radius: 10px;
+                    border: 1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569); }
+        .fe-box { border: 1px solid color-mix(in srgb, var(--mg-accent) 35%, #334155); border-radius: 8px;
+                  background-color: color-mix(in srgb, var(--mg-accent) 5%, transparent); }
+        .fe-muted { color: #94A3B8; }
+        /* Sin fondo: se ve el de la página (tablas como la lista de partidas) */
+        .fe-plain .table-dark { --bs-table-bg: transparent;
+                                --bs-table-striped-bg: color-mix(in srgb, var(--mg-accent) 6%, transparent);
+                                --bs-table-hover-bg: color-mix(in srgb, var(--mg-accent) 10%, transparent); }
+        .table-dark { --bs-table-bg: color-mix(in srgb, var(--mg-accent) 4%, #1E293B);
+                      --bs-table-striped-bg: color-mix(in srgb, var(--mg-accent) 8%, #1E293B);
+                      --bs-table-hover-bg: color-mix(in srgb, var(--mg-accent) 12%, #1E293B);
+                      --bs-table-border-color: color-mix(in srgb, var(--mg-accent) 20%, #334155); }
+        .table-dark > thead th { color: var(--mg-accent); border-bottom: 2px solid color-mix(in srgb, var(--mg-accent) 55%, transparent); }
+        .fe-btn-outline { border: 1px solid var(--mg-accent); color: var(--mg-accent); background: transparent; }
+        .fe-btn-outline:hover { background: color-mix(in srgb, var(--mg-accent) 15%, transparent); color: var(--mg-accent); border-color: var(--mg-accent); }
+        .fe-badge { background: color-mix(in srgb, var(--mg-accent) 22%, transparent); color: var(--mg-accent);
+                    border: 1px solid color-mix(in srgb, var(--mg-accent) 50%, transparent); font-weight: 600; }
+        .form-control:focus, .form-select:focus { border-color: var(--mg-accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--mg-accent) 25%, transparent); }
+        .form-check-input:checked { background-color: var(--mg-accent); border-color: var(--mg-accent); }
+        .form-check-input:focus { border-color: var(--mg-accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--mg-accent) 25%, transparent); }
+        .form-range::-webkit-slider-thumb { background: var(--mg-accent); }
+        .form-range::-moz-range-thumb { background: var(--mg-accent); }
+        /* Página de batalla: solo las barras de adorno, sin título, enlaces ni texto */
+        .fe-bare-head { margin: 10px 0 12px; }
+        .fe-bare-head .bar-bottom { height: 0; }
+        .fe-bare-foot { padding: 0; margin: 14px 10px 10px; }
+        .fe-bare-foot .bar-top { padding: 0; height: 0; }
+        /* Inicio: sección "Tus partidas" */
+        .fe-my-games { max-width: 860px; }

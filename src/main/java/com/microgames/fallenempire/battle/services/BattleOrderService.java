@@ -1,5 +1,8 @@
 package com.microgames.fallenempire.battle.services;
 
+import com.microgames.fallenempire.battle.missions.common.Retreat;
+import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,18 +28,17 @@ import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
-import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.combat.Fuel;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
-import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
-import com.microgames.fallenempire.battle.maneuvers.Bombing;
-import com.microgames.fallenempire.battle.maneuvers.MissionControls;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
+import com.microgames.fallenempire.battle.missions.bombing.Bombing;
+import com.microgames.fallenempire.battle.missions.common.MissionControls;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 import com.microgames.fallenempire.battle.orders.KnownContacts;
 import com.microgames.fallenempire.battle.orders.OrderContext;
 import com.microgames.fallenempire.battle.repository.BattleContactRepository;
@@ -268,12 +270,12 @@ public class BattleOrderService {
         boolean fallBack = type.getBehavior() == OrderBehavior.FALL_BACK;
         Integer zone = null;
         if (fallBack) {
-            zone = targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(ordered);
-        } else if (StackManeuvers.hasDestinationChoice(type)) {
-            zone = StackManeuvers.missionDestination(ordered, type, targetZone);
+            zone = targetZone != null ? targetZone : Retreat.defaultRetreatZone(ordered);
+        } else if (MissionLifecycle.hasDestinationChoice(type)) {
+            zone = MissionLifecycle.missionDestination(ordered, type, targetZone);
         }
         order.setTargetZone(zone);
-        order.setThrottle(StackManeuvers.chosenThrottle(type, throttle));
+        order.setThrottle(Throttle.chosenThrottle(type, throttle));
         boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || Bombing.is(type);
         order.setTargetStack(needsTarget ? target : null);
         order.setOrderSource(OrderSource.PLAYER);
@@ -311,7 +313,7 @@ public class BattleOrderService {
 
     /**
      * Blanco prioritario del grupo: la computadora de tiro lo pone en su pista prioritaria y lo pasa a principal en
-     * cuanto su barra alcanza a la de la principal (CombatEngine). Se mantiene hasta que se cambie, se quite
+     * cuanto su barra alcanza a la de la principal (TrackingPhase). Se mantiene hasta que se cambie, se quite
      * (targetStackId null) o se destruya. Devuelve los errores (vacío si vale).
      */
     @Transactional
@@ -333,7 +335,7 @@ public class BattleOrderService {
     /** Marcha elegida para el grupo (50, 75 o 100 %): vale desde el próximo tick y cuando no la fija una orden. */
     @Transactional
     public List<String> setThrottle(Long gameId, Long userId, Long stackId, int throttle) {
-        if (!StackManeuvers.THROTTLE_CHOICES.contains(throttle)) {
+        if (!Throttle.THROTTLE_CHOICES.contains(throttle)) {
             return List.of("Esa marcha no existe.");
         }
         return changeFreeControls(gameId, userId, stackId, s -> s.setThrottle(throttle));
@@ -426,7 +428,7 @@ public class BattleOrderService {
     /**
      * Enciende o apaga a mano los postquemadores del grupo (botón PQ): solo si su propulsión los tiene y, para
      * encenderlos, si le queda combustible. Valen desde el próximo tick; a mitad de viaje, el resto del trayecto se
-     * recalcula con la velocidad nueva (StackManeuvers.setAfterburners).
+     * recalcula con la velocidad nueva (Afterburners.setAfterburners).
      */
     @Transactional
     public List<String> setAfterburners(Long gameId, Long userId, Long stackId, boolean on) {
@@ -440,7 +442,7 @@ public class BattleOrderService {
             if (on && !Fuel.hasFuel(s)) {
                 return List.of("No le queda combustible.");
             }
-            StackManeuvers.setAfterburners(s, on, s.getSide().getBattle().getTurnNumber(), ZoneGeometry.STANDARD);
+            Afterburners.setAfterburners(s, on, s.getSide().getBattle().getTurnNumber(), ZoneGeometry.STANDARD);
             return List.of();
         });
     }

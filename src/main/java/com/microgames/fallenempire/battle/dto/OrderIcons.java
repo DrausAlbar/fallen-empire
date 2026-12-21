@@ -2,9 +2,9 @@ package com.microgames.fallenempire.battle.dto;
 
 import java.util.Map;
 
-import com.microgames.fallenempire.battle.combat.CombatEngine;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
+import com.microgames.fallenempire.battle.mechanics.service.Resupply;
 
 /**
  * Icono (Font Awesome) de cada orden en la tarjeta grande del grupo: primero por código (las que comparten
@@ -18,7 +18,7 @@ public final class OrderIcons {
     private static final Map<String, String> BY_CODE = Map.of(
             "ADVANCE", "fa-solid fa-angles-right",
             "PATROL", "fa-solid fa-route",
-            CombatEngine.RESUPPLY_ORDER_CODE, "fa-solid fa-boxes-stacked");
+            Resupply.RESUPPLY_ORDER_CODE, "fa-solid fa-boxes-stacked");
 
     private static final Map<OrderBehavior, String> BY_BEHAVIOR = Map.of(
             OrderBehavior.HOLD, "fa-solid fa-anchor",

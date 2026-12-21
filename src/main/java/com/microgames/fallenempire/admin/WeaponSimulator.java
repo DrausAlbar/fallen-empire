@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.admin;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -7,7 +8,6 @@ import com.microgames.fallenempire.battle.combat.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -91,12 +91,12 @@ public final class WeaponSimulator {
 
     /** Evasión del blanco a su marcha de crucero: velocidad × marcha / 100 / 100 × maniobrabilidad. */
     static double evasion(ShipClass c) {
-        return CombatFormulas.evasion(c.getSpeed() * StackManeuvers.CRUISE_THROTTLE / 100.0, c.getManeuverability());
+        return CombatFormulas.evasion(c.getSpeed() * Throttle.CRUISE_THROTTLE / 100.0, c.getManeuverability());
     }
 
     /**
      * Firma del grupo (la que mira la firma mínima del arma): firma física por nave × factor del número de naves del
-     * impacto (CombatFormulas.impactGroupFactor), sin emisión ni marcha (CombatEngine.impactSignature).
+     * impacto (CombatFormulas.impactGroupFactor), sin emisión ni marcha (Signatures.impactSignature).
      */
     static double groupSignature(double signature, ShipClass c, int ships) {
         return Math.max(0, signature) * CombatFormulas.impactGroupFactor(c.getSize(), Math.max(1, ships));
@@ -151,7 +151,7 @@ public final class WeaponSimulator {
 
     /**
      * Impactos seguidos contra una nave con el escudo lleno hasta que su casco llega a 0 (el escudo se desgasta y deja
-     * pasar más), como en CombatEngine; MAX_HITS si no la destruye.
+     * pasar más), como en DamagePhase; MAX_HITS si no la destruye.
      */
     static int hitsToKill(Weapon w, ShipClass c) {
         double armor = CombatFormulas.armorFactor(w.getPenetration(), c.getArmor());

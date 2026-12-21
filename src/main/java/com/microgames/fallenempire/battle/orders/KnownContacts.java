@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.orders;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
@@ -9,8 +10,7 @@ import com.microgames.fallenempire.battle.entities.BattleContact;
 import com.microgames.fallenempire.battle.entities.BattleGhost;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 
 /**
  * Zonas donde un bando tiene contactos enemigos: los grupos que ve (al menos Reconnaissance.CONTACT_LEVEL), en la zona
@@ -29,7 +29,7 @@ public final class KnownContacts {
             BattleStack target = v.getTargetStack();
             if (target != null && target.getShipCount() > 0
                     && IntelLevel.reached(v.getIntel(), Reconnaissance.CONTACT_LEVEL)) {
-                zones.add(StackManeuvers.zoneAt(target, turn));
+                zones.add(Movement.zoneAt(target, turn));
             }
         }
         for (BattleContact c : remembered) {

@@ -9,16 +9,7 @@
 <header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
 
 <main class="text-center">
-<style>
-    .fe-battles { display:inline-grid; grid-template-columns:auto auto auto auto auto auto auto; gap:3px 8px; align-items:baseline; }
-    .fe-battle-row { display:contents; }
-    .fe-b-sep { color:#475569; }
-    .fe-b-left { text-align:right; }
-    .fe-b-name { color:#94A3B8; }
-    .fe-b-win { color:#FACC15; font-weight:bold; }
-    .fe-b-draw { color:#94A3B8; }
-    .fe-b-live { color:var(--mg-accent); }
-</style>
+<link rel="stylesheet" th:href="@{/css/game.css}">
     <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
     <h3 th:text="${game.name()}"></h3>
     <div th:if="${game.spectator()}" class="alert alert-secondary py-2">
@@ -80,33 +71,7 @@
 
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
 
-<script>
-(function () {
-    const el = document.getElementById('clock');
-    const base = parseFloat(el.dataset.seconds);
-    const speed = parseFloat(el.dataset.speed);
-    const running = el.dataset.running === 'true';
-    const t0 = performance.now();
-
-    const pad = n => String(n).padStart(2, '0');
-    function fmt(total) {
-        total = Math.floor(total);
-        const d = Math.floor(total / 86400);
-        const h = Math.floor((total % 86400) / 3600);
-        const m = Math.floor((total % 3600) / 60);
-        const s = total % 60;
-        return (d > 0 ? d + 'd ' : '') + pad(h) + ':' + pad(m) + ':' + pad(s);
-    }
-    function tick() {
-        const elapsedReal = running ? (performance.now() - t0) / 1000 : 0;
-        el.textContent = fmt(base + elapsedReal * speed);
-    }
-    tick();
-    if (running) setInterval(tick, 250);
-})();
-</script>
-<script>
-if (document.getElementById('lobby-wait')) { setTimeout(function () { location.reload(); }, 10000); }
-</script>
+<script th:src="@{/js/game.js}"></script>
+<script th:src="@{/js/game-lobby-wait.js}"></script>
 </body>
 </html>

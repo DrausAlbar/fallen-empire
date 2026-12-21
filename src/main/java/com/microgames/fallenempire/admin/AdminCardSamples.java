@@ -1,6 +1,6 @@
 package com.microgames.fallenempire.admin;
 
-import com.microgames.fallenempire.battle.combat.CombatEngine;
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.combat.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.services.GroupPanelBuilder;
@@ -17,7 +17,6 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.orders.SplitRules;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
@@ -29,6 +28,7 @@ import com.microgames.fallenempire.battle.rules.GroupNames;
 import com.microgames.fallenempire.battle.dto.OrderIcons;
 import com.microgames.fallenempire.battle.services.BattleViewService;
 import com.microgames.fallenempire.battle.services.ShipIcons;
+import com.microgames.fallenempire.battle.mechanics.sensors.SensorPowerFormula;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -260,7 +260,7 @@ public class AdminCardSamples {
     }
 
     /**
-     * Velocidad de la muestra, como StackManeuvers sin modificadores: la de los postquemadores si van encendidos (y
+     * Velocidad de la muestra, como MissionLifecycle sin modificadores: la de los postquemadores si van encendidos (y
      * la clase los tiene); si no, la de la clase por su marcha.
      */
     private static int sampleSpeed(ShipClass c, int throttle, boolean afterburner) {
@@ -270,17 +270,17 @@ public class AdminCardSamples {
         return Math.max(1, (int) Math.floor(c.getSpeed() * throttle / 100.0));
     }
 
-    /** Emisión térmica de la muestra, como CombatEngine.thermalEmission sin modificadores ni tránsito. */
+    /** Emisión térmica de la muestra, como Signatures.thermalEmission sin modificadores ni tránsito. */
     private static double sampleThermal(ShipClass c, int ships, int throttle, boolean afterburner) {
         double motion = afterburner && c.getAfterburnerSpeed() > 0 ? c.getAfterburnerThermal()
-                : EmissionFormulas.throttleFactor(throttle, StackManeuvers.CRUISE_THROTTLE);
+                : EmissionFormulas.throttleFactor(throttle, Throttle.CRUISE_THROTTLE);
         return EmissionFormulas.groupThermal(c.getThermalEmission(), motion, 1.0, ships);
     }
 
-    /** Emisión electrónica de la muestra con ese modo y potencia, como CombatEngine.electronicEmission sin modificadores. */
+    /** Emisión electrónica de la muestra con ese modo y potencia, como Signatures.electronicEmission sin modificadores. */
     private static double sampleElectronic(ShipClass c, int ships, SensorMode mode, SensorPower power) {
         return EmissionFormulas.groupElectronic(c.getSensorEmission(), mode.emission(),
-                CombatEngine.sensorPower(c, mode, power), 1.0, ships);
+                SensorPowerFormula.effective(c, mode, power), 1.0, ships);
     }
 
     /**

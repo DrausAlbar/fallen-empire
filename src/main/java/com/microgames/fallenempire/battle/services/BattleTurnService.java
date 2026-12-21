@@ -1,5 +1,7 @@
 package com.microgames.fallenempire.battle.services;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
+import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.microgames.fallenempire.battle.rules.BattleRules;
+import com.microgames.fallenempire.battle.objective.ObjectiveTexts;
+import com.microgames.fallenempire.battle.report.BattleTurnLogData;
 import com.microgames.fallenempire.battle.combat.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatCatalog;
 import com.microgames.fallenempire.battle.config.ShipValue;
@@ -50,8 +54,7 @@ import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.maneuvers.ManeuverEvent;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService.Assignment;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
-import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 import com.microgames.fallenempire.battle.orders.KnownContacts;
 import com.microgames.fallenempire.battle.orders.OrderContext;
 import com.microgames.fallenempire.battle.orders.OrderResolver;
@@ -254,7 +257,7 @@ public class BattleTurnService {
         // Reconocimientos detectados en la vuelta: no fracasan, encienden los postquemadores.
         Set<Long> afterburnerIds = new HashSet<>(report.afterburnerReturnStackIds());
         survivors.stream().filter(s -> afterburnerIds.contains(s.getId()))
-                .forEach(s -> StackManeuvers.igniteAfterburners(s, turn, geometry));
+                .forEach(s -> Afterburners.igniteAfterburners(s, turn, geometry));
         // Bombardeos detectados en la ida: marcha 100 y combaten (salvo el torpedo).
         Set<Long> detectedIds = new HashSet<>(report.detectedMissionStackIds());
         maneuvers.addAll(execution.detectMissions(
@@ -262,7 +265,7 @@ public class BattleTurnService {
         // Bombardeos que atacaban: cumplidos si lanzaron el torpedo a su objetivo (antes de emprender la vuelta).
         maneuvers.addAll(execution.strikeResults(survivors, new HashSet<>(report.struckMissionStackIds())));
         // Combustible del tick con los postquemadores encendidos; al acabarse, siguen a su velocidad normal.
-        survivors.forEach(s -> StackManeuvers.burnFuel(s, turn, geometry));
+        survivors.forEach(s -> Afterburners.burnFuel(s, turn, geometry));
         maneuvers.addAll(execution.advanceMissions(survivors, turn + 1, geometry));
         modifiers.deleteBySideBattleIdAndExpiresAtTurnLessThan(battleId, turn + 1);
 
@@ -309,7 +312,7 @@ public class BattleTurnService {
             RoundReport previous = previousRow == null ? null : RoundReportJson.read(previousRow.summaryFor(role));
             RoundReport next = RoundReportBuilder.add(current,
                     previous == null ? RoundReport.Carry.EMPTY : previous.carry(), tick, role,
-                    BattleViewService.objectiveZoneName(battle.getObjective(), zoneList, role));
+                    ObjectiveTexts.zoneName(battle.getObjective(), zoneList, role));
             if (role == SideRole.ATTACKER) {
                 row.setSummaryAttacker(RoundReportJson.write(next));
             } else {
@@ -470,7 +473,7 @@ public class BattleTurnService {
                 }
                 ContactMemory.forget(c);
             }
-            ContactMemory.record(c, target, v.getIntel(), StackManeuvers.zoneAt(target, turn), turn);
+            ContactMemory.record(c, target, v.getIntel(), Movement.zoneAt(target, turn), turn);
             changed.add(c);
         }
         for (BattleContact c : all) {

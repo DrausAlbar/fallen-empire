@@ -1,0 +1,9 @@
+/* Página de una partida (game.html). */
+    .fe-battles { display:inline-grid; grid-template-columns:auto auto auto auto auto auto auto; gap:3px 8px; align-items:baseline; }
+    .fe-battle-row { display:contents; }
+    .fe-b-sep { color:#475569; }
+    .fe-b-left { text-align:right; }
+    .fe-b-name { color:#94A3B8; }
+    .fe-b-win { color:#FACC15; font-weight:bold; }
+    .fe-b-draw { color:#94A3B8; }
+    .fe-b-live { color:var(--mg-accent); }

@@ -17,7 +17,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /** Requisitos y alcance de la misión de reconocimiento en OrderValidator. */

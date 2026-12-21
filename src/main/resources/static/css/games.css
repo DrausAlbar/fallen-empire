@@ -1,0 +1,8 @@
+/* Lista de partidas (games.html): diálogo de borrado del personal. */
+        .fe-del-dlg { padding:0; border:1px solid #F87171; border-radius:12px; background:rgba(15,23,42,.98); color:#E2E8F0;
+                      width:min(420px, calc(100vw - 24px)); box-shadow:0 10px 40px rgba(0,0,0,.7); }
+        .fe-del-dlg::backdrop { background:rgba(2,6,23,.7); backdrop-filter:blur(2px); }
+        .fe-del-head { padding:10px 14px; font-weight:bold; color:#FCA5A5; background:rgba(248,113,113,.12);
+                       border-bottom:1px solid rgba(248,113,113,.4); }
+        .fe-del-body { padding:12px 14px; }
+        .fe-del-foot { display:flex; justify-content:flex-end; gap:8px; padding:10px 14px; border-top:1px solid rgba(51,65,85,.9); }

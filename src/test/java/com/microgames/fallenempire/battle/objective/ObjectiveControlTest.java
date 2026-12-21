@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.microgames.fallenempire.battle.combat.CombatState;
+import com.microgames.fallenempire.battle.core.ObjectiveRules;
+import com.microgames.fallenempire.battle.core.ObjectiveSettings;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;

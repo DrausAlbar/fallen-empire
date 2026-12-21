@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.mechanics.sensors.SensorPowerFormula;
 
 /** Potencia de los sensores: cada pieza por separado (IntelFormulas) y cómo la junta el motor (CombatEngine). */
 class SensorPowerTest {
@@ -82,11 +83,11 @@ class SensorPowerTest {
     @Test
     void theEngineAppliesTheSensorPowerAndTheSetting() {
         ShipClass recon = sensor(120, 15);
-        assertEquals(1.2 * 1.25, CombatEngine.sensorPower(recon, SensorMode.ACTIVE, SensorPower.HIGH), 1e-12);
-        assertEquals(1.0, CombatEngine.sensorPower(recon, SensorMode.PASSIVE, SensorPower.HIGH), 1e-12);   // en Pasivo no actúa
+        assertEquals(1.2 * 1.25, SensorPowerFormula.effective(recon, SensorMode.ACTIVE, SensorPower.HIGH), 1e-12);
+        assertEquals(1.0, SensorPowerFormula.effective(recon, SensorMode.PASSIVE, SensorPower.HIGH), 1e-12);   // en Pasivo no actúa
         assertEquals(15 * 1.2 * 1.25, EmissionFormulas.groupElectronic(15, SensorMode.ACTIVE.emission(),
-                CombatEngine.sensorPower(recon, SensorMode.ACTIVE, SensorPower.HIGH), 1.0, 1), 1e-9);
+                SensorPowerFormula.effective(recon, SensorMode.ACTIVE, SensorPower.HIGH), 1.0, 1), 1e-9);
         assertEquals(0, EmissionFormulas.groupElectronic(15, SensorMode.PASSIVE.emission(),
-                CombatEngine.sensorPower(recon, SensorMode.PASSIVE, SensorPower.HIGH), 1.0, 1), 1e-12);   // no emite
+                SensorPowerFormula.effective(recon, SensorMode.PASSIVE, SensorPower.HIGH), 1.0, 1), 1e-12);   // no emite
     }
 }

@@ -26,7 +26,7 @@ import java.util.SplittableRandom;
  *
  * Si el objetivo está por encima, sube a esa velocidad de escaneo; si está por debajo (el grupo sale del radar o baja su firma),
  * baja al ritmo de pérdida (lossRate: más deprisa cuanto más se ha perdido de lo que daba la inteligencia, × INFO_LOSS). Bajar la firma no resta inteligencia directamente:
- * baja el objetivo, y la inteligencia cae hacia él poco a poco. Disparar emite: un pulso que oye el pasivo enemigo (CombatEngine.pulse, pulsed).
+ * baja el objetivo, y la inteligencia cae hacia él poco a poco. Disparar emite: un pulso que oye el pasivo enemigo (FirePulse.run, pulsed).
  *
  * Canal pasivo (el mismo equipo; oye en los dos modos): la señal es emisión del blanco / sensibilidad × 2^(distancia
  * / d), con d = 1200 (electrónica: sus radares, techo 42, Posicionando) o 600 (térmica: sus motores, techo 62,
@@ -188,7 +188,7 @@ public final class IntelFormulas {
 
     /**
      * Potencia efectiva del sensor (p): su potencia / POWER_REFERENCE × el ajuste del jugador (SensorPower.factor). En
-     * Pasivo no se usa: la potencia vale 1 (CombatEngine.sensorPower). Una potencia
+     * Pasivo no se usa: la potencia vale 1 (SensorPowerFormula.effective). Una potencia
      * sin fijar (0 o menos) cuenta como la de referencia.
      */
     public static double powerFactor(double sensorPower, double setting) {

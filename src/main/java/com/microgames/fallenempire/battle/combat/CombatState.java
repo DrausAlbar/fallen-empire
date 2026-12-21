@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.combat;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -10,8 +11,7 @@ import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.SideRole;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
-import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
+import com.microgames.fallenempire.battle.core.ObjectiveSettings;
 
 /**
  * Estado de una batalla durante la resolución de UN turno. El motor modifica estas entidades directamente;
@@ -96,19 +96,19 @@ public final class CombatState {
 
     /** Zona en la que cuenta el grupo este turno: la guardada o, si viaja, la que está cruzando. */
     public int zoneOf(BattleStack stack) {
-        return StackManeuvers.zoneAt(stack, turn);
+        return Movement.zoneAt(stack, turn);
     }
 
     /** Posición del grupo en el eje este turno (unidades, 0-3000), también a mitad de viaje. */
     public int positionOf(BattleStack stack) {
-        return StackManeuvers.positionAt(stack, turn);
+        return Movement.positionAt(stack, turn);
     }
 
     public List<BattleStack> allStacks() {
         return stacks.stream().sorted(Comparator.comparing(BattleStack::getId)).toList();
     }
 
-    void destroy(BattleStack stack) {
+    public void destroy(BattleStack stack) {
         stacks.remove(stack);
         destroyed.add(stack);
     }

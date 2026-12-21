@@ -1,0 +1,47 @@
+/* Pantalla previa de la batalla (battle-ready.html). */
+    .ready-panel { border-radius:10px;
+                   border:1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569); padding:2.5rem 1.5rem; }
+    .ready-grid { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:1.5rem; }
+    .ready-player { display:flex; flex-direction:column; align-items:center; gap:.6rem; text-align:center; min-width:0; }
+    .ready-avatar { width:84px; height:84px; border-radius:50%; display:inline-flex; align-items:center;
+                    justify-content:center; font-size:2.3rem; border:3px solid; }
+    .ready-own .ready-avatar { color:var(--mg-accent); border-color:var(--mg-accent); background:color-mix(in srgb, var(--mg-accent) 12%, transparent); }
+    .ready-enemy .ready-avatar { color:#F87171; border-color:#F87171; background:rgba(248,113,113,.12); }
+    .ready-name { font-size:1.35rem; font-weight:bold; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ready-own .ready-name { color:var(--mg-accent); }
+    .ready-enemy .ready-name { color:#F87171; }
+    .ready-role { font-size:.8rem; color:#94A3B8; margin-top:-.4rem; }
+    .ready-record { font-size:.75rem; color:#CBD5E1; }
+    .ready-btn { min-width:170px; padding:.6rem 1.4rem; font-size:1.05rem; }
+    .ready-state { display:inline-flex; align-items:center; gap:.45rem; min-width:170px; justify-content:center;
+                   padding:.6rem 1.2rem; border-radius:8px; font-weight:bold; font-size:.95rem; }
+    .ready-state.is-ready { color:#4ADE80; border:2px solid #4ADE80; background:rgba(74,222,128,.10); }
+    .ready-state.is-waiting { color:#FACC15; border:2px dashed #FACC15; background:rgba(250,204,21,.08); }
+    .ready-state.is-waiting i { animation:ready-spin 1.6s linear infinite; }
+    @keyframes ready-spin { to { transform:rotate(360deg); } }
+    .ready-center { display:flex; flex-direction:column; align-items:center; gap:.35rem; text-align:center; }
+    .ready-type { color:#E2E8F0; font-weight:bold; letter-spacing:.05em; text-transform:uppercase; font-size:1.1rem; }
+    .ready-type i { color:var(--mg-accent, #A78BFA); margin-right:6px; }
+    .ready-place { color:var(--mg-accent, #A78BFA); font-weight:600; font-size:.95rem; }
+    .ready-objective { font-size:.8rem; color:#94A3B8; max-width:240px; }
+    .ready-objective b { color:#CBD5E1; }
+    .ready-vs { font-size:.75rem; color:#64748B; letter-spacing:.3em; margin-top:.4rem; }
+    .ready-note { color:#94A3B8; font-size:.85rem; text-align:center; margin-top:2rem; }
+    /* selector de flota: una casilla por grupo (en el futuro, los grupos de la flota en el mapa) */
+    .fleet-pick { width:100%; max-width:420px; display:flex; flex-direction:column; gap:.5rem; margin-top:.4rem; }
+    .fleet-pick-row { display:flex; gap:.5rem; }
+    .fleet-pick select { flex:1; min-width:0; }
+    .fleet-desc { font-size:.78rem; color:#94A3B8; text-align:left; }
+    .fleet-groups { display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:.35rem; }
+    .fleet-group { display:flex; flex-direction:column; align-items:flex-start; gap:.05rem; padding:.35rem .5rem;
+                   border-radius:6px; border:1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569);
+                   background:rgba(15,23,42,.55); text-align:left; min-width:0; }
+    .fleet-group-name { font-size:.78rem; color:#E2E8F0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fleet-group-ships { font-size:1.05rem; font-weight:bold; color:var(--mg-accent); line-height:1.1; }
+    .fleet-group-value { font-size:.68rem; color:#94A3B8; }
+    .fleet-total { display:flex; justify-content:space-between; font-size:.78rem; color:#CBD5E1; }
+    .fleet-current { font-size:.75rem; color:#4ADE80; text-align:left; }
+    .fleet-current.is-changed { color:#FACC15; }
+    @media (max-width: 767.98px) {
+        .ready-grid { grid-template-columns:1fr; }
+    }

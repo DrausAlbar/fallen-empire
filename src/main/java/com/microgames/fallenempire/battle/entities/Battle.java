@@ -1,6 +1,6 @@
 package com.microgames.fallenempire.battle.entities;
 
-import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
+import com.microgames.fallenempire.battle.core.ObjectiveSettings;
 import com.microgames.fallenempire.game.entities.Game;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;

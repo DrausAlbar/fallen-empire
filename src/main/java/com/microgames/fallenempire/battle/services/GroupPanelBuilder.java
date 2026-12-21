@@ -1,5 +1,8 @@
 package com.microgames.fallenempire.battle.services;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Movement;
+import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -10,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.battle.combat.ActiveCombat;
 import com.microgames.fallenempire.battle.combat.Ammo;
-import com.microgames.fallenempire.battle.combat.CombatEngine;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.combat.SensorProfile;
@@ -25,11 +27,12 @@ import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.maneuvers.MissionControls;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.missions.common.MissionControls;
 import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.rules.GroupNames;
+import com.microgames.fallenempire.battle.mechanics.signature.Signatures;
+import com.microgames.fallenempire.battle.mechanics.sensors.SensorPowerFormula;
 
 /**
  * Tarjeta grande de un grupo propio en la batalla (BattleView.GroupPanel), con sus datos reales. Junta piezas
@@ -72,10 +75,10 @@ public class GroupPanelBuilder {
         BattleView.FireControlPanel fireControl = fireControl(c, tracks, slots);
         return new BattleView.GroupPanel(v.name(), v.className(), v.ships(), ShipIcons.insignia(c),
                 v.statusKind(), v.statusLabel(), d.shield(), d.shieldMax(), d.hull(), d.hullMax(),
-                StackManeuvers.positionAt(s, turn), v.exposure(),
+                Movement.positionAt(s, turn), v.exposure(),
                 ActiveCombat.inCombat(s, turn), equipmentName(c, EquipmentType.PROPULSION, "Sin propulsión"),
-                s.getThrottle(), StackManeuvers.travelSpeed(s), c.getAfterburnerSpeed() > 0,
-                StackManeuvers.afterburnersOn(s), d.emergencyAvailable(), d.emergencyOn(), d.fuelPercent(),
+                s.getThrottle(), Throttle.travelSpeed(s), c.getAfterburnerSpeed() > 0,
+                Afterburners.afterburnersOn(s), d.emergencyAvailable(), d.emergencyOn(), d.fuelPercent(),
                 sensors(s, stats, contacts), fireControl, weapons(s, v.weapons(), slots, tracks), orders, s.getId());
     }
 
@@ -88,17 +91,17 @@ public class GroupPanelBuilder {
     BattleView.SensorPanel sensors(BattleStack s, StatResolver stats, List<BattleView.SensorContact> contacts) {
         ShipClass c = s.getShipClass();
         SensorPower chosen = MissionControls.sensorPower(s);   // la del jugador o la que fija su misión
-        double signature = CombatEngine.radarSignature(stats, s);
+        double signature = Signatures.radarSignature(stats, s);
         List<BattleView.SensorReading> modes = SENSOR_BUTTONS.stream()
                 .map(m -> reading(c, m, chosen, m.name(), m.getShortLabel(), m.getDescription(), signature,
-                        CombatEngine.electronicEmission(stats, s, m, chosen)))
+                        Signatures.electronicEmission(stats, s, m, chosen)))
                 .toList();
         List<BattleView.SensorReading> powers = POWER_BUTTONS.stream()
                 .map(p -> reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(), signature,
-                        CombatEngine.electronicEmission(stats, s, SensorMode.ACTIVE, p)))
+                        Signatures.electronicEmission(stats, s, SensorMode.ACTIVE, p)))
                 .toList();
         return sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, MissionControls.sensorMode(s), modes, chosen,
-                powers, s.getSensorSweep(), CombatEngine.thermalEmission(stats, s), contacts);
+                powers, s.getSensorSweep(), Signatures.thermalEmission(stats, s), contacts);
     }
 
     /** Junta el panel de sensores con sus lecturas ya calculadas (también lo usan las muestras de la herramienta). */
@@ -130,7 +133,7 @@ public class GroupPanelBuilder {
     public static BattleView.SensorReading reading(ShipClass c, SensorMode mode, SensorPower power, String code,
                                                    String label, String description, double signature,
                                                    double electronic) {
-        double p = CombatEngine.sensorPower(c, mode, power);
+        double p = SensorPowerFormula.effective(c, mode, power);
         return new BattleView.SensorReading(code, label, description, (int) Math.round(electronic),
                 (int) Math.round(signature), (int) Math.round(p * IntelFormulas.POWER_REFERENCE));
     }

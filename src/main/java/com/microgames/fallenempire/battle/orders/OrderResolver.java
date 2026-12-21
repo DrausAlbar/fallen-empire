@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.orders;
 
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +13,6 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.OrderSource;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.StackStatus;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -43,7 +43,7 @@ public class OrderResolver {
             if (rejection.isEmpty()) {
                 return new ResolvedOrder(requested.getOrderType(), requested.getCommitmentPercent(),
                         requested.getTargetStack(), requested.getOrderSource(), null, requested.getTargetZone(),
-                        StackManeuvers.chosenThrottle(requested.getOrderType(), requested.getThrottle()));
+                        Throttle.chosenThrottle(requested.getOrderType(), requested.getThrottle()));
             }
             requestedRejection = rejection.get();
         }

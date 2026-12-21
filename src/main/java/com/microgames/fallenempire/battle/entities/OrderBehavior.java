@@ -12,6 +12,6 @@ public enum OrderBehavior {
     WITHDRAW,    // retirada: cancela la misión (en la ida o en destino) y vuelve a la zona anterior a su origen,
                  // sin disparar y con las defensas del viaje
     REINFORCE,   // suma este grupo a otro de su bando, clase y zona (BattleOrder.targetStack)
-    RECONNAISSANCE,  // misión de reconocimiento (caza ligero): reglas, controles y estados en maneuvers.Reconnaissance
+    RECONNAISSANCE,  // misión de reconocimiento (caza ligero): reglas, controles y estados en missions.reconnaissance.Reconnaissance
     BOMBING          // misión de bombardeo (caza pesado): por ahora solo el sitio en el menú, desactivada (COMING_SOON)
 }

@@ -28,6 +28,7 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.mechanics.intel.IntelPhase;
 
 /**
  * Inteligencia de cada bando sobre los grupos enemigos en el motor: empieza en 0, sube hacia su objetivo a la velocidad
@@ -134,8 +135,8 @@ class CombatInfoTest {
     void nobodyGathersWhenTheBestObserverGivesNoIntel() {
         IntelFormulas.IntelTarget none = IntelFormulas.target(List.of(new IntelFormulas.Observation(0.1, 0.12, 1, 0)));
         assertEquals(0, none.target(), 1e-12);
-        assertNull(CombatEngine.gatherer(List.of(stack(10L, attacker, cruiser, 0, 5)), none));
-        assertNull(CombatEngine.gatherer(List.of(), IntelFormulas.IntelTarget.NONE));
+        assertNull(IntelPhase.gatherer(List.of(stack(10L, attacker, cruiser, 0, 5)), none));
+        assertNull(IntelPhase.gatherer(List.of(), IntelFormulas.IntelTarget.NONE));
     }
 
     @Test
@@ -235,9 +236,9 @@ class CombatInfoTest {
 
     @Test
     void theRowRemembersTheChannelThatDetectsTheGroup() {
-        assertEquals(IntelChannel.RADAR, CombatEngine.leadChannel(50, 30, 40));
-        assertEquals(IntelChannel.ELECTRONIC, CombatEngine.leadChannel(0, 42, 30));
-        assertEquals(IntelChannel.THERMAL, CombatEngine.leadChannel(10, 20, 62));
+        assertEquals(IntelChannel.RADAR, IntelPhase.leadChannel(50, 30, 40));
+        assertEquals(IntelChannel.ELECTRONIC, IntelPhase.leadChannel(0, 42, 30));
+        assertEquals(IntelChannel.THERMAL, IntelPhase.leadChannel(10, 20, 62));
 
         BattleStack observer = stack(10L, attacker, cruiser, 2, 5);
         BattleStack enemy = stack(20L, defender, cruiser, 4, 5);

@@ -28,6 +28,7 @@ import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.mechanics.engagement.Engagement;
 
 /** Modificadores en el combate: REVEAL cambia lo que delata cada disparo, INFO_LOSS, REACH y TRACKING. */
 class CombatTacticalOrdersTest {
@@ -43,8 +44,8 @@ class CombatTacticalOrdersTest {
     void groupsInTransitFire() {
         BattleStack moving = stack(10L, attacker, ship, 4, 5);
         moving.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.OUTBOUND);
-        assertTrue(CombatEngine.canEngage(moving, 3), "de viaje se combate con normalidad");
-        assertFalse(CombatEngine.canEngage(stack(12L, attacker, ship, 4, 0), 3), "sin naves no dispara");
+        assertTrue(Engagement.canEngage(moving, 3), "de viaje se combate con normalidad");
+        assertFalse(Engagement.canEngage(stack(12L, attacker, ship, 4, 0), 3), "sin naves no dispara");
     }
 
     @Test

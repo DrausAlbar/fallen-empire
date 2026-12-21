@@ -47,7 +47,7 @@ public class BattleVisibility {
 
     /**
      * Grupo del bando observador que recolectó la inteligencia en el último tick: el mejor observador, si su
-     * objetivo era mayor que 0 (CombatEngine.updateIntel). Null si nadie la recolectaba (solo se conserva o se pierde).
+     * objetivo era mayor que 0 (IntelPhase.run). Null si nadie la recolectaba (solo se conserva o se pierde).
      * Solo informa (la tarjeta grande separa "Recolectando" y "Compartiendo"); id suelto, sin relación.
      */
     @Column(name = "best_observer_id")
@@ -59,7 +59,7 @@ public class BattleVisibility {
     private IntelChannel detectedBy;
 
     /**
-     * Señal bruta del último tick por canal (CombatEngine.recordSignals: la del mejor observador de cada canal; 0 si
+     * Señal bruta del último tick por canal (IntelPhase.recordSignals: la del mejor observador de cada canal; 0 si
      * no lo captaba). Solo informa: la tarjeta del contacto la enseña para el equilibrio.
      */
     @Column(name = "radar_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
@@ -75,7 +75,7 @@ public class BattleVisibility {
     @Column(name = "zone_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double zoneSignal;
 
-    /** Disparos oídos este tick (CombatEngine.pulse). */
+    /** Disparos oídos este tick (FirePulse.run). */
     @Column(name = "fire_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double fireSignal;
 

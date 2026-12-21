@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.microgames.fallenempire.game.entities.Game;
-import com.microgames.fallenempire.battle.objective.ObjectiveSettings;
+import com.microgames.fallenempire.battle.core.ObjectiveSettings;
 import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.entities.VictoryType;
 import com.microgames.fallenempire.game.repository.GameRepository;

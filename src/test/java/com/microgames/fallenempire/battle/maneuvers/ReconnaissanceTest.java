@@ -1,5 +1,13 @@
 package com.microgames.fallenempire.battle.maneuvers;
 
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
+import com.microgames.fallenempire.battle.missions.common.MissionOutcome;
+import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
+import com.microgames.fallenempire.battle.missions.common.Retreat;
+import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
+import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
+import com.microgames.fallenempire.battle.missions.common.MissionControls;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -69,23 +77,23 @@ class ReconnaissanceTest {
         BattleStack s = stack(SideRole.ATTACKER, 2);
         s.setSensorMode(SensorMode.ACTIVE);
         s.setSensorPower(SensorPower.HIGH);
-        assertEquals(SensorMode.ACTIVE, Reconnaissance.sensorMode(s), "sin misión, los del jugador");
+        assertEquals(SensorMode.ACTIVE, MissionControls.sensorMode(s), "sin misión, los del jugador");
 
         start(s, MissionPhase.OUTBOUND);
-        assertEquals(SensorMode.PASSIVE, Reconnaissance.sensorMode(s));
-        assertEquals(SensorPower.LOW, Reconnaissance.sensorPower(s));
+        assertEquals(SensorMode.PASSIVE, MissionControls.sensorMode(s));
+        assertEquals(SensorPower.LOW, MissionControls.sensorPower(s));
 
         s.setMissionPhase(MissionPhase.ON_STATION);
-        assertEquals(SensorMode.PASSIVE, Reconnaissance.sensorMode(s), "en destino, por defecto, solo escucha");
+        assertEquals(SensorMode.PASSIVE, MissionControls.sensorMode(s), "en destino, por defecto, solo escucha");
         assertEquals(s.getSensorSweep(), Reconnaissance.sensorSweep(s));
 
         s.setReconSensorMode(SensorMode.ACTIVE);   // lo eligió al dar la orden
-        assertEquals(SensorMode.ACTIVE, Reconnaissance.sensorMode(s), "reconocimiento activo: radar encendido");
-        assertEquals(SensorPower.LOW, Reconnaissance.sensorPower(s), "a potencia baja");
+        assertEquals(SensorMode.ACTIVE, MissionControls.sensorMode(s), "reconocimiento activo: radar encendido");
+        assertEquals(SensorPower.LOW, MissionControls.sensorPower(s), "a potencia baja");
         assertEquals(Reconnaissance.ACTIVE_STATION_SWEEP, Reconnaissance.sensorSweep(s), "y enfocado");
 
         s.setMissionPhase(MissionPhase.OUTBOUND);
-        assertEquals(SensorMode.PASSIVE, Reconnaissance.sensorMode(s), "en el viaje, siempre pasivo");
+        assertEquals(SensorMode.PASSIVE, MissionControls.sensorMode(s), "en el viaje, siempre pasivo");
     }
 
     @Test
@@ -94,18 +102,18 @@ class ReconnaissanceTest {
         s.setAfterburners(true);
         s.setEmergencyManeuvers(true);
         start(s, MissionPhase.ON_STATION);
-        assertFalse(StackManeuvers.afterburnersWanted(s));
-        assertFalse(StackManeuvers.emergencyManeuversWanted(s));
-        assertEquals(Reconnaissance.MISSION_THROTTLE, StackManeuvers.throttle(s));
+        assertFalse(Afterburners.afterburnersWanted(s));
+        assertFalse(Afterburners.emergencyManeuversWanted(s));
+        assertEquals(Reconnaissance.MISSION_THROTTLE, Throttle.throttle(s));
 
         s.setMissionPhase(MissionPhase.RETURNING);   // misión cumplida: empieza la vuelta a la marcha de la misión
         Reconnaissance.startReturn(s);
-        assertEquals(Reconnaissance.MISSION_THROTTLE, StackManeuvers.throttle(s));
+        assertEquals(Reconnaissance.MISSION_THROTTLE, Throttle.throttle(s));
         assertFalse(MissionControls.controlsLocked(s), "los controles quedan libres");
         s.setThrottle(100);
-        assertEquals(100, StackManeuvers.throttle(s), "y el jugador cambia la marcha");
-        StackManeuvers.igniteAfterburners(s, 7, null);   // le dispararon volviendo: enciende postquemadores y maniobras
-        assertTrue(StackManeuvers.afterburnersWanted(s));
+        assertEquals(100, Throttle.throttle(s), "y el jugador cambia la marcha");
+        Afterburners.igniteAfterburners(s, 7, null);   // le dispararon volviendo: enciende postquemadores y maniobras
+        assertTrue(Afterburners.afterburnersWanted(s));
         assertTrue(EmergencyManeuvers.active(s));
     }
 
@@ -142,18 +150,18 @@ class ReconnaissanceTest {
     @Test
     void aCancelledMissionGoesBackToItsOriginAndEndsWithTheCooldownOfItsOrder() {
         BattleStack s = stack(SideRole.ATTACKER, 2);
-        StackManeuvers.startMission(s, recon, 4, 3, 1);
-        StackManeuvers.advance(s, 4);                       // llega a la zona 4
+        MissionLifecycle.startMission(s, recon, 4, 3, 1);
+        MissionLifecycle.advance(s, 4);                       // llega a la zona 4
         assertEquals(MissionPhase.ON_STATION, s.getMissionPhase());
 
-        StackManeuvers.cancelToOrigin(s, 5, ZoneGeometry.STANDARD);
+        MissionLifecycle.cancelToOrigin(s, 5, ZoneGeometry.STANDARD);
         assertEquals(MissionPhase.CANCELLED, s.getMissionPhase());
         assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
-        assertEquals(StackManeuvers.CANCELLED_THROTTLE, StackManeuvers.throttle(s));
-        assertTrue(Reconnaissance.controlsLocked(s));
-        assertEquals(1, StackManeuvers.defaultRetreatZone(s), "si fracasa, se retira a la zona anterior a su origen");
+        assertEquals(MissionLifecycle.CANCELLED_THROTTLE, Throttle.throttle(s));
+        assertTrue(MissionControls.controlsLocked(s));
+        assertEquals(1, Retreat.defaultRetreatZone(s), "si fracasa, se retira a la zona anterior a su origen");
 
-        MissionOutcome end = StackManeuvers.advance(s, s.getArrivesAtTurn());
+        MissionOutcome end = MissionLifecycle.advance(s, s.getArrivesAtTurn());
         assertEquals(MissionOutcome.Kind.FINISHED, end.kind());
         assertEquals(recon, end.finishedOrder(), "el enfriamiento de la orden empieza al llegar");
         assertEquals(2, s.getZoneIndex());
@@ -165,8 +173,8 @@ class ReconnaissanceTest {
         BattleStack s = stack(SideRole.ATTACKER, 4);
         s.setMissionPhase(MissionPhase.RETURNING);
         s.setStatus(StackStatus.IN_TRANSIT);   // retirada: vuelve en tránsito y sin orden
-        assertTrue(StackManeuvers.afterburnersWanted(s));
-        assertTrue(StackManeuvers.emergencyManeuversWanted(s));
+        assertTrue(Afterburners.afterburnersWanted(s));
+        assertTrue(Afterburners.emergencyManeuversWanted(s));
         assertTrue(EmergencyManeuvers.active(s));
     }
 

@@ -1,8 +1,8 @@
 package com.microgames.fallenempire.battle.combat;
 
+import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.ShipClass;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
 /**
  * Maniobras de emergencia: el jugador las enciende en los grupos cuya propulsión las permite (propulsores ligeros y
@@ -27,10 +27,10 @@ public final class EmergencyManeuvers {
 
     /**
      * Encendidas (por el jugador o por su situación: la retirada y la vuelta de un reconocimiento al que le disparan,
-     * StackManeuvers.emergencyManeuversWanted), permitidas por su propulsión y con combustible.
+     * Afterburners.emergencyManeuversWanted), permitidas por su propulsión y con combustible.
      */
     public static boolean active(BattleStack s) {
-        return StackManeuvers.emergencyManeuversWanted(s) && available(s.getShipClass()) && Fuel.hasFuel(s);
+        return Afterburners.emergencyManeuversWanted(s) && available(s.getShipClass()) && Fuel.hasFuel(s);
     }
 
     /** Maniobrabilidad del grupo: la de su clase, × MANEUVERABILITY_FACTOR con las maniobras de emergencia. */

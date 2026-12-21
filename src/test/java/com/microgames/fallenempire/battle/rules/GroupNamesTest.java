@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.rules;
 
+import com.microgames.fallenempire.battle.orders.SplitMerge;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.ShipClass;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
 class GroupNamesTest {
 
@@ -27,7 +27,7 @@ class GroupNamesTest {
         assertEquals("CL-1", a.getName());
         assertEquals("CR-2", b.getName());
 
-        BattleStack part = StackManeuvers.split(a, 4);
+        BattleStack part = SplitMerge.split(a, 4);
         assertEquals("CL-3", part.getName());
         assertEquals("CL-1", a.getName());                 // el grupo que se queda conserva su nombre
     }

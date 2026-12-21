@@ -17,7 +17,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
-import com.microgames.fallenempire.battle.maneuvers.Bombing;
+import com.microgames.fallenempire.battle.missions.bombing.Bombing;
 
 /** Requisitos de la misión de bombardeo en OrderValidator: sigilo, combustible y objetivo. */
 class BombingOrderRulesTest {

@@ -13,7 +13,7 @@ import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.IntelChannel;
 import com.microgames.fallenempire.battle.entities.SensorMode;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 
 /** Lo que muestra cada nivel con los sensores en dos canales, y el modo del reconocimiento que pide el jugador. */
 class EnemyIntelDetailsTest {

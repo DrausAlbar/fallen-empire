@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.orders;
 
+import com.microgames.fallenempire.battle.missions.common.Retreat;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -10,9 +11,9 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
-import com.microgames.fallenempire.battle.maneuvers.Bombing;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
+import com.microgames.fallenempire.battle.missions.bombing.Bombing;
+import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -35,14 +36,14 @@ public class OrderValidator {
         OrderBehavior behavior = type.getBehavior();
         SideRole role = stack.getSide().getSideRole();
         boolean fallBack = behavior == OrderBehavior.FALL_BACK;
-        Integer retreatZone = fallBack ? (targetZone != null ? targetZone : StackManeuvers.defaultRetreatZone(stack))
+        Integer retreatZone = fallBack ? (targetZone != null ? targetZone : Retreat.defaultRetreatZone(stack))
                 : null;
 
         // 1. Un grupo ocupado solo admite la retirada (cancelar la misión, a la zona anterior a su origen), y solo en
         //    la ida o en destino: de vuelta, replegándose o en retirada no se puede cambiar nada.
         boolean withdraw = behavior == OrderBehavior.WITHDRAW;
         if (stack.getStatus() != StackStatus.IN_POSITION) {
-            return withdraw && StackManeuvers.canCancelMission(stack)
+            return withdraw && MissionLifecycle.canCancelMission(stack)
                     ? Optional.empty()
                     : Optional.of(OrderRejection.STACK_BUSY);
         }
@@ -108,7 +109,7 @@ public class OrderValidator {
 
         // 8. Destino dentro del campo (0-8). El repliegue va a una zona de su retaguardia.
         if (fallBack) {
-            if (!StackManeuvers.isValidRetreatZone(stack, retreatZone)) {
+            if (!Retreat.isValidRetreatZone(stack, retreatZone)) {
                 return Optional.of(OrderRejection.RETREAT_ZONE_INVALID);
             }
         } else if (type.getZoneOffset() != 0) {
@@ -118,8 +119,8 @@ public class OrderValidator {
             }
         }
         // Destino o zona objetivo a elegir (entre zoneOffset y maxZoneOffset); sin elección, el de su desplazamiento.
-        if (!fallBack && StackManeuvers.hasDestinationChoice(type) && targetZone != null
-                && !StackManeuvers.missionDestinations(stack, type).contains(targetZone)) {
+        if (!fallBack && MissionLifecycle.hasDestinationChoice(type) && targetZone != null
+                && !MissionLifecycle.missionDestinations(stack, type).contains(targetZone)) {
             return Optional.of(OrderRejection.INVALID_DESTINATION);
         }
         // El reconocimiento llega, como mucho, a la zona del primer contacto enemigo.
@@ -169,11 +170,11 @@ public class OrderValidator {
 
     /**
      * Zonas objetivo que puede elegir el grupo para la orden: las del reconocimiento hasta el primer contacto
-     * (Reconnaissance.destinations) o, en las demás, las de su desplazamiento (StackManeuvers.missionDestinations).
+     * (Reconnaissance.destinations) o, en las demás, las de su desplazamiento (MissionLifecycle.missionDestinations).
      */
     public static java.util.List<Integer> destinations(BattleStack stack, OrderType type, OrderContext ctx) {
         return Reconnaissance.is(type)
                 ? Reconnaissance.destinations(stack, ctx == null ? java.util.Set.of() : ctx.knownEnemyZones())
-                : StackManeuvers.missionDestinations(stack, type);
+                : MissionLifecycle.missionDestinations(stack, type);
     }
 }
