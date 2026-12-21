@@ -74,7 +74,8 @@ public final class GoldenBattle {
      */
     public record Tick(int turn, TurnReport report, List<BattleStack> stacks, Map<Long, Integer> shipsBefore,
                        Map<Long, String> missions, List<BattleVisibility> visibilities, List<ManeuverEvent> maneuvers,
-                       List<BattleTurnLogData.OrderLine> orders, List<ShipClassWeapon> loadouts) {
+                       List<BattleTurnLogData.OrderLine> orders, List<ShipClassWeapon> loadouts,
+                       List<BattleAcquisition> acquisitions) {
     }
 
     private final CombatEngine engine = new CombatEngine();
@@ -129,7 +130,7 @@ public final class GoldenBattle {
             scriptedAdvance(turn);
             dump(report);
             listener.accept(new Tick(turn, report, fighting, shipsBefore, missions, seen, maneuvers, orders,
-                    List.copyOf(loadouts)));
+                    List.copyOf(loadouts), List.copyOf(acquisitions)));
             if (report.finished()) {
                 break;
             }

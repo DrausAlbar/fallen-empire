@@ -3,7 +3,6 @@ package com.microgames.fallenempire.battle.report;
 import static com.microgames.fallenempire.testsupport.GoldenFiles.decimals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -12,9 +11,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
 import com.microgames.fallenempire.battle.combat.GoldenBattle;
-import com.microgames.fallenempire.battle.config.ShipValue;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
@@ -27,7 +24,7 @@ import com.microgames.fallenempire.testsupport.GoldenFiles;
  * Huella del informe de rondas (reestructuración, paso 0.3): los ticks de GoldenBattle se suman al informe de su ronda
  * para cada bando con RoundReportBuilder, como hace BattleTurnService (cada tick parte del informe de la ronda; el
  * primero de una ronda, de lo que dejó la anterior). Los datos de cada grupo (ReportStack) se preparan como en
- * BattleTurnService.reportStacks.
+ * RoundReportWriter.reportStacks.
  *
  * Se vuelca, cada tick y bando, lo que cambia (hechos y avisos nuevos, avisos vigentes y resultado) y, al cerrar cada
  * ronda, el informe entero en el JSON con que se guarda (RoundReportJson). Comprueba también que ese JSON se vuelve a
@@ -105,41 +102,23 @@ class ReportGoldenTest {
             out.append('\n');
         }
 
-        /** Como BattleTurnService.reportStacks (los destruidos siguen en memoria con 0 naves). */
+        /**
+         * Los datos de cada grupo con RoundReportWriter.reportStacks (el mismo código que el turno); lo que en el
+         * turno toma RoundReportWriter.snapshot se prepara aquí igual, sin alias de contacto.
+         */
         private static Map<Long, ReportStack> reportStacks(GoldenBattle.Tick t) {
-            Map<Long, List<ShipClassWeapon>> loadoutByClass = new HashMap<>();
-            for (ShipClassWeapon w : t.loadouts()) {
-                loadoutByClass.computeIfAbsent(w.getShipClass().getId(), k -> new ArrayList<>()).add(w);
-            }
             Map<Long, Double> seenByEnemy = new HashMap<>();
             for (BattleVisibility v : t.visibilities()) {
                 seenByEnemy.put(v.getTargetStack().getId(), v.getIntel());
             }
-            Map<Long, ReportStack> result = new HashMap<>();
+            Map<Long, String> callsigns = new HashMap<>();
             for (BattleStack s : t.stacks()) {
-                int ships = Math.max(0, s.getShipCount());
-                double maxHull = (double) ships * s.getShipClass().getHull();
-                List<String> reserveEmpty = new ArrayList<>();
-                List<String> dry = new ArrayList<>();
-                for (ShipClassWeapon w : loadoutByClass.getOrDefault(s.getShipClass().getId(), List.of())) {
-                    int n = w.getSlot();
-                    if (Ammo.dry(s, n)) {
-                        dry.add(w.getWeapon().getCode());
-                    } else if (w.getWeapon().getAmmoCapacity() > 0 && Ammo.reserve(s, n) >= 0
-                            && Ammo.reserve(s, n) <= 1e-9) {
-                        reserveEmpty.add(w.getWeapon().getCode());
-                    }
-                }
                 long observerSideId = s.getSide().getSideRole() == SideRole.ATTACKER ? 2L : 1L;
-                result.put(s.getId(), new ReportStack(s.getId(), s.getSide().getSideRole(),
-                        s.getShipClass().getName(), GroupNames.own(s),
-                        GroupNames.enemy(GoldenBattle.SEED, observerSideId, s.getId(), 0),
-                        t.shipsBefore().getOrDefault(s.getId(), ships), ships,
-                        seenByEnemy.getOrDefault(s.getId(), 0.0), t.missions().get(s.getId()),
-                        ShipValue.of(s.getShipClass()), maxHull <= 0 ? 0 : Math.min(1, s.getHullPool() / maxHull),
-                        s.getFuel(), reserveEmpty, dry));
+                callsigns.put(s.getId(), GroupNames.enemy(GoldenBattle.SEED, observerSideId, s.getId(), 0));
             }
-            return result;
+            RoundReportWriter.Snapshot snapshot = new RoundReportWriter.Snapshot(t.shipsBefore(), seenByEnemy,
+                    callsigns, t.missions());
+            return RoundReportWriter.reportStacks(t.stacks(), snapshot, t.loadouts());
         }
 
         private static Map<String, String> orderNames(GoldenBattle.Tick t) {

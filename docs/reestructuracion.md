@@ -382,19 +382,41 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
 
 ### Fase 6 — Motor de turno
 
+- [ ] **6.0** (M) Huella del turno: `BattleTurnService.resolveDueTurns` real sobre `FakeRepository` (como
+  `ViewGoldenTest`), con la batalla de `GoldenBattle` y órdenes de jugador en algunos ticks (dividir, reforzar,
+  cancelar, retirada). Volcar por tick lo que se guarda: grupos, enfriamientos, visibilidad, fijaciones, contactos,
+  fantasmas e informe. Protege el 6.1 y cubre de paso lo de 5.3, 6.2 y 6.3 (no el arranque de Spring ni la BD).
+  Va antes del 6.1.
 - [ ] **6.1** (M) `TurnContext` (battle, turn, rng, sides, zonas, grupos, assignments, maneuvers, report…) y
   `interface TurnStep`. Etapas: `StrategyStep`, `TacticAndSpeedStep`, `OrderStep`, `ExecutionStep`, `CombatStep`,
   `PersistStep`, `MissionAftermathStep`, `ClockStep`, `ReportStep`. `resolveTurn` = recorrer la lista.
-- [ ] **6.2** (S) `persistCombat`, `recordContacts`, `updateGhosts` → `turn/CombatPersistence`;
+- [x] **6.2** (S) `persistCombat`, `recordContacts`, `updateGhosts` → `turn/CombatPersistence`;
   `reportStacks` + escritura del `BattleTurnLog` → `report/RoundReportWriter`.
-- [ ] **6.3** (S) Agrupar repositorios en `turn/BattleStateStore` (cargar/guardar estado) para bajar las 19
+  **Hecho así:** `turn/CombatPersistence` (`recordContacts`, `persist`) y `report/RoundReportWriter`, con
+  `snapshot` (lo que hay que tomar del combate antes de guardarlo: los destruidos pierden su visibilidad) y `write`.
+  Mismo orden de lecturas y escrituras. `ReportGoldenTest` usa ahora el `reportStacks` real (antes tenía una
+  copia) y la huella no cambió. `BattleTurnService` pasa de 536 a unas 330 líneas.
+- [x] **6.3** (S) Agrupar repositorios en `turn/BattleStateStore` (cargar/guardar estado) para bajar las 19
   dependencias.
+  **Hecho de otra forma:** un almacén genérico solo cambiaría de sitio las llamadas. En su lugar, la resolución de
+  órdenes pasó a `turn/OrderPhase` (lee órdenes, enfriamientos, inteligencia, contactos y fantasmas y llama a
+  `OrderResolver`), que ya es una etapa para el 6.1. `BattleTurnService`: de 19 dependencias a 15 y de 536 a 222
+  líneas (con el 6.2).
 
 ### Fase 7 — Vista de batalla
 
-- [ ] **7.0** (S) Huella de la vista: `ViewGoldenTest` con la batalla de `GoldenBattle` volcando, en varios ticks y para
+- [x] **7.0** (S) Huella de la vista: `ViewGoldenTest` con la batalla de `GoldenBattle` volcando, en varios ticks y para
   los dos bandos, lo que construye `BattleViewService` sin BD (tarjetas, fichas de órdenes y misiones, objetivo).
   Si `getView` necesita repositorios, volcar las piezas puras (builders estáticos). Va antes del 7.1.
+  **Hecho así:** `services/ViewGoldenTest` llama al `getView` real (atacante, defensor y espectador; ticks 1, 30 y
+  el final) con los servicios reales que usa (órdenes, tácticas, estrategias, `GroupPanelBuilder`) sobre
+  repositorios en memoria (`testsupport/FakeRepository`: proxy que responde por nombre de método y falla nombrando
+  el que falte). Solo se sustituyen el plazo de órdenes (depende de la hora) y las fichas de jugador (tablas de la
+  web). Huella `golden/view.txt` (~800 KB): un bloque igual a otro ya escrito sale como "= ruta". Sensible: un 1 %
+  en el casco la rompe.
+  **No cubre** (datos vacíos en el test): contactos recordados y fantasmas, informes de rondas, tácticas,
+  estrategias, enfriamientos y modificadores. Si el 7.1 toca esas piezas, ampliar antes los datos del test (p. ej.
+  contactos con `turn/CombatPersistence` sobre `FakeRepository`).
 - [ ] **7.1** (L) Partir `BattleViewService` en `view/builders/`: `OrderOptionsBuilder` (optionsFor, speedOptions,
   orderHint, retreatTargets, destinationTargets, reinforce/strikeCandidates), `EnemyCardBuilder` (enemyCard,
   ghostCard, enemyIntelDetails, cardGroups, enemyWeapons), `WeaponViewBuilder` (weaponsOf, trackViews, channelViews,
@@ -486,3 +508,7 @@ pendiente."*
 | 2026-12-21 | 4.3, 4.4 | decidido | — | 4.3 descartado (huella, resumen guardado y orden de aplicación); su parte útil va a la fase 6. 4.4 aplazado a la fase 7 tras una huella de la vista (nuevo 7.0). **Fase 4 cerrada.** Siguiente: 5.1 |
 | 2026-12-21 | 5.1 | hecho | (sin commit) | `StackManeuvers` partido en `orders/SplitMerge`, `mechanics/movement/{Throttle, Movement}`, `mechanics/propulsion/Afterburners`, `missions/common/{Retreat, MissionLifecycle, MissionOutcome}`; `Bombing.onDetected`; `ZoneGeometry` a `rules/`. 408 tests verdes, huellas idénticas. Siguiente: 5.3 (5.2 aplazado) |
 | 2026-12-21 | 5.3 | hecho | (sin commit) | `orders/execution/{OrderCooldowns, StackStateTransfer}`; `OrderExecutionService` sin el código de enfriamientos y herencias. 408 tests verdes, huellas idénticas. **Fase 5 cerrada** (5.2 aplazado). Siguiente: fase 6 (turno en etapas) |
+| 2026-12-21 | commit | hecho | 8f79f39 | `0.0.4a - Reestructuracion: plan, huellas, CSS/JS a static y fases 2 a 5` |
+| 2026-12-21 | 6.2 | hecho | (sin commit) | `turn/CombatPersistence`, `report/RoundReportWriter`; la huella del informe usa el `reportStacks` real. 408 tests verdes, huellas idénticas. Siguiente: 6.1 (o 6.3) |
+| 2026-12-21 | 6.3 | hecho | (sin commit) | `turn/OrderPhase` en vez de un almacén de repositorios. 408 tests verdes, huellas idénticas. Siguiente: 6.1 (mejor tras comprobar en local las revisiones 3 y 4) |
+| 2026-12-21 | 7.0 | hecho | (sin commit) | `services/ViewGoldenTest` + `testsupport/FakeRepository`; `GoldenBattle.Tick` lleva también las fijaciones. 409 tests verdes. Siguiente: 7.1 (un builder por sesión) |
