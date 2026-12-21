@@ -1,0 +1,171 @@
+== tiempo | fa-clock | Tiempo: tick, ronda y fase
+El tick es la unidad mínima: todo lo que va "por turno" (velocidad, inteligencia, recargas, enfriamientos, regeneración) va por tick, sea cual sea la velocidad de la partida.
+  - Tick = 5 s reales :: Cada tick se resuelve entero en el servidor.
+  - Ronda = 60 ticks (5 min) :: El informe de batalla es por ronda.
+  - Fase = 6 rondas (360 ticks) :: La estrategia del bando se elige por fase y da 1 punto de mando.
+  - Límite = 200 rondas (12000 ticks) :: Ver "Fin de la batalla".
+  - Determinismo = Random(semilla × 1 000 003 + tick) :: Un único generador por tick para órdenes y combate: mismo estado y semilla, mismo resultado.
+
+== tick | fa-list-ol | Qué pasa en cada tick
+El orden importa: lo que se decide en un paso lo ven los siguientes.
+  * Estrategias: al empezar cada fase se aplica la elegida; se activan las tácticas pendientes.
+  * Órdenes: se valida la de cada grupo en posición; si no vale, la de por defecto y, si tampoco, una al azar. Los grupos en misión siguen con ella.
+  * Maniobras: refuerzos (uniones), divisiones, cancelaciones e inicio de misiones; cada viaje avanza según la velocidad del grupo.
+  * Inteligencia: cada bando calcula el objetivo y la velocidad de su inteligencia sobre cada grupo enemigo (sensores, naves, bulto y enmascaramiento de la zona, misiones) y se acerca a él.
+  * Fijación: cada computadora de tiro elige blancos para sus canales y sube sus barras.
+  * Disparo: disparan los grupos que pueden combatir (también de viaje; no los que tienen las armas bloqueadas: reconocimiento, misión cancelada y retirada; el reconocimiento en misión responde si le disparan ese tick). Primero los misiles (intercepción y defensa propia), luego las armas de más daño esperado; cada montura de cada nave tira su dado.
+  * Daño: fuego focalizado y disperso sobre naves virtuales; escudo, penetración y blindaje. Quien dispara y quien recibe quedan en combate activo.
+  * Delación: cada disparo acerca la inteligencia del enemigo sobre quien dispara a su tope.
+  * Después del combate: regeneración de escudos, servicio de las bahías (reparar o reabastecer a los grupos sin combate activo) y recargas.
+  * Fin: aniquilación o límite de rondas. El tick se suma al informe de su ronda.
+
+== firma | fa-signal | La firma como referencia
+La firma es el tamaño de la nave y la medida de todo lo demás: lo que cuesta, lo rápida que es, lo fácil que es acertarle y lo fácil que es verla. Escala actual: caza ligero 120, pesado 600, destructor 2400, crucero 4800, nave de apoyo 8000, acorazado 14600, capital 15000.
+  - Valor (coste) = ≈ 1,15 × firma :: Se guarda en cada clase y se ajusta a mano; reparte puntos entre ataque, resistencia y utilidad (pestaña Resumen).
+  - Velocidad = 100 × √(empuje total / firma) :: El doble de velocidad pide 4 veces el empuje; los propulsores van en unidades de firma.
+  - Puntería = resolución del arma frente a la firma :: La resolución es la firma del blanco para el que está hecha el arma: contra él, 75 % de base.
+  - Detección = señal: firma del grupo frente a la que necesita el radar :: El cono va en unidades de firma: es la firma que el radar necesita a distancia 0.
+  - Firma de impacto = firma física × (naves / referencia)^0,5 frente a la firma mínima del arma :: Sin marcha, postquemadores ni emisión: lo grande se acierta mejor. Referencia: pequeñas 10, medianas 5, grandes 2 naves.
+  - Firma física = firma × modificadores de firma :: El tamaño: no cambia con la marcha ni con los sensores. En tránsito ×0,5 (también las emisiones).
+  - Firma del grupo (detección y control de zona) = firma × naves^0,68 :: Cada vez que se dobla el número de naves, ×1,6. No depende del tamaño de las naves: 10 cazas ligeros, 574.
+
+== movimiento | fa-route | Zonas y movimiento
+El campo es un eje continuo partido en 9 zonas; cada grupo tiene su posición exacta. Armas y sensores cuentan la distancia en zonas.
+  - Eje = 3000 unidades :: Anchos de zona: [250, 400, 300, 300, 500, 300, 300, 400, 250] (Tierra de nadie y las retaguardias, más anchas).
+  - Avance por tick = velocidad × 1 unidades :: Cada flota empieza en el centro de su retaguardia; los viajes van en línea recta al centro de la zona de destino.
+  - Marcha = [50, 75, 100] % :: Velocidad × marcha / 100, agilidad × marcha / 75 y emisión térmica × marcha / 75 (mínimo ×0,2; crucero = 75 %).
+  - Postquemadores = empuje × postquemador, emisión térmica × postquemador :: El jugador los enciende y apaga a mano (botón PQ): en posición dan más evasión y más calor; en viaje, el resto del trayecto se recalcula con la velocidad nueva. También los encienden las órdenes: el avance con postquemadores, la vuelta de una misión cumplida y la retirada. La marcha no cuenta. Se apagan solos sin combustible.
+  - Combustible = −2 % por tick con postquemadores (0-100 %) :: A 0 no se encienden: el grupo viaja a su velocidad normal (si se acaba a mitad de viaje, sigue a esa velocidad). Lo recargan las bahías de servicio a quien reparan o reabastecen y, si no tienen nada que hacer, a quien le falte.
+  - Depósito lleno = empuje total × 0,01 suministros por nave :: Nº de propulsores × empuje / 100: caza ligero 3, acorazado 20. Se paga con el presupuesto de las bahías que sobre y los suministros del bando.
+  - Maniobras de emergencia = maniobrabilidad ×1,25, −1 % de combustible por tick :: Las enciende el jugador en grupos con propulsores que las permiten (ligeros y medios). Se suman al gasto de los postquemadores y se apagan solas sin combustible.
+  - Zona de un grupo en viaje = pasa a la siguiente a mitad del tramo :: Los grupos en viaje cuentan en la zona por la que pasan: reciben fuego de paso.
+  - Distancia de disparo = zonas + 1 por cada Reserva implicada :: Dentro de la misma zona es 0.
+
+== informacion | fa-eye | Inteligencia
+Cada bando tiene un valor 0-100 por grupo enemigo. Cada tick se calcula por separado un objetivo y una velocidad de escaneo, y la inteligencia se acerca al objetivo: sube a la velocidad de escaneo del mejor observador o baja al ritmo de pérdida. Lo que se sabe decide lo que se ve, si cada arma puede disparar y con qué puntería. Valores provisionales.
+  - Niveles = Contacto 20 · Posicionando 40 · Analizando 60 · Escaneando 80 · Evaluando 90 · Completado 95 :: Todos empiezan en 0 (furtivos): no salen en el mapa.
+  - Objetivo = puntos × calidad − 10 :: Puntos = base 70 + naves + otros observadores + misión. Calidad = señal × modo de los sensores (del mejor observador). El contrapeso deja en 0 las detecciones flojas; el techo de su frecuencia lo limita.
+  - Velocidad de escaneo = 12 % × (cono / 1000)^0,25 × barrido × señal por tick :: Un cono ancho barre antes; Enfocado, a la mitad. SENSORS la multiplica.
+  - Pérdida = 5 % + 30 % × parte perdida del exceso por tick (tope 80 %) :: Cuando el objetivo está por debajo (sale del radar o baja su firma). Parte perdida = 1 − objetivo / inteligencia: fuera del radar se pierde deprisa, pero nunca de golpe. INFO_LOSS del grupo la multiplica.
+  - Modo de los sensores = Activos: calidad ×1, emisión ×1, con potencia · Pasivos: calidad ×0, emisión ×0, sin potencia :: Lo elige el jugador en cada grupo. En Pasivo el radar se apaga: no emite, y solo oye el sensor pasivo.
+  - Canales = radar, pasivo electrónico y pasivo térmico :: Cada canal da su objetivo con su techo; manda el más alto (su velocidad), y los otros suman como observadores de apoyo sin pasar ese techo.
+  - Naves del mejor observador = +3,93 × ln(n), sin techo :: 1 nave +0, 5 naves +6,33, 10 naves +9,05, 40 naves +14,5. Cada vez crece más despacio; se multiplica por la calidad.
+  - Otros observadores = +3 × su calidad, la mitad, ... :: Lo que observan lo mismo suma poco.
+  - Bulto de la zona = la zona entera como una mancha, techo 24 (Contacto) :: Radar y térmico con la suma de firmas y de térmicas de los grupos del bando observado en la zona del blanco: estar juntos delata que hay algo, no cuántos ni de qué tamaño. Las naves del observador no cuentan.
+  - Enmascaramiento = lo que pasa de 40 × √claridad :: Claridad = (su firma / la del mayor de la zona) × frecuencia del observador × 1,5, como mucho 1 (en el térmico, con la térmica). El grande esconde al pequeño; la frecuencia alta lo rompe. El electrónico no se enmascara. Objetivo final: el mayor entre el bulto y el suyo.
+  - Misión (INTEL_TARGET) = + puntos :: El reconocimiento en destino suma puntos al objetivo.
+  - Disparar delata (pulso) = emisión del arma × disparos^0,68, salto 50 % del camino :: Cada andanada emite por su canal (térmica o electrónica; REVEAL la multiplica). El pasivo enemigo la oye como cualquier emisión (distancia, sensibilidad, techo del canal) y su inteligencia salta hacia ese objetivo; si ya sabía más o nadie lo oye, nada. Después se pierde poco a poco.
+  - Último contacto = 15 ticks :: Un grupo que vuelve a ser furtivo deja su último contacto en el mapa. Si reaparece antes, el último contacto se queda y el grupo sale con otro indicativo y sin memoria (el observador no sabe que es el mismo).
+  - Herencia de información = naves, casco y escudo caducan a los 15 ticks :: Se mantienen el tamaño (desde Posicionando) y la clase (desde Escaneando). El número de naves (desde Analizando) y el casco y el escudo (desde Evaluando) quedan como último dato con su antigüedad hasta caducar. El enfriamiento de armas se pierde.
+
+== sensores | fa-satellite-dish | Sensores
+Dos canales en el mismo equipo. El radar (Activo) ve la firma: tiene cono (la firma que necesita), frecuencia (techo de detalle y alcance), emisión electrónica (lo que delata) y potencia (alcance). El sensor pasivo oye las emisiones electrónica (radares) y térmica (motores) del enemigo con su sensibilidad. El jugador elige el barrido: Amplio (rápido, solo lo grande) o Enfocado (cono ×0,25, velocidad ×0,5). La señal sube con lo que el blanco se deja ver y baja con la distancia.
+  - Firma necesaria = cono × barrido ÷ p × 2^(distancia / d) :: d = 450 × (4 / frecuencia)^0,5 unidades (frecuencia 3: 520; 6: 367). SENSOR_RANGE alarga d. Misma zona 0, frente a frente 800, línea a línea 1400, retaguardias 2100.
+  - Eficiencia (techo del radar) = 35 + 10 × frecuencia (tope 97) :: Hasta qué inteligencia lleva el radar: frecuencia 3 → Analizando, 5 → Escaneando, 6 → Completado.
+  - Señal = (firma de detección / firma necesaria)^0,5, tope ×1,5 :: Multiplicador positivo o negativo: el doble de firma ×1,41, la mitad ×0,71. La firma de radar es la física × el factor del número de naves. Bajarla no resta: baja el objetivo y la inteligencia cae hacia él. Lo mismo para el pasivo con la emisión.
+  - Emisión térmica = 100 × (empuje / 300)^1,5 por nave :: × marcha o postquemadores × THERMAL_EMISSION × factor del número de naves. Más empuje básico, más calor: muchos cazas no emiten como un acorazado.
+  - Emisión electrónica = la del radar × p × ELECTRONIC_EMISSION × factor de naves :: Solo en Activo: en Pasivo, 0.
+  - Pasivo: emisión necesaria = sensibilidad × 2^(distancia / d) :: Electrónica d = 1200, techo 42 (Posicionando); térmica d = 600, techo 62 (Analizando). Velocidad fija 10 % por tick × señal: escuchar no es barrer.
+  - Potencia = p = potencia / 100 × ajuste (Baja ×0,5 · Media ×1 · Alta ×1,25) :: Firma necesaria ÷ p (la señal sube × √p, con su tope, así que contra un blanco que ya se ve bien no añade nada); emisión electrónica × p. La potencia solo actúa con los sensores en Activo; en Pasivo la potencia no actúa (p = 1).
+
+== fijacion | fa-crosshairs | Rastreo y fijación (computadora de tiro)
+Cada grupo tiene una computadora de tiro con un pool de pistas: cada pista sigue un blanco distinto y su barra sube cada tick. Las armas no rastrean: cada una dispara a una pista cuya barra llega a su umbral. Los misiles y torpedos, además, fijan su blanco antes de cada lanzamiento.
+  - Tipos de pista = Principal · Prioritaria · Oportunidad · Objetivo :: Los tipos que tiene cada grupo (sin límite de número) los da su computadora de tiro. Cada blanco lo sigue una sola pista. Solo se rastrea desde Posicionando (40) y si alguna arma del grupo puede seguir al blanco.
+  - Objetivo = solo el blanco objetivo de la misión :: Se elige antes que las demás: si otra pista ya lo seguía, se cambian los papeles con su barra. Sin objetivo de misión, queda libre. Es una pista más: las armas disparan a la pista lista de más daño esperado.
+  - Valor de un blanco = suma del daño esperado de las armas que le alcanzan :: El tamaño preferido de cada arma pesa ×1,5.
+  - Prioritaria = la que elige el jugador o la que más vale :: Sin elección del jugador, cambia si otro vale ×1,25 más.
+  - Principal = estable :: Solo la releva la prioritaria: cuando su barra la alcanza y su blanco vale ×1,5 más (la del jugador, sin margen). Se cambian los papeles sin perder ninguna barra.
+  - Oportunidad = valor × subida / (1 + distancia) :: Lo que se puede aprovechar ahora; cambia si otro es ×1,25 mejor. Su barra sube con la bonificación de oportunidad de la computadora (por defecto ×1,5).
+  - Subida por tick = adquisición × 0,35 × facilidad de fijación (TRACKABILITY) × F_inteligencia :: F_inteligencia lineal: ×0,4 con 0 a ×1,25 con Completado.
+  - Pérdida = conserva la retención de la computadora por tick (por defecto 75 %) :: Si ya no se puede rastrear (inteligencia o alcance). Por debajo de 5 % se suelta. Disparar no la gasta.
+  - Umbral de pista del arma = 0-1 :: Dispara a la pista lista de más daño esperado. Ligeras bajo, pesadas alto.
+  - Fijación propia (misiles y torpedos) = sube pista / ticks de fijación por tick :: Con la pista completa tarda sus ticks; con media pista, el doble. Se gasta al disparar. Cambia de blanco solo si otro vale ×1,5 más. Corre a la vez que la cadencia: manda la más lenta.
+
+== punteria | fa-bullseye | Puntería
+Probabilidad de impacto de cada disparo = F_tamaño × F_firma × F_info × F_esquive × precisión, con tope y sin suelo. Cada montura de cada nave tira su dado.
+  - F_tamaño = 1 / (1 + ⅓ × (resolución / tamaño)²) :: Tamaño = firma de serie de la clase, por nave. 75 % con tamaño = resolución; 43 % con la mitad; con naves más grandes, hasta 100 %: solo resta.
+  - F_firma = (firma del grupo / firma mínima del arma)^0,5 :: Entre ×0,5 y ×1,5. La firma del grupo es la de impacto: la física (sin marcha ni emisión) × el factor de naves del impacto.
+  - F_inteligencia = ×0,6 en Posicionando → ×1,1 en Completado, en línea recta :: Cada arma decide desde qué inteligencia dispara (inteligencia mínima).
+  - Evasión del blanco (E) = velocidad actual / 100 × maniobrabilidad :: La velocidad a la que va: la de su marcha (50, 75 o 100 % de la de la clase) o la de los postquemadores, con los modificadores de velocidad y evasión.
+  - F_esquive = 1 / (1 + (E·(d+1) / V)²) × 1 / (1 + (E / ((d+1)·T))²) :: d = distancia en unidades / 333,33. V velocidad del proyectil (de lejos el blanco se aparta mientras vuela) y T seguimiento (de cerca cruza el visor).
+  - Distancia ideal = (√(V / T) - 1) × 333,33 u :: Donde el arma esquiva menos, sea cual sea el blanco; V × T dice lo ágil que puede ser.
+  - Alcance = unidades del mapa :: Distancia entre las posiciones de los dos grupos; el arma llega hasta su alcance máximo.
+  - Tope = 95 % :: Nunca se acierta seguro.
+
+== dano | fa-burst | Daño, escudo y blindaje
+Cada grupo atacado se convierte en naves virtuales con la vida media del grupo; cada impacto cae en una de ellas con el daño del arma, sin dado.
+  - Fuego focalizado = 20 % de las naves :: Redondeando hacia abajo: sus impactos van en paquete contra una nave; lo que sobra al destruirla se pierde. El resto, cada impacto a una nave al azar.
+  - Escudo = 80 % del impacto × penetración / dureza :: Esa parte va al escudo, reducida por su dureza (tope 100 %; la dureza baja con el escudo que le queda). Si el escudo no la cubre entera, lo que falta pasa al casco.
+  - Paso al casco = 20 % del impacto :: Siempre, aunque quede escudo; en el casco actúa el blindaje.
+  - Blindaje = 20 % + 80 % × penetración / blindaje :: Sobre lo que llega al casco: esa parte siempre entra; el blindaje solo reduce el resto.
+
+== misiles | fa-rocket | Misiles
+Misiles y torpedos no usan la puntería: si pasan las defensas, impactan. Se resuelven antes que las demás armas.
+  - Antiaéreo: misiles que atiende = disparos por tick de su cadencia × monturas × naves :: Lo intentan los antiaéreos del bando del blanco cuyo alcance llega al blanco, del más avanzado al más retrasado. Cadencia 0,5: 2 misiles por montura. Cada misil atendido gasta 1 munición y ocupa ese disparo de la montura, que no dispara.
+  - Antiaéreo: intentos por misil = 1 + ⌊distancia / velocidad del misil⌋ :: El misil se resuelve en el tick en que se lanza; su vuelo se simula: un intento al lanzarse y otro por cada tick entero de vuelo (velocidad en unidades por tick, como las naves): más lejos o más lento, más intentos.
+  - Antiaéreo: derribo = 1 − (1 − 30 %)^intentos :: 30 % con 1 intento, 51 % con 2, 65,7 % con 3.
+  - Bengalas = Weapon.selfDefense × distancia × velocidad :: Después del antiaéreo, solo contra misiles lanzados a su propio grupo; cada misil gasta 1 bengala de una nave. Distancia: 66,7 % a quemarropa → 100 % a 700 u. Velocidad: 250 / velocidad, tope ×2.
+  - Impacto = 100 % :: El que pasa, impacta.
+
+== municion | fa-box-open | Munición y suministros
+Cada arma tiene cargador, cadencia, recarga y reserva por nave. El daño sostenido de la herramienta usa el ciclo completo.
+  - Cadencia = ticks entre disparos :: Menor que 1: varios disparos por tick, redondeando hacia abajo (0,5 = 2; 0,4 = 2). Mayor que 1, se redondea hacia arriba.
+  - Ciclo = cargador / (vaciarlo + recarga + 1) :: Al vaciarse el cargador se llena desde la reserva y el arma pasa su recarga sin disparar.
+  - Gasto = 1 por nave y disparo :: La recarga sale de la reserva de la nave; sin cargador ni reserva no dispara ni intercepta. Los misiles además gastan su fijación.
+  - Combate activo = 10 ticks :: Desde que el grupo disparó o le dispararon por última vez: mientras dura no recibe munición ni reparaciones.
+
+== reparacion | fa-screwdriver-wrench | Servicio: reparación y reabastecimiento
+Las bahías de servicio (nave de apoyo y capital) atienden, tras la regeneración de escudos, a los grupos propios sin combate activo a su alcance (él incluido). Cada tick, un grupo con bahías repara o reabastece, no las dos cosas: su táctica decide qué hace primero.
+  - Reparación = bahías × naves × reparación del arma :: Casco al de menor porcentaje y lo que sobra al siguiente; el escudo igual. No revive naves.
+  - Reabastecimiento = bahías × naves × suministros de la bahía :: Primero a los grupos con la misión Reabastecimiento y luego al de menos munición. El coste de cada munición se descuenta de ese presupuesto y de los suministros del bando; se llena primero el arma más cara y lo que sobra pasa a la siguiente. Las bahías no gastan munición.
+  - Gasto = sin munición: cada bahía espera su cadencia :: Lo que limita el servicio son los suministros del bando y el presupuesto de cada bahía.
+
+== ordenes | fa-flag | Órdenes y tácticas
+Movimientos, misiones, grupos y tácticas. Las órdenes van con el grupo entero: para mandar solo una parte, antes se divide el grupo.
+  - Movimientos = Mantener posición · Avanzar · Repliegue · Retirada :: El repliegue va a la retaguardia que se elija a velocidad normal; la retirada cancela la misión y vuelve con postquemadores, en tránsito. Ninguno se cancela.
+  - Misiones = Patrullar · Reabastecimiento · Reconocimiento · Bombardeo :: Patrullar: el grupo se queda donde está, en misión y combatiendo; se cancela con la Retirada. Reconocimiento y Bombardeo: ver sus secciones. Al terminar una misión, cumplida o fracasada, los controles quedan libres (la retirada por fracaso no los da: va sola).
+  - Misión cancelada = vuelve a su origen al 100 % de marcha :: Estado común a todas las misiones: todo bloqueado (solo las bengalas); si le disparan, fracasa y se retira. Al llegar empieza el enfriamiento. El bombardeo cancelado no: vuelve con los controles libres y sin enfriamiento.
+  - Retirada = zona anterior a su origen, con postquemadores y maniobras de emergencia :: En tránsito y con las armas bloqueadas (solo las bengalas); lo mismo al fracasar una misión.
+  - Tácticas = Combate estándar :: Bonificaciones constantes del grupo; al cambiarla tarda sus ticks de activación.
+  - Enfriamiento = empieza al terminar la orden :: Tras una retirada de emergencia, +1 tick a las demás órdenes.
+  - Dividir = de 1 nave a todas menos una :: Al momento, en posición y sin orden en curso: las naves elegidas pasan a un grupo nuevo en la misma zona, con la táctica, la munición, el combustible y los enfriamientos del original, y reciben sus propias órdenes en la misma UT (SplitRules).
+  - Reforzar = a otro grupo de su clase y zona :: El otro debe estar en posición y sin más orden que mantener posición; se suman naves, casco y escudo.
+  - Grupos = hasta 30 por bando :: Dividir no se puede con el tope alcanzado.
+
+== reconocimiento | fa-binoculars | Misión: Reconocimiento (caza ligero)
+Va sin dejarse ver a una zona, escucha allí y vuelve. Reglas en Reconnaissance; las armas, en FireControl.
+  - Requisitos = exposición por debajo de Contacto (20) · combustible ≥ 50 % :: Además, en espera de órdenes: en posición, sin misión, sin recibir refuerzos y sin el enfriamiento.
+  - Zona objetivo = la suya o delante, hasta el primer contacto :: Contactos con al menos Contacto (20), recordados y fantasmas; sin contactos delante, hasta el final del campo.
+  - Duración = 30 ticks en destino :: Enfriamiento 10 ticks desde que termina la misión, acabe como acabe.
+  - Controles = marcha 50 % · sensores Pasivos a potencia Baja · armas bloqueadas :: En destino, el modo que eligió al dar la orden: Pasivo (por defecto: solo escucha) o Activo (radar a esa potencia y Enfocado: ve más, pero emite). Postquemadores y maniobras apagados; el jugador no los cambia.
+  - Cancelación = el enemigo llega a Analizando (60) :: En la ida o en destino: misión cancelada, vuelve a su origen.
+  - Fracaso = le disparan (también misiles) en misión o cancelada :: En misión responde ese tick; después, retirada.
+  - Misión cumplida = empieza la vuelta a la marcha de la misión, en pasivo :: Los controles quedan libres. Si le disparan, enciende postquemadores y maniobras de emergencia, sin retirarse.
+
+== bombardeo | fa-bomb | Misión: Bombardeo (caza pesado)
+Espera al torpedo, va sin dejarse ver hasta la zona anterior a la de un grupo enemigo, lo ataca y vuelve. Reglas en Bombing; las armas, en FireControl; la pista Objetivo, en TrackingPhase.
+  - Requisitos = exposición por debajo de Contacto (20) · combustible ≥ 50 % :: Además, en espera de órdenes, sin el enfriamiento.
+  - Objetivo = grupo enemigo vivo con Analizando (60) o más :: Se guarda en BattleStack.missionTargetId y lo sigue la pista Objetivo.
+  - Salida = torpedo (TORPEDO) recargado y con munición :: Mientras no lo está, la orden pasa al tick siguiente; sin munición se anula. Sale en el mismo tick en que está listo.
+  - Destino = zona anterior a la del objetivo :: Fijada al salir. Si el objetivo está en su zona o detrás, ataca desde la suya.
+  - Ida = marcha 50 % · sensores Pasivos a potencia Baja · armas bloqueadas :: En tránsito; solo las bengalas. La computadora sigue las pistas y fija el torpedo para atacar al llegar.
+  - Detectada = el enemigo llega a Contacto (20) o le disparan :: Marcha 100 %, combate, puede encender postquemadores y maniobras; solo el torpedo sigue bloqueado. No cancela.
+  - Ataque = 1 tick en destino :: Armas libres; las armas prefieren el objetivo si su pista está lista. Cumplida si lanza el torpedo al objetivo, aunque lo intercepten; si no, vuelve igual sin cumplirla.
+  - Vuelta = marcha 100 % con postquemadores y maniobras :: Combatiendo y con los controles libres.
+  - Cancelar = con la Retirada, en la ida :: Sin castigo: vuelve a su origen combatiendo, con los controles libres y sin enfriamiento.
+  - Enfriamiento = 15 ticks desde que termina
+
+== objetivo | fa-flag | Objetivo de la batalla
+Las reglas son del tipo de partida (ObjectiveSettings en fe_game_type): la partida las copia al crearse y cada batalla al empezar. Los valores de abajo son los de la Partida normal.
+  - Tipo de partida = Partida normal: con objetivo :: Un tipo sin objetivo solo se gana destruyendo la flota (o al límite de rondas).
+  - Zona = Tierra de nadie (zona 4) :: La zona central del eje.
+  - Firma en la zona = firma de serie de los grupos parados :: Firma de la clase × factor del número de naves, sin modificadores, marcha ni emisión. Solo cuentan los grupos quietos en la zona: los que van de paso, no (ZoneControl).
+  - Tomar el control = 60 ticks seguidos por delante :: Quien tiene más firma en la zona sin controlarla cuenta los ticks; si lo alcanzan, lo superan o se va, vuelve a empezar. Al llegar la toma y el rival la pierde. El control sigue aunque la zona se vacíe (Capture).
+  - Moral = 100 al empezar :: Al cerrar cada ronda, el bando sin el control pierde 10 de moral si el rival lo tiene (MoraleDrain). A 0 pierde la batalla.
+  - Moral de clase y grupo = sin uso todavía :: Cada clase tiene su moral (100 por defecto) y cada grupo empieza con la de su clase, pero aún no cambia ni decide nada.
+
+== fin | fa-flag-checkered | Fin de la batalla
+  - Derrota = sin naves
+  - Derrota por moral = moral del bando a 0 :: La baja el objetivo en poder del rival. Si los dos bandos caen a la vez, empate.
+  - Límite de rondas = 200 :: Gana quien tenga al menos 1,5 veces el casco total del otro; si no, empate.
+

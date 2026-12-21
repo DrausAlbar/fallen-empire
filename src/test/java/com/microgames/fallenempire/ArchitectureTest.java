@@ -69,8 +69,16 @@ class ArchitectureTest {
     private static final List<String> READ_ONLY_CONSUMERS = List.of(BATTLE + "view", BATTLE + "dto",
             BATTLE + "report", ROOT + "admin", BATTLE + "services", BATTLE + "turn", ROOT + "controllers");
 
-    /** Clase (nombre completo) → paquete e imports. */
+    /** Un archivo fuente: ruta, paquete e imports. */
     private record Source(String file, String pkg, List<String> imports) {
+
+        /**
+         * Ficha de la pestaña Mecánicas (*Doc): solo lee constantes para escribir su texto, así que puede citar las
+         * de cualquier mecánica o misión; a cambio, solo la usa la herramienta (docsOnlyUsedByTheTool).
+         */
+        boolean isDoc() {
+            return file.endsWith("Doc.java");
+        }
     }
 
     private static List<Source> sources;
@@ -114,7 +122,7 @@ class ArchitectureTest {
         List<String> broken = new ArrayList<>();
         for (Source s : sources) {
             String from = mechanic(s.pkg());
-            if (from == null) {
+            if (from == null || s.isDoc()) {
                 continue;
             }
             Integer fromLevel = MECHANIC_LEVEL.get(from);
@@ -158,7 +166,7 @@ class ArchitectureTest {
         List<String> broken = new ArrayList<>();
         for (Source s : sources) {
             String from = concreteMission(s.pkg());
-            if (from == null) {
+            if (from == null || s.isDoc()) {
                 continue;
             }
             for (String imp : s.imports()) {
@@ -185,6 +193,29 @@ class ArchitectureTest {
             }
         }
         assertNone("Alguien que no monta la vista ni el informe depende de ellos", broken);
+    }
+
+    @Test
+    void docsOnlyUsedByTheTool() {
+        Set<String> docs = new TreeSet<>();
+        for (Source s : sources) {
+            if (s.isDoc()) {
+                docs.add(s.pkg() + "." + s.file().substring(s.file().lastIndexOf('/') + 1).replace(".java", ""));
+            }
+        }
+        List<String> broken = new ArrayList<>();
+        for (Source s : sources) {
+            if (s.pkg().startsWith(ROOT + "admin") || s.isDoc()) {
+                continue;
+            }
+            for (String imp : s.imports()) {
+                if (docs.contains(imp)) {
+                    broken.add(s.file() + " → " + imp);
+                }
+            }
+        }
+        assertTrue(docs.size() > 10, "no se encontraron las fichas *Doc");
+        assertNone("Una ficha de mecánica (*Doc) la usa alguien que no es la herramienta", broken);
     }
 
     // ---------- Piezas ----------

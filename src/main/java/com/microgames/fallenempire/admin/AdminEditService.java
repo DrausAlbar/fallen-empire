@@ -1,7 +1,10 @@
 package com.microgames.fallenempire.admin;
 
+import static com.microgames.fallenempire.admin.EditFields.plain;
+
+import com.microgames.fallenempire.admin.EditFields.Kind;
+import com.microgames.fallenempire.admin.EditFields.Spec;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
-import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.config.ShipComponents;
 import com.microgames.fallenempire.battle.entities.BattleSettings;
 import com.microgames.fallenempire.battle.entities.Equipment;
@@ -9,8 +12,6 @@ import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassEquipment;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
-import com.microgames.fallenempire.battle.entities.ShipSize;
-import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.repository.BattleSettingsRepository;
 import com.microgames.fallenempire.battle.repository.EquipmentRepository;
@@ -21,14 +22,11 @@ import com.microgames.fallenempire.battle.repository.WeaponRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
 
 /**
  * Edición del catálogo desde la herramienta de administración: los valores de cada clase de nave (con sus armas, su
@@ -48,169 +46,6 @@ public class AdminEditService {
     private static final EquipmentType[] COMPONENT_TYPES = { EquipmentType.PROPULSION, EquipmentType.SENSOR,
             EquipmentType.FIRE_CONTROL };
 
-    private enum Kind { INT, DECIMAL, TEXT, BOOL, CHOICE }
-
-    /** Campo editable: cómo se lee para el formulario y cómo se interpreta lo enviado (lanza si no es válido). */
-    private record Spec<T>(String group, String key, String label, String hint, Kind kind, double min, double max,
-                           Function<T, String> read, BiConsumer<T, Object> write, List<String[]> choices) {
-    }
-
-    private static final List<Spec<ShipClass>> SHIP_FIELDS = List.of(
-            choice("General", "size", "Tamaño", "lo que se ve de él con solo contacto",
-                    sizeChoices(false), c -> c.getSize() == null ? "" : c.getSize().name(),
-                    (c, v) -> c.setSize(ShipSize.valueOf(v))),
-            integer("Valor y rol", "offenseShare", "Ataque %", "ataque + resistencia + utilidad = 100", 0, 100,
-                    ShipClass::getOffenseShare, ShipClass::setOffenseShare),
-            integer("Valor y rol", "defenseShare", "Resistencia %", null, 0, 100,
-                    ShipClass::getDefenseShare, ShipClass::setDefenseShare),
-            integer("Valor y rol", "utilityShare", "Utilidad %", null, 0, 100,
-                    ShipClass::getUtilityShare, ShipClass::setUtilityShare),
-            integer("Defensa", "hull", "Casco", "por nave", 1, 1_000_000, ShipClass::getHull, ShipClass::setHull),
-            integer("Defensa", "shield", "Escudo", "por nave", 0, 1_000_000, ShipClass::getShield, ShipClass::setShield),
-            integer("Defensa", "shieldRegen", "Regeneración", "por nave y turno", 0, 1_000_000,
-                    ShipClass::getShieldRegen, ShipClass::setShieldRegen),
-            dec("Defensa", "shieldHardness", "Dureza del escudo", "0-100: frena la penetración", 0, 100,
-                    ShipClass::getShieldHardness, ShipClass::setShieldHardness),
-            integer("Defensa", "armor", "Blindaje", null, 0, 10_000, ShipClass::getArmor, ShipClass::setArmor),
-            dec("Movimiento y esquive", "maneuverability", "Maniobrabilidad", "agilidad = velocidad / 100 × maniobrabilidad",
-                    0, 100, ShipClass::getManeuverability, ShipClass::setManeuverability),
-            integer("Otros", "morale", "Moral", "0-100; valor de partida de cada grupo (aún no se usa)", 0, 100,
-                    ShipClass::getMorale, ShipClass::setMorale),
-            integer("Detección", "signature", "Firma", "por nave; la del grupo (detección) crece con sus naves", 1, 100_000,
-                    ShipClass::getSignature, ShipClass::setSignature),
-            integer("Otros", "commandRadius", "Radio de mando", null, 0, 100,
-                    ShipClass::getCommandRadius, ShipClass::setCommandRadius),
-            dec("Otros", "targetPriority", "Prioridad como blanco", "multiplica su valor para las computadoras de tiro"
-                    + " enemigas cuando saben su clase (1 = normal)", 0, 10,
-                    ShipClass::getTargetPriority, ShipClass::setTargetPriority));
-
-    private static final List<Spec<Weapon>> WEAPON_FIELDS = List.of(
-            dec("General", "value", "Valor", "coste futuro, para el equilibrio", 0, 1_000_000,
-                    Weapon::getValue, Weapon::setValue),
-            choice("General", "preferredSize", "Tamaño preferido", "más peso al elegir blanco",
-                    sizeChoices(true), w -> w.getPreferredSize() == null ? "" : w.getPreferredSize().name(),
-                    (w, v) -> w.setPreferredSize(v.isEmpty() ? null : ShipSize.valueOf(v))),
-            dec("Daño", "damage", "Daño", "por impacto", 0, 1_000_000, Weapon::getDamage, Weapon::setDamage),
-            dec("Daño", "penetration", "Penetración", "contra la dureza del escudo y el blindaje", 0, 10_000,
-                    Weapon::getPenetration, Weapon::setPenetration),
-            dec("Puntería", "resolution", "Resolución", "firma contra la que acierta el 75 %", 0, 100_000,
-                    Weapon::getResolution, Weapon::setResolution),
-            dec("Puntería", "projectileSpeed", "Velocidad del proyectil", "V", 0, 1000,
-                    Weapon::getProjectileSpeed, Weapon::setProjectileSpeed),
-            dec("Puntería", "trackingSpeed", "Seguimiento", "T: de cerca; distancia ideal = √(V/T) - 1 pasos", 0, 1000, Weapon::getTrackingSpeed, Weapon::setTrackingSpeed),
-            dec("Puntería", "minSignature", "Firma mínima", "firma del grupo blanco que necesita: con más acierta más,"
-                    + " con menos, menos (0 = no cuenta)", 0, 1_000_000, Weapon::getMinSignature, Weapon::setMinSignature),
-            integer("Puntería", "rangeUnits", "Alcance máximo", "unidades del mapa (el eje mide 3000)", 0, 3000,
-                    Weapon::getRangeUnits, Weapon::setRangeUnits),
-            dec("Misiles", "missileSpeed", "Velocidad del misil", "frente a las defensas: más rápido, más difícil de"
-                    + " derribar (referencia 100)", 0, 1000, Weapon::getMissileSpeed, Weapon::setMissileSpeed),
-            dec("Servicio", "resupplyBudget", "Suministros por nave", "lo que reparte cada bahía por nave al"
-                    + " reabastecer (0 = no reabastece)", 0, 100_000, Weapon::getResupplyBudget, Weapon::setResupplyBudget),
-            dec("Puntería", "lockThreshold", "Umbral de pista", "barra de la pista del grupo con la que dispara (0-1)",
-                    0, 1, Weapon::getLockThreshold, Weapon::setLockThreshold),
-            dec("Puntería", "lockTicks", "Fijación propia", "ticks para fijar el blanco con la pista completa antes de"
-                    + " cada disparo; se gasta al disparar (0 = no la necesita)", 0, 100,
-                    Weapon::getLockTicks, Weapon::setLockTicks),
-            choice("Puntería", "minIntel", "Inteligencia mínima", "nivel de inteligencia sobre el blanco para seguirlo y"
-                    + " dispararle", intelChoices(), w -> IntelLevel.of(w.getMinIntel()).name(),
-                    (w, v) -> w.setMinIntel(IntelLevel.valueOf(v).threshold())),
-            bool("Misiles e intercepción", "interceptable", "Interceptable", "misil: lo atacan las defensas antimisil",
-                    Weapon::isInterceptable, Weapon::setInterceptable),
-            integer("Misiles e intercepción", "interceptCapacity", "Intercepta misiles", "más de 0: es antiaéreo; los misiles que atiende por tick salen de su cadencia",
-                    0, 1000, Weapon::getInterceptCapacity, Weapon::setInterceptCapacity),
-            dec("Emisión", "emission", "Emisión por disparo", "la andanada emite esto × disparos^0,68; si el pasivo"
-                    + " enemigo la oye, su inteligencia salta la mitad del camino (0 = no delata)", 0, 100_000,
-                    Weapon::getEmission, Weapon::setEmission),
-            choice("Emisión", "emissionType", "Canal", "térmica (cañones, torpedos) o electrónica (radar de tiro,"
-                    + " guiado)", emissionChoices(), w -> w.getEmissionType().name(),
-                    (w, v) -> w.setEmissionType(com.microgames.fallenempire.battle.entities.EmissionType.valueOf(v))),
-            dec("Servicio y suministros", "repairHull", "Reparación de casco", "por montura; > 0 = no dispara", 0, 100_000,
-                    Weapon::getRepairHull, Weapon::setRepairHull),
-            dec("Servicio y suministros", "repairShield", "Reparación de escudo", "por montura", 0, 100_000,
-                    Weapon::getRepairShield, Weapon::setRepairShield),
-            integer("Munición", "ammoCapacity", "Munición en reserva", "por nave; cada disparo gasta 1", 0, 1_000_000,
-                    Weapon::getAmmoCapacity, Weapon::setAmmoCapacity),
-            integer("Munición", "magazineSize", "Cargador", "disparos seguidos antes de recargar", 1, 10_000,
-                    Weapon::getMagazineSize, Weapon::setMagazineSize),
-            integer("Munición", "cooldownTurns", "Recarga del cargador", "turnos sin disparar al vaciar el cargador (0 = sin pausa)",
-                    0, 100, Weapon::getCooldownTurns, Weapon::setCooldownTurns),
-            dec("Munición", "cadence", "Cadencia", "turnos entre disparos con cargador: 0,5 = 2 por turno", 0.05, 100,
-                    Weapon::getCadence, Weapon::setCadence),
-            dec("Munición", "ammoCost", "Coste de reponer", "suministros por cada munición repuesta", 0, 100_000,
-                    Weapon::getAmmoCost, Weapon::setAmmoCost));
-
-    private static final List<Spec<Equipment>> EQUIPMENT_COMMON = List.of(
-            dec("General", "value", "Valor", "coste futuro, para el equilibrio", 0, 1_000_000,
-                    Equipment::getValue, Equipment::setValue));
-
-    private static final List<Spec<Equipment>> PROPULSION_FIELDS = List.of(
-            dec("Propulsión", "thrust", "Empuje", "por propulsor; velocidad = 100 × √(empuje total / firma) y emisión"
-                    + " térmica por nave = 100 × (empuje total / 300)^1,5",
-                    0, 100_000, Equipment::getThrust, Equipment::setThrust),
-            dec("Propulsión", "afterburnerThrust", "Postquemadores: empuje ×",
-                    "multiplicador del empuje con los postquemadores encendidos (1 = sin postquemadores)",
-                    1, 10, Equipment::getAfterburnerThrust, Equipment::setAfterburnerThrust),
-            dec("Propulsión", "afterburnerThermal", "Postquemadores: térmica ×",
-                    "multiplicador de la emisión térmica con los postquemadores encendidos (en vez de la marcha)", 0.1, 10,
-                    Equipment::getAfterburnerThermal, Equipment::setAfterburnerThermal),
-            bool("Propulsión", "emergencyManeuvers", "Maniobras de emergencia",
-                    "el jugador puede encenderlas: maniobrabilidad ×1,25 a cambio de 1 % de combustible por tick",
-                    Equipment::isEmergencyManeuvers, Equipment::setEmergencyManeuvers));
-
-    private static final List<Spec<Equipment>> SENSOR_FIELDS = List.of(
-            dec("Sensores", "sensorAmplitude", "Amplitud", "firma de grupo que el radar necesita a distancia 0 para la señal ×1;"
-                    + " ancho (alto) barre más rápido pero solo ve lo grande (10 cazas ligeros 574, 5 cruceros 14340)",
-                    0, 100_000, Equipment::getSensorAmplitude, Equipment::setSensorAmplitude),
-            dec("Sensores", "sensorFrequency", "Frecuencia", "techo de detalle (35 + 10 × frecuencia: 3 → Analizando, 5 →"
-                    + " Escaneando, 6 → Evaluando) y alcance (más frecuencia, de más cerca)", 0, 10,
-                    Equipment::getSensorFrequency, Equipment::setSensorFrequency),
-            dec("Sensores", "sensorEmission", "Emisión electrónica", "lo que emite el radar de cada nave en Activo"
-                    + " (× la potencia; 0 en Pasivo): la oye el sensor pasivo enemigo", 0, 10_000,
-                    Equipment::getSensorEmission, Equipment::setSensorEmission),
-            dec("Sensores", "sensorPower", "Potencia", "alcance del radar (100 = referencia): firma necesaria ÷ p y"
-                    + " emisión × p, con p = potencia / 100 × el ajuste del jugador (Baja ×0,5, Media, Alta ×1,25;"
-                    + " solo en Activo)", 1, 1000,
-                    Equipment::getSensorPower, Equipment::setSensorPower),
-            dec("Sensores", "sensorElectronicSensitivity", "Pasivo: sensibilidad electrónica", "emisión electrónica"
-                    + " que el sensor pasivo oye a distancia 0 para la señal ×1 (menos, mejor oído; 0 = no oye);"
-                    + " llega hasta Posicionando", 0, 100_000, Equipment::getSensorElectronicSensitivity,
-                    Equipment::setSensorElectronicSensitivity),
-            dec("Sensores", "sensorThermalSensitivity", "Pasivo: sensibilidad térmica", "emisión térmica que el"
-                    + " sensor pasivo oye a distancia 0 para la señal ×1 (menos, mejor oído; 0 = no oye); llega hasta"
-                    + " Analizando", 0, 100_000, Equipment::getSensorThermalSensitivity,
-                    Equipment::setSensorThermalSensitivity));
-
-    /** Una casilla por tipo de pista: las pistas de la computadora son las marcadas (sin límite de número). */
-    private static List<Spec<Equipment>> trackTypeFields() {
-        List<Spec<Equipment>> list = new ArrayList<>();
-        for (TrackingChannel ch : TrackingChannel.POOL) {
-            list.add(bool("Computadora de tiro", "track" + ch.name(), "Pista " + ch.getLabel(), trackHint(ch),
-                    e -> e.hasTrack(ch), (e, on) -> e.setTrack(ch, on)));
-        }
-        return list;
-    }
-
-    private static String trackHint(TrackingChannel ch) {
-        return switch (ch) {
-            case PRINCIPAL -> "el blanco al que se dispara: estable";
-            case PRIORITY -> "el que elige el jugador o el que más vale; releva a la principal";
-            case OPPORTUNITY -> "lo cercano y rápido de rastrear; sube × la bonificación de oportunidad";
-            case OBJECTIVE -> "solo el blanco objetivo de la misión del grupo";
-            default -> "";
-        };
-    }
-
-    private static final List<Spec<Equipment>> FIRE_CONTROL_FIELDS = java.util.stream.Stream.concat(
-            trackTypeFields().stream(), java.util.stream.Stream.of(
-            dec("Computadora de tiro", "acquisition", "Adquisición", "lo que sube cada pista por tick (× "
-                    + com.microgames.fallenempire.battle.combat.TrackingFormulas.TRACK_RATE_SCALE
-                    + " × facilidad de fijación × inteligencia)", 0, 10, Equipment::getAcquisition, Equipment::setAcquisition),
-            dec("Computadora de tiro", "retention", "Retención", "parte de la barra que conserva por tick una pista cuyo"
-                    + " blanco ya no se puede seguir (0-1)", 0, 1, Equipment::getRetention, Equipment::setRetention),
-            dec("Computadora de tiro", "opportunityBonus", "Bonificación de oportunidad", "multiplica la subida de la"
-                    + " pista de oportunidad (solo si la tiene)", 0, 10, Equipment::getOpportunityBonus,
-                    Equipment::setOpportunityBonus))).toList();
-
     private final ShipClassRepository classes;
     private final BattleSettingsRepository settings;
     private final WeaponRepository weapons;
@@ -227,18 +62,6 @@ public class AdminEditService {
         this.loadouts = loadouts;
         this.equipment = equipment;
         this.classEquipment = classEquipment;
-    }
-
-    private static List<Spec<Equipment>> equipmentFields(EquipmentType type) {
-        List<Spec<Equipment>> fields = new ArrayList<>(EQUIPMENT_COMMON);
-        if (type == EquipmentType.PROPULSION) {
-            fields.addAll(PROPULSION_FIELDS);
-        } else if (type == EquipmentType.SENSOR) {
-            fields.addAll(SENSOR_FIELDS);
-        } else if (type == EquipmentType.FIRE_CONTROL) {
-            fields.addAll(FIRE_CONTROL_FIELDS);
-        }
-        return fields;
     }
 
     // ---------- Lectura para los formularios ----------
@@ -331,14 +154,14 @@ public class AdminEditService {
                         + AdminCatalogService.num(c.getSensorElectronicSensitivity()) + ", térmica "
                         + AdminCatalogService.num(c.getSensorThermalSensitivity()),
                 groupSignatureLine(c));
-        return new AdminView.ShipEdit(c.getCode(), c.getName(), groups(SHIP_FIELDS, c), slots, components, others,
+        return new AdminView.ShipEdit(c.getCode(), c.getName(), groups(ShipFields.ALL, c), slots, components, others,
                 derived);
     }
 
     @Transactional(readOnly = true)
     public AdminView.WeaponEdit weapon(String code) {
         return weapons.findByCode(code)
-                .map(w -> new AdminView.WeaponEdit(w.getCode(), w.getName(), groups(WEAPON_FIELDS, w)))
+                .map(w -> new AdminView.WeaponEdit(w.getCode(), w.getName(), groups(WeaponFields.ALL, w)))
                 .orElse(null);
     }
 
@@ -354,7 +177,7 @@ public class AdminEditService {
                         ? " ×" + m.getQuantity() + " → velocidad " + m.getShipClass().getSpeed() : ""))
                 .toList();
         return new AdminView.EquipmentEdit(e.getCode(), e.getName(), e.getType().getLabel(),
-                groups(equipmentFields(e.getType()), e), mountedOn);
+                groups(EquipmentFields.of(e.getType()), e), mountedOn);
     }
 
     // ---------- Guardado ----------
@@ -367,7 +190,7 @@ public class AdminEditService {
             return List.of("No existe la clase " + code + ".");
         }
         List<String> errors = new ArrayList<>();
-        List<Runnable> changes = parse(SHIP_FIELDS, c, form, errors);
+        List<Runnable> changes = parse(ShipFields.ALL, c, form, errors);
         int shares = sumShares(form, errors);
         if (shares >= 0 && shares != 100) {
             errors.add("Ataque + resistencia + utilidad deben sumar 100 (suman " + shares + ").");
@@ -467,7 +290,7 @@ public class AdminEditService {
             return List.of("No existe la pieza " + code + ".");
         }
         List<String> errors = new ArrayList<>();
-        List<Runnable> changes = parse(equipmentFields(e.getType()), e, form, errors);
+        List<Runnable> changes = parse(EquipmentFields.of(e.getType()), e, form, errors);
         if (!errors.isEmpty()) {
             return errors;
         }
@@ -525,7 +348,7 @@ public class AdminEditService {
             return List.of("No existe el arma " + code + ".");
         }
         List<String> errors = new ArrayList<>();
-        List<Runnable> changes = parse(WEAPON_FIELDS, w, form, errors);
+        List<Runnable> changes = parse(WeaponFields.ALL, w, form, errors);
         if (!errors.isEmpty()) {
             return errors;
         }
@@ -627,82 +450,8 @@ public class AdminEditService {
         }
     }
 
-    /** Número sin formato regional, como lo espera un input de tipo number. */
-    private static String plain(double v) {
-        return BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();
-    }
-
     private static String equipmentLabel(ShipClassEquipment m) {
         return m.getEquipment().getType().getLabel() + ": " + m.getEquipment().getName()
                 + (m.getQuantity() > 1 ? " ×" + m.getQuantity() : "");
-    }
-
-    /** Niveles de inteligencia que puede pedir un arma (desde Contacto), con su umbral. */
-    private static List<String[]> emissionChoices() {
-        List<String[]> list = new ArrayList<>();
-        for (com.microgames.fallenempire.battle.entities.EmissionType t
-                : com.microgames.fallenempire.battle.entities.EmissionType.values()) {
-            list.add(new String[] { t.name(), t.getLabel() });
-        }
-        return list;
-    }
-
-    private static List<String[]> intelChoices() {
-        List<String[]> list = new ArrayList<>();
-        for (IntelLevel l : IntelLevel.values()) {
-            if (l != IntelLevel.STEALTH) {
-                list.add(new String[] { l.name(), l.display() });
-            }
-        }
-        return list;
-    }
-
-    private static List<String[]> sizeChoices(boolean nullable) {
-        List<String[]> list = new ArrayList<>();
-        if (nullable) {
-            list.add(new String[] { "", "— Ninguno —" });
-        }
-        for (ShipSize s : ShipSize.values()) {
-            list.add(new String[] { s.name(), s.getLabel() });
-        }
-        return list;
-    }
-
-    // ---------- Constructores de campos ----------
-
-    private interface IntGetter<T> { int get(T t); }
-    private interface IntSetter<T> { void set(T t, int v); }
-    private interface DecGetter<T> { double get(T t); }
-    private interface DecSetter<T> { void set(T t, double v); }
-    private interface BoolGetter<T> { boolean get(T t); }
-    private interface BoolSetter<T> { void set(T t, boolean v); }
-
-    private static <T> Spec<T> integer(String group, String key, String label, String hint, double min, double max,
-                                       IntGetter<T> get, IntSetter<T> set) {
-        return new Spec<>(group, key, label, hint, Kind.INT, min, max, t -> String.valueOf(get.get(t)),
-                (t, v) -> set.set(t, (int) Math.rint((Double) v)), null);
-    }
-
-    private static <T> Spec<T> dec(String group, String key, String label, String hint, double min, double max,
-                                   DecGetter<T> get, DecSetter<T> set) {
-        return new Spec<>(group, key, label, hint, Kind.DECIMAL, min, max, t -> plain(get.get(t)),
-                (t, v) -> set.set(t, (Double) v), null);
-    }
-
-    private static <T> Spec<T> text(String group, String key, String label, String hint,
-                                    Function<T, String> get, BiConsumer<T, String> set) {
-        return new Spec<>(group, key, label, hint, Kind.TEXT, 0, 0, get, (t, v) -> set.accept(t, (String) v), null);
-    }
-
-    private static <T> Spec<T> bool(String group, String key, String label, String hint,
-                                    BoolGetter<T> get, BoolSetter<T> set) {
-        return new Spec<>(group, key, label, hint, Kind.BOOL, 0, 0, t -> get.get(t) ? "true" : "",
-                (t, v) -> set.set(t, (Boolean) v), null);
-    }
-
-    private static <T> Spec<T> choice(String group, String key, String label, String hint, List<String[]> choices,
-                                      Function<T, String> get, BiConsumer<T, String> set) {
-        return new Spec<>(group, key, label, hint, Kind.CHOICE, 0, 0, get, (t, v) -> set.accept(t, (String) v),
-                choices);
     }
 }

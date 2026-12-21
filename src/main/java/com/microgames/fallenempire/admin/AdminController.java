@@ -109,7 +109,7 @@ public class AdminController {
         model.addAttribute("simTargets", catalog.simulatorTargets());
         model.addAttribute("simIntel", catalog.simulatorIntelOptions());
         model.addAttribute("duelRange", catalog.duelRange());
-        model.addAttribute("duelMaxShips", AdminCatalogService.DUEL_MAX_SHIPS);
+        model.addAttribute("duelMaxShips", Simulators.DUEL_MAX_SHIPS);
         return "admin";
     }
 

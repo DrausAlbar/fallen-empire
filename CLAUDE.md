@@ -2,9 +2,10 @@
 
 Guía para Claude Code en este repositorio. Solo reglas y punteros: el detalle de cada mecánica está en el código
 (javadoc de cada clase y constante) y en la pestaña **Mecánicas** de la herramienta de administración
-(`AdminCatalogService.mechanics()`, que lee las constantes en vivo). Al cambiar una mecánica, actualiza su javadoc y
-`mechanics()`, no este archivo, salvo que cambie una regla de las de abajo. La versión larga anterior (historia y
-valores de cada mecánica, puede estar desfasada) está en `docs/mecanicas-detalle.md`: leerla solo si hace falta.
+(cada mecánica o misión escribe su ficha en su clase `*Doc`, junto a su código, leyendo sus constantes en vivo;
+`admin/MechanicsCatalog` las junta en orden). Al cambiar una mecánica, actualiza su javadoc y su `*Doc`, no este
+archivo, salvo que cambie una regla de las de abajo. La versión larga anterior (historia y valores de cada mecánica,
+puede estar desfasada) está en `docs/mecanicas-detalle.md`: leerla solo si hace falta.
 
 ## Proyecto
 
@@ -61,8 +62,9 @@ Código, comentarios, UI y commits en **español**.
   `TargetEstimate`, `ActiveCombat`, `StatResolver` (modificadores). Ranuras de arma por número (`BattleStack.SLOTS`).
 - **Catálogo y equilibrio**: firmas como referencia (`SignatureScale`), valor calculado (`ShipValue`), componentes
   (`ShipComponents.apply`, que copia equipamiento a la clase en cada arranque y al guardar en la herramienta).
-- **Herramienta** (`admin/`, solo personal): `AdminCatalogService` (equilibrio a igual valor, matriz, mecánicas),
-  `AdminEditService` (edición validada), plantillas `admin.html` y `fragments/admin_fr.html`.
+- **Herramienta** (`admin/`, solo personal): `AdminCatalogService` (equilibrio a igual valor, matriz),
+  `MechanicsCatalog` (pestaña Mecánicas: junta los `*Doc`; una mecánica nueva lleva su `*Doc` y una línea ahí),
+  `AdminEditService` (edición validada; los campos de cada ficha en `ShipFields`, `WeaponFields`, `EquipmentFields`), plantillas `admin.html` y `fragments/admin_fr.html`.
 - **UI de batalla**: `BattleController`, `BattleViewService` → `BattleView`, `battle.html`; tarjetas compartidas en
   `fragments/battle_cards.html`. La página no se recarga: sondea `/battle/state` y sustituye trozos. CSS y JS de las
   páginas en `static/css` y `static/js` (uno por página o pieza), nunca dentro de las plantillas.
@@ -89,5 +91,8 @@ Código, comentarios, UI y commits en **español**.
 
 - **Siempre modular**: cada pieza de una mecánica en su propia función o clase, y una que las junte. Constantes con
   nombre.
+- **Dependencias entre paquetes**: las vigila `ArchitectureTest` (capas puras sin base de datos ni vista, niveles de
+  las mecánicas en `MECHANIC_LEVEL`, las mecánicas solo ven la interfaz `Mission`). Si falla, mover la pieza a su
+  sitio; cambiar la regla solo si de verdad ya no vale (y en `docs/reestructuracion.md`).
 - Inyección por constructor, sin Lombok.
 - Commits: `<versión> - <descripción>` (p. ej. `0.0.1d - Sistema de emulacion de batallas`). Solo cuando se pida.

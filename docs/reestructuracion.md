@@ -541,14 +541,39 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
 
 ### Fase 10 — Documentación de mecánicas junto a su código
 
-- [ ] **10.1** (M) `interface MechanicDoc { AdminView.Section section(); int order(); }`. Cada mecánica y misión
+- [x] **10.0** (S) Huella de la pestaña Mecánicas: `admin/MechanicsGoldenTest` (17 secciones con texto, reglas y
+  pasos; `golden/mechanics.txt`).
+- [x] **10.1** (M) `interface MechanicDoc { AdminView.Section section(); int order(); }`. Cada mecánica y misión
   tiene su `*Doc` (con los textos que hoy están en `AdminCatalogService.mechanics()`, leyendo sus constantes en vivo).
   `admin/mechanics/MechanicsCatalog` los recolecta en orden.
-- [ ] **10.2** (M) `AdminCatalogService` → `admin/balance/BalanceService` (values, matrices, equalValue*),
+  *Hecho así:* sin interfaz ni `order()`: cada `*Doc` tiene `static DocSection doc()` y `admin/MechanicsCatalog`
+  (lista fija, en orden de lectura) los junta y los pasa a `AdminView.Section`. Los datos de la ficha (`DocSection`,
+  `DocRule`) y el formato (`DocText`: `num`, `pct`, `rule`, `section`) están en `battle/core/doc`, para que las
+  mecánicas no dependan de `admin`. 17 fichas: `rules/TimeDoc`, `turn/TurnDoc`, `mechanics/{signature, movement,
+  intel, sensors, tracking, gunnery, damage, missiles, ammo, service}/*Doc`, `orders/OrdersDoc`,
+  `missions/{reconnaissance, bombing}/*Doc`, `objective/ObjectiveDoc`, `objective/end/BattleEndDoc`.
+  `AdminCatalogService` pierde ~540 líneas (1261 → 731). En `ArchitectureTest`, los `*Doc` quedan fuera de los
+  niveles (citan constantes de varias mecánicas) y una regla nueva comprueba que solo los usa `admin`. Huella de
+  Mecánicas idéntica.
+- [x] **10.2** (M) `AdminCatalogService` → `admin/balance/BalanceService` (values, matrices, equalValue*),
   `admin/simulators/SimulatorService`, `admin/catalog/EquipmentCatalog`.
-- [ ] **10.3** (S) `AdminEditService`: listas de `Spec` → `admin/edit/fields/ShipFields`, `WeaponFields`,
+  *Hecho así:* primero la huella (`admin/AdminCatalogGoldenTest` + `golden/admin.txt`: resumen, matrices, armas,
+  tablas de impacto y daño, simuladores y duelos sobre el catálogo real sembrado en memoria con
+  `battle/config/seed/SeededCatalog`, que renumera la tercera ranura porque sus ids cambian en cada JVM, revisión
+  n.º 6). Luego cinco piezas en `admin/` (mismo paquete: sin cambiar visibilidades de `AdminView`):
+  `BalanceFormulas` (estáticas: igual valor, impacto de grupo, eje de firmas, `hitsToKill`), `BalanceTables`
+  (resumen y matrices), `WeaponTables`, `Simulators` y `EquipmentCatalog`. `AdminCatalogService` queda como fachada
+  (el mismo `@Service` que recibe el controlador: el arranque no cambia) que delega en una línea y lleva los
+  `@Transactional(readOnly = true)` de siempre (en clases que no son de Spring no harían nada). Huella idéntica.
+- [x] **10.3** (S) `AdminEditService`: listas de `Spec` → `admin/edit/fields/ShipFields`, `WeaponFields`,
   `EquipmentFields`; el servicio solo parsea, valida y guarda.
-- [ ] **10.4** (S) Actualizar `CLAUDE.md` (sección Arquitectura) con los nuevos punteros y una regla: "cada
+  *Hecho (2026-12-22):* primero la huella `AdminEditGoldenTest` (`golden/admin-edit.txt`: todos los formularios de
+  edición, guardar los mismos valores sin errores, un valor erróneo con su mensaje, ajustes y navegación). Luego
+  `admin/EditFields` (qué es un campo, `Spec`/`Kind`, constructores por tipo, listas de opciones y `plain`) y las
+  listas en `ShipFields.ALL`, `WeaponFields.ALL` y `EquipmentFields.of(tipo)`. Se quedan en `admin` (sin
+  subcarpeta `edit/fields`), como las piezas del 10.2. `AdminEditService` pasa de 708 a ~455 líneas: leer, validar
+  y guardar.
+- [x] **10.4** (S) Actualizar `CLAUDE.md` (sección Arquitectura) con los nuevos punteros y una regla: "cada
   mecánica en `battle/mechanics/<nombre>` con fórmulas, constantes, fase y `MechanicDoc`".
 
 ---
@@ -623,3 +648,7 @@ pendiente."*
 | 2026-12-22 | 9.3 | hecho | (sin commit) | `ArchitectureTest` casero (5 reglas, pasan todas). 433 tests. Siguiente: 9.2 tests junto a su código y 9.1 mover paquetes |
 | 2026-12-22 | 9.2 | hecho | (sin commit) | Tests de misiones a `missions/`; los de munición, memoria de contactos y combustible, con su clase |
 | 2026-12-22 | 9.1 | parcial | (sin commit) | 9.1a: 8 fórmulas de `combat/` a su mecánica. Resto (entities, repository, app/platform) aplazado al final con 7.3. 433 tests verdes, huellas idénticas. Siguiente: fase 10 (documentación de cada mecánica junto a su código) |
+| 2026-12-22 | 10.0-10.1 | hecho | (sin commit) | Huella de Mecánicas; cada ficha en su `*Doc` (17), `MechanicsCatalog` las junta. Huella idéntica |
+| 2026-12-22 | 10.4 | hecho | (sin commit) | CLAUDE.md: fichas `*Doc` y regla de `ArchitectureTest`. Siguiente: 10.2 partir `AdminCatalogService`, 10.3 `AdminEditService` |
+| 2026-12-22 | 10.2 | hecho | (sin commit) | Huella de la herramienta (`AdminCatalogGoldenTest`, `SeededCatalog`); `AdminCatalogService` → fachada + 5 piezas. 436 tests verdes, huellas idénticas. Siguiente: 10.3 `AdminEditService` |
+| 2026-12-22 | 10.3 | hecho | (sin commit) | Huella de la edición (`AdminEditGoldenTest`); listas de campos a `EditFields`, `ShipFields`, `WeaponFields`, `EquipmentFields`. 437 tests verdes, huellas idénticas. Fase 10 completa; quedan los aplazados (7.3, resto de 9.1, 3.11) |

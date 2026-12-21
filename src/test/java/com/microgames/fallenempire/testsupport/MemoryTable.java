@@ -20,10 +20,12 @@ public final class MemoryTable<T> {
 
     private final String name;
     private final List<T> rows = new ArrayList<>();
+    private final long firstId;
     private long nextId;
 
     public MemoryTable(String name, long firstId) {
         this.name = name;
+        this.firstId = firstId;
         this.nextId = firstId;
     }
 
@@ -46,6 +48,21 @@ public final class MemoryTable<T> {
             rows.add(e);
         }
         return e;
+    }
+
+    /**
+     * Vuelve a numerar las filas desde el primer id, en el orden dado. Para que un catálogo sembrado tenga siempre los
+     * mismos ids aunque el seeder cree algunas filas en un orden que cambia en cada JVM (revisión n.º 6). Solo para
+     * filas a las que no apunta ninguna otra por id.
+     */
+    public void renumber(Comparator<T> order) {
+        List<T> sorted = new ArrayList<>(rows);
+        sorted.sort(order);
+        long id = firstId;
+        for (T r : sorted) {
+            setId(r, id++);
+        }
+        nextId = id;
     }
 
     public void delete(Object e) {

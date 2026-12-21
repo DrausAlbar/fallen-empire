@@ -19,7 +19,7 @@ class AdminBalanceMetricTest {
     void anEqualValueGroupHoldsAsManyShipsAsTheBudgetAllows() {
         ShipClass fighter = ship(ShipSize.SMALL, 120);
         fighter.setValue(150);
-        assertEquals(AdminCatalogService.BALANCE_BUDGET / 150, AdminCatalogService.groupShips(fighter), 1e-9);
+        assertEquals(BalanceFormulas.BALANCE_BUDGET / 150, BalanceFormulas.groupShips(fighter), 1e-9);
     }
 
     @Test
@@ -30,28 +30,28 @@ class AdminBalanceMetricTest {
         cannon.setCadence(1);
         ShipClass fighter = ship(ShipSize.SMALL, 120);
         fighter.setHull(100);                                // 2 impactos
-        fighter.setValue(AdminCatalogService.BALANCE_BUDGET / 10);   // 10 naves por grupo
+        fighter.setValue(BalanceFormulas.BALANCE_BUDGET / 10);   // 10 naves por grupo
         ShipClassWeapon slot = new ShipClassWeapon();
         slot.setShipClass(fighter);
         slot.setWeapon(cannon);
         slot.setMounts(1);
         // 10 naves × 1 disparo × 0,95 × 50 de daño útil contra 10 × 100 de vida
-        assertEquals(1000 / (10 * 0.95 * 50), AdminCatalogService.equalValueTicks(fighter, List.of(slot), fighter), 1e-9);
+        assertEquals(1000 / (10 * 0.95 * 50), BalanceFormulas.equalValueTicks(fighter, List.of(slot), fighter), 1e-9);
     }
 
     @Test
     void theSignatureAxisIsLogarithmic() {
-        assertEquals(0, AdminCatalogService.signatureAxisPercent(100));
-        assertEquals(100, AdminCatalogService.signatureAxisPercent(20000));
-        assertEquals(43, AdminCatalogService.signatureAxisPercent(1000));
+        assertEquals(0, BalanceFormulas.signatureAxisPercent(100));
+        assertEquals(100, BalanceFormulas.signatureAxisPercent(20000));
+        assertEquals(43, BalanceFormulas.signatureAxisPercent(1000));
     }
 
     @Test
     void fasterKillsAreHotter() {
-        assertEquals(100, AdminCatalogService.killHeat(1));
-        assertEquals(0, AdminCatalogService.killHeat(1000));
-        assertEquals(0, AdminCatalogService.killHeat(-1));
-        assertTrue(AdminCatalogService.killHeat(10) > AdminCatalogService.killHeat(100));
+        assertEquals(100, BalanceFormulas.killHeat(1));
+        assertEquals(0, BalanceFormulas.killHeat(1000));
+        assertEquals(0, BalanceFormulas.killHeat(-1));
+        assertTrue(BalanceFormulas.killHeat(10) > BalanceFormulas.killHeat(100));
     }
 
     private static ShipClass ship(ShipSize size, int signature) {
