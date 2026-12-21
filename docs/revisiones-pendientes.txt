@@ -15,6 +15,9 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
    "Misión cumplida: CL-15 (Misión). Ha completado su misión". Sale sin nombre de misión porque
    Retreat.beginRetreat (antes StackManeuvers.beginRetreat) ya la ha quitado. Probablemente pasa igual al terminar una Retirada (WITHDRAW) o un
    Repliegue (FALL_BACK).
+   [6.0] Confirmado con el turno real (TurnGoldenTest, huella golden/turn.txt): al terminar el repliegue de AC-13
+   el informe dice "Misión cumplida: AC-13 (Misión). Ha completado su misión". Al arreglarlo, regenerar a propósito
+   las huellas report.txt y turn.txt.
    Cómo comprobarlo: en una partida, mandar un reconocimiento, dejar que le disparen y mirar el informe de la ronda
    cuando termina de retirarse. Repetir con una Retirada y con un Repliegue.
    Estado: pendiente.
@@ -50,6 +53,9 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
      - Cancelar una misión y dar la orden Retirada: la orden cancelada no se puede repetir hasta terminar de
        retirarse, y después todas las órdenes (salvo Mantener, Repliegue y Retirada) suman 1 UT de enfriamiento.
      - Terminar una misión con enfriamiento: no se puede repetir hasta que pase.
+   [6.0] La huella del turno (TurnGoldenTest) ya ejecuta este código con tablas en memoria: división, refuerzo,
+   enfriamiento pendiente y castigo de la retirada salen como se espera. Falta solo lo que no ve un test: que Spring
+   arranque con los componentes nuevos y que la BD real se comporte igual (cascadas, guardado).
    Estado: pendiente.
 --------------------------------------------------------------------------------------------------------------------
 
@@ -64,5 +70,7 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
      - El informe de rondas se rellena (y al pasar de ronda empieza una nueva con las pérdidas acumuladas).
      - Un grupo enemigo que desaparece y reaparece deja su fantasma en el mapa y vuelve con otro indicativo.
      - Al destruir un grupo, desaparece del mapa sin dejar fantasma.
+   [6.0] También lo ejecuta ya TurnGoldenTest (contactos, órdenes, informe de cada ronda); queda el arranque de
+   Spring y la BD real.
    Estado: pendiente.
 --------------------------------------------------------------------------------------------------------------------

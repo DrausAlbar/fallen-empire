@@ -159,7 +159,33 @@ public final class GoldenBattle {
 
     // ---------- Flotas ----------
 
+    /** Las dos flotas de la huella, sin misiones lanzadas (TurnGoldenTest las lanza con órdenes). */
+    public record Fleet(BattleSide attacker, BattleSide defender, List<ShipClassWeapon> loadouts,
+                        List<BattleStack> stacks) {
+    }
+
+    /** Flotas nuevas (las entidades son mutables: cada llamada crea las suyas). */
+    public static Fleet fleet() {
+        GoldenBattle b = new GoldenBattle();
+        b.buildFleet();
+        return new Fleet(b.attacker, b.defender, b.loadouts, b.stacks);
+    }
+
     private void setUp() {
+        buildFleet();
+        BattleStack scout = byId(15L);
+        BattleStack bomber = byId(11L);
+        BattleStack target = byId(23L);
+        launch(scout, reconnaissance(), 6);
+        bomber.setMissionTargetId(target.getId());
+        launch(bomber, bombing(), Bombing.destination(bomber, target.getZoneIndex()));
+    }
+
+    private BattleStack byId(long id) {
+        return stacks.stream().filter(s -> s.getId() == id).findFirst().orElseThrow();
+    }
+
+    private void buildFleet() {
         attacker.setSupplies(2000);
         defender.setSupplies(2000);
 
@@ -222,10 +248,6 @@ public final class GoldenBattle {
         BattleStack target = stack(23L, defender, battleship, 7, 1);
         stacks.add(target);
         stacks.add(stack(24L, defender, capital, 8, 1));
-
-        launch(scout, reconnaissance(), 6);
-        bomber.setMissionTargetId(target.getId());
-        launch(bomber, bombing(), Bombing.destination(bomber, target.getZoneIndex()));
     }
 
     /** Como OrderExecutionService.launch, sin los modificadores de la orden (no los tiene ninguna de estas). */

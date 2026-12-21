@@ -382,11 +382,20 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
 
 ### Fase 6 — Motor de turno
 
-- [ ] **6.0** (M) Huella del turno: `BattleTurnService.resolveDueTurns` real sobre `FakeRepository` (como
+- [x] **6.0** (M) Huella del turno: `BattleTurnService.resolveDueTurns` real sobre `FakeRepository` (como
   `ViewGoldenTest`), con la batalla de `GoldenBattle` y órdenes de jugador en algunos ticks (dividir, reforzar,
   cancelar, retirada). Volcar por tick lo que se guarda: grupos, enfriamientos, visibilidad, fijaciones, contactos,
   fantasmas e informe. Protege el 6.1 y cubre de paso lo de 5.3, 6.2 y 6.3 (no el arranque de Spring ni la BD).
   Va antes del 6.1.
+  **Hecho así:** `services/TurnGoldenTest`: `resolveDueTurns` real con OrderPhase, OrderExecutionService (con
+  OrderCooldowns y StackStateTransfer), CombatEngine, CombatPersistence y RoundReportWriter sobre tablas en memoria
+  (`FakeRepository` + guardar/borrar, con borrado en cascada de lo que cuelga de un grupo). Guion: reconocimiento,
+  bombardeo (rechazado dos veces, por inteligencia y por estar a la vista), avances, división, refuerzo, repliegue,
+  retirada rechazada y retirada que cancela un avance (castigo de enfriamientos). Cada tick vuelca las filas
+  cambiadas de todas las tablas (+ nueva, ~ campos que cambian, - borrada) y, al cerrar cada ronda, su informe.
+  Termina en el tick 136 por aniquilación. Huella `golden/turn.txt` (~330 KB). Los embebidos sin `toString` se
+  vuelcan campo a campo (con `@hash` la huella cambiaba entre ejecuciones). No cubre el arranque de Spring ni la
+  BD real.
 - [ ] **6.1** (M) `TurnContext` (battle, turn, rng, sides, zonas, grupos, assignments, maneuvers, report…) y
   `interface TurnStep`. Etapas: `StrategyStep`, `TacticAndSpeedStep`, `OrderStep`, `ExecutionStep`, `CombatStep`,
   `PersistStep`, `MissionAftermathStep`, `ClockStep`, `ReportStep`. `resolveTurn` = recorrer la lista.
@@ -512,3 +521,5 @@ pendiente."*
 | 2026-12-21 | 6.2 | hecho | (sin commit) | `turn/CombatPersistence`, `report/RoundReportWriter`; la huella del informe usa el `reportStacks` real. 408 tests verdes, huellas idénticas. Siguiente: 6.1 (o 6.3) |
 | 2026-12-21 | 6.3 | hecho | (sin commit) | `turn/OrderPhase` en vez de un almacén de repositorios. 408 tests verdes, huellas idénticas. Siguiente: 6.1 (mejor tras comprobar en local las revisiones 3 y 4) |
 | 2026-12-21 | 7.0 | hecho | (sin commit) | `services/ViewGoldenTest` + `testsupport/FakeRepository`; `GoldenBattle.Tick` lleva también las fijaciones. 409 tests verdes. Siguiente: 7.1 (un builder por sesión) |
+| 2026-12-21 | commit | hecho | f518b84 | `0.0.4b - Reestructuracion: guardado del combate, informe y ordenes fuera del turno (6.2-6.3) y huella de la vista (7.0)` |
+| 2026-12-21 | 6.0 | hecho | (sin commit) | `services/TurnGoldenTest` + `combat/GoldenOrders` (catálogo compartido) + `GoldenBattle.fleet()`. 410 tests verdes (dos pasadas). Siguiente: 6.1 |
