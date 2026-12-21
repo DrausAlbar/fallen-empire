@@ -149,9 +149,9 @@ final class StrategyMigrations {
     /** Resto de estrategias (gratis, como todas). Se crean una vez cada una. */
     static void ensureStrategies(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo) {
         strategy(repo, modRepo, "EVASIVE_MANEUVERS", "Maniobras evasivas", EVASIVE_MANEUVERS_DESCRIPTION, 0,
-                new Object[][] { { ModifierStat.EVASION, EVASIVE_MANEUVERS_EVASION } });
+                List.of(new StatModifier(ModifierStat.EVASION, EVASIVE_MANEUVERS_EVASION)));
         strategy(repo, modRepo, "AIM_AND_FIRE", "Apuntar y disparar", AIM_AND_FIRE_DESCRIPTION, 0,
-                new Object[][] { { ModifierStat.ACQUISITION, AIM_AND_FIRE_ACQUISITION } });
+                List.of(new StatModifier(ModifierStat.ACQUISITION, AIM_AND_FIRE_ACQUISITION)));
     }
 
     /**
@@ -178,9 +178,12 @@ final class StrategyMigrations {
         });
     }
 
-    /** modifiers: pares { ModifierStat, multiplicador }. */
+    /** Un modificador de estrategia: estadística y multiplicador. */
+    record StatModifier(ModifierStat stat, double multiplier) {
+    }
+
     static void strategy(StrategyTypeRepository repo, StrategyTypeModifierRepository modRepo, String code,
-                          String name, String description, int cost, Object[][] modifiers) {
+                          String name, String description, int cost, List<StatModifier> modifiers) {
         if (repo.existsByCode(code)) {
             return;
         }
@@ -191,8 +194,8 @@ final class StrategyMigrations {
         t.setCommandCost(cost);
         t.setDurationTurns(4);
         StrategyType saved = repo.save(t);
-        for (Object[] m : modifiers) {
-            strategyModifier(modRepo, saved, (ModifierStat) m[0], (Double) m[1]);
+        for (StatModifier m : modifiers) {
+            strategyModifier(modRepo, saved, m.stat(), m.multiplier());
         }
     }
 

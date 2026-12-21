@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipSize;

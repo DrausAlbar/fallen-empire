@@ -24,6 +24,7 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.Tactic;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 
 /** Combate activo y servicio de las bahías: reabastecer con un presupuesto de suministros o reparar, no las dos cosas. */
 class CombatServiceTest {

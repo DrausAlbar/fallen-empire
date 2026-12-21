@@ -64,6 +64,24 @@ public interface Mission {
         return s.getSensorSweep();
     }
 
+    /** Marcha que fija la misión ahora (0: ninguna; manda la del grupo o la de la orden: Throttle.throttle). */
+    default int throttle(BattleStack s) {
+        return 0;
+    }
+
+    /**
+     * Sus armas disparan primero al objetivo de la misión (BattleStack.missionTargetId) si pueden alcanzarlo
+     * (TargetSelection).
+     */
+    default boolean firesAtObjective(BattleStack s) {
+        return false;
+    }
+
+    /** La fijación de sus misiles y torpedos va al objetivo de la misión, si está a tiro (TrackingPhase). */
+    default boolean locksOnObjective(BattleStack s) {
+        return false;
+    }
+
     /** Cancelarla se castiga: controles y armas bloqueados en la vuelta (MissionRules.cancelledPenalized). */
     default boolean cancelPenalized() {
         return true;

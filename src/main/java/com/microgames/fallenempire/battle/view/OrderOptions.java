@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-import com.microgames.fallenempire.battle.combat.EmissionFormulas;
+import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.entities.BattleOrder;

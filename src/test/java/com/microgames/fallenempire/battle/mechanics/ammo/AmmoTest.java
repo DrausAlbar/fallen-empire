@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.battle.combat;
+package com.microgames.fallenempire.battle.mechanics.ammo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

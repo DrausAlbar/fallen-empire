@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.battle.combat;
+package com.microgames.fallenempire.battle.mechanics.intel;
 
 /**
  * Señal bruta que capta un bando de un grupo enemigo en un tick, por canal: la del mejor observador de cada canal

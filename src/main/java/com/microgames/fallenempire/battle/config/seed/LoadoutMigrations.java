@@ -23,17 +23,44 @@ final class LoadoutMigrations {
             "BATTLESHIP", "MAIN_BATTERY",
             "CAPITAL", "HEAVY_BATTERY");
 
-    /**
-     * Armamento nuevo por clase: { arma 1 anterior, monturas, arma 2 anterior, monturas, arma 1 nueva, monturas,
-     * arma 2 nueva, monturas }. La ranura 1 sigue siendo la de corta distancia.
-     */
-    static final Map<String, Object[]> LOADOUT_REBALANCE = Map.of(
-            "LIGHT_FIGHTER", new Object[] { "AUTOCANNON", 4, "LIGHT_MISSILE", 1, "AUTOCANNON", 2, "LIGHT_MISSILE", 1 },
-            "HEAVY_FIGHTER", new Object[] { "ASSAULT_CANNON", 4, "TORPEDO", 1, "ASSAULT_CANNON", 2, "TORPEDO", 1 },
-            "DESTROYER",     new Object[] { "ANTI_AIR", 6, "HEAVY_CANNON", 2, "ANTI_AIR", 4, "HEAVY_CANNON", 2 },
-            "BATTLESHIP",    new Object[] { "SECONDARY_BATTERY", 10, "MAIN_BATTERY", 4, "SECONDARY_BATTERY", 4, "MAIN_BATTERY", 3 },
-            "CAPITAL",       new Object[] { "MEDIUM_CANNON", 6, "HEAVY_BATTERY", 3, "SECONDARY_BATTERY", 4, "HEAVY_BATTERY", 2 },
-            "SUPPORT_SHIP",  new Object[] { "ANTI_AIR", 2, "SERVICE_BAY", 4, "ANTI_AIR", 2, "SERVICE_BAY", 2 });
+    /** Un arma (por código) y sus monturas en una ranura. */
+    record Mount(String weapon, int mounts) {
+    }
+
+    /** Armamento de una clase antes y después del cambio: ranura 1 (corta distancia) y ranura 2 (distancia). */
+    record LoadoutChange(Mount oldShort, Mount oldLong, Mount newShort, Mount newLong) {
+
+        /** Lo que la ranura 1 o 2 tenía antes. */
+        Mount before(int slot) {
+            return slot == 1 ? oldShort : oldLong;
+        }
+
+        /** Lo que la ranura 1 o 2 pasa a tener. */
+        Mount after(int slot) {
+            return slot == 1 ? newShort : newLong;
+        }
+    }
+
+    /** Armamento nuevo por clase. La ranura 1 sigue siendo la de corta distancia. */
+    static final Map<String, LoadoutChange> LOADOUT_REBALANCE = Map.of(
+            "LIGHT_FIGHTER", new LoadoutChange(
+                    new Mount("AUTOCANNON", 4), new Mount("LIGHT_MISSILE", 1),
+                    new Mount("AUTOCANNON", 2), new Mount("LIGHT_MISSILE", 1)),
+            "HEAVY_FIGHTER", new LoadoutChange(
+                    new Mount("ASSAULT_CANNON", 4), new Mount("TORPEDO", 1),
+                    new Mount("ASSAULT_CANNON", 2), new Mount("TORPEDO", 1)),
+            "DESTROYER", new LoadoutChange(
+                    new Mount("ANTI_AIR", 6), new Mount("HEAVY_CANNON", 2),
+                    new Mount("ANTI_AIR", 4), new Mount("HEAVY_CANNON", 2)),
+            "BATTLESHIP", new LoadoutChange(
+                    new Mount("SECONDARY_BATTERY", 10), new Mount("MAIN_BATTERY", 4),
+                    new Mount("SECONDARY_BATTERY", 4), new Mount("MAIN_BATTERY", 3)),
+            "CAPITAL", new LoadoutChange(
+                    new Mount("MEDIUM_CANNON", 6), new Mount("HEAVY_BATTERY", 3),
+                    new Mount("SECONDARY_BATTERY", 4), new Mount("HEAVY_BATTERY", 2)),
+            "SUPPORT_SHIP", new LoadoutChange(
+                    new Mount("ANTI_AIR", 2), new Mount("SERVICE_BAY", 4),
+                    new Mount("ANTI_AIR", 2), new Mount("SERVICE_BAY", 2)));
 
     /**
      * Armamento nuevo: caza ligero 2 autocañones y 1 misil ligero, pesado 2 cañones de asalto y 1 torpedo, destructor
@@ -45,19 +72,21 @@ final class LoadoutMigrations {
                                         ShipClassWeaponRepository repo) {
         LOADOUT_REBALANCE.forEach((code, v) -> classes.findByCode(code).ifPresent(sc -> {
             for (ShipClassWeapon s : repo.findByShipClassId(sc.getId())) {
-                int i = s.getSlot() == 1 ? 0 : s.getSlot() == 2 ? 2 : -1;
-                if (i < 0) {
+                int slot = s.getSlot();
+                if (slot != 1 && slot != 2) {
                     continue;
                 }
-                Weapon oldWeapon = weapons.findByCode((String) v[i]).orElse(null);
-                Weapon newWeapon = weapons.findByCode((String) v[i + 4]).orElse(null);
+                Mount from = v.before(slot);
+                Mount to = v.after(slot);
+                Weapon oldWeapon = weapons.findByCode(from.weapon()).orElse(null);
+                Weapon newWeapon = weapons.findByCode(to.weapon()).orElse(null);
                 // por id: fuera de una transacción el arma de la ranura es un proxy lazy
                 if (oldWeapon == null || newWeapon == null || !s.getWeapon().getId().equals(oldWeapon.getId())
-                        || s.getMounts() != (int) v[i + 1]) {
+                        || s.getMounts() != from.mounts()) {
                     continue;
                 }
                 s.setWeapon(newWeapon);
-                s.setMounts((int) v[i + 5]);
+                s.setMounts(to.mounts());
                 repo.save(s);
             }
         }));
@@ -90,11 +119,15 @@ final class LoadoutMigrations {
     }
 
     /**
-     * Bengalas: { código, nombre, probabilidad de desviar un misil lanzado contra su grupo }. La de cada caza es la que
+     * Bengalas: código, nombre y probabilidad de desviar un misil lanzado contra su grupo. La de cada caza es la que
      * tenía el caza ligero de defensa antimisil propia; los dos cazas llevan la misma. Cargador 2, recarga 0 y 2 en
      * reserva; se reponen con el reabastecimiento como las demás armas, a 1 suministro cada una.
      */
-    static final Object[][] FLARES = { { "FLARES", "Bengalas", 0.80 } };
+    static final String FLARES_CODE = "FLARES";
+
+    static final String FLARES_NAME = "Bengalas";
+
+    static final double FLARES_SELF_DEFENSE = 0.80;
 
     static final int FLARES_MAGAZINE = 2;
 
@@ -102,26 +135,23 @@ final class LoadoutMigrations {
 
     static final double FLARES_COST = 1;
 
-    /** Tercera ranura de cada clase: { arma, monturas }. Las clases ya no tienen defensa antimisil propia. */
-    static final Map<String, Object[]> THIRD_SLOT = Map.of(
-            "LIGHT_FIGHTER", new Object[] { "FLARES", 1 },
-            "HEAVY_FIGHTER", new Object[] { "FLARES", 1 },
-            "DESTROYER",     new Object[] { "ASSAULT_CANNON", 1 },
-            "CRUISER",       new Object[] { "ANTI_AIR", 1 },
-            "BATTLESHIP",    new Object[] { "ANTI_AIR", 1 },
-            "CAPITAL",       new Object[] { "MEDIUM_CANNON", 1 },
-            "SUPPORT_SHIP",  new Object[] { "ASSAULT_CANNON", 1 });
+    /** Tercera ranura de cada clase: arma y monturas. Las clases ya no tienen defensa antimisil propia. */
+    static final Map<String, Mount> THIRD_SLOT = Map.of(
+            "LIGHT_FIGHTER", new Mount("FLARES", 1),
+            "HEAVY_FIGHTER", new Mount("FLARES", 1),
+            "DESTROYER", new Mount("ASSAULT_CANNON", 1),
+            "CRUISER", new Mount("ANTI_AIR", 1),
+            "BATTLESHIP", new Mount("ANTI_AIR", 1),
+            "CAPITAL", new Mount("MEDIUM_CANNON", 1),
+            "SUPPORT_SHIP", new Mount("ASSAULT_CANNON", 1));
 
     /** Crea las bengalas y monta la tercera ranura en las clases que aún no la tienen. */
     static void ensureThirdSlot(ShipClassRepository classes, WeaponRepository weapons,
                                  ShipClassWeaponRepository loadouts) {
-        for (Object[] f : FLARES) {
-            if (weapons.findByCode((String) f[0]).isPresent()) {
-                continue;
-            }
+        if (weapons.findByCode(FLARES_CODE).isEmpty()) {
             Weapon w = new Weapon();
-            w.setCode((String) f[0]);
-            w.setName((String) f[1]);
+            w.setCode(FLARES_CODE);
+            w.setName(FLARES_NAME);
             w.setDamage(0);
             w.setPenetration(0);
             w.setRangeUnits(0);
@@ -129,7 +159,7 @@ final class LoadoutMigrations {
             w.setInterceptable(false);
             w.setInterceptCapacity(0);
             w.setMinIntel(IntelLevel.CONTACT.threshold());
-            w.setSelfDefense((Double) f[2]);
+            w.setSelfDefense(FLARES_SELF_DEFENSE);
             w.setMagazineSize(FLARES_MAGAZINE);
             w.setAmmoCapacity(FLARES_RESERVE);
             w.setAmmoCost(FLARES_COST);
@@ -137,7 +167,7 @@ final class LoadoutMigrations {
         }
         THIRD_SLOT.forEach((classCode, v) -> classes.findByCode(classCode).ifPresent(c -> {
             boolean hasThird = loadouts.findByShipClassId(c.getId()).stream().anyMatch(l -> l.getSlot() == 3);
-            Weapon w = weapons.findByCode((String) v[0]).orElse(null);
+            Weapon w = weapons.findByCode(v.weapon()).orElse(null);
             if (hasThird || w == null) {
                 return;
             }
@@ -145,7 +175,7 @@ final class LoadoutMigrations {
             l.setShipClass(c);
             l.setWeapon(w);
             l.setSlot(3);
-            l.setMounts((Integer) v[1]);
+            l.setMounts(v.mounts());
             loadouts.save(l);
         }));
     }

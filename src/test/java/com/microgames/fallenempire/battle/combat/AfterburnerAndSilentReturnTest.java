@@ -12,6 +12,8 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
+import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
 
 /** Postquemadores al volver de una misión cumplida y vuelta sigilosa del reconocimiento. */
 class AfterburnerAndSilentReturnTest {

@@ -7,7 +7,6 @@ import com.microgames.fallenempire.battle.combat.CombatContext;
 import com.microgames.fallenempire.battle.combat.CombatLinks;
 import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
-import com.microgames.fallenempire.battle.combat.IntelSignals;
 import com.microgames.fallenempire.battle.combat.SensorProfile;
 import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.entities.BattleSide;

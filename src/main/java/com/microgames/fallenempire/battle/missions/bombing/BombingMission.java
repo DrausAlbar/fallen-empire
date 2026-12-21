@@ -5,7 +5,6 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.missions.bombing.Bombing;
 import com.microgames.fallenempire.battle.missions.Mission;
 
 /** Misión de bombardeo (caza pesado). Las reglas están en Bombing. */
@@ -52,6 +51,24 @@ public final class BombingMission implements Mission {
     @Override
     public SensorPower sensorPower(BattleStack s) {
         return Bombing.SENSOR_POWER;
+    }
+
+    /** La de la ida, sin detectar o detectado, y la del ataque. */
+    @Override
+    public int throttle(BattleStack s) {
+        return Bombing.throttle(s);
+    }
+
+    /** Al atacar, dispara primero a su objetivo. */
+    @Override
+    public boolean firesAtObjective(BattleStack s) {
+        return Bombing.striking(s);
+    }
+
+    /** En la ida y al atacar, el torpedo fija a su objetivo. */
+    @Override
+    public boolean locksOnObjective(BattleStack s) {
+        return Bombing.inMission(s);
     }
 
     /** Cancelado vuelve sin castigo, con los controles y las armas libres. */

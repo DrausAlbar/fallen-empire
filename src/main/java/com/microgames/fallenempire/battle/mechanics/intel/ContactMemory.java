@@ -1,8 +1,9 @@
-package com.microgames.fallenempire.battle.combat;
+package com.microgames.fallenempire.battle.mechanics.intel;
 
 import com.microgames.fallenempire.battle.entities.BattleContact;
 import com.microgames.fallenempire.battle.entities.BattleGhost;
 import com.microgames.fallenempire.battle.entities.BattleStack;
+import com.microgames.fallenempire.battle.combat.IntelLevel;
 
 /**
  * Herencia de información: qué se queda de lo que se supo de un grupo enemigo cuando su información baja (umbrales de

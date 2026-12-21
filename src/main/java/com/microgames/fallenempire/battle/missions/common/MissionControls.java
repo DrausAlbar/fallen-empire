@@ -6,7 +6,6 @@ import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.missions.Mission;
 import com.microgames.fallenempire.battle.missions.MissionRegistry;
-import com.microgames.fallenempire.battle.missions.common.MissionRules;
 
 /**
  * Controles del grupo que fija su misión (marcha, sensores, postquemadores y maniobras de emergencia): junta las reglas

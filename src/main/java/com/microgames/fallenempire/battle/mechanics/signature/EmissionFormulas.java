@@ -1,4 +1,6 @@
-package com.microgames.fallenempire.battle.combat;
+package com.microgames.fallenempire.battle.mechanics.signature;
+
+import com.microgames.fallenempire.battle.combat.IntelFormulas;
 
 /**
  * Emisiones de un grupo, lo que oye el sensor pasivo (IntelFormulas, canal pasivo). Funciones puras; constantes

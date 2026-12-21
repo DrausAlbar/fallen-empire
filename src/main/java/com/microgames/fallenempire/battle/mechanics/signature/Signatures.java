@@ -3,7 +3,6 @@ package com.microgames.fallenempire.battle.mechanics.signature;
 import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
-import com.microgames.fallenempire.battle.combat.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.entities.BattleStack;

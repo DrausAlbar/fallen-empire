@@ -11,7 +11,6 @@ import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.rules.BattleRules;
-import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
 
 /**
  * Retiradas de un grupo: la de emergencia (orden Retirada o misión fracasada, en tránsito y con los postquemadores) y el repliegue controlado (sigue combatiendo a su velocidad normal); sus zonas de destino, sus tiempos y el castigo de enfriamiento.

@@ -23,13 +23,17 @@ final class FireControlMigrations {
 
     static final int DEFAULT_CHANNELS = 3;
 
+    /** Una computadora de tiro genérica: código, nombre y adquisición. */
+    record GenericFireControl(String code, String name, double acquisition) {
+    }
+
     /** Las 5 computadoras de tiro genéricas: código, nombre y adquisición (todas con 3 canales). */
-    static final List<Object[]> GENERIC_FIRE_CONTROLS = List.of(
-            new Object[] { "FIRE_CONTROL_FIGHTER",   "Computadora de tiro de caza",    0.6 },
-            new Object[] { "FIRE_CONTROL_ESCORT",    "Computadora de tiro de escolta", 0.5 },
-            new Object[] { "FIRE_CONTROL_LINE",      "Computadora de tiro de línea",   0.4 },
-            new Object[] { "FIRE_CONTROL_AUXILIARY", "Computadora de tiro auxiliar",   0.3 },
-            new Object[] { "FIRE_CONTROL_HEAVY",     "Computadora de tiro pesada",     0.25 });
+    static final List<GenericFireControl> GENERIC_FIRE_CONTROLS = List.of(
+            new GenericFireControl("FIRE_CONTROL_FIGHTER",   "Computadora de tiro de caza",    0.6),
+            new GenericFireControl("FIRE_CONTROL_ESCORT",    "Computadora de tiro de escolta", 0.5),
+            new GenericFireControl("FIRE_CONTROL_LINE",      "Computadora de tiro de línea",   0.4),
+            new GenericFireControl("FIRE_CONTROL_AUXILIARY", "Computadora de tiro auxiliar",   0.3),
+            new GenericFireControl("FIRE_CONTROL_HEAVY",     "Computadora de tiro pesada",     0.25));
 
     /** Computadora de bombardeo (ensureBombingFireControl): la monta el caza pesado, en vez de la de escolta. */
     static final String BOMBING_FIRE_CONTROL = "FIRE_CONTROL_BOMBING";
@@ -60,16 +64,16 @@ final class FireControlMigrations {
     static void ensureGenericFireControl(ShipClassRepository classes, EquipmentRepository equipment,
                                           ShipClassEquipmentRepository classEquipment) {
         java.util.Set<String> generic = new java.util.HashSet<>();
-        for (Object[] g : GENERIC_FIRE_CONTROLS) {
-            String code = (String) g[0];
+        for (GenericFireControl g : GENERIC_FIRE_CONTROLS) {
+            String code = g.code();
             generic.add(code);
             if (equipment.findByCode(code).isEmpty()) {
                 Equipment n = new Equipment();
                 n.setCode(code);
-                n.setName((String) g[1]);
+                n.setName(g.name());
                 n.setType(EquipmentType.FIRE_CONTROL);
                 n.setTrackTypes(TrackingChannel.legacy(DEFAULT_CHANNELS));
-                n.setAcquisition((Double) g[2]);
+                n.setAcquisition(g.acquisition());
                 n.setDescription("Sigue hasta " + DEFAULT_CHANNELS + " pistas a la vez (principal, prioritaria y "
                         + "oportunidad) y gana rastreo sobre ellas cada tick.");
                 equipment.save(n);
@@ -135,41 +139,49 @@ final class FireControlMigrations {
     }
 
     /**
+     * Perfil de una computadora de tiro; la adquisición anterior es null en las que no existían (se crean y no se
+     * comparan).
+     */
+    record FireControlProfile(String code, String name, int tracks, double acquisition, double retention,
+                              double opportunityBonus, Double previousAcquisition) {
+    }
+
+    /**
      * Perfil de cada computadora de tiro (PROVISIONAL): { código, nombre, pistas, adquisición, retención, bonificación
      * de oportunidad, adquisición anterior }. Solo se aplica a las que siguen con los valores anteriores (3 pistas, su
      * adquisición anterior, retención 0,75 y oportunidad 1,5). La de mando es nueva y pasa a la capital al crearla.
      * Retención: barra que conserva por tick una pista perdida (0,6 → se suelta en unos 6 ticks; 0,85 → en unos 18).
      */
-    static final List<Object[]> FIRE_CONTROL_PROFILES = List.of(
-            new Object[] { "FIRE_CONTROL_FIGHTER",   "Computadora de tiro de caza",    2, 0.7,  0.6,  2.0,  0.6 },
-            new Object[] { "FIRE_CONTROL_ESCORT",    "Computadora de tiro de escolta", 3, 0.5,  0.7,  1.75, 0.5 },
-            new Object[] { "FIRE_CONTROL_LINE",      "Computadora de tiro de línea",   2, 0.4,  0.75, 1.5,  0.4 },
-            new Object[] { "FIRE_CONTROL_COMMAND",   "Computadora de tiro de mando",   3, 0.45, 0.8,  1.5,  null },
-            new Object[] { "FIRE_CONTROL_AUXILIARY", "Computadora de tiro auxiliar",   2, 0.35, 0.7,  1.25, 0.3 },
-            new Object[] { "FIRE_CONTROL_HEAVY",     "Computadora de tiro pesada",     2, 0.25, 0.85, 1.25, 0.25 });
+    static final List<FireControlProfile> FIRE_CONTROL_PROFILES = List.of(
+            new FireControlProfile("FIRE_CONTROL_FIGHTER",   "Computadora de tiro de caza",    2, 0.7,  0.6,  2.0,  0.6),
+            new FireControlProfile("FIRE_CONTROL_ESCORT",    "Computadora de tiro de escolta", 3, 0.5,  0.7,  1.75, 0.5),
+            new FireControlProfile("FIRE_CONTROL_LINE",      "Computadora de tiro de línea",   2, 0.4,  0.75, 1.5,  0.4),
+            new FireControlProfile("FIRE_CONTROL_COMMAND",   "Computadora de tiro de mando",   3, 0.45, 0.8,  1.5,  null),
+            new FireControlProfile("FIRE_CONTROL_AUXILIARY", "Computadora de tiro auxiliar",   2, 0.35, 0.7,  1.25, 0.3),
+            new FireControlProfile("FIRE_CONTROL_HEAVY",     "Computadora de tiro pesada",     2, 0.25, 0.85, 1.25, 0.25));
 
     static void ensureFireControlProfiles(ShipClassRepository classes, EquipmentRepository equipment,
                                            ShipClassEquipmentRepository classEquipment) {
-        for (Object[] p : FIRE_CONTROL_PROFILES) {
-            String code = (String) p[0];
+        for (FireControlProfile p : FIRE_CONTROL_PROFILES) {
+            String code = p.code();
             Equipment e = equipment.findByCode(code).orElse(null);
             boolean created = e == null;
             if (created) {
                 e = new Equipment();
                 e.setCode(code);
-                e.setName((String) p[1]);
+                e.setName(p.name());
                 e.setType(EquipmentType.FIRE_CONTROL);
-            } else if (p[6] == null || e.getChannels() != DEFAULT_CHANNELS
-                    || Math.abs(e.getAcquisition() - (Double) p[6]) > 1e-9
+            } else if (p.previousAcquisition() == null || e.getChannels() != DEFAULT_CHANNELS
+                    || Math.abs(e.getAcquisition() - p.previousAcquisition()) > 1e-9
                     || Math.abs(e.getRetention() - TrackingFormulas.DEFAULT_RETENTION) > 1e-9
                     || Math.abs(e.getOpportunityBonus() - TrackingFormulas.DEFAULT_OPPORTUNITY_BONUS) > 1e-9) {
                 continue;   // ya ajustada (aquí o en la herramienta)
             }
-            int tracks = (Integer) p[2];
+            int tracks = p.tracks();
             e.setTrackTypes(TrackingChannel.legacy(tracks));
-            e.setAcquisition((Double) p[3]);
-            e.setRetention((Double) p[4]);
-            e.setOpportunityBonus((Double) p[5]);
+            e.setAcquisition(p.acquisition());
+            e.setRetention(p.retention());
+            e.setOpportunityBonus(p.opportunityBonus());
             e.setDescription("Sigue " + tracks + " pistas a la vez (" + (tracks >= 3
                     ? "principal, prioritaria y oportunidad" : "principal y prioritaria") + ") y gana rastreo sobre "
                     + "ellas cada tick.");

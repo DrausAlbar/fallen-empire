@@ -93,11 +93,14 @@ final class SignatureScale {
     /** Armas cuyo tamaño preferido pasa de pequeño a mediano: su resolución apunta a naves medianas. */
     static final List<String> PREFER_MEDIUM = List.of("ASSAULT_CANNON", "SECONDARY_BATTERY");
 
-    /** Empuje por propulsor: { código, anterior, nuevo }. */
-    private static final Object[][] THRUSTERS = {
-            { "THRUSTER_LIGHT", 9.0, 300.0 },
-            { "THRUSTER_MEDIUM", 7.5, 720.0 },
-            { "THRUSTER_HEAVY", 17.0, 2000.0 } };
+    /** Empuje de un propulsor: código, empuje anterior y nuevo. */
+    private record ThrustChange(String code, double from, double to) {
+    }
+
+    private static final List<ThrustChange> THRUSTERS = List.of(
+            new ThrustChange("THRUSTER_LIGHT", 9.0, 300.0),
+            new ThrustChange("THRUSTER_MEDIUM", 7.5, 720.0),
+            new ThrustChange("THRUSTER_HEAVY", 17.0, 2000.0));
 
     static void apply(ShipClassRepository classes, WeaponRepository weapons, ShipClassWeaponRepository loadouts,
                       EquipmentRepository equipment) {
@@ -141,10 +144,10 @@ final class SignatureScale {
                 }
             }
         });
-        for (Object[] t : THRUSTERS) {
-            double from = (Double) t[1];
-            double to = (Double) t[2];
-            equipment.findByCode((String) t[0]).filter(e -> Math.abs(e.getThrust() - from) < 1e-9).ifPresent(e -> {
+        for (ThrustChange t : THRUSTERS) {
+            double from = t.from();
+            double to = t.to();
+            equipment.findByCode(t.code()).filter(e -> Math.abs(e.getThrust() - from) < 1e-9).ifPresent(e -> {
                 e.setThrust(to);
                 e.setDescription("Empuje " + (long) to + " por propulsor.");
                 equipment.save(e);

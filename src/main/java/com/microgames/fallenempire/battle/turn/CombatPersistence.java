@@ -10,7 +10,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.battle.combat.CombatState;
-import com.microgames.fallenempire.battle.combat.ContactMemory;
+import com.microgames.fallenempire.battle.mechanics.intel.ContactMemory;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleContact;
 import com.microgames.fallenempire.battle.entities.BattleGhost;

@@ -14,7 +14,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.battle.combat.ActiveCombat;
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.combat.SensorProfile;

@@ -1,7 +1,7 @@
 package com.microgames.fallenempire.battle.mechanics.movement;
 
 import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
-import com.microgames.fallenempire.battle.missions.bombing.Bombing;
+import com.microgames.fallenempire.battle.missions.MissionRegistry;
 import java.util.List;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
@@ -63,8 +63,9 @@ public final class Throttle {
         if (MissionRules.cancelledPenalized(s)) {
             return MissionLifecycle.CANCELLED_THROTTLE;   // misión cancelada: vuelve a su origen a esta marcha
         }
-        if (Bombing.throttle(s) > 0) {
-            return Bombing.throttle(s);   // el bombardeo: la de la ida, sin detectar o detectado
+        int fixed = MissionRegistry.of(s).throttle(s);
+        if (fixed > 0) {
+            return fixed;   // la que fija la misión (el bombardeo: la de la ida, sin detectar o detectado)
         }
         boolean outboundOrStation = s.getMissionPhase() == MissionPhase.OUTBOUND
                 || s.getMissionPhase() == MissionPhase.ON_STATION;

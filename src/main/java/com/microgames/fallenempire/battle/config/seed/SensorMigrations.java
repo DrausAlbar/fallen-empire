@@ -19,24 +19,29 @@ final class SensorMigrations {
     private SensorMigrations() {
     }
 
+    /** Un sensor genérico: los campos de GENERIC_SENSORS, en su orden. */
+    record GenericSensor(String code, String name, double amplitude, double frequency, double emission,
+                         String description, double power, double electronicSensitivity, double thermalSensitivity) {
+    }
+
     /**
      * Los 4 sensores genéricos (PROVISIONAL, docs/diseno-sensores.md): código, nombre, cono del radar (firma de grupo
      * que necesita a distancia 0), frecuencia (techo de detalle: IntelFormulas.ceiling), emisión electrónica por nave,
      * descripción, potencia (100 = referencia; IntelFormulas.powerFactor) y sensibilidades del pasivo (electrónica y
      * térmica: emisión mínima que oye a distancia 0).
      */
-    static final List<Object[]> GENERIC_SENSORS = List.of(
-            new Object[] { "SENSOR_RECON", "Sensores de reconocimiento", 600.0, 5.0, 60.0,
+    static final List<GenericSensor> GENERIC_SENSORS = List.of(
+            new GenericSensor("SENSOR_RECON", "Sensores de reconocimiento", 600.0, 5.0, 60.0,
                     "Para explorar: oído fino y radar estrecho que ve naves pequeñas y llega a Escaneando; lento al "
-                    + "barrer y discreto.", 110.0, 120.0, 900.0 },
-            new Object[] { "SENSOR_SURVEILLANCE", "Sensores de vigilancia", 1000.0, 6.0, 100.0,
-                    "Vigilan su entorno: identifican con detalle (Evaluando), pero de cerca.", 90.0, 240.0, 1800.0 },
-            new Object[] { "SENSOR_COMBAT", "Sensores de combate", 3000.0, 3.0, 150.0,
+                    + "barrer y discreto.", 110.0, 120.0, 900.0),
+            new GenericSensor("SENSOR_SURVEILLANCE", "Sensores de vigilancia", 1000.0, 6.0, 100.0,
+                    "Vigilan su entorno: identifican con detalle (Evaluando), pero de cerca.", 90.0, 240.0, 1800.0),
+            new GenericSensor("SENSOR_COMBAT", "Sensores de combate", 3000.0, 3.0, 150.0,
                     "De línea: cono ancho que ve lo grande de lejos y barre rápido, pero con poco detalle (Analizando) "
-                    + "y delata mucho.", 100.0, 450.0, 3600.0 },
-            new Object[] { "SENSOR_BOMBARD", "Sensores de bombardeo", 2000.0, 4.0, 50.0,
+                    + "y delata mucho.", 100.0, 450.0, 3600.0),
+            new GenericSensor("SENSOR_BOMBARD", "Sensores de bombardeo", 2000.0, 4.0, 50.0,
                     "Para atacar naves grandes: afinados para lo grande, con detalle medio; discretos.", 80.0, 360.0,
-                    3000.0 });
+                    3000.0));
 
     /**
      * Sensibilidad térmica anterior a la calibración (21-12-2026), por sensor: el doble de la de entonces (menos oído)
@@ -54,23 +59,23 @@ final class SensorMigrations {
      * de firma a emisión electrónica por nave donde sigue con el valor anterior.
      */
     static void ensurePassiveSensors(EquipmentRepository equipment) {
-        for (Object[] g : GENERIC_SENSORS) {
-            equipment.findByCode((String) g[0]).ifPresent(e -> {
+        for (GenericSensor g : GENERIC_SENSORS) {
+            equipment.findByCode(g.code()).ifPresent(e -> {
                 boolean changed = false;
                 if (e.getSensorElectronicSensitivity() == 0 && e.getSensorThermalSensitivity() == 0) {
-                    e.setSensorElectronicSensitivity((Double) g[7]);
-                    e.setSensorThermalSensitivity((Double) g[8]);
+                    e.setSensorElectronicSensitivity(g.electronicSensitivity());
+                    e.setSensorThermalSensitivity(g.thermalSensitivity());
                     changed = true;
                 }
                 Double oldThermal = PRE_CALIBRATION_THERMAL.get(e.getCode());
                 if (oldThermal != null && e.getSensorThermalSensitivity() == oldThermal) {
-                    e.setSensorThermalSensitivity((Double) g[8]);
+                    e.setSensorThermalSensitivity(g.thermalSensitivity());
                     changed = true;
                 }
                 Double old = PRE_PASSIVE_EMISSION.get(e.getCode());
                 if (old != null && e.getSensorEmission() == old) {
-                    e.setSensorEmission((Double) g[4]);
-                    e.setDescription((String) g[5]);
+                    e.setSensorEmission(g.emission());
+                    e.setDescription(g.description());
                     changed = true;
                 }
                 if (changed) {
@@ -80,25 +85,29 @@ final class SensorMigrations {
         }
     }
 
+    /** Valores de un sensor antes del cono del radar: código, amplitud, frecuencia y potencia. */
+    record PreConeSensor(String code, double amplitude, double frequency, double power) {
+    }
+
     /**
      * Valores de radar anteriores al cono (0.0.3e): código, amplitud, frecuencia y potencia. Los sensores que siguen
      * con ellos pasan a los de GENERIC_SENSORS (ensureRadarSensors).
      */
-    static final List<Object[]> PRE_CONE_SENSORS = List.of(
-            new Object[] { "SENSOR_RECON", 120.0, 6.0, 120.0 },
-            new Object[] { "SENSOR_SURVEILLANCE", 600.0, 5.0, 90.0 },
-            new Object[] { "SENSOR_COMBAT", 4800.0, 3.0, 100.0 },
-            new Object[] { "SENSOR_BOMBARD", 4800.0, 5.0, 80.0 });
+    static final List<PreConeSensor> PRE_CONE_SENSORS = List.of(
+            new PreConeSensor("SENSOR_RECON", 120.0, 6.0, 120.0),
+            new PreConeSensor("SENSOR_SURVEILLANCE", 600.0, 5.0, 90.0),
+            new PreConeSensor("SENSOR_COMBAT", 4800.0, 3.0, 100.0),
+            new PreConeSensor("SENSOR_BOMBARD", 4800.0, 5.0, 80.0));
 
     /** El radar pasa a cono y frecuencia como techo: solo en los sensores que siguen con los valores anteriores. */
     static void ensureRadarSensors(EquipmentRepository equipment) {
-        for (Object[] old : PRE_CONE_SENSORS) {
-            equipment.findByCode((String) old[0]).ifPresent(e -> {
-                if (e.getSensorAmplitude() != (Double) old[1] || e.getSensorFrequency() != (Double) old[2]
-                        || e.getSensorPower() != (Double) old[3]) {
+        for (PreConeSensor old : PRE_CONE_SENSORS) {
+            equipment.findByCode(old.code()).ifPresent(e -> {
+                if (e.getSensorAmplitude() != old.amplitude() || e.getSensorFrequency() != old.frequency()
+                        || e.getSensorPower() != old.power()) {
                     return;
                 }
-                GENERIC_SENSORS.stream().filter(g -> g[0].equals(old[0])).findFirst().ifPresent(g -> {
+                GENERIC_SENSORS.stream().filter(g -> g.code().equals(old.code())).findFirst().ifPresent(g -> {
                     setSensorValues(e, g);
                     equipment.save(e);
                 });
@@ -112,8 +121,8 @@ final class SensorMigrations {
      * herramienta.
      */
     static void ensureIntelSensors(EquipmentRepository equipment) {
-        for (Object[] g : GENERIC_SENSORS) {
-            equipment.findByCode((String) g[0]).ifPresent(e -> {
+        for (GenericSensor g : GENERIC_SENSORS) {
+            equipment.findByCode(g.code()).ifPresent(e -> {
                 if (e.getSensorAmplitude() != 0 || e.getSensorFrequency() != 0
                         || e.getSensorEmission() != 0) {
                     return;
@@ -124,14 +133,14 @@ final class SensorMigrations {
         }
     }
 
-    static void setSensorValues(Equipment e, Object[] g) {
-        e.setSensorAmplitude((Double) g[2]);
-        e.setSensorFrequency((Double) g[3]);
-        e.setSensorEmission((Double) g[4]);
-        e.setDescription((String) g[5]);
-        e.setSensorPower((Double) g[6]);
-        e.setSensorElectronicSensitivity((Double) g[7]);
-        e.setSensorThermalSensitivity((Double) g[8]);
+    static void setSensorValues(Equipment e, GenericSensor g) {
+        e.setSensorAmplitude(g.amplitude());
+        e.setSensorFrequency(g.frequency());
+        e.setSensorEmission(g.emission());
+        e.setDescription(g.description());
+        e.setSensorPower(g.power());
+        e.setSensorElectronicSensitivity(g.electronicSensitivity());
+        e.setSensorThermalSensitivity(g.thermalSensitivity());
     }
 
     /**
@@ -139,12 +148,12 @@ final class SensorMigrations {
      * editado en la herramienta.
      */
     static void ensureSensorPower(EquipmentRepository equipment) {
-        for (Object[] g : GENERIC_SENSORS) {
-            equipment.findByCode((String) g[0]).ifPresent(e -> {
+        for (GenericSensor g : GENERIC_SENSORS) {
+            equipment.findByCode(g.code()).ifPresent(e -> {
                 if (e.getSensorPower() != 0) {
                     return;
                 }
-                e.setSensorPower((Double) g[6]);
+                e.setSensorPower(g.power());
                 equipment.save(e);
             });
         }
@@ -167,13 +176,13 @@ final class SensorMigrations {
     static void ensureGenericSensors(ShipClassRepository classes, EquipmentRepository equipment,
                                       ShipClassEquipmentRepository classEquipment) {
         java.util.Set<String> generic = new java.util.HashSet<>();
-        for (Object[] g : GENERIC_SENSORS) {
-            String code = (String) g[0];
+        for (GenericSensor g : GENERIC_SENSORS) {
+            String code = g.code();
             generic.add(code);
             if (equipment.findByCode(code).isEmpty()) {
                 Equipment n = new Equipment();
                 n.setCode(code);
-                n.setName((String) g[1]);
+                n.setName(g.name());
                 n.setType(EquipmentType.SENSOR);
                 setSensorValues(n, g);
                 equipment.save(n);

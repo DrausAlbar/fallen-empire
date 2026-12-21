@@ -1,6 +1,6 @@
 package com.microgames.fallenempire.admin;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.entities.Weapon;
 
 /**

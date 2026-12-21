@@ -5,7 +5,6 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.SensorSweep;
-import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 import com.microgames.fallenempire.battle.missions.Mission;
 
 /** Misión de reconocimiento (caza ligero). Las reglas están en Reconnaissance. */

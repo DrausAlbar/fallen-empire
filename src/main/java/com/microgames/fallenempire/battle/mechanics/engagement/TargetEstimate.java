@@ -1,7 +1,9 @@
-package com.microgames.fallenempire.battle.combat;
+package com.microgames.fallenempire.battle.mechanics.engagement;
 
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.combat.CombatCatalog;
+import com.microgames.fallenempire.battle.combat.IntelLevel;
 
 /**
  * Lo que la computadora de tiro cree del blanco para valorarlo: su escudo y su blindaje y la vida que le queda. Solo

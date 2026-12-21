@@ -5,8 +5,6 @@ import com.microgames.fallenempire.battle.missions.common.Retreat;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.missions.common.MissionControls;
 import com.microgames.fallenempire.battle.missions.MissionRegistry;
-import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
-import com.microgames.fallenempire.battle.combat.Fuel;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
 import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
@@ -68,7 +66,7 @@ public final class Afterburners {
 
     /**
      * La situación del grupo pide las maniobras de emergencia (las tenga o no por su propulsión y su combustible:
-     * combat.EmergencyManeuvers.active): el jugador las encendió, va en retirada o es la vuelta de un reconocimiento
+     * EmergencyManeuvers.active): el jugador las encendió, va en retirada o es la vuelta de un reconocimiento
      * al que le dispararon. Con los controles fijados por una misión, lo que elija el jugador no cuenta.
      */
     public static boolean emergencyManeuversWanted(BattleStack s) {

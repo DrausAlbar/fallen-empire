@@ -3,8 +3,8 @@ package com.microgames.fallenempire.battle.view;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.microgames.fallenempire.battle.combat.Countermeasures;
-import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
+import com.microgames.fallenempire.battle.mechanics.missiles.Countermeasures;
+import com.microgames.fallenempire.battle.mechanics.propulsion.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.combat.SensorProfile;
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.entities.BattleStack;

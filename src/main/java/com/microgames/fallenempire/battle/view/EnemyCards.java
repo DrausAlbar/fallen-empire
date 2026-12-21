@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-import com.microgames.fallenempire.battle.combat.ContactMemory;
+import com.microgames.fallenempire.battle.mechanics.intel.ContactMemory;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.dto.BattleView;

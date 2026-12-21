@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;

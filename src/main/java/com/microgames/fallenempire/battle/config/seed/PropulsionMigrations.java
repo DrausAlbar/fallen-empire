@@ -22,12 +22,21 @@ final class PropulsionMigrations {
     private PropulsionMigrations() {
     }
 
-    /** Nombre del sensor de cada clase, como pieza de equipamiento. */
-    /** Propulsores estándar: { código, nombre, empuje }. Velocidad = 100 × √(empuje total / firma). */
-    static final String[][] THRUSTERS = {
-            { "THRUSTER_LIGHT", "Propulsor ligero estándar", "9" },
-            { "THRUSTER_MEDIUM", "Propulsor medio estándar", "7.5" },
-            { "THRUSTER_HEAVY", "Propulsor pesado estándar", "17" } };
+    /** Un propulsor estándar: código, nombre y empuje por propulsor. */
+    record Thruster(String code, String name, double thrust) {
+
+        /** El empuje para la descripción: sin decimales si es entero y con coma si no (9; 7,5). */
+        String thrustText() {
+            return thrust == Math.rint(thrust) ? String.valueOf((long) thrust)
+                    : String.valueOf(thrust).replace('.', ',');
+        }
+    }
+
+    /** Propulsores estándar. Velocidad = 100 × √(empuje total / firma). */
+    static final List<Thruster> THRUSTERS = List.of(
+            new Thruster("THRUSTER_LIGHT", "Propulsor ligero estándar", 9),
+            new Thruster("THRUSTER_MEDIUM", "Propulsor medio estándar", 7.5),
+            new Thruster("THRUSTER_HEAVY", "Propulsor pesado estándar", 17));
 
     /**
      * Postquemadores de los propulsores estándar: empuje ×2,25 (velocidad ×1,5, como la antigua vuelta rápida) y
@@ -39,8 +48,8 @@ final class PropulsionMigrations {
 
     /** Pone los postquemadores a los propulsores estándar que aún no los tienen (valores por defecto 1 y 1). */
     static void ensureAfterburners(EquipmentRepository equipment) {
-        for (String[] t : THRUSTERS) {
-            equipment.findByCode(t[0])
+        for (Thruster t : THRUSTERS) {
+            equipment.findByCode(t.code())
                     .filter(e -> e.getAfterburnerThrust() == 1.0 && e.getAfterburnerThermal() == 1.0)
                     .ifPresent(e -> {
                         e.setAfterburnerThrust(AFTERBURNER_THRUST);
@@ -64,15 +73,19 @@ final class PropulsionMigrations {
                 }));
     }
 
-    /** Propulsión de cada clase: propulsor y número de propulsores. */
-    static final Map<String, Object[]> CLASS_PROPULSION = Map.of(
-            "LIGHT_FIGHTER", new Object[] { "THRUSTER_LIGHT", 2 },
-            "HEAVY_FIGHTER", new Object[] { "THRUSTER_LIGHT", 2 },
-            "DESTROYER",     new Object[] { "THRUSTER_MEDIUM", 2 },
-            "CRUISER",       new Object[] { "THRUSTER_MEDIUM", 2 },
-            "SUPPORT_SHIP",  new Object[] { "THRUSTER_MEDIUM", 3 },
-            "BATTLESHIP",    new Object[] { "THRUSTER_HEAVY", 1 },
-            "CAPITAL",       new Object[] { "THRUSTER_HEAVY", 2 });
+    /** Propulsión de una clase: código del propulsor y número de propulsores. */
+    record Propulsion(String thruster, int count) {
+    }
+
+    /** Propulsión de cada clase. */
+    static final Map<String, Propulsion> CLASS_PROPULSION = Map.of(
+            "LIGHT_FIGHTER", new Propulsion("THRUSTER_LIGHT", 2),
+            "HEAVY_FIGHTER", new Propulsion("THRUSTER_LIGHT", 2),
+            "DESTROYER", new Propulsion("THRUSTER_MEDIUM", 2),
+            "CRUISER", new Propulsion("THRUSTER_MEDIUM", 2),
+            "SUPPORT_SHIP", new Propulsion("THRUSTER_MEDIUM", 3),
+            "BATTLESHIP", new Propulsion("THRUSTER_HEAVY", 1),
+            "CAPITAL", new Propulsion("THRUSTER_HEAVY", 2));
 
     /**
      * La velocidad sale de la propulsión: crea los propulsores estándar si faltan y monta en cada clase sin
@@ -80,21 +93,21 @@ final class PropulsionMigrations {
      */
     static void ensurePropulsion(ShipClassRepository classes, EquipmentRepository equipment,
                                   ShipClassEquipmentRepository classEquipment) {
-        for (String[] t : THRUSTERS) {
-            if (equipment.findByCode(t[0]).isEmpty()) {
+        for (Thruster t : THRUSTERS) {
+            if (equipment.findByCode(t.code()).isEmpty()) {
                 Equipment e = new Equipment();
-                e.setCode(t[0]);
-                e.setName(t[1]);
+                e.setCode(t.code());
+                e.setName(t.name());
                 e.setType(EquipmentType.PROPULSION);
-                e.setThrust(Double.parseDouble(t[2]));
-                e.setDescription("Empuje " + t[2].replace('.', ',') + " por propulsor.");
+                e.setThrust(t.thrust());
+                e.setDescription("Empuje " + t.thrustText() + " por propulsor.");
                 equipment.save(e);
             }
         }
         Map<Long, EquipmentType> typeById = new java.util.HashMap<>();
         equipment.findAll().forEach(e -> typeById.put(e.getId(), e.getType()));
         for (ShipClass c : classes.findAll()) {
-            Object[] p = CLASS_PROPULSION.get(c.getCode());
+            Propulsion p = CLASS_PROPULSION.get(c.getCode());
             if (p == null) {
                 continue;
             }
@@ -106,8 +119,8 @@ final class PropulsionMigrations {
             }
             ShipClassEquipment m = new ShipClassEquipment();
             m.setShipClass(c);
-            m.setEquipment(equipment.findByCode((String) p[0]).orElseThrow());
-            m.setQuantity((Integer) p[1]);
+            m.setEquipment(equipment.findByCode(p.thruster()).orElseThrow());
+            m.setQuantity(p.count());
             classEquipment.save(m);
         }
     }

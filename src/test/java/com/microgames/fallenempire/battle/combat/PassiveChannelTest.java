@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
 
 /** Emisiones (térmica y electrónica), lo que oye el sensor pasivo y cómo se juntan los canales. */
 class PassiveChannelTest {

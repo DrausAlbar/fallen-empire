@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatCatalog;
 import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.entities.BattleSide;

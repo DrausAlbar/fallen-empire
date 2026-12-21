@@ -1,6 +1,6 @@
 package com.microgames.fallenempire.battle.orders;
 
-import com.microgames.fallenempire.battle.combat.Fuel;
+import com.microgames.fallenempire.battle.mechanics.propulsion.Fuel;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.rules.GroupNames;

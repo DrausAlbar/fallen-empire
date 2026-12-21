@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.battle.maneuvers;
+package com.microgames.fallenempire.battle.missions.reconnaissance;
 
 import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 import com.microgames.fallenempire.battle.missions.common.MissionOutcome;
@@ -7,7 +7,6 @@ import com.microgames.fallenempire.battle.missions.common.Retreat;
 import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.missions.common.MissionControls;
-import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,7 +17,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
+import com.microgames.fallenempire.battle.mechanics.propulsion.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;

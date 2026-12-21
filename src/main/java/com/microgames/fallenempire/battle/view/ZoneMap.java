@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-import com.microgames.fallenempire.battle.combat.ContactMemory;
+import com.microgames.fallenempire.battle.mechanics.intel.ContactMemory;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.dto.BattleView;

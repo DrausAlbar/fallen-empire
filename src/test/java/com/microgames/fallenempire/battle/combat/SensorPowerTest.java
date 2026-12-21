@@ -12,6 +12,7 @@ import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.mechanics.sensors.SensorPowerFormula;
+import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
 
 /** Potencia de los sensores: cada pieza por separado (IntelFormulas) y cómo la junta el motor (CombatEngine). */
 class SensorPowerTest {

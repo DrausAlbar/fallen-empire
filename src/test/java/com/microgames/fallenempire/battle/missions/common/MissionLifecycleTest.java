@@ -1,10 +1,7 @@
-package com.microgames.fallenempire.battle.maneuvers;
+package com.microgames.fallenempire.battle.missions.common;
 
 import com.microgames.fallenempire.battle.rules.ZoneGeometry;
-import com.microgames.fallenempire.battle.missions.common.MissionOutcome;
-import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
 import com.microgames.fallenempire.battle.mechanics.movement.Movement;
-import com.microgames.fallenempire.battle.missions.common.Retreat;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.orders.SplitMerge;
 import static org.junit.jupiter.api.Assertions.assertEquals;

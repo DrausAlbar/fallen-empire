@@ -3,7 +3,6 @@ package com.microgames.fallenempire.battle.missions.common;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
-import com.microgames.fallenempire.battle.missions.common.MissionLifecycle;
 import com.microgames.fallenempire.battle.missions.MissionRegistry;
 
 /**

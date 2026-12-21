@@ -9,7 +9,6 @@ import com.microgames.fallenempire.battle.entities.MovementMode;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
-import com.microgames.fallenempire.battle.missions.common.MissionOutcome;
 import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;

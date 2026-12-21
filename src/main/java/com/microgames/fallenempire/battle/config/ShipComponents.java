@@ -3,8 +3,8 @@ package com.microgames.fallenempire.battle.config;
 import java.util.List;
 
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
-import com.microgames.fallenempire.battle.combat.EmissionFormulas;
-import com.microgames.fallenempire.battle.combat.Fuel;
+import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
+import com.microgames.fallenempire.battle.mechanics.propulsion.Fuel;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EquipmentType;

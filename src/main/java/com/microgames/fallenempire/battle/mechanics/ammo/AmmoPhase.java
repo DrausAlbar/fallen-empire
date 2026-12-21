@@ -3,7 +3,6 @@ package com.microgames.fallenempire.battle.mechanics.ammo;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatCatalog;
 import com.microgames.fallenempire.battle.combat.CombatContext;
 import com.microgames.fallenempire.battle.combat.CombatState;

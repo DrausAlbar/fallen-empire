@@ -19,7 +19,7 @@ import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.missions.bombing.Bombing;
+import com.microgames.fallenempire.battle.missions.MissionRegistry;
 import com.microgames.fallenempire.battle.mechanics.engagement.Engagement;
 import com.microgames.fallenempire.battle.mechanics.engagement.HitModel;
 
@@ -385,8 +385,8 @@ public final class TrackingPhase {
                 links.drop(a);
             }
         }
-        // El bombardeo en misión fija al objetivo de la misión; si no, el blanco que eligió el jugador.
-        BattleStack objective = Bombing.inMission(shooter) ? missionTarget(st, shooter) : null;
+        // La misión que lo pide (el bombardeo en misión) fija a su objetivo; si no, el blanco que eligió el jugador.
+        BattleStack objective = MissionRegistry.of(shooter).locksOnObjective(shooter) ? missionTarget(st, shooter) : null;
         BattleStack pinned = objective != null && ready.contains(objective) ? objective : pinnedTarget(st, shooter);
         BattleStack best = ready.contains(pinned) ? pinned : null;
         if (best == null) {

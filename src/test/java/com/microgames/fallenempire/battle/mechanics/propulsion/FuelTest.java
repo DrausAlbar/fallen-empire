@@ -1,8 +1,7 @@
-package com.microgames.fallenempire.battle.combat;
+package com.microgames.fallenempire.battle.mechanics.propulsion;
 
 import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import com.microgames.fallenempire.battle.missions.common.Retreat;
-import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

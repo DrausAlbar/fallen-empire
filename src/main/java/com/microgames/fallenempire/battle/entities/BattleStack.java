@@ -130,7 +130,7 @@ public class BattleStack {
 
     /**
      * Munición de cada arma, por nave (media del grupo): lo que queda en el cargador y en la reserva. -1 = aún sin
-     * contar (se llena al empezar el primer turno: combat.Ammo.init).
+     * contar (se llena al empezar el primer turno: Ammo.init).
      */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT -1")
     private double slot1Magazine = -1;

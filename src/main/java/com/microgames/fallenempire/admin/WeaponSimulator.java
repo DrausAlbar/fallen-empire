@@ -4,7 +4,7 @@ import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.Weapon;

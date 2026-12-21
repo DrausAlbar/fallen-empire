@@ -157,12 +157,16 @@ com.microgames.fallenempire
 ```
 
 Reglas de dependencia (las comprueba el paso 9.3):
-- `mechanics/*` solo dependen de `core`, `catalog` y de otras mecánicas "más bajas" (signature → sensors → intel → engagement →
-  tracking → missiles → gunnery → damage). Nunca de `turn`, `view`, `admin` ni repositorios.
+- `mechanics/*` solo dependen de `core`, `catalog` y de otras mecánicas de nivel igual o más bajo: sensors (0) →
+  movement y propulsion (1, se consultan entre sí) → signature (2) → intel (3) → engagement (4) → tracking (5) →
+  missiles (6) → gunnery (7) → damage (8) → ammo, command, service (9). Nunca de `turn`, `view`, `admin` ni
+  repositorios. (Corregido en 9.3: la firma usa la potencia de sensores y la marcha, así que va por encima de ellas.)
 - `missions/*` dependen de `mechanics` y `core`; las mecánicas preguntan a las misiones solo a través de la interfaz
   `Mission` (registro), nunca por la clase concreta.
 - `combat` y `turn` son orquestadores: juntan fases, no tienen fórmulas.
-- `view`, `report` y `admin` solo leen; nadie depende de ellos.
+- `view`, `report` y `admin` solo leen; solo los usan ellos mismos y quien los monta o los sirve (`services`, `turn`,
+  `controllers`).
+- Las misiones concretas (`missions/<misión>`) no se importan entre sí.
 
 ---
 
@@ -487,20 +491,53 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   130 líneas), `CatalogBaseline` y 13 clases `*Migrations` por tema, con métodos estáticos de paquete. `SignatureScale`
   va también a `seed` (solo la usa el seeder). Huella `seed.txt` idéntica. Se perdieron solo los separadores de sección
   y un comentario suelto sin constante.
-- [ ] **8.2** (S) Tablas `Object[]`/`double[]` (`WEAPON_PROFILES`, `LOADOUT_REBALANCE`…) → records con nombre.
+- [x] **8.2** (S) Tablas `Object[]`/`double[]` (`WEAPON_PROFILES`, `LOADOUT_REBALANCE`…) → records con nombre.
+  *Hecho:* las 18 tablas `Object[]`/`String[][]` (y los pares de modificadores de estrategia) son records con campos
+  con nombre (`GenericSensor`, `FireControlProfile`, `LoadoutChange` + `Mount`, `Thruster`, `Propulsion`,
+  `OrderPlacement`, `DodgeProfile`…), sin *casts*. Se conservan las colecciones (List sigue List, Map sigue Map) para
+  no cambiar el orden de ejecución. Las bengalas (una sola fila) pasan a constantes. Las tablas de pares
+  `{ anterior, nueva }` en `int[]`/`double[]` se quedan: ya son claras y no llevan *casts*.
 - [ ] ~~**8.3**~~ **DESCARTADO (sección 6), saltar.** (M) Consolidar: si todas las BD (local y la del Tomcat) ya arrancaron con 0.0.3f, la
   baseline puede llevar los valores actuales y los `ensure*` antiguos se archivan (se borran del código; quedan en
   git). Antes: volcar el catálogo de cada BD y compararlo con lo que crearía la baseline en una BD vacía.
 
 ### Fase 9 — Mover lo que quede a la estructura objetivo
 
-- [ ] **9.1** (M) Mover paquetes restantes (entities y repositories a su mecánica/núcleo/catálogo; `controllers` a
+- [x] **9.0** (S) Las mecánicas dejan de nombrar el bombardeo (pendiente de 5.1): `Mission` gana `throttle`
+  (marcha que fija la misión), `firesAtObjective` (dispara primero al objetivo) y `locksOnObjective` (la fijación de
+  misiles y torpedos va al objetivo); `BombingMission` los responde con las reglas de `Bombing`. `Throttle`,
+  `TargetSelection` y `TrackingPhase` preguntan a `MissionRegistry`. Mismo criterio (el registro elige por
+  `OrderBehavior.BOMBING`, igual que `Bombing.is`); huellas idénticas.
+- [~] **9.1** (M) Mover paquetes restantes (entities y repositories a su mecánica/núcleo/catálogo; `controllers` a
   `game/web` y `battle/view/web`; `config`, `security`, `player`, `presence`, `broadcast`, `util` a `app`/`platform`).
   Un commit por paquete. Con `@Table` explícito no cambia el esquema; comprobar que Spring sigue escaneando (todo
   cuelga de `com.microgames.fallenempire`).
-- [ ] **9.2** (S) Tests a los mismos paquetes que su código.
-- [ ] **9.3** (S) Test de arquitectura sin dependencias nuevas: un test que lea los `import` de `src/main` y falle si
+  *Hecho en parte (9.1a):* las fórmulas de `combat/` que son de una sola mecánica pasan a ella: `IntelSignals` y
+  `ContactMemory` → `mechanics/intel`, `TargetEstimate` → `engagement`, `Countermeasures` → `missiles`, `Fuel` y
+  `EmergencyManeuvers` → `propulsion`, `EmissionFormulas` → `signature`, `Ammo` → `ammo` (nivel 0 en
+  `ArchitectureTest`: la usan misiles, disparo y servicio). Se quedan en `combat/` como base común las que usan
+  mecánicas de todos los niveles: `CombatFormulas`, `IntelFormulas`, `IntelLevel`, `TrackingFormulas`, `StatResolver`,
+  `ActiveCombat`, `SensorProfile` (partirlas exigiría repartir funciones sueltas entre niveles).
+  **Aplazado al final (con 7.3):** repartir `entities` y `repository` (71 archivos) entre núcleo, catálogo y mecánicas,
+  y `config`/`security`/`player`/… a `app`/`platform`. Solo cambia imports en casi todo el proyecto y no hace el juego
+  más fácil de modificar; con `ArchitectureTest` vigilando se puede hacer cuando convenga, un paquete por commit.
+- [x] **9.2** (S) Tests a los mismos paquetes que su código.
+  *Hecho:* `BombingTest`, `ReconnaissanceTest` y `MissionLifecycleTest` → `missions/<misión>` y `missions/common`;
+  `AmmoTest`, `ContactMemoryTest` y `FuelTest`, con su clase (9.1a). Se quedan donde están los que prueban un
+  comportamiento de varias piezas (`Combat*Test`, huellas) y `TargetEstimateTest` (usa `CombatFixtures`, que es del
+  paquete de tests de `combat`).
+- [x] **9.3** (S) Test de arquitectura sin dependencias nuevas: un test que lea los `import` de `src/main` y falle si
   se rompen las reglas de la sección 3 (casero, sin ArchUnit: sección 6).
+  *Hecho (antes que 9.1, para que vigile los movimientos):* `src/test/java/.../ArchitectureTest.java`, 5 reglas:
+  capas puras (`combat`, `mechanics`, `missions`, `objective`, `rules`) sin repositorios, servicios, turno, vista,
+  informe, órdenes, `config`, `admin`, `controllers`, `game`, Spring Data ni JPA; niveles de las mecánicas
+  (`MECHANIC_LEVEL`: una carpeta nueva necesita su nivel); las mecánicas solo ven `missions` (interfaz y registro) y
+  `missions.common`; las misiones concretas no se importan entre sí; vista, `dto`, informe y `admin` solo los usan
+  ellos y quien los monta. Comprobado: un import prohibido en `Throttle` y otro en `Signatures` lo rompen.
+  **Quedan fuera de las reglas (anotado para después):** `missions/common/MissionLifecycle` y
+  `missions/MissionOutcomes` nombran `Bombing` y `Reconnaissance` (pasarlo a ganchos de `Mission` cuando se toquen);
+  `combat` ↔ `objective` se usan en los dos sentidos (fin de batalla); `CombatEngine` es `@Component` (sin
+  repositorios: se admite).
 
 ### Fase 10 — Documentación de mecánicas junto a su código
 
@@ -580,3 +617,9 @@ pendiente."*
 | 2026-12-21 | 7.3 | aplazado | — | Al final de la reestructuración (mucho movimiento de imports, poco beneficio) |
 | 2026-12-21 | 8.0 | hecho | (sin commit) | Huella del seeder (`SeederGoldenTest`, `MemoryTable`, `EntityDump`). 428 tests verdes. Revisión n.º 6. Siguiente: 8.1 partir el seeder |
 | 2026-12-21 | 8.1 | hecho | (sin commit) | Seeder partido en `battle/config/seed/` (runner + `CatalogBaseline` + 13 `*Migrations`). 428 tests verdes, huella del seeder idéntica. Siguiente: 8.2 tablas `Object[]` → records |
+| 2026-12-21 | commit | hecho | 3790333 | `0.0.4e - Reestructuracion: vista de batalla partida en piezas (7.1-7.2) y seeder con huella y partido por temas (8.0-8.1)` |
+| 2026-12-21 | 8.2 | hecho | (sin commit) | Tablas del seeder con nombre (records, sin *casts*). 428 tests verdes, huella del seeder idéntica. Siguiente: fase 9 (sacar `Bombing` de las mecánicas a `Mission`) |
+| 2026-12-22 | 9.0 | hecho | (sin commit) | Mecánicas sin `Bombing`: ganchos `throttle`, `firesAtObjective` y `locksOnObjective` en `Mission`. 428 tests verdes, huellas idénticas |
+| 2026-12-22 | 9.3 | hecho | (sin commit) | `ArchitectureTest` casero (5 reglas, pasan todas). 433 tests. Siguiente: 9.2 tests junto a su código y 9.1 mover paquetes |
+| 2026-12-22 | 9.2 | hecho | (sin commit) | Tests de misiones a `missions/`; los de munición, memoria de contactos y combustible, con su clase |
+| 2026-12-22 | 9.1 | parcial | (sin commit) | 9.1a: 8 fórmulas de `combat/` a su mecánica. Resto (entities, repository, app/platform) aplazado al final con 7.3. 433 tests verdes, huellas idénticas. Siguiente: fase 10 (documentación de cada mecánica junto a su código) |

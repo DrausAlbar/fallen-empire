@@ -22,6 +22,7 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 
 /** Bahías de servicio: reparan tras el combate al grupo propio más dañado de su zona, en posición. */
 class CombatRepairTest {

@@ -3,7 +3,6 @@ package com.microgames.fallenempire.battle.missions.common;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.missions.MissionRegistry;
-import com.microgames.fallenempire.battle.missions.common.MissionRules;
 
 /**
  * Bloqueo de las armas de un grupo según su situación. No es un valor de las armas: depende de lo que hace el grupo,

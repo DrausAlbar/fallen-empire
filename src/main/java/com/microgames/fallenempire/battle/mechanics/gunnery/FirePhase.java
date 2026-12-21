@@ -10,13 +10,13 @@ import java.util.Set;
 import java.util.random.RandomGenerator;
 
 import com.microgames.fallenempire.battle.combat.ActiveCombat;
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatCatalog;
 import com.microgames.fallenempire.battle.combat.CombatContext;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.combat.CombatLinks;
 import com.microgames.fallenempire.battle.combat.CombatState;
-import com.microgames.fallenempire.battle.combat.Countermeasures;
+import com.microgames.fallenempire.battle.mechanics.missiles.Countermeasures;
 import com.microgames.fallenempire.battle.missions.common.FireControl;
 import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;

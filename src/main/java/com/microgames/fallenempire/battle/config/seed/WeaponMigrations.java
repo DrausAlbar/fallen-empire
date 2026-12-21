@@ -110,15 +110,18 @@ final class WeaponMigrations {
      * Velocidad de los misiles frente a las defensas (PROVISIONAL; referencia 100 = el torpedo): { código, velocidad }.
      * El misil ligero es más difícil de derribar (×0,67) y el torpedo, la referencia. Solo si aún no tienen.
      */
-    static final List<Object[]> MISSILE_SPEEDS = List.of(
-            new Object[] { "LIGHT_MISSILE", 150.0 },
-            new Object[] { "HEAVY_MISSILE", 125.0 },
-            new Object[] { "TORPEDO", 100.0 });
+    record MissileSpeed(String code, double speed) {
+    }
+
+    static final List<MissileSpeed> MISSILE_SPEEDS = List.of(
+            new MissileSpeed("LIGHT_MISSILE", 150.0),
+            new MissileSpeed("HEAVY_MISSILE", 125.0),
+            new MissileSpeed("TORPEDO", 100.0));
 
     static void ensureMissileSpeeds(WeaponRepository repo) {
-        for (Object[] m : MISSILE_SPEEDS) {
-            repo.findByCode((String) m[0]).filter(w -> w.getMissileSpeed() <= 0).ifPresent(w -> {
-                w.setMissileSpeed((Double) m[1]);
+        for (MissileSpeed m : MISSILE_SPEEDS) {
+            repo.findByCode(m.code()).filter(w -> w.getMissileSpeed() <= 0).ifPresent(w -> {
+                w.setMissileSpeed(m.speed());
                 repo.save(w);
             });
         }
@@ -128,16 +131,19 @@ final class WeaponMigrations {
      * Intercepción por vuelo simulado (CombatFormulas.interceptAttempts): la velocidad del misil pasa a unidades del
      * eje por tick, como la de las naves. { código, velocidad anterior, nueva }. Solo si sigue con la anterior.
      */
-    static final List<Object[]> FLIGHT_MISSILE_SPEEDS = List.of(
-            new Object[] { "LIGHT_MISSILE", 150.0, 340.0 },
-            new Object[] { "HEAVY_MISSILE", 125.0, 300.0 },
-            new Object[] { "TORPEDO", 100.0, 250.0 });
+    record SpeedChange(String code, double from, double to) {
+    }
+
+    static final List<SpeedChange> FLIGHT_MISSILE_SPEEDS = List.of(
+            new SpeedChange("LIGHT_MISSILE", 150.0, 340.0),
+            new SpeedChange("HEAVY_MISSILE", 125.0, 300.0),
+            new SpeedChange("TORPEDO", 100.0, 250.0));
 
     static void ensureFlightMissileSpeeds(WeaponRepository repo) {
-        for (Object[] m : FLIGHT_MISSILE_SPEEDS) {
-            double from = (Double) m[1];
-            repo.findByCode((String) m[0]).filter(w -> Math.abs(w.getMissileSpeed() - from) < 1e-9).ifPresent(w -> {
-                w.setMissileSpeed((Double) m[2]);
+        for (SpeedChange m : FLIGHT_MISSILE_SPEEDS) {
+            double from = m.from();
+            repo.findByCode(m.code()).filter(w -> Math.abs(w.getMissileSpeed() - from) < 1e-9).ifPresent(w -> {
+                w.setMissileSpeed(m.to());
                 repo.save(w);
             });
         }
@@ -147,33 +153,40 @@ final class WeaponMigrations {
      * Reservas de munición para batallas por ticks (PROVISIONAL): { código, reserva anterior, nueva }. Los cazas
      * pesados, poca; los ligeros, media; las naves grandes, mucha. Solo si siguen con la anterior.
      */
-    static final List<Object[]> AMMO_RESERVES = List.of(
-            new Object[] { "AUTOCANNON", 24, 120 },
-            new Object[] { "LIGHT_MISSILE", 4, 12 },
-            new Object[] { "ASSAULT_CANNON", 24, 72 },
-            new Object[] { "TORPEDO", 1, 2 },
-            new Object[] { "ANTI_AIR", 96, 480 },
-            new Object[] { "HEAVY_CANNON", 36, 360 },
-            new Object[] { "MEDIUM_CANNON", 100, 1000 },
-            new Object[] { "SECONDARY_BATTERY", 100, 1000 },
-            new Object[] { "MAIN_BATTERY", 100, 1000 },
-            new Object[] { "HEAVY_BATTERY", 100, 1000 },
-            new Object[] { "SERVICE_BAY", 100, 1000 });
+    record ReserveChange(String code, int from, int to) {
+    }
+
+    static final List<ReserveChange> AMMO_RESERVES = List.of(
+            new ReserveChange("AUTOCANNON", 24, 120),
+            new ReserveChange("LIGHT_MISSILE", 4, 12),
+            new ReserveChange("ASSAULT_CANNON", 24, 72),
+            new ReserveChange("TORPEDO", 1, 2),
+            new ReserveChange("ANTI_AIR", 96, 480),
+            new ReserveChange("HEAVY_CANNON", 36, 360),
+            new ReserveChange("MEDIUM_CANNON", 100, 1000),
+            new ReserveChange("SECONDARY_BATTERY", 100, 1000),
+            new ReserveChange("MAIN_BATTERY", 100, 1000),
+            new ReserveChange("HEAVY_BATTERY", 100, 1000),
+            new ReserveChange("SERVICE_BAY", 100, 1000));
 
     /**
      * Esquive nuevo (velocidad del proyectil para lejos, seguimiento para cerca; el giro se quitó): { código, proyectil
      * anterior, seguimiento anterior, proyectil, seguimiento }. La distancia ideal es √(proyectil / seguimiento) - 1
      * pasos y cada arma acierta ~85 % de esquive a su blanco preferido a crucero en ella. Solo si siguen los anteriores.
      */
-    static final Object[][] DODGE_PROFILES = {
-            { "AUTOCANNON", 20.0, 2.0, 40.0, 40.0 },          // pegado, contra cazas
-            { "ANTI_AIR", 20.0, 2.0, 40.0, 40.0 },
-            { "ASSAULT_CANNON", 8.0, 2.0, 6.0, 6.0 },         // pegado, contra medianas
-            { "MEDIUM_CANNON", 6.0, 2.0, 12.0, 3.0 },         // ~330 u
-            { "SECONDARY_BATTERY", 6.0, 2.0, 12.0, 3.0 },
-            { "HEAVY_CANNON", 4.0, 2.0, 18.0, 2.0 },          // ~670 u
-            { "MAIN_BATTERY", 3.0, 8.0, 5.2, 0.22 },          // ~1290 u
-            { "HEAVY_BATTERY", 2.0, 4.5, 3.3, 0.35 } };       // ~690 u
+    record DodgeProfile(String code, double fromProjectile, double fromTracking, double projectile,
+                        double tracking) {
+    }
+
+    static final List<DodgeProfile> DODGE_PROFILES = List.of(
+            new DodgeProfile("AUTOCANNON", 20.0, 2.0, 40.0, 40.0),          // pegado, contra cazas
+            new DodgeProfile("ANTI_AIR", 20.0, 2.0, 40.0, 40.0),
+            new DodgeProfile("ASSAULT_CANNON", 8.0, 2.0, 6.0, 6.0),         // pegado, contra medianas
+            new DodgeProfile("MEDIUM_CANNON", 6.0, 2.0, 12.0, 3.0),         // ~330 u
+            new DodgeProfile("SECONDARY_BATTERY", 6.0, 2.0, 12.0, 3.0),
+            new DodgeProfile("HEAVY_CANNON", 4.0, 2.0, 18.0, 2.0),          // ~670 u
+            new DodgeProfile("MAIN_BATTERY", 3.0, 8.0, 5.2, 0.22),          // ~1290 u
+            new DodgeProfile("HEAVY_BATTERY", 2.0, 4.5, 3.3, 0.35));       // ~690 u
 
     /**
      * Firma mínima de cada arma: la firma de detección de un grupo normal de su blanco preferido (la flota de prueba:
@@ -187,12 +200,12 @@ final class WeaponMigrations {
 
     /** Perfil de esquive nuevo (DODGE_PROFILES) y firma mínima de cada arma (MIN_SIGNATURES). */
     static void ensureDodgeProfiles(WeaponRepository repo) {
-        for (Object[] p : DODGE_PROFILES) {
-            repo.findByCode((String) p[0]).ifPresent(w -> {
-                if (Math.abs(w.getProjectileSpeed() - (double) p[1]) < 1e-9
-                        && Math.abs(w.getTrackingSpeed() - (double) p[2]) < 1e-9) {
-                    w.setProjectileSpeed((double) p[3]);
-                    w.setTrackingSpeed((double) p[4]);
+        for (DodgeProfile p : DODGE_PROFILES) {
+            repo.findByCode(p.code()).ifPresent(w -> {
+                if (Math.abs(w.getProjectileSpeed() - p.fromProjectile()) < 1e-9
+                        && Math.abs(w.getTrackingSpeed() - p.fromTracking()) < 1e-9) {
+                    w.setProjectileSpeed(p.projectile());
+                    w.setTrackingSpeed(p.tracking());
                     repo.save(w);
                 }
             });
@@ -210,10 +223,10 @@ final class WeaponMigrations {
     }
 
     static void ensureAmmoReserves(WeaponRepository repo) {
-        for (Object[] r : AMMO_RESERVES) {
-            repo.findByCode((String) r[0]).filter(w -> w.getAmmoCapacity() == (Integer) r[1])
+        for (ReserveChange r : AMMO_RESERVES) {
+            repo.findByCode(r.code()).filter(w -> w.getAmmoCapacity() == r.from())
                     .ifPresent(w -> {
-                        w.setAmmoCapacity((Integer) r[2]);
+                        w.setAmmoCapacity(r.to());
                         repo.save(w);
                     });
         }
@@ -223,21 +236,24 @@ final class WeaponMigrations {
      * Fijación propia de misiles y torpedos (PROVISIONAL): { código, ticks de fijación, umbral de pista }. Solo si aún
      * no tienen; el umbral, solo si sigue por encima de 1 (antes no hacía nada por encima de 1).
      */
-    static final List<Object[]> WEAPON_LOCKS = List.of(
-            new Object[] { "LIGHT_MISSILE", 3.0, 0.5 },
-            new Object[] { "HEAVY_MISSILE", 5.0, 0.7 },
-            new Object[] { "TORPEDO", 6.0, 0.7 });
+    record WeaponLock(String code, double lockTicks, double trackThreshold) {
+    }
+
+    static final List<WeaponLock> WEAPON_LOCKS = List.of(
+            new WeaponLock("LIGHT_MISSILE", 3.0, 0.5),
+            new WeaponLock("HEAVY_MISSILE", 5.0, 0.7),
+            new WeaponLock("TORPEDO", 6.0, 0.7));
 
     static void ensureWeaponLocks(WeaponRepository repo) {
-        for (Object[] l : WEAPON_LOCKS) {
-            repo.findByCode((String) l[0]).ifPresent(w -> {
+        for (WeaponLock l : WEAPON_LOCKS) {
+            repo.findByCode(l.code()).ifPresent(w -> {
                 boolean changed = false;
                 if (w.getLockTicks() <= 0) {
-                    w.setLockTicks((Double) l[1]);
+                    w.setLockTicks(l.lockTicks());
                     changed = true;
                 }
                 if (w.getLockThreshold() > 1) {
-                    w.setLockThreshold((Double) l[2]);
+                    w.setLockThreshold(l.trackThreshold());
                     changed = true;
                 }
                 if (changed) {
@@ -251,17 +267,20 @@ final class WeaponMigrations {
      * Nombre y recarga (turnos de espera entre disparos) de cada arma. Las de corta distancia de los cazas y el
      * antiaéreo disparan cada turno; las de corta de las naves grandes, cada 2; las de distancia más pesadas, cada 4.
      */
-    static final Map<String, Object[]> WEAPON_NAMES_AND_COOLDOWNS = Map.ofEntries(
-            Map.entry("AUTOCANNON",        new Object[] { "Autocañón", 0 }),
-            Map.entry("ASSAULT_CANNON",    new Object[] { "Cañón de asalto", 0 }),
-            Map.entry("ANTI_AIR",          new Object[] { "Antiaéreo", 0 }),
-            Map.entry("MEDIUM_CANNON",     new Object[] { "Cañón medio", 1 }),
-            Map.entry("SECONDARY_BATTERY", new Object[] { "Batería secundaria", 1 }),
-            Map.entry("LIGHT_MISSILE",     new Object[] { "Misil ligero", 2 }),
-            Map.entry("TORPEDO",     new Object[] { "Torpedo", 3 }),
-            Map.entry("HEAVY_CANNON",  new Object[] { "Cañón pesado", 1 }),
-            Map.entry("MAIN_BATTERY", new Object[] { "Batería principal", 3 }),
-            Map.entry("HEAVY_BATTERY",    new Object[] { "Batería pesada", 1 }));
+    record NameAndCooldown(String name, int cooldownTurns) {
+    }
+
+    static final Map<String, NameAndCooldown> WEAPON_NAMES_AND_COOLDOWNS = Map.ofEntries(
+            Map.entry("AUTOCANNON",        new NameAndCooldown("Autocañón", 0)),
+            Map.entry("ASSAULT_CANNON",    new NameAndCooldown("Cañón de asalto", 0)),
+            Map.entry("ANTI_AIR",          new NameAndCooldown("Antiaéreo", 0)),
+            Map.entry("MEDIUM_CANNON",     new NameAndCooldown("Cañón medio", 1)),
+            Map.entry("SECONDARY_BATTERY", new NameAndCooldown("Batería secundaria", 1)),
+            Map.entry("LIGHT_MISSILE",     new NameAndCooldown("Misil ligero", 2)),
+            Map.entry("TORPEDO",     new NameAndCooldown("Torpedo", 3)),
+            Map.entry("HEAVY_CANNON",  new NameAndCooldown("Cañón pesado", 1)),
+            Map.entry("MAIN_BATTERY", new NameAndCooldown("Batería principal", 3)),
+            Map.entry("HEAVY_BATTERY",    new NameAndCooldown("Batería pesada", 1)));
 
     /**
      * Aplica WEAPON_NAMES_AND_COOLDOWNS. Se aplica una vez: mientras algún arma conserve un nombre distinto del de la
@@ -270,17 +289,17 @@ final class WeaponMigrations {
     static void ensureWeaponNamesAndCooldowns(WeaponRepository repo) {
         List<Weapon> all = repo.findAll();
         boolean pending = all.stream().anyMatch(w -> WEAPON_NAMES_AND_COOLDOWNS.containsKey(w.getCode())
-                && !WEAPON_NAMES_AND_COOLDOWNS.get(w.getCode())[0].equals(w.getName()));
+                && !WEAPON_NAMES_AND_COOLDOWNS.get(w.getCode()).name().equals(w.getName()));
         if (!pending) {
             return;
         }
         for (Weapon w : all) {
-            Object[] row = WEAPON_NAMES_AND_COOLDOWNS.get(w.getCode());
+            NameAndCooldown row = WEAPON_NAMES_AND_COOLDOWNS.get(w.getCode());
             if (row == null) {
                 continue;
             }
-            w.setName((String) row[0]);
-            w.setCooldownTurns((Integer) row[1]);
+            w.setName(row.name());
+            w.setCooldownTurns(row.cooldownTurns());
             repo.save(w);
         }
     }
@@ -312,18 +331,21 @@ final class WeaponMigrations {
      * Emisión por disparo de cada arma y su canal (docs/diseno-sensores.md): más grande el arma, más emite. Los cañones
      * y torpedos son térmicos; el antiaéreo (radar de tiro) y los misiles (guiado), electrónicos. Bengalas y bahías, 0.
      */
-    static final Map<String, Object[]> WEAPON_EMISSION = Map.ofEntries(
-            Map.entry("ANTI_AIR",          new Object[] { 50.0, EmissionType.ELECTRONIC }),
-            Map.entry("AUTOCANNON",        new Object[] { 50.0, EmissionType.THERMAL }),
-            Map.entry("ASSAULT_CANNON",    new Object[] { 100.0, EmissionType.THERMAL }),
-            Map.entry("MEDIUM_CANNON",     new Object[] { 150.0, EmissionType.THERMAL }),
-            Map.entry("SECONDARY_BATTERY", new Object[] { 150.0, EmissionType.THERMAL }),
-            Map.entry("HEAVY_CANNON",      new Object[] { 200.0, EmissionType.THERMAL }),
-            Map.entry("LIGHT_MISSILE",     new Object[] { 150.0, EmissionType.ELECTRONIC }),
-            Map.entry("HEAVY_MISSILE",     new Object[] { 250.0, EmissionType.ELECTRONIC }),
-            Map.entry("TORPEDO",           new Object[] { 300.0, EmissionType.THERMAL }),
-            Map.entry("HEAVY_BATTERY",     new Object[] { 500.0, EmissionType.THERMAL }),
-            Map.entry("MAIN_BATTERY",      new Object[] { 600.0, EmissionType.THERMAL }));
+    record ShotEmission(double emission, EmissionType type) {
+    }
+
+    static final Map<String, ShotEmission> WEAPON_EMISSION = Map.ofEntries(
+            Map.entry("ANTI_AIR",          new ShotEmission(50.0, EmissionType.ELECTRONIC)),
+            Map.entry("AUTOCANNON",        new ShotEmission(50.0, EmissionType.THERMAL)),
+            Map.entry("ASSAULT_CANNON",    new ShotEmission(100.0, EmissionType.THERMAL)),
+            Map.entry("MEDIUM_CANNON",     new ShotEmission(150.0, EmissionType.THERMAL)),
+            Map.entry("SECONDARY_BATTERY", new ShotEmission(150.0, EmissionType.THERMAL)),
+            Map.entry("HEAVY_CANNON",      new ShotEmission(200.0, EmissionType.THERMAL)),
+            Map.entry("LIGHT_MISSILE",     new ShotEmission(150.0, EmissionType.ELECTRONIC)),
+            Map.entry("HEAVY_MISSILE",     new ShotEmission(250.0, EmissionType.ELECTRONIC)),
+            Map.entry("TORPEDO",           new ShotEmission(300.0, EmissionType.THERMAL)),
+            Map.entry("HEAVY_BATTERY",     new ShotEmission(500.0, EmissionType.THERMAL)),
+            Map.entry("MAIN_BATTERY",      new ShotEmission(600.0, EmissionType.THERMAL)));
 
     /** Armas retiradas del catálogo: se borran de la BD si ninguna clase las lleva montadas. */
     static final List<String> REMOVED_WEAPONS = List.of("FLARES_HEAVY", "ARTILLERY");
@@ -342,10 +364,10 @@ final class WeaponMigrations {
 
     /** Emisión y canal de WEAPON_EMISSION, si el arma está en la tabla. */
     static void applyEmission(Weapon w) {
-        Object[] v = WEAPON_EMISSION.get(w.getCode());
+        ShotEmission v = WEAPON_EMISSION.get(w.getCode());
         if (v != null) {
-            w.setEmission((Double) v[0]);
-            w.setEmissionType((EmissionType) v[1]);
+            w.setEmission(v.emission());
+            w.setEmissionType(v.type());
         }
     }
 

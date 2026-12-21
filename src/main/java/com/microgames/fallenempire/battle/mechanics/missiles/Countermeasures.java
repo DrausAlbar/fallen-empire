@@ -1,8 +1,9 @@
-package com.microgames.fallenempire.battle.combat;
+package com.microgames.fallenempire.battle.mechanics.missiles;
 
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 
 import java.util.List;
+import com.microgames.fallenempire.battle.combat.CombatFormulas;
 
 /**
  * Contramedidas (bengalas): la única defensa propia de un grupo contra los misiles lanzados contra él. Sustituyen a la

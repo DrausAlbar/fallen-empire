@@ -1,8 +1,7 @@
-package com.microgames.fallenempire.battle.maneuvers;
+package com.microgames.fallenempire.battle.missions.bombing;
 
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.missions.common.MissionControls;
-import com.microgames.fallenempire.battle.missions.bombing.Bombing;
 import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

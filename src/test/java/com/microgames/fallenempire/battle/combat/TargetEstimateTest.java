@@ -18,6 +18,7 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.Weapon;
+import com.microgames.fallenempire.battle.mechanics.engagement.TargetEstimate;
 
 /** Lo que la computadora de tiro cree del blanco según la inteligencia que tiene sobre él. */
 class TargetEstimateTest {

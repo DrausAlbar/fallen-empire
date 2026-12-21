@@ -13,7 +13,7 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.missions.bombing.Bombing;
+import com.microgames.fallenempire.battle.missions.MissionRegistry;
 import com.microgames.fallenempire.battle.mechanics.engagement.Engagement;
 import com.microgames.fallenempire.battle.mechanics.engagement.HitModel;
 import com.microgames.fallenempire.battle.mechanics.tracking.TrackingPhase;
@@ -43,7 +43,7 @@ public final class TargetSelection {
         }
         BattleStack objective = strikeObjective(shooter, options);
         if (objective != null) {
-            return objective;   // el bombardeo que ataca dispara a su objetivo si puede (Bombing)
+            return objective;   // la misión que lo pide (el bombardeo al atacar) dispara a su objetivo si puede
         }
         BattleStack best = mostDamage(st, cat, stats, links, shooter, slot, options);
         BattleStack principal = principalTarget(links, shooter);
@@ -57,11 +57,11 @@ public final class TargetSelection {
     }
 
     /**
-     * Objetivo de la misión de un bombardeo que ataca (Bombing.striking), si el arma puede dispararle (está entre sus
-     * opciones: pista lista y a su alcance); si no, null y elige como siempre.
+     * Objetivo de la misión cuando esta dispara primero a él (Mission.firesAtObjective: el bombardeo al atacar), si
+     * el arma puede dispararle (está entre sus opciones: pista lista y a su alcance); si no, null y elige como siempre.
      */
     private static BattleStack strikeObjective(BattleStack shooter, List<BattleStack> options) {
-        if (!Bombing.striking(shooter) || shooter.getMissionTargetId() == null) {
+        if (!MissionRegistry.of(shooter).firesAtObjective(shooter) || shooter.getMissionTargetId() == null) {
             return null;
         }
         return options.stream().filter(t -> t.getId().equals(shooter.getMissionTargetId())).findFirst().orElse(null);

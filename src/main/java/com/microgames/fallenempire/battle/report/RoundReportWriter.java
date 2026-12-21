@@ -9,7 +9,7 @@ import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.combat.TurnReport;
 import com.microgames.fallenempire.battle.config.ShipValue;

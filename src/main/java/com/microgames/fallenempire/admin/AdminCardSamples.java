@@ -2,7 +2,7 @@ package com.microgames.fallenempire.admin;
 
 import com.microgames.fallenempire.battle.view.ShipIcons;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
-import com.microgames.fallenempire.battle.combat.EmissionFormulas;
+import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.services.GroupPanelBuilder;
 import com.microgames.fallenempire.battle.combat.IntelLevel;

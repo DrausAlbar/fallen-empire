@@ -202,24 +202,28 @@ final class OrderMigrations {
 
     static final int PATROL_TICKS = 12;
 
+    /** Categoría de una orden y su posición en el menú. */
+    record OrderPlacement(String code, OrderCategory category, int menuOrder) {
+    }
+
     /**
      * Categoría y posición en el menú de las órdenes que se ofrecen. Las que no salen aquí se quedan sin categoría:
      * son las antiguas, en rediseño, y no se ofrecen ni se admiten (BattleRules.orderEnabled).
      */
-    static final List<Object[]> ORDER_CATEGORIES = List.of(
-            new Object[] { "HOLD", OrderCategory.MOVEMENT, 1 },
-            new Object[] { "ADVANCE", OrderCategory.MOVEMENT, 2 },
-            new Object[] { "FALL_BACK", OrderCategory.MOVEMENT, 3 },
-            new Object[] { "WITHDRAW", OrderCategory.MOVEMENT, 4 },
-            new Object[] { "PATROL", OrderCategory.MISSION, 1 },
-            new Object[] { Resupply.RESUPPLY_ORDER_CODE, OrderCategory.MISSION, 2 },
-            new Object[] { "REINFORCE", OrderCategory.GROUPS, 1 });
+    static final List<OrderPlacement> ORDER_CATEGORIES = List.of(
+            new OrderPlacement("HOLD", OrderCategory.MOVEMENT, 1),
+            new OrderPlacement("ADVANCE", OrderCategory.MOVEMENT, 2),
+            new OrderPlacement("FALL_BACK", OrderCategory.MOVEMENT, 3),
+            new OrderPlacement("WITHDRAW", OrderCategory.MOVEMENT, 4),
+            new OrderPlacement("PATROL", OrderCategory.MISSION, 1),
+            new OrderPlacement(Resupply.RESUPPLY_ORDER_CODE, OrderCategory.MISSION, 2),
+            new OrderPlacement("REINFORCE", OrderCategory.GROUPS, 1));
 
     static void ensureOrderCategories(OrderTypeRepository repo) {
-        for (Object[] row : ORDER_CATEGORIES) {
-            OrderCategory category = (OrderCategory) row[1];
-            int menuOrder = (Integer) row[2];
-            repo.findByCode((String) row[0])
+        for (OrderPlacement row : ORDER_CATEGORIES) {
+            OrderCategory category = row.category();
+            int menuOrder = row.menuOrder();
+            repo.findByCode(row.code())
                     .filter(o -> o.getCategory() != category || o.getMenuOrder() != menuOrder)
                     .ifPresent(o -> {
                         o.setCategory(category);

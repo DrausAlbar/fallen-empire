@@ -3,9 +3,9 @@ package com.microgames.fallenempire.admin;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.microgames.fallenempire.battle.combat.Ammo;
+import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
-import com.microgames.fallenempire.battle.combat.Countermeasures;
+import com.microgames.fallenempire.battle.mechanics.missiles.Countermeasures;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.Weapon;

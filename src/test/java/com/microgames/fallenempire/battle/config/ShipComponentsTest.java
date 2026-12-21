@@ -56,7 +56,7 @@ class ShipComponentsTest {
         assertEquals(10, c.getSensorEmission(), 1e-9);
         assertEquals(90, c.getSensorElectronicSensitivity(), 1e-9);
         assertEquals(240, c.getSensorThermalSensitivity(), 1e-9);
-        assertEquals(com.microgames.fallenempire.battle.combat.EmissionFormulas.thermalFromThrust(15),
+        assertEquals(com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas.thermalFromThrust(15),
                 c.getThermalEmission(), 1e-9, "la térmica sale del empuje total");
 
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(thruster, 2)));
