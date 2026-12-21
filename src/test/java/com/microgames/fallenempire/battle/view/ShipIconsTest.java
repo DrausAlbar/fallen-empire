@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.battle.services;
+package com.microgames.fallenempire.battle.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

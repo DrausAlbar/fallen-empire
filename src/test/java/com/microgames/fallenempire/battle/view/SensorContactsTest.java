@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.battle.services;
+package com.microgames.fallenempire.battle.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -27,12 +27,12 @@ class SensorContactsTest {
         List<BattleView.SensorContact> side = List.of(contact(20L, "K01"), contact(21L, "K02"), contact(22L, "K03"));
         Map<Long, Long> gatherers = Map.of(20L, 1L, 21L, 2L);   // K03: nadie lo recolecta
 
-        BattleView.SensorPanel first = panel(BattleViewService.forStack(side, 1L, 22L, gatherers));
+        BattleView.SensorPanel first = panel(EnemyCards.forStack(side, 1L, 22L, gatherers));
         assertEquals(List.of("K01"), first.gathering().stream().map(BattleView.SensorContact::name).toList());
         assertEquals(List.of("K02", "K03"), first.sharing().stream().map(BattleView.SensorContact::name).toList());
         assertEquals(List.of(false, false, true), first.contacts().stream().map(BattleView.SensorContact::priority).toList());
 
-        BattleView.SensorPanel second = panel(BattleViewService.forStack(side, 2L, null, gatherers));
+        BattleView.SensorPanel second = panel(EnemyCards.forStack(side, 2L, null, gatherers));
         assertEquals(List.of("K02"), second.gathering().stream().map(BattleView.SensorContact::name).toList());
     }
 }

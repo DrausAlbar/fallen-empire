@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.admin;
 
+import com.microgames.fallenempire.battle.view.ShipIcons;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.combat.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
@@ -27,7 +28,7 @@ import com.microgames.fallenempire.battle.rules.BattleRules;
 import com.microgames.fallenempire.battle.rules.GroupNames;
 import com.microgames.fallenempire.battle.dto.OrderIcons;
 import com.microgames.fallenempire.battle.services.BattleViewService;
-import com.microgames.fallenempire.battle.services.ShipIcons;
+import com.microgames.fallenempire.battle.view.OrderOptions;
 import com.microgames.fallenempire.battle.mechanics.sensors.SensorPowerFormula;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -184,7 +185,7 @@ public class AdminCardSamples {
             list.add(new BattleView.PanelOrder(OrderIcons.of(type), new BattleView.OrderOption(type.getId(),
                     type.getName(), available, available ? null : BUSY_REASON, sampleHint(type),
                     type.getBehavior() == OrderBehavior.FALL_BACK ? "ZONE" : null, WHOLE_GROUP, selected,
-                    List.of(), battleView.orderFacts(type), BattleViewService.groupLabel(type), List.of())));
+                    List.of(), battleView.orderFacts(type), OrderOptions.groupLabel(type), List.of())));
         }
         return new BattleView.OrderPanel(PANEL_STATUSES[sample][1], PANEL_ORDER_DETAIL[sample], open,
                 open ? null : RETREAT_REASON, tactic(c, sample), list, groups(c, sample, ships, open, busy, reinforceId(menu)));

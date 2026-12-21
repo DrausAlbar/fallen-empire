@@ -74,3 +74,37 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
    Spring y la BD real.
    Estado: pendiente.
 --------------------------------------------------------------------------------------------------------------------
+
+5. La tarjeta del arma no aplica el modificador de alcance (REACH) al listar blancos
+   Archivos: battle/view/WeaponViews.java (Aiming.reachable) frente a battle/mechanics/engagement/Engagement.java
+   (trackable). Visto al mover la vista en la reestructuración (7.1d); no se ha cambiado nada.
+   El combate solo deja seguir un blanco si está a no más zonas de las que permite el modificador REACH del grupo
+   (por ejemplo, una táctica o estrategia que limite a cuántas zonas disparan sus armas). La tarjeta comprueba la
+   inteligencia y la distancia en unidades, pero no REACH: con un modificador así, la lista de blancos y el estado
+   "Apuntando" podrían mostrar blancos a los que el grupo no disparará.
+   Cómo comprobarlo: dar a un grupo un modificador REACH que limite las zonas (si hay alguna táctica o estrategia que
+   lo use) y mirar si la tarjeta ofrece blancos más lejanos de lo permitido.
+   Si se arregla: que la tarjeta use la misma regla que Engagement.trackable; cambia la vista, así que habría que
+   regenerar a propósito la huella view.txt.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------
+
+6. Una base de datos vacía necesita dos arranques para tener el catálogo definitivo
+   Archivo: battle/config/SeederBattleCatalog.java. Visto con la huella del seeder (SeederGoldenTest, reestructuración
+   8.0); no se ha cambiado nada.
+   Al sembrar una BD vacía, varios pasos ensure* se ejecutan antes que los pasos que crean lo que necesitan, o esperan
+   valores que solo ponen pasos posteriores. En el segundo arranque se aplican y en el tercero ya no cambia nada. Lo que
+   cambia en el segundo arranque (está en src/test/resources/golden/seed.txt, sección "Arranque 2"):
+     - Daño de 8 armas (p. ej. autocañón 13→18, batería principal 1900→1600), seguimiento y proyectil del autocañón y
+       del antiaéreo, y la reparación de la bahía de servicio (500→150).
+     - Casco, escudo y regeneración de 5 clases.
+     - La nave de apoyo: su computadora de tiro (pistas, adquisición, retención), su equipamiento de tiro y su táctica
+       estándar solo aparecen en el segundo arranque (ensureStandardTactics y otros van antes que ensureSupportShip).
+   Las BD que ya existen (la local y la del Tomcat) no lo notan: ya arrancaron muchas veces. Afectaría a una instalación
+   nueva: hasta el segundo arranque, una batalla usaría el catálogo a medio hacer.
+   Además, ensureThirdSlot recorre un Map.of, cuyo orden cambia en cada ejecución de Java: en una instalación nueva, los
+   ids de las armas de la tercera ranura salen en un orden distinto cada vez. No afecta al juego.
+   Cómo arreglarlo (cuando se decida): que una BD vacía quede bien en un solo arranque, por ejemplo ejecutando la cadena
+   de ensure* dos veces si la BD estaba vacía, o sembrando ya los valores finales. Cambia la huella seed.txt a propósito.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------

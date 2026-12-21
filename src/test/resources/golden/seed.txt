@@ -1,0 +1,171 @@
+# Catálogo tras sembrar una base de datos vacía
+
+== zonas (9)
+axisIndex=0 code=A_RESERVE name=Reserva (atacante)
+axisIndex=1 code=A_REAR name=Retaguardia (atacante)
+axisIndex=2 code=A_LINE name=Línea (atacante)
+axisIndex=3 code=A_FRONT name=Frente (atacante)
+axisIndex=4 code=NO_MANS_LAND name=Tierra de nadie
+axisIndex=5 code=B_FRONT name=Frente (defensor)
+axisIndex=6 code=B_LINE name=Línea (defensor)
+axisIndex=7 code=B_REAR name=Retaguardia (defensor)
+axisIndex=8 code=B_RESERVE name=Reserva (defensor)
+
+== armas (13)
+code=ANTI_AIR name=Antiaéreo damage=20.000000 penetration=6.000000 rangeUnits=650 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=135.000000 trackingSpeed=2.000000 projectileSpeed=20.000000 minSignature=280.000000 lockThreshold=0.300000 lockTicks=0.000000 preferredSize=SMALL cooldownTurns=0 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=1 ammoCapacity=100 magazineSize=1 cadence=1.000000 ammoCost=1.000000 value=0.000000 emission=50.000000 emissionType=ELECTRONIC repairHull=0.000000 repairShield=0.000000
+code=ASSAULT_CANNON name=Cañón de asalto damage=77.000000 penetration=10.000000 rangeUnits=650 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=2000.000000 trackingSpeed=6.000000 projectileSpeed=6.000000 minSignature=3300.000000 lockThreshold=0.400000 lockTicks=0.000000 preferredSize=MEDIUM cooldownTurns=0 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=100 magazineSize=1 cadence=1.000000 ammoCost=1.000000 value=0.000000 emission=100.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=AUTOCANNON name=Autocañón damage=13.000000 penetration=6.000000 rangeUnits=650 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=130.000000 trackingSpeed=2.000000 projectileSpeed=20.000000 minSignature=280.000000 lockThreshold=0.300000 lockTicks=0.000000 preferredSize=SMALL cooldownTurns=0 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=100 magazineSize=1 cadence=1.000000 ammoCost=1.000000 value=0.000000 emission=50.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=FLARES name=Bengalas damage=0.000000 penetration=0.000000 rangeUnits=0 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=0.000000 trackingSpeed=0.000000 projectileSpeed=0.000000 minSignature=0.000000 lockThreshold=1.000000 lockTicks=0.000000 preferredSize=null cooldownTurns=0 interceptable=false minIntel=20.000000 selfDefense=0.800000 interceptCapacity=0 ammoCapacity=2 magazineSize=2 cadence=1.000000 ammoCost=1.000000 value=0.000000 emission=0.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=HEAVY_BATTERY name=Batería pesada damage=1200.000000 penetration=120.000000 rangeUnits=1700 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=8000.000000 trackingSpeed=0.350000 projectileSpeed=3.300000 minSignature=12000.000000 lockThreshold=1.000000 lockTicks=0.000000 preferredSize=LARGE cooldownTurns=1 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=1000 magazineSize=1 cadence=1.000000 ammoCost=1.000000 value=0.000000 emission=500.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=HEAVY_CANNON name=Cañón pesado damage=300.000000 penetration=40.000000 rangeUnits=1000 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=2500.000000 trackingSpeed=2.000000 projectileSpeed=5.000000 minSignature=3300.000000 lockThreshold=0.800000 lockTicks=0.000000 preferredSize=MEDIUM cooldownTurns=1 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=100 magazineSize=1 cadence=1.000000 ammoCost=2.000000 value=0.000000 emission=200.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=HEAVY_MISSILE name=Misil pesado damage=90.000000 penetration=60.000000 rangeUnits=1000 missileSpeed=300.000000 resupplyBudget=0.000000 resolution=3600.000000 trackingSpeed=10.000000 projectileSpeed=4.500000 minSignature=0.000000 lockThreshold=0.700000 lockTicks=5.000000 preferredSize=LARGE cooldownTurns=2 interceptable=true minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=100 magazineSize=1 cadence=1.000000 ammoCost=5.000000 value=0.000000 emission=250.000000 emissionType=ELECTRONIC repairHull=0.000000 repairShield=0.000000
+code=LIGHT_MISSILE name=Misil ligero damage=65.000000 penetration=40.000000 rangeUnits=1000 missileSpeed=340.000000 resupplyBudget=0.000000 resolution=2400.000000 trackingSpeed=10.000000 projectileSpeed=5.000000 minSignature=0.000000 lockThreshold=0.600000 lockTicks=3.000000 preferredSize=MEDIUM cooldownTurns=2 interceptable=true minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=100 magazineSize=1 cadence=1.000000 ammoCost=5.000000 value=0.000000 emission=150.000000 emissionType=ELECTRONIC repairHull=0.000000 repairShield=0.000000
+code=MAIN_BATTERY name=Batería principal damage=1900.000000 penetration=90.000000 rangeUnits=1700 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=6400.000000 trackingSpeed=8.000000 projectileSpeed=2.000000 minSignature=12000.000000 lockThreshold=1.000000 lockTicks=0.000000 preferredSize=LARGE cooldownTurns=3 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=1000 magazineSize=1 cadence=1.000000 ammoCost=1.000000 value=0.000000 emission=600.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=MEDIUM_CANNON name=Cañón medio damage=180.000000 penetration=25.000000 rangeUnits=1000 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=1600.000000 trackingSpeed=3.000000 projectileSpeed=12.000000 minSignature=3300.000000 lockThreshold=0.700000 lockTicks=0.000000 preferredSize=MEDIUM cooldownTurns=1 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=1000 magazineSize=1 cadence=1.000000 ammoCost=2.000000 value=0.000000 emission=150.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=SECONDARY_BATTERY name=Batería secundaria damage=310.000000 penetration=50.000000 rangeUnits=1000 missileSpeed=0.000000 resupplyBudget=0.000000 resolution=1600.000000 trackingSpeed=3.000000 projectileSpeed=12.000000 minSignature=3300.000000 lockThreshold=0.500000 lockTicks=0.000000 preferredSize=MEDIUM cooldownTurns=1 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=1000 magazineSize=1 cadence=1.000000 ammoCost=2.000000 value=0.000000 emission=150.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+code=SERVICE_BAY name=Bahía de servicio damage=0.000000 penetration=0.000000 rangeUnits=600 missileSpeed=0.000000 resupplyBudget=100.000000 resolution=0.000000 trackingSpeed=0.000000 projectileSpeed=0.000000 minSignature=0.000000 lockThreshold=1.000000 lockTicks=0.000000 preferredSize=null cooldownTurns=0 interceptable=false minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=1000 magazineSize=1 cadence=1.000000 ammoCost=2.000000 value=0.000000 emission=0.000000 emissionType=THERMAL repairHull=500.000000 repairShield=500.000000
+code=TORPEDO name=Torpedo damage=1400.000000 penetration=90.000000 rangeUnits=650 missileSpeed=250.000000 resupplyBudget=0.000000 resolution=4800.000000 trackingSpeed=10.000000 projectileSpeed=4.000000 minSignature=0.000000 lockThreshold=0.800000 lockTicks=6.000000 preferredSize=LARGE cooldownTurns=3 interceptable=true minIntel=60.000000 selfDefense=0.000000 interceptCapacity=0 ammoCapacity=100 magazineSize=1 cadence=1.000000 ammoCost=5.000000 value=0.000000 emission=300.000000 emissionType=THERMAL repairHull=0.000000 repairShield=0.000000
+
+== clases (7)
+code=BATTLESHIP name=Acorazado hull=45000 shield=17000 shieldRegen=580 armor=90 maneuverability=0.750000 morale=100 targetPriority=1.000000 signature=14600 speed=37 afterburnerSpeed=56 afterburnerThermal=1.500000 thermalEmission=1721.325932 fuelTankCost=20.000000 emergencyManeuvers=false sensorAmplitude=3000.000000 sensorFrequency=3.000000 sensorEmission=150.000000 sensorElectronicSensitivity=450.000000 sensorThermalSensitivity=3600.000000 sensorPower=100.000000 trackChannels=2 trackTypes=PRINCIPAL,PRIORITY trackAcquisition=0.250000 trackRetention=0.850000 trackOpportunityBonus=1.250000 commandRadius=0 size=LARGE shieldHardness=70.000000 value=14774.600000 role=Aguante offenseShare=40 defenseShare=55 utilityShare=5
+code=CAPITAL name=Capital hull=24000 shield=29000 shieldRegen=1600 armor=60 maneuverability=0.800000 morale=100 targetPriority=1.500000 signature=15000 speed=52 afterburnerSpeed=77 afterburnerThermal=1.500000 thermalEmission=4868.644956 fuelTankCost=40.000000 emergencyManeuvers=false sensorAmplitude=3000.000000 sensorFrequency=3.000000 sensorEmission=150.000000 sensorElectronicSensitivity=450.000000 sensorThermalSensitivity=3600.000000 sensorPower=100.000000 trackChannels=0 trackTypes= trackAcquisition=0.000000 trackRetention=0.750000 trackOpportunityBonus=1.500000 commandRadius=2 size=LARGE shieldHardness=90.000000 value=16634.400000 role=Mando offenseShare=25 defenseShare=50 utilityShare=25
+code=CRUISER name=Crucero hull=8300 shield=3700 shieldRegen=410 armor=50 maneuverability=1.000000 morale=100 targetPriority=1.000000 signature=4800 speed=55 afterburnerSpeed=82 afterburnerThermal=1.500000 thermalEmission=1051.627310 fuelTankCost=14.400000 emergencyManeuvers=true sensorAmplitude=3000.000000 sensorFrequency=3.000000 sensorEmission=150.000000 sensorElectronicSensitivity=450.000000 sensorThermalSensitivity=3600.000000 sensorPower=100.000000 trackChannels=2 trackTypes=PRINCIPAL,PRIORITY trackAcquisition=0.400000 trackRetention=0.750000 trackOpportunityBonus=1.500000 commandRadius=0 size=MEDIUM shieldHardness=55.000000 value=5520.000000 role=Línea offenseShare=55 defenseShare=35 utilityShare=10
+code=DESTROYER name=Destructor hull=2800 shield=1200 shieldRegen=160 armor=30 maneuverability=3.000000 morale=100 targetPriority=1.000000 signature=2400 speed=77 afterburnerSpeed=116 afterburnerThermal=1.500000 thermalEmission=1051.627310 fuelTankCost=14.400000 emergencyManeuvers=true sensorAmplitude=1000.000000 sensorFrequency=6.000000 sensorEmission=100.000000 sensorElectronicSensitivity=240.000000 sensorThermalSensitivity=1800.000000 sensorPower=90.000000 trackChannels=3 trackTypes=PRINCIPAL,PRIORITY,OPPORTUNITY trackAcquisition=0.500000 trackRetention=0.700000 trackOpportunityBonus=1.750000 commandRadius=0 size=MEDIUM shieldHardness=40.000000 value=3350.800000 role=Escolta antimisil offenseShare=40 defenseShare=35 utilityShare=25
+code=HEAVY_FIGHTER name=Caza pesado hull=1100 shield=120 shieldRegen=17 armor=10 maneuverability=4.000000 morale=100 targetPriority=1.000000 signature=600 speed=100 afterburnerSpeed=150 afterburnerThermal=1.500000 thermalEmission=282.842712 fuelTankCost=6.000000 emergencyManeuvers=true sensorAmplitude=2000.000000 sensorFrequency=4.000000 sensorEmission=50.000000 sensorElectronicSensitivity=360.000000 sensorThermalSensitivity=3000.000000 sensorPower=80.000000 trackChannels=3 trackTypes=PRINCIPAL,PRIORITY,OBJECTIVE trackAcquisition=0.500000 trackRetention=0.700000 trackOpportunityBonus=1.750000 commandRadius=0 size=SMALL shieldHardness=15.000000 value=920.400000 role=Ataque rápido offenseShare=60 defenseShare=25 utilityShare=15
+code=LIGHT_FIGHTER name=Caza ligero hull=39 shield=62 shieldRegen=3 armor=5 maneuverability=10.000000 morale=100 targetPriority=1.000000 signature=120 speed=224 afterburnerSpeed=335 afterburnerThermal=1.500000 thermalEmission=282.842712 fuelTankCost=6.000000 emergencyManeuvers=true sensorAmplitude=600.000000 sensorFrequency=5.000000 sensorEmission=60.000000 sensorElectronicSensitivity=120.000000 sensorThermalSensitivity=900.000000 sensorPower=110.000000 trackChannels=2 trackTypes=PRINCIPAL,PRIORITY trackAcquisition=0.700000 trackRetention=0.600000 trackOpportunityBonus=2.000000 commandRadius=0 size=SMALL shieldHardness=10.000000 value=246.800000 role=Explorador: sensores, agilidad y reconocimiento offenseShare=45 defenseShare=20 utilityShare=35
+code=SUPPORT_SHIP name=Nave de apoyo hull=16000 shield=9200 shieldRegen=1100 armor=20 maneuverability=1.200000 morale=100 targetPriority=1.500000 signature=8000 speed=52 afterburnerSpeed=78 afterburnerThermal=1.500000 thermalEmission=1931.962733 fuelTankCost=21.600000 emergencyManeuvers=true sensorAmplitude=1000.000000 sensorFrequency=6.000000 sensorEmission=100.000000 sensorElectronicSensitivity=240.000000 sensorThermalSensitivity=1800.000000 sensorPower=90.000000 trackChannels=2 trackTypes=PRINCIPAL,PRIORITY trackAcquisition=0.350000 trackRetention=0.700000 trackOpportunityBonus=1.250000 commandRadius=0 size=MEDIUM shieldHardness=65.000000 value=9238.800000 role=Reparación offenseShare=5 defenseShare=45 utilityShare=50
+
+== armas de cada clase (21)
+shipClass=ShipClass#1 slot=1 weapon=Weapon#1 mounts=2
+shipClass=ShipClass#1 slot=2 weapon=Weapon#2 mounts=1
+shipClass=ShipClass#1 slot=3 weapon=Weapon#13 mounts=1
+shipClass=ShipClass#2 slot=1 weapon=Weapon#3 mounts=2
+shipClass=ShipClass#2 slot=2 weapon=Weapon#4 mounts=1
+shipClass=ShipClass#2 slot=3 weapon=Weapon#13 mounts=1
+shipClass=ShipClass#3 slot=1 weapon=Weapon#5 mounts=4
+shipClass=ShipClass#3 slot=2 weapon=Weapon#6 mounts=2
+shipClass=ShipClass#3 slot=3 weapon=Weapon#3 mounts=1
+shipClass=ShipClass#4 slot=1 weapon=Weapon#7 mounts=2
+shipClass=ShipClass#4 slot=2 weapon=Weapon#8 mounts=2
+shipClass=ShipClass#4 slot=3 weapon=Weapon#5 mounts=1
+shipClass=ShipClass#5 slot=1 weapon=Weapon#9 mounts=4
+shipClass=ShipClass#5 slot=2 weapon=Weapon#8 mounts=3
+shipClass=ShipClass#5 slot=3 weapon=Weapon#5 mounts=1
+shipClass=ShipClass#6 slot=1 weapon=Weapon#11 mounts=2
+shipClass=ShipClass#6 slot=2 weapon=Weapon#10 mounts=2
+shipClass=ShipClass#6 slot=3 weapon=Weapon#7 mounts=1
+shipClass=ShipClass#7 slot=1 weapon=Weapon#5 mounts=2
+shipClass=ShipClass#7 slot=2 weapon=Weapon#11 mounts=2
+shipClass=ShipClass#7 slot=3 weapon=Weapon#3 mounts=1
+
+== órdenes (9)
+code=ADVANCE name=Avanzar behavior=STANDARD movementMode=ADVANCE commitmentPercent=100 durationTurns=0 cooldownTurns=0 zoneOffset=1 maxZoneOffset=0 autoReturn=false inRandomPool=false category=MOVEMENT menuOrder=2 playerSelectable=false minOriginDepth=0 maxOriginDepth=8 allowedClasses=[] speedChoice=true throttle=0
+code=BOMBING name=Bombardeo behavior=BOMBING movementMode=TRANSIT commitmentPercent=100 durationTurns=1 cooldownTurns=15 zoneOffset=0 maxZoneOffset=0 autoReturn=true inRandomPool=false category=MISSION menuOrder=4 playerSelectable=true minOriginDepth=0 maxOriginDepth=8 allowedClasses=[ShipClass#2] speedChoice=false throttle=50
+code=FALL_BACK name=Repliegue behavior=FALL_BACK movementMode=TRANSIT commitmentPercent=100 durationTurns=1 cooldownTurns=0 zoneOffset=-1 maxZoneOffset=0 autoReturn=false inRandomPool=false category=MOVEMENT menuOrder=3 playerSelectable=false minOriginDepth=0 maxOriginDepth=8 allowedClasses=[] speedChoice=false throttle=0
+code=HOLD name=Mantener posición behavior=HOLD movementMode=TRANSIT commitmentPercent=100 durationTurns=1 cooldownTurns=0 zoneOffset=0 maxZoneOffset=0 autoReturn=true inRandomPool=true category=MOVEMENT menuOrder=1 playerSelectable=true minOriginDepth=0 maxOriginDepth=8 allowedClasses=[] speedChoice=false throttle=0
+code=PATROL name=Patrullar behavior=STANDARD movementMode=ADVANCE commitmentPercent=100 durationTurns=12 cooldownTurns=0 zoneOffset=0 maxZoneOffset=0 autoReturn=false inRandomPool=false category=MISSION menuOrder=1 playerSelectable=true minOriginDepth=0 maxOriginDepth=8 allowedClasses=[] speedChoice=false throttle=0
+code=RECONNAISSANCE name=Reconocimiento behavior=RECONNAISSANCE movementMode=TRANSIT commitmentPercent=100 durationTurns=30 cooldownTurns=10 zoneOffset=0 maxZoneOffset=8 autoReturn=true inRandomPool=false category=MISSION menuOrder=3 playerSelectable=true minOriginDepth=0 maxOriginDepth=8 allowedClasses=[ShipClass#1] speedChoice=false throttle=50
+code=REINFORCE name=Reforzar behavior=REINFORCE movementMode=TRANSIT commitmentPercent=100 durationTurns=1 cooldownTurns=0 zoneOffset=0 maxZoneOffset=0 autoReturn=false inRandomPool=false category=GROUPS menuOrder=1 playerSelectable=true minOriginDepth=0 maxOriginDepth=8 allowedClasses=[] speedChoice=false throttle=0
+code=RESUPPLY name=Reabastecimiento behavior=STANDARD movementMode=ADVANCE commitmentPercent=100 durationTurns=12 cooldownTurns=0 zoneOffset=0 maxZoneOffset=0 autoReturn=false inRandomPool=false category=MISSION menuOrder=2 playerSelectable=true minOriginDepth=0 maxOriginDepth=8 allowedClasses=[] speedChoice=false throttle=0
+code=WITHDRAW name=Retirada behavior=WITHDRAW movementMode=TRANSIT commitmentPercent=100 durationTurns=0 cooldownTurns=0 zoneOffset=-1 maxZoneOffset=0 autoReturn=false inRandomPool=false category=MOVEMENT menuOrder=4 playerSelectable=true minOriginDepth=0 maxOriginDepth=8 allowedClasses=[] speedChoice=false throttle=0
+
+== modificadores de órdenes (0)
+
+== estrategias (4)
+code=AIM_AND_FIRE name=Apuntar y disparar commandCost=0 durationTurns=4 description=Todos los grupos apuntan más rápido (adquisición ×1,5): sus armas fijan los blancos antes y disparan antes. defaultStrategy=false
+code=COMBAT_PATROLS name=Patrullas de combate commandCost=0 durationTurns=4 description=Sin efectos por ahora: las estrategias se están rediseñando. defaultStrategy=true
+code=EVASIVE_MANEUVERS name=Maniobras evasivas commandCost=0 durationTurns=4 description=Todos los grupos maniobran mejor (maniobrabilidad ×1,3): esquivan más los disparos. defaultStrategy=false
+code=FOCUSED_FIRE name=Disparos concentrados commandCost=0 durationTurns=4 description=El doble de naves de cada grupo concentra su fuego (la mitad del grupo en vez de una cuarta parte): más naves enemigas destruidas, a cambio de más daño perdido al sobrar. defaultStrategy=false
+
+== modificadores de estrategias (0)
+
+== equipamiento (14)
+code=FIRE_CONTROL_AUXILIARY name=Computadora de tiro auxiliar type=FIRE_CONTROL sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=2 trackTypes=PRINCIPAL,PRIORITY acquisition=0.350000 retention=0.700000 opportunityBonus=1.250000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Sigue 2 pistas a la vez (principal y prioritaria) y gana rastreo sobre ellas cada tick.
+code=FIRE_CONTROL_BOMBING name=Computadora de bombardeo type=FIRE_CONTROL sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=3 trackTypes=PRINCIPAL,PRIORITY,OBJECTIVE acquisition=0.500000 retention=0.700000 opportunityBonus=1.750000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Sigue 3 pistas a la vez (principal, prioritaria y objetivo: el blanco de su misión) y gana rastreo sobre ellas cada tick.
+code=FIRE_CONTROL_COMMAND name=Computadora de tiro de mando type=FIRE_CONTROL sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=3 trackTypes=PRINCIPAL,PRIORITY,OPPORTUNITY acquisition=0.450000 retention=0.800000 opportunityBonus=1.500000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Sigue 3 pistas a la vez (principal, prioritaria y oportunidad) y gana rastreo sobre ellas cada tick.
+code=FIRE_CONTROL_ESCORT name=Computadora de tiro de escolta type=FIRE_CONTROL sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=3 trackTypes=PRINCIPAL,PRIORITY,OPPORTUNITY acquisition=0.500000 retention=0.700000 opportunityBonus=1.750000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Sigue 3 pistas a la vez (principal, prioritaria y oportunidad) y gana rastreo sobre ellas cada tick.
+code=FIRE_CONTROL_FIGHTER name=Computadora de tiro de caza type=FIRE_CONTROL sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=2 trackTypes=PRINCIPAL,PRIORITY acquisition=0.700000 retention=0.600000 opportunityBonus=2.000000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Sigue 2 pistas a la vez (principal y prioritaria) y gana rastreo sobre ellas cada tick.
+code=FIRE_CONTROL_HEAVY name=Computadora de tiro pesada type=FIRE_CONTROL sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=2 trackTypes=PRINCIPAL,PRIORITY acquisition=0.250000 retention=0.850000 opportunityBonus=1.250000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Sigue 2 pistas a la vez (principal y prioritaria) y gana rastreo sobre ellas cada tick.
+code=FIRE_CONTROL_LINE name=Computadora de tiro de línea type=FIRE_CONTROL sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=2 trackTypes=PRINCIPAL,PRIORITY acquisition=0.400000 retention=0.750000 opportunityBonus=1.500000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Sigue 2 pistas a la vez (principal y prioritaria) y gana rastreo sobre ellas cada tick.
+code=SENSOR_BOMBARD name=Sensores de bombardeo type=SENSOR sensorAmplitude=2000.000000 sensorFrequency=4.000000 sensorEmission=50.000000 sensorElectronicSensitivity=360.000000 sensorThermalSensitivity=3000.000000 sensorPower=80.000000 channels=0 trackTypes=null acquisition=0.000000 retention=0.750000 opportunityBonus=1.500000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Para atacar naves grandes: afinados para lo grande, con detalle medio; discretos.
+code=SENSOR_COMBAT name=Sensores de combate type=SENSOR sensorAmplitude=3000.000000 sensorFrequency=3.000000 sensorEmission=150.000000 sensorElectronicSensitivity=450.000000 sensorThermalSensitivity=3600.000000 sensorPower=100.000000 channels=0 trackTypes=null acquisition=0.000000 retention=0.750000 opportunityBonus=1.500000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=De línea: cono ancho que ve lo grande de lejos y barre rápido, pero con poco detalle (Analizando) y delata mucho.
+code=SENSOR_RECON name=Sensores de reconocimiento type=SENSOR sensorAmplitude=600.000000 sensorFrequency=5.000000 sensorEmission=60.000000 sensorElectronicSensitivity=120.000000 sensorThermalSensitivity=900.000000 sensorPower=110.000000 channels=0 trackTypes=null acquisition=0.000000 retention=0.750000 opportunityBonus=1.500000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Para explorar: oído fino y radar estrecho que ve naves pequeñas y llega a Escaneando; lento al barrer y discreto.
+code=SENSOR_SURVEILLANCE name=Sensores de vigilancia type=SENSOR sensorAmplitude=1000.000000 sensorFrequency=6.000000 sensorEmission=100.000000 sensorElectronicSensitivity=240.000000 sensorThermalSensitivity=1800.000000 sensorPower=90.000000 channels=0 trackTypes=null acquisition=0.000000 retention=0.750000 opportunityBonus=1.500000 thrust=0.000000 afterburnerThrust=1.000000 afterburnerThermal=1.000000 emergencyManeuvers=null value=0.000000 description=Vigilan su entorno: identifican con detalle (Evaluando), pero de cerca.
+code=THRUSTER_HEAVY name=Propulsor pesado estándar type=PROPULSION sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=0 trackTypes=null acquisition=0.000000 retention=0.750000 opportunityBonus=1.500000 thrust=2000.000000 afterburnerThrust=2.250000 afterburnerThermal=1.500000 emergencyManeuvers=false value=0.000000 description=Empuje 2000 por propulsor.
+code=THRUSTER_LIGHT name=Propulsor ligero estándar type=PROPULSION sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=0 trackTypes=null acquisition=0.000000 retention=0.750000 opportunityBonus=1.500000 thrust=300.000000 afterburnerThrust=2.250000 afterburnerThermal=1.500000 emergencyManeuvers=true value=0.000000 description=Empuje 300 por propulsor.
+code=THRUSTER_MEDIUM name=Propulsor medio estándar type=PROPULSION sensorAmplitude=0.000000 sensorFrequency=0.000000 sensorEmission=0.000000 sensorElectronicSensitivity=0.000000 sensorThermalSensitivity=0.000000 sensorPower=0.000000 channels=0 trackTypes=null acquisition=0.000000 retention=0.750000 opportunityBonus=1.500000 thrust=720.000000 afterburnerThrust=2.250000 afterburnerThermal=1.500000 emergencyManeuvers=true value=0.000000 description=Empuje 720 por propulsor.
+
+== equipamiento de cada clase (20)
+shipClass=ShipClass#1 equipment=Equipment#1 quantity=2 slot=null
+shipClass=ShipClass#1 equipment=Equipment#4 quantity=1 slot=null
+shipClass=ShipClass#1 equipment=Equipment#9 quantity=1 slot=null
+shipClass=ShipClass#2 equipment=Equipment#1 quantity=2 slot=null
+shipClass=ShipClass#2 equipment=Equipment#12 quantity=1 slot=null
+shipClass=ShipClass#2 equipment=Equipment#14 quantity=1 slot=null
+shipClass=ShipClass#3 equipment=Equipment#10 quantity=1 slot=null
+shipClass=ShipClass#3 equipment=Equipment#2 quantity=2 slot=null
+shipClass=ShipClass#3 equipment=Equipment#5 quantity=1 slot=null
+shipClass=ShipClass#4 equipment=Equipment#11 quantity=1 slot=null
+shipClass=ShipClass#4 equipment=Equipment#2 quantity=2 slot=null
+shipClass=ShipClass#4 equipment=Equipment#6 quantity=1 slot=null
+shipClass=ShipClass#5 equipment=Equipment#11 quantity=1 slot=null
+shipClass=ShipClass#5 equipment=Equipment#3 quantity=1 slot=null
+shipClass=ShipClass#5 equipment=Equipment#8 quantity=1 slot=null
+shipClass=ShipClass#6 equipment=Equipment#11 quantity=1 slot=null
+shipClass=ShipClass#6 equipment=Equipment#3 quantity=2 slot=null
+shipClass=ShipClass#7 equipment=Equipment#10 quantity=1 slot=null
+shipClass=ShipClass#7 equipment=Equipment#2 quantity=3 slot=null
+shipClass=ShipClass#7 equipment=Equipment#7 quantity=1 slot=null
+
+== ajustes de batalla (1)
+initialSupplies=1000.000000
+
+== tácticas (10)
+code=REPAIR_FIRST_CAPITAL name=Prioridad: reparaciones description=Sus bahías reparan primero; si no hay nada que reparar, reabastecen. shipClass=ShipClass#6 activationTicks=12 defaultTactic=true servicePriority=REPAIR modifiers=[]
+code=REPAIR_FIRST_SUPPORT_SHIP name=Prioridad: reparaciones description=Sus bahías reparan primero; si no hay nada que reparar, reabastecen. shipClass=ShipClass#7 activationTicks=12 defaultTactic=true servicePriority=REPAIR modifiers=[]
+code=RESUPPLY_FIRST_CAPITAL name=Prioridad: munición description=Sus bahías reabastecen primero; si nadie necesita munición, reparan. shipClass=ShipClass#6 activationTicks=12 defaultTactic=false servicePriority=RESUPPLY modifiers=[]
+code=RESUPPLY_FIRST_SUPPORT_SHIP name=Prioridad: munición description=Sus bahías reabastecen primero; si nadie necesita munición, reparan. shipClass=ShipClass#7 activationTicks=12 defaultTactic=false servicePriority=RESUPPLY modifiers=[]
+code=STANDARD_BATTLESHIP name=Combate estándar description=Sin bonificaciones por ahora: las tácticas de cada nave se están diseñando. shipClass=ShipClass#5 activationTicks=12 defaultTactic=true servicePriority=null modifiers=[]
+code=STANDARD_CAPITAL name=Combate estándar description=Sin bonificaciones por ahora: las tácticas de cada nave se están diseñando. shipClass=ShipClass#6 activationTicks=12 defaultTactic=false servicePriority=null modifiers=[]
+code=STANDARD_CRUISER name=Combate estándar description=Sin bonificaciones por ahora: las tácticas de cada nave se están diseñando. shipClass=ShipClass#4 activationTicks=12 defaultTactic=true servicePriority=null modifiers=[]
+code=STANDARD_DESTROYER name=Combate estándar description=Sin bonificaciones por ahora: las tácticas de cada nave se están diseñando. shipClass=ShipClass#3 activationTicks=12 defaultTactic=true servicePriority=null modifiers=[]
+code=STANDARD_HEAVY_FIGHTER name=Combate estándar description=Sin bonificaciones por ahora: las tácticas de cada nave se están diseñando. shipClass=ShipClass#2 activationTicks=12 defaultTactic=true servicePriority=null modifiers=[]
+code=STANDARD_LIGHT_FIGHTER name=Combate estándar description=Sin bonificaciones por ahora: las tácticas de cada nave se están diseñando. shipClass=ShipClass#1 activationTicks=12 defaultTactic=true servicePriority=null modifiers=[]
+
+# Arranque 2 sobre el catálogo anterior: lo que cambia
+armas#1
+  damage=13.000000→18.000000 trackingSpeed=2.000000→40.000000 projectileSpeed=20.000000→40.000000
+armas#2
+  damage=65.000000→90.000000
+armas#3
+  damage=77.000000→130.000000
+armas#5
+  damage=20.000000→21.000000 trackingSpeed=2.000000→40.000000 projectileSpeed=20.000000→40.000000
+armas#6
+  damage=300.000000→320.000000
+armas#8
+  damage=1900.000000→1600.000000
+armas#9
+  damage=310.000000→270.000000
+armas#10
+  damage=1200.000000→1500.000000
+armas#11
+  repairHull=500.000000→150.000000 repairShield=500.000000→150.000000
+clases#2
+  hull=1100→840 shield=120→90 shieldRegen=17→13
+clases#3
+  hull=2800→3500 shield=1200→1500 shieldRegen=160→200
+clases#5
+  hull=45000→57000 shield=17000→22000 shieldRegen=580→740
+clases#6
+  hull=24000→34000 shield=29000→41000 shieldRegen=1600→2300 trackChannels=0→3 trackTypes=→PRINCIPAL,PRIORITY,OPPORTUNITY trackAcquisition=0.000000→0.450000 trackRetention=0.750000→0.800000
+clases#7
+  hull=16000→21000 shield=9200→12000 shieldRegen=1100→1400
+equipamiento de cada clase#21
+  nueva: shipClass=ShipClass#6 equipment=Equipment#13 quantity=1 slot=null
+tácticas#11
+  nueva: code=STANDARD_SUPPORT_SHIP name=Combate estándar description=Sin bonificaciones por ahora: las tácticas de cada nave se están diseñando. shipClass=ShipClass#7 activationTicks=12 defaultTactic=true servicePriority=null modifiers=[]
+16 filas cambian
+
+# Arranque 3 sobre el catálogo anterior: lo que cambia
+(nada)

@@ -40,7 +40,7 @@ Código, comentarios, UI y commits en **español**.
   `BattleSchemaCleanup.REMOVED_COLUMNS` (si es NOT NULL sin default, los INSERT fallarían).
 - `@Enumerated(STRING)` crea `ENUM` nativo y `update` no le añade valores: en campos nuevos usar
   `columnDefinition = "VARCHAR(n) ..."`; si un ENUM existente necesita valores, `BattleSchemaCleanup.ENUM_TO_VARCHAR`.
-- Cambios en datos existentes: pasos idempotentes `ensure*` en los seeders (`battle/config/SeederBattleCatalog`), que
+- Cambios en datos existentes: pasos idempotentes `ensure*` en los seeders (`battle/config/seed/SeederBattleCatalog`, una clase por tema; huella `SeederGoldenTest`), que
   solo cambian valores que siguen siendo los anteriores. Nunca migraciones.
 - En los seeders no hay sesión abierta: las relaciones perezosas se comparan por id, no leyendo sus campos.
 
@@ -83,7 +83,7 @@ Código, comentarios, UI y commits en **español**.
 - Las órdenes van con el grupo entero (`BattleRules.WHOLE_GROUP_PERCENT`); para mandar una parte se divide antes
   (`SplitRules`, `BattleOrderService.splitGroup`). Máximo 30 grupos por bando.
 - Órdenes: solo existen y se ofrecen las que tienen `OrderType.category` (Movimientos, Misiones, Grupos). Las antiguas
-  se borraron (0.0.3f, `SeederBattleCatalog.OBSOLETE_ORDERS`): una orden retirada va a esa lista y se quita su código.
+  se borraron (0.0.3f, `OrderMigrations.OBSOLETE_ORDERS`): una orden retirada va a esa lista y se quita su código.
 
 ## Forma de trabajar
 

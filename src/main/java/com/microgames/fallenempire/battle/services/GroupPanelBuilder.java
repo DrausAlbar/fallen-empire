@@ -1,5 +1,7 @@
 package com.microgames.fallenempire.battle.services;
 
+import com.microgames.fallenempire.battle.view.ShipIcons;
+import com.microgames.fallenempire.battle.view.OrderOptions;
 import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
@@ -241,9 +243,9 @@ public class GroupPanelBuilder {
                 || targetKind.startsWith(AHEAD_TARGET_PREFIX) || targetKind.startsWith(AIM_TARGET_PREFIX));
     }
 
-    /** El bombardeo elige un grupo enemigo como objetivo (BattleViewService.STRIKE_TARGET_KIND); va en la misma lista. */
+    /** El bombardeo elige un grupo enemigo como objetivo (OrderOptions.STRIKE_TARGET_KIND); va en la misma lista. */
     static boolean choosesStrikeTarget(String targetKind) {
-        return BattleViewService.STRIKE_TARGET_KIND.equals(targetKind);
+        return OrderOptions.STRIKE_TARGET_KIND.equals(targetKind);
     }
 
     /** Zonas (u objetivos del bombardeo) que la orden deja elegir antes de darla, los del grupo con su mismo tipo de objetivo; vacío si ninguno. */

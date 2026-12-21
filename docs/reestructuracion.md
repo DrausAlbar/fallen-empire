@@ -430,7 +430,7 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   **No cubre** (datos vacíos en el test): contactos recordados y fantasmas, informes de rondas, tácticas,
   estrategias, enfriamientos y modificadores. Si el 7.1 toca esas piezas, ampliar antes los datos del test (p. ej.
   contactos con `turn/CombatPersistence` sobre `FakeRepository`).
-- [ ] **7.1** (L) Partir `BattleViewService` en `view/builders/`: `OrderOptionsBuilder` (optionsFor, speedOptions,
+- [x] **7.1** (L) Partir `BattleViewService` en `view/builders/`: `OrderOptionsBuilder` (optionsFor, speedOptions,
   orderHint, retreatTargets, destinationTargets, reinforce/strikeCandidates), `EnemyCardBuilder` (enemyCard,
   ghostCard, enemyIntelDetails, cardGroups, enemyWeapons), `WeaponViewBuilder` (weaponsOf, trackViews, channelViews,
   targetChoices, ammo*, bestAim), `FactsBuilder` (weaponFacts, serviceFacts, orderFacts, statLabel, ranges),
@@ -439,14 +439,54 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   Nota (3.4): `BattleViewService.Aiming` copia `distance`, `trackRate` y `trackable` del motor (con
   `StackManeuvers.positionAt` y el mapa de inteligencia, no con `CombatState`). Al partir la vista, que use
   `Engagement`/`TrackingFormulas` donde la fórmula sea la misma, sin cambiar lo que se muestra.
-- [ ] **7.2** (S) Tests unitarios de cada builder puro (no hay ninguno hoy).
+  - [x] 7.1a Fichas: `battle/view/Facts` (orderFacts con los modificadores que da quien llama, misiones, armas,
+    bahías, tabla de esquive, adquisición) y `battle/view/ViewText` (decimal, turnsLabel). Los builders van en
+    `battle/view` sin subcarpeta `builders`. `BattleViewService.orderFacts(type)` se queda (lo usa `AdminCardSamples`)
+    y delega. `GroupPanelBuilder` tiene otro `decimal` con BigDecimal: no se unen salvo que las huellas lo permitan.
+  - [x] 7.1b Menú de órdenes: `battle/view/OrderOptions` (optionsFor, marchas, qué hará cada orden, candidatos a
+    reforzar y objetivos de bombardeo, zonas de repliegue y destinos). No es un componente de Spring: lo crea
+    `BattleViewService` con el validador y su `orderFacts`. `groupLabel` y `STRIKE_TARGET_KIND` se usan ya desde ahí
+    (`AdminCardSamples`, `GroupPanelBuilder`).
+  - [x] 7.1c Tarjetas enemigas: `battle/view/EnemyCards` (visibles, fantasmas, contactos de los sensores y su vista
+    por grupo; lee las armas con la función que le da `BattleViewService`), `CardGroups` (agrupar y ordenar tarjetas)
+    y `Gauges` (casco, escudo y nivel de inteligencia). `ShipIcons` pasa también a `battle/view`, para que la vista no
+    dependa de `services`. `SensorContactsTest` y `ShipIconsTest` van a `test/.../view`; `EnemyIntelDetailsTest` se
+    queda en `services` porque también prueba `BattleOrderService`.
+  - [x] 7.1d Armas propias: `battle/view/WeaponViews` (estado de cada arma, munición, pistas de la computadora de tiro,
+    canales y blancos elegibles; `Aiming` con la puntería) y `StackDetails` (datos de clase y tabla de sensores).
+    Las fórmulas copiadas del motor no se han unido: las del motor piden `CombatState`/`CombatLinks`; la única diferencia
+    real (la tarjeta no aplica REACH) va a `docs/revisiones-pendientes.txt` n.º 5.
+  - [x] 7.1e Etiquetas: `battle/view/StatusLabels` (estado y su color, fase de la misión, orden dada, aviso de marcha)
+    y `GroupControls` (modos de sensor y tácticas de la clase). `ZoneLabels` no hace falta: los nombres de zona ya
+    están en `rules/ZoneNames` (2.1).
+  - [x] 7.1f `getView` solo junta (unas 70 líneas): `load` lee todo en `battle/view/ViewScene` (record de solo
+    lectura), `ownStackViews` monta las tarjetas propias con su menú y su tarjeta grande, `ZoneMap` el mapa por zonas y
+    `Indicators` la cabecera (naves, detectados, resultado). `ZoneRulers` pasa también a `battle/view`. Las lecturas
+    siguen en el mismo orden salvo el plazo de órdenes (hora), que ahora se pide tras la carga. Quedan en el servicio las
+    piezas que leen repositorios (estrategia, ficha del jugador, fichas de órdenes) y `ownStackViews`, que pide tipos de
+    orden, contexto y tácticas.
+- [x] **7.2** (S) Tests unitarios de cada builder puro (no hay ninguno hoy). Hecho: `ViewTextTest`, `GaugesTest`,
+  `StatusLabelsTest`, `CardGroupsTest`, `IndicatorsTest`, `FactsTest` (17 tests, con `view/ViewFixtures`). Las piezas
+  con repositorios o mucho estado (`OrderOptions`, `EnemyCards`, `WeaponViews`, `ZoneMap`) las sigue cubriendo la huella
+  de la vista.
 - [ ] **7.3** (S) `BattleView` (42 records en un archivo) → `view/dto/` agrupados por tarjeta/panel/orden.
+  **Aplazado al final** (decidido el 2026-12-21): mucho movimiento de imports y poco beneficio; hacerlo tras la fase 9.
 
 ### Fase 8 — Catálogo y seeder
 
-- [ ] **8.1** (M) Partir `SeederBattleCatalog`: `catalog/seed/CatalogBaseline` (los `seed*` de BD vacía) y
+- [x] **8.0** (S) Huella del seeder: `config/SeederGoldenTest` lo ejecuta sobre tablas en memoria
+  (`testsupport/MemoryTable`, que entiende las consultas derivadas por nombre; `testsupport/EntityDump`) desde una BD
+  vacía, vuelca el catálogo (`golden/seed.txt`, filas ordenadas sin su id) y lo vuelve a ejecutar hasta que no cambia,
+  volcando lo que cambia en cada arranque. Encontró la revisión n.º 6 (dos arranques para estabilizarse). Límite: en
+  memoria las entidades son las mismas instancias, así que un cambio sin `save` se vería aquí y no en la BD real.
+  Pendiente opcional: que `TurnGoldenTest` use `MemoryTable` en vez de su `Table`.
+- [x] **8.1** (M) Partir `SeederBattleCatalog`: `catalog/seed/CatalogBaseline` (los `seed*` de BD vacía) y
   `catalog/seed/migrations/` con los `ensure*` agrupados por mecánica (sensores, armas, misiones, estrategias,
   clases…) conservando **exactamente el mismo orden de ejecución** en un único runner.
+  Hecho en `battle/config/seed/` (el paquete `catalog` llega en la fase 9): `SeederBattleCatalog` (solo el orden, unas
+  130 líneas), `CatalogBaseline` y 13 clases `*Migrations` por tema, con métodos estáticos de paquete. `SignatureScale`
+  va también a `seed` (solo la usa el seeder). Huella `seed.txt` idéntica. Se perdieron solo los separadores de sección
+  y un comentario suelto sin constante.
 - [ ] **8.2** (S) Tablas `Object[]`/`double[]` (`WEAPON_PROFILES`, `LOADOUT_REBALANCE`…) → records con nombre.
 - [ ] ~~**8.3**~~ **DESCARTADO (sección 6), saltar.** (M) Consolidar: si todas las BD (local y la del Tomcat) ya arrancaron con 0.0.3f, la
   baseline puede llevar los valores actuales y los `ensure*` antiguos se archivan (se borran del código; quedan en
@@ -529,3 +569,14 @@ pendiente."*
 | 2026-12-21 | 6.0 | hecho | (sin commit) | `services/TurnGoldenTest` + `combat/GoldenOrders` (catálogo compartido) + `GoldenBattle.fleet()`. 410 tests verdes (dos pasadas). Siguiente: 6.1 |
 | 2026-12-21 | commit | hecho | e93e9e9 | `0.0.4c - Reestructuracion: huella del turno completo (6.0)` |
 | 2026-12-21 | 6.1 | hecho | (sin commit) | Turno en etapas (`battle/turn`: `TurnContext`, `TurnStep`, 9 etapas). 410 tests verdes, las 5 huellas idénticas. **Fase 6 cerrada.** Siguiente: 7.1 |
+| 2026-12-21 | commit | hecho | be23a0f | `0.0.4d - Reestructuracion: turno en etapas (6.1)` |
+| 2026-12-21 | 7.1a | hecho | (sin commit) | Fichas a `battle/view/Facts` y `ViewText`; `BattleViewService` 1825 → 1569 líneas. 410 tests verdes, huellas idénticas. Siguiente: 7.1b `OrderOptionsBuilder` |
+| 2026-12-21 | 7.1b | hecho | (sin commit) | Menú de órdenes a `battle/view/OrderOptions`; `BattleViewService` 1569 → 1303 líneas. 410 tests verdes, huellas idénticas. Siguiente: 7.1c `EnemyCardBuilder` |
+| 2026-12-21 | 7.1c | hecho | (sin commit) | Tarjetas enemigas a `battle/view/EnemyCards`, `CardGroups` y `Gauges`; `ShipIcons` a `battle/view`. `BattleViewService` 1303 → 1049 líneas. 410 tests verdes, huellas idénticas. Siguiente: 7.1d `WeaponViewBuilder` |
+| 2026-12-21 | 7.1d | hecho | (sin commit) | Armas propias a `battle/view/WeaponViews` y datos de clase a `StackDetails`. `BattleViewService` 1049 → 712 líneas. 410 tests verdes, huellas idénticas. Revisión n.º 5 (REACH en la tarjeta). Siguiente: 7.1e etiquetas de estado y zona |
+| 2026-12-21 | 7.1e | hecho | (sin commit) | Etiquetas a `battle/view/StatusLabels` y `GroupControls`. `BattleViewService` 712 → 580 líneas. 410 tests verdes, huellas idénticas. Siguiente: 7.1f partir `getView` |
+| 2026-12-21 | 7.1f | hecho | (sin commit) | `getView` partido: `ViewScene`, `ZoneMap`, `Indicators`; `ZoneRulers` a `battle/view`. `BattleViewService` 580 → 516 líneas (1825 al empezar el 7.1). 410 tests verdes, huellas idénticas. **7.1 cerrado.** Siguiente: 7.2 tests de las piezas puras |
+| 2026-12-21 | 7.2 | hecho | (sin commit) | Tests de las piezas puras de la vista (17 nuevos). 427 tests verdes, huellas idénticas. Siguiente: 7.3 `BattleView` → `view/dto/` |
+| 2026-12-21 | 7.3 | aplazado | — | Al final de la reestructuración (mucho movimiento de imports, poco beneficio) |
+| 2026-12-21 | 8.0 | hecho | (sin commit) | Huella del seeder (`SeederGoldenTest`, `MemoryTable`, `EntityDump`). 428 tests verdes. Revisión n.º 6. Siguiente: 8.1 partir el seeder |
+| 2026-12-21 | 8.1 | hecho | (sin commit) | Seeder partido en `battle/config/seed/` (runner + `CatalogBaseline` + 13 `*Migrations`). 428 tests verdes, huella del seeder idéntica. Siguiente: 8.2 tablas `Object[]` → records |

@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.battle.config;
+package com.microgames.fallenempire.battle.config.seed;
 
 import java.util.List;
 import java.util.Map;

@@ -14,6 +14,7 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.IntelChannel;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
+import com.microgames.fallenempire.battle.view.EnemyCards;
 
 /** Lo que muestra cada nivel con los sensores en dos canales, y el modo del reconocimiento que pide el jugador. */
 class EnemyIntelDetailsTest {
@@ -26,21 +27,21 @@ class EnemyIntelDetailsTest {
         return e;
     }
 
-    private static final BattleViewService.EnemyContext CTX = new BattleViewService.EnemyContext(
+    private static final EnemyCards.EnemyContext CTX = new EnemyCards.EnemyContext(
             Map.of(7L, IntelChannel.THERMAL), Map.of(4, "Tierra de nadie"));
 
     @Test
     void eachLevelAddsItsDetail() {
         BattleStack e = enemy();
         assertEquals(List.of("detectado por térmica"),
-                BattleViewService.enemyIntelDetails(e, IntelLevel.CONTACT, 1, CTX));
+                EnemyCards.enemyIntelDetails(e, IntelLevel.CONTACT, 1, CTX));
         assertEquals(List.of("detectado por térmica", "radar encendido"),
-                BattleViewService.enemyIntelDetails(e, IntelLevel.POSITIONING, 1, CTX));
-        List<String> analyzing = BattleViewService.enemyIntelDetails(e, IntelLevel.ANALYZING, 1, CTX);
+                EnemyCards.enemyIntelDetails(e, IntelLevel.POSITIONING, 1, CTX));
+        List<String> analyzing = EnemyCards.enemyIntelDetails(e, IntelLevel.ANALYZING, 1, CTX);
         assertEquals(3, analyzing.size(), "parado: posición, sin rumbo");
         assertTrue(analyzing.get(2).startsWith("posición ") && analyzing.get(2).endsWith("(Tierra de nadie)"));
         e.setSensorMode(SensorMode.PASSIVE);
-        assertEquals("radar apagado", BattleViewService.enemyIntelDetails(e, IntelLevel.POSITIONING, 1, CTX).get(1));
+        assertEquals("radar apagado", EnemyCards.enemyIntelDetails(e, IntelLevel.POSITIONING, 1, CTX).get(1));
     }
 
     @Test

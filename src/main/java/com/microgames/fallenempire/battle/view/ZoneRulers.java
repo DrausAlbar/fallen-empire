@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.battle.services;
+package com.microgames.fallenempire.battle.view;
 
 import java.util.ArrayList;
 import java.util.List;
