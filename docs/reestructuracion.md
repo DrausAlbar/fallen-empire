@@ -396,9 +396,13 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   Termina en el tick 136 por aniquilación. Huella `golden/turn.txt` (~330 KB). Los embebidos sin `toString` se
   vuelcan campo a campo (con `@hash` la huella cambiaba entre ejecuciones). No cubre el arranque de Spring ni la
   BD real.
-- [ ] **6.1** (M) `TurnContext` (battle, turn, rng, sides, zonas, grupos, assignments, maneuvers, report…) y
+- [x] **6.1** (M) `TurnContext` (battle, turn, rng, sides, zonas, grupos, assignments, maneuvers, report…) y
   `interface TurnStep`. Etapas: `StrategyStep`, `TacticAndSpeedStep`, `OrderStep`, `ExecutionStep`, `CombatStep`,
   `PersistStep`, `MissionAftermathStep`, `ClockStep`, `ReportStep`. `resolveTurn` = recorrer la lista.
+  **Hecho así:** en `battle/turn/`: `TurnContext` (lo fijo del turno y lo que deja cada etapa, campos del paquete),
+  `TurnStep` y 9 etapas (@Component); `OrderPhase` pasó a ser `OrderStep`. `BattleTurnService` recibe las etapas por
+  constructor y las pone en un `List.of` en orden fijo (no se deja el orden a Spring); queda en ~90 líneas y 12
+  dependencias (3 repositorios + 9 etapas). `TurnGoldenTest` idéntica. CLAUDE.md actualizado.
 - [x] **6.2** (S) `persistCombat`, `recordContacts`, `updateGhosts` → `turn/CombatPersistence`;
   `reportStacks` + escritura del `BattleTurnLog` → `report/RoundReportWriter`.
   **Hecho así:** `turn/CombatPersistence` (`recordContacts`, `persist`) y `report/RoundReportWriter`, con
@@ -523,3 +527,5 @@ pendiente."*
 | 2026-12-21 | 7.0 | hecho | (sin commit) | `services/ViewGoldenTest` + `testsupport/FakeRepository`; `GoldenBattle.Tick` lleva también las fijaciones. 409 tests verdes. Siguiente: 7.1 (un builder por sesión) |
 | 2026-12-21 | commit | hecho | f518b84 | `0.0.4b - Reestructuracion: guardado del combate, informe y ordenes fuera del turno (6.2-6.3) y huella de la vista (7.0)` |
 | 2026-12-21 | 6.0 | hecho | (sin commit) | `services/TurnGoldenTest` + `combat/GoldenOrders` (catálogo compartido) + `GoldenBattle.fleet()`. 410 tests verdes (dos pasadas). Siguiente: 6.1 |
+| 2026-12-21 | commit | hecho | e93e9e9 | `0.0.4c - Reestructuracion: huella del turno completo (6.0)` |
+| 2026-12-21 | 6.1 | hecho | (sin commit) | Turno en etapas (`battle/turn`: `TurnContext`, `TurnStep`, 9 etapas). 410 tests verdes, las 5 huellas idénticas. **Fase 6 cerrada.** Siguiente: 7.1 |

@@ -50,8 +50,9 @@ Código, comentarios, UI y commits en **español**.
   futuro se guarda en segundos de juego. `GameTickScheduler` → `GameTickService` → `GameTickProcessor.process`
   (una transacción por partida, `findByIdForUpdate`).
 - **Batalla** (`battle/`): tick de 5 s reales (`BattleRules`; internamente "turno"), ronda = 60 ticks, fase = 6 rondas,
-  máximo 200 rondas. Pipeline en `BattleTurnService.resolveTurn`: estrategias y tácticas → órdenes (`orders/`) →
-  maniobras (`maneuvers/`) → combate → persistencia y misiones → informe (`report/RoundReportBuilder`).
+  máximo 200 rondas. El turno es una lista fija de etapas (`battle/turn`, `TurnStep` + `TurnContext`) que monta
+  `BattleTurnService`: estrategias → tácticas y velocidad → órdenes → ejecución → combate → guardado → secuelas de
+  misiones → reloj → informe (`report/RoundReportBuilder`). No reordenarlas: comparten el azar del turno.
 - **Combate** (`combat/`): `CombatEngine.resolve(CombatState, CombatCatalog, rng)` es **puro, sin repositorios**, y
   solo junta las fases en orden con un `CombatContext`; cada fase vive en su mecánica (`battle/mechanics/<mecánica>`:
   intel, tracking, gunnery, missiles, damage, service, ammo…; capas y reglas en `docs/reestructuracion.md`).

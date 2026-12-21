@@ -34,13 +34,13 @@ import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 
 /**
- * Etapa de órdenes del turno: lee las órdenes pedidas para el turno y lo que cada bando necesita para validarlas
+ * Órdenes (etapa del turno): lee las órdenes pedidas para el turno y lo que cada bando necesita para validarlas
  * (enfriamientos, inteligencia sobre el enemigo, contactos y fantasmas, órdenes de reserva) y resuelve la orden
  * efectiva de cada grupo con OrderResolver, bando a bando y grupo a grupo por id (el orden importa: comparten el
  * azar del turno).
  */
 @Component
-public class OrderPhase {
+public class OrderStep implements TurnStep {
 
     private static final String HOLD_CODE = "HOLD";
 
@@ -52,9 +52,9 @@ public class OrderPhase {
     private final BattleGhostRepository ghosts;
     private final OrderResolver resolver;
 
-    public OrderPhase(BattleOrderRepository orders, BattleCooldownRepository cooldowns, OrderTypeRepository orderTypes,
-                      BattleVisibilityRepository visibilities, BattleContactRepository contacts,
-                      BattleGhostRepository ghosts, OrderResolver resolver) {
+    public OrderStep(BattleOrderRepository orders, BattleCooldownRepository cooldowns, OrderTypeRepository orderTypes,
+                     BattleVisibilityRepository visibilities, BattleContactRepository contacts,
+                     BattleGhostRepository ghosts, OrderResolver resolver) {
         this.orders = orders;
         this.cooldowns = cooldowns;
         this.orderTypes = orderTypes;
@@ -62,6 +62,11 @@ public class OrderPhase {
         this.contacts = contacts;
         this.ghosts = ghosts;
         this.resolver = resolver;
+    }
+
+    @Override
+    public void run(TurnContext ctx) {
+        ctx.assignments = resolve(ctx.battleId, ctx.battleSides, ctx.beforeOrders, ctx.turn, ctx.rng, ctx.orderLines);
     }
 
     /** La orden efectiva de cada grupo; apunta en lines la línea de cada una para el registro del turno. */

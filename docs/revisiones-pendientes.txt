@@ -65,7 +65,7 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
    el informe sí lo cubre la huella, pero no el guardado en la base de datos ni que Spring arranque.
    Cómo comprobarlo (con la misma partida local del n.º 3):
      - La batalla avanza tick a tick sin errores en el registro del servidor.
-     - [6.3] Las órdenes se aplican como antes (la resolución pasó a battle/turn/OrderPhase.java): una orden válida se
+     - [6.3] Las órdenes se aplican como antes (la resolución pasó a battle/turn/OrderStep.java, antes OrderPhase): una orden válida se
        cumple, una inválida se rechaza con su motivo en el informe, y los grupos sin orden mantienen posición.
      - El informe de rondas se rellena (y al pasar de ronda empieza una nueva con las pérdidas acumuladas).
      - Un grupo enemigo que desaparece y reaparece deja su fantasma en el mapa y vuelve con otro indicativo.

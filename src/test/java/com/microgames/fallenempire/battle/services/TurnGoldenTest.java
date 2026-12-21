@@ -62,7 +62,15 @@ import com.microgames.fallenempire.battle.repository.StrategyTypeRepository;
 import com.microgames.fallenempire.battle.repository.TacticRepository;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 import com.microgames.fallenempire.battle.turn.CombatPersistence;
-import com.microgames.fallenempire.battle.turn.OrderPhase;
+import com.microgames.fallenempire.battle.turn.ClockStep;
+import com.microgames.fallenempire.battle.turn.CombatStep;
+import com.microgames.fallenempire.battle.turn.ExecutionStep;
+import com.microgames.fallenempire.battle.turn.MissionAftermathStep;
+import com.microgames.fallenempire.battle.turn.OrderStep;
+import com.microgames.fallenempire.battle.turn.PersistStep;
+import com.microgames.fallenempire.battle.turn.ReportStep;
+import com.microgames.fallenempire.battle.turn.StrategyStep;
+import com.microgames.fallenempire.battle.turn.TacticAndSpeedStep;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.repository.GameRepository;
 import com.microgames.fallenempire.testsupport.FakeRepository;
@@ -296,14 +304,20 @@ class TurnGoldenTest {
             this.execution = new OrderExecutionService(stackRepo, orderModifiers, modifierRepo, acquisitionRepo,
                     orderRepo, loadoutRepo, orderCooldowns,
                     new StackStateTransfer(orderCooldowns, visibilityRepo, contactRepo, acquisitionRepo));
-            this.turns = new BattleTurnService(battleRepo, sideRepo, stackRepo, visibilityRepo, acquisitionRepo,
-                    modifierRepo, zoneRepo, loadoutRepo, strategies, tacticService,
-                    new OrderPhase(orderRepo, cooldownRepo, orderTypeRepo, visibilityRepo, contactRepo, ghostRepo,
+            CombatPersistence combatPersistence = new CombatPersistence(stackRepo, cooldownRepo, visibilityRepo,
+                    acquisitionRepo, contactRepo, ghostRepo);
+            this.turns = new BattleTurnService(battleRepo, sideRepo, zoneRepo,
+                    new StrategyStep(strategies),
+                    new TacticAndSpeedStep(stackRepo, modifierRepo, tacticService),
+                    new OrderStep(orderRepo, cooldownRepo, orderTypeRepo, visibilityRepo, contactRepo, ghostRepo,
                             new OrderResolver(validator)),
-                    execution, new CombatEngine(),
-                    new CombatPersistence(stackRepo, cooldownRepo, visibilityRepo, acquisitionRepo, contactRepo,
-                            ghostRepo),
-                    new RoundReportWriter(logRepo, orderTypeRepo));
+                    new ExecutionStep(execution, stackRepo),
+                    new CombatStep(loadoutRepo, visibilityRepo, acquisitionRepo, modifierRepo, tacticService,
+                            new CombatEngine(), combatPersistence),
+                    new PersistStep(combatPersistence),
+                    new MissionAftermathStep(execution, modifierRepo),
+                    new ClockStep(battleRepo),
+                    new ReportStep(new RoundReportWriter(logRepo, orderTypeRepo)));
         }
 
         /** Como ON DELETE CASCADE: lo que cuelga del grupo se va con él. */
