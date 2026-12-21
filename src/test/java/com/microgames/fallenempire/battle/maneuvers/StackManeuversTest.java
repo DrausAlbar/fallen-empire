@@ -3,6 +3,7 @@ package com.microgames.fallenempire.battle.maneuvers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -27,7 +28,7 @@ class StackManeuversTest {
     // nombre, zoneOffset, duración, cooldown, autoReturn
     private final OrderType assault = order("ASSAULT", 1, 1, 0, false);
     private final OrderType recon = order("RECON", 2, 3, 1, true);
-    private final OrderType artillery = order("ARTILLERY_MISSION", 0, 2, 2, true);
+    private final OrderType standing = order("STANDING_MISSION", 0, 2, 2, true);
 
     // ---------- Dividir y unir ----------
 
@@ -140,7 +141,7 @@ class StackManeuversTest {
     @Test
     void missionWithoutMovementStaysInPlaceForItsDuration() {
         BattleStack s = stack(3, 10);
-        launch(s, artillery, 5);
+        launch(s, standing, 5);
         assertEquals(StackStatus.ON_MISSION, s.getStatus());     // empieza a actuar en el mismo turno
         assertEquals(7, s.getReturnAtTurn());
 
@@ -192,7 +193,7 @@ class StackManeuversTest {
     @Test
     void cancellingAMissionWithoutMovementAlsoFallsBackOneZone() {
         BattleStack s = stack(3, 10);
-        launch(s, artillery, 5);
+        launch(s, standing, 5);
         StackManeuvers.cancelMission(s, 6, geometry);            // de la 3 a la 2: 150 / 150 = 1 turno
 
         assertEquals(7, s.getArrivesAtTurn());
@@ -203,7 +204,7 @@ class StackManeuversTest {
     @Test
     void cancellingInTheOwnReserveEndsTheMissionInPlace() {
         BattleStack s = stack(0, 10);
-        launch(s, artillery, 5);
+        launch(s, standing, 5);
         StackManeuvers.cancelMission(s, 6, geometry);
 
         assertEquals(MissionPhase.NONE, s.getMissionPhase());
@@ -310,6 +311,21 @@ class StackManeuversTest {
 
     // ---------- Ayudas ----------
 
+    @Test
+    void onlyTheEmergencyWithdrawalCounts() {
+        BattleStack s = stack(4, 10);
+        s.setMissionPhase(MissionPhase.RETURNING);
+        s.setStatus(StackStatus.IN_TRANSIT);
+        assertTrue(StackManeuvers.inEmergencyWithdrawal(s), "retirada: vuelve en tránsito y sin orden");
+
+        s.setStatus(StackStatus.ON_MISSION);
+        assertFalse(StackManeuvers.inEmergencyWithdrawal(s), "el repliegue controlado sigue combatiendo");
+
+        s.setStatus(StackStatus.IN_TRANSIT);
+        s.setMissionOrder(recon);
+        assertFalse(StackManeuvers.inEmergencyWithdrawal(s), "la vuelta normal de una misión");
+    }
+
     private void launch(BattleStack s, OrderType type, int currentTurn) {
         SideRole role = s.getSide().getSideRole();
         int destination = BattleRules.destinationZone(role, s.getZoneIndex(), type.getZoneOffset());
@@ -330,8 +346,8 @@ class StackManeuversTest {
     }
 
     @Test
-    void supportFireGoesToItsZoneOrTheNextAndComesBack() {
-        OrderType supportFire = order("SUPPORT_FIRE", 0, 1, 2, true);
+    void aMissionGoesToItsZoneOrTheNextAndComesBack() {
+        OrderType supportFire = order("PATROL", 0, 1, 2, true);
         supportFire.setMaxZoneOffset(1);
         supportFire.setMovementMode(MovementMode.ADVANCE);
         BattleStack s = stack(3, 10);
@@ -362,29 +378,10 @@ class StackManeuversTest {
     }
 
     @Test
-    void theBombardReturnsAtWithdrawSpeedAndInTransit() {
-        OrderType bombard = order("BOMBARD", 1, 1, 3, true);
-        bombard.setCovert(true);
-        bombard.setCovertStrike(true);
-        BattleStack s = stack(3, 10);   // caza a 150: de la zona 3 a la 5 (400 unidades), 3 turnos de ida
-        StackManeuvers.startMission(s, bombard, 5, 3, 5);
-        StackManeuvers.advance(s, 8, geometry);
-        assertEquals(MissionPhase.ON_STATION, s.getMissionPhase());
-        StackManeuvers.advance(s, 9, geometry);
-        assertEquals(MissionPhase.RETURNING, s.getMissionPhase());
-        assertEquals(StackStatus.IN_TRANSIT, s.getStatus());
-        assertEquals(11, s.getArrivesAtTurn(), "vuelve a 225 (×1,5): 2 turnos en vez de 3");
-        StackManeuvers.advance(s, 11, geometry);
-        assertEquals(StackStatus.IN_POSITION, s.getStatus());
-        assertEquals(3, s.getZoneIndex());
-    }
-
-    @Test
-    void airSuperiorityReturnsFastAndStillFighting() {
-        OrderType air = order("AIR_SUPERIORITY", 0, 1, 2, true);
+    void aFightingMissionReturnsFastAndStillFighting() {
+        OrderType air = order("PATROL", 0, 1, 2, true);
         air.setMaxZoneOffset(2);
         air.setMovementMode(MovementMode.ADVANCE);
-        air.setModifiersOnStation(true);
         BattleStack s = stack(3, 10);   // caza a 150: de la zona 3 a la 5 (400 unidades), 3 turnos de ida
         StackManeuvers.startMission(s, air, 5, 3, 5);
         assertEquals(StackStatus.ON_MISSION, s.getStatus(), "va combatiendo");

@@ -13,9 +13,9 @@ class TrackingFormulasTest {
     void theTrackRateScalesTheAcquisitionAndTheOpportunityTrackIsFaster() {
         double full = CombatFormulas.intelLockFactor(IntelFormulas.INTEL_MAX);
         assertEquals(0.4 * TrackingFormulas.TRACK_RATE_SCALE * full,
-                TrackingFormulas.trackRate(0.4, 1, IntelFormulas.INTEL_MAX, false, 1.5, false), 1e-9);
-        assertEquals(1.75 * TrackingFormulas.trackRate(0.4, 1, 60, false, 1.75, false),
-                TrackingFormulas.trackRate(0.4, 1, 60, true, 1.75, false), 1e-9);
+                TrackingFormulas.trackRate(0.4, 1, IntelFormulas.INTEL_MAX, false, 1.5), 1e-9);
+        assertEquals(1.75 * TrackingFormulas.trackRate(0.4, 1, 60, false, 1.75),
+                TrackingFormulas.trackRate(0.4, 1, 60, true, 1.75), 1e-9);
     }
 
     @Test

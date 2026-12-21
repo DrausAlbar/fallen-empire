@@ -2,6 +2,8 @@ package com.microgames.fallenempire.battle.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -51,6 +53,32 @@ public class BattleVisibility {
     @Column(name = "best_observer_id")
     private Long bestObserverId;
 
+    /** Canal que dio el objetivo más alto en el último tick (o el disparo oído); null si nadie lo detectaba. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "detected_by", columnDefinition = "VARCHAR(12)")
+    private IntelChannel detectedBy;
+
+    /**
+     * Señal bruta del último tick por canal (CombatEngine.recordSignals: la del mejor observador de cada canal; 0 si
+     * no lo captaba). Solo informa: la tarjeta del contacto la enseña para el equilibrio.
+     */
+    @Column(name = "radar_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double radarSignal;
+
+    @Column(name = "electronic_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double electronicSignal;
+
+    @Column(name = "thermal_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double thermalSignal;
+
+    /** Bulto de la zona (radar y térmico de todos sus grupos juntos). */
+    @Column(name = "zone_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double zoneSignal;
+
+    /** Disparos oídos este tick (CombatEngine.pulse). */
+    @Column(name = "fire_signal", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double fireSignal;
+
     public Long getId() { return id; }
     public BattleSide getObserverSide() { return observerSide; }
     public void setObserverSide(BattleSide observerSide) { this.observerSide = observerSide; }
@@ -62,4 +90,16 @@ public class BattleVisibility {
     public void setRevealedUntilTurn(int revealedUntilTurn) { this.revealedUntilTurn = revealedUntilTurn; }
     public Long getBestObserverId() { return bestObserverId; }
     public void setBestObserverId(Long bestObserverId) { this.bestObserverId = bestObserverId; }
+    public IntelChannel getDetectedBy() { return detectedBy; }
+    public void setDetectedBy(IntelChannel detectedBy) { this.detectedBy = detectedBy; }
+    public double getRadarSignal() { return radarSignal; }
+    public void setRadarSignal(double radarSignal) { this.radarSignal = radarSignal; }
+    public double getElectronicSignal() { return electronicSignal; }
+    public void setElectronicSignal(double electronicSignal) { this.electronicSignal = electronicSignal; }
+    public double getThermalSignal() { return thermalSignal; }
+    public void setThermalSignal(double thermalSignal) { this.thermalSignal = thermalSignal; }
+    public double getZoneSignal() { return zoneSignal; }
+    public void setZoneSignal(double zoneSignal) { this.zoneSignal = zoneSignal; }
+    public double getFireSignal() { return fireSignal; }
+    public void setFireSignal(double fireSignal) { this.fireSignal = fireSignal; }
 }

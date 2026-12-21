@@ -279,7 +279,7 @@ public class AdminController {
                             @RequestParam(name = "info", required = false) String info, Model model) {
         requireStaff(principal);
         IntelLevel level = parseLevel(info);
-        Weapon w = catalog.weapon(weaponCode == null ? "ARTILLERY" : weaponCode);
+        Weapon w = catalog.weapon(weaponCode == null ? "MAIN_BATTERY" : weaponCode);
         model.addAttribute("tab", "mechanics");
         model.addAttribute("sections", catalog.mechanics());
         model.addAttribute("initialSupplies", AdminCatalogService.num(edit.initialSupplies()));

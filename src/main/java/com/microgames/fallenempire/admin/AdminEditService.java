@@ -10,6 +10,7 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassEquipment;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.ShipSize;
+import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.repository.BattleSettingsRepository;
 import com.microgames.fallenempire.battle.repository.EquipmentRepository;
@@ -117,9 +118,12 @@ public class AdminEditService {
                     Weapon::isInterceptable, Weapon::setInterceptable),
             integer("Misiles e intercepción", "interceptCapacity", "Intercepta misiles", "más de 0: es antiaéreo; los misiles que atiende por tick salen de su cadencia",
                     0, 1000, Weapon::getInterceptCapacity, Weapon::setInterceptCapacity),
-            dec("Delación", "revealGain", "Ganancia por disparo", "% de lo que le falta al enemigo hasta el tope que cierra cada disparo", 0, 100,
-                    Weapon::getRevealGain, Weapon::setRevealGain),
-            dec("Delación", "revealCap", "Tope", null, 0, 100, Weapon::getRevealCap, Weapon::setRevealCap),
+            dec("Emisión", "emission", "Emisión por disparo", "la andanada emite esto × disparos^0,68; si el pasivo"
+                    + " enemigo la oye, su inteligencia salta la mitad del camino (0 = no delata)", 0, 100_000,
+                    Weapon::getEmission, Weapon::setEmission),
+            choice("Emisión", "emissionType", "Canal", "térmica (cañones, torpedos) o electrónica (radar de tiro,"
+                    + " guiado)", emissionChoices(), w -> w.getEmissionType().name(),
+                    (w, v) -> w.setEmissionType(com.microgames.fallenempire.battle.entities.EmissionType.valueOf(v))),
             dec("Servicio y suministros", "repairHull", "Reparación de casco", "por montura; > 0 = no dispara", 0, 100_000,
                     Weapon::getRepairHull, Weapon::setRepairHull),
             dec("Servicio y suministros", "repairShield", "Reparación de escudo", "por montura", 0, 100_000,
@@ -140,46 +144,72 @@ public class AdminEditService {
                     Equipment::getValue, Equipment::setValue));
 
     private static final List<Spec<Equipment>> PROPULSION_FIELDS = List.of(
-            dec("Propulsión", "thrust", "Empuje", "por propulsor; velocidad = 100 × √(empuje total / firma)",
+            dec("Propulsión", "thrust", "Empuje", "por propulsor; velocidad = 100 × √(empuje total / firma) y emisión"
+                    + " térmica por nave = 100 × (empuje total / 300)^1,5",
                     0, 100_000, Equipment::getThrust, Equipment::setThrust),
-            dec("Propulsión", "afterburnerThrust", "Postquemadores: empuje",
-                    "multiplicador del empuje al volver de una misión cumplida (1 = sin postquemadores)",
+            dec("Propulsión", "afterburnerThrust", "Postquemadores: empuje ×",
+                    "multiplicador del empuje con los postquemadores encendidos (1 = sin postquemadores)",
                     1, 10, Equipment::getAfterburnerThrust, Equipment::setAfterburnerThrust),
-            dec("Propulsión", "afterburnerSignature", "Postquemadores: firma",
-                    "multiplicador de la firma con los postquemadores encendidos", 0.1, 10,
-                    Equipment::getAfterburnerSignature, Equipment::setAfterburnerSignature),
+            dec("Propulsión", "afterburnerThermal", "Postquemadores: térmica ×",
+                    "multiplicador de la emisión térmica con los postquemadores encendidos (en vez de la marcha)", 0.1, 10,
+                    Equipment::getAfterburnerThermal, Equipment::setAfterburnerThermal),
             bool("Propulsión", "emergencyManeuvers", "Maniobras de emergencia",
                     "el jugador puede encenderlas: maniobrabilidad ×1,25 a cambio de 1 % de combustible por tick",
                     Equipment::isEmergencyManeuvers, Equipment::setEmergencyManeuvers));
 
     private static final List<Spec<Equipment>> SENSOR_FIELDS = List.of(
-            dec("Sensores", "sensorFocus", "Foco", "distancia del eje (0-3000) a la que ve mejor: misma zona 0,"
-                    + " frente a frente 800, línea a línea 1400, retaguardias 2100", 0, 3000,
-                    Equipment::getSensorFocus, Equipment::setSensorFocus),
-            dec("Sensores", "sensorAmplitude", "Amplitud modulada", "firma que necesita en su foco para la señal ×1 (caza ligero 120,"
-                    + " crucero 4800, acorazado 14600)", 0, 100_000,
-                    Equipment::getSensorAmplitude, Equipment::setSensorAmplitude),
-            dec("Sensores", "sensorFrequency", "Frecuencia de onda", "velocidad de escaneo: % del camino al objetivo de inteligencia"
-                    + " por tick", 0, 100, Equipment::getSensorFrequency, Equipment::setSensorFrequency),
-            dec("Sensores", "sensorEmission", "Emisión", "% que sube la firma de la nave para que la detecten", 0, 1000,
+            dec("Sensores", "sensorAmplitude", "Amplitud", "firma de grupo que el radar necesita a distancia 0 para la señal ×1;"
+                    + " ancho (alto) barre más rápido pero solo ve lo grande (10 cazas ligeros 574, 5 cruceros 14340)",
+                    0, 100_000, Equipment::getSensorAmplitude, Equipment::setSensorAmplitude),
+            dec("Sensores", "sensorFrequency", "Frecuencia", "techo de detalle (35 + 10 × frecuencia: 3 → Analizando, 5 →"
+                    + " Escaneando, 6 → Evaluando) y alcance (más frecuencia, de más cerca)", 0, 10,
+                    Equipment::getSensorFrequency, Equipment::setSensorFrequency),
+            dec("Sensores", "sensorEmission", "Emisión electrónica", "lo que emite el radar de cada nave en Activo"
+                    + " (× la potencia; 0 en Pasivo): la oye el sensor pasivo enemigo", 0, 10_000,
                     Equipment::getSensorEmission, Equipment::setSensorEmission),
-            dec("Sensores", "sensorPower", "Potencia", "eficiencia del sensor (100 = referencia): frecuencia × p, firma"
-                    + " necesaria ÷ p y emisión × p, con p = potencia / 100 × el ajuste del jugador (Baja ×0,5,"
-                    + " Normal, Alta ×1,25; solo en Activo)", 1, 1000,
-                    Equipment::getSensorPower, Equipment::setSensorPower));
+            dec("Sensores", "sensorPower", "Potencia", "alcance del radar (100 = referencia): firma necesaria ÷ p y"
+                    + " emisión × p, con p = potencia / 100 × el ajuste del jugador (Baja ×0,5, Media, Alta ×1,25;"
+                    + " solo en Activo)", 1, 1000,
+                    Equipment::getSensorPower, Equipment::setSensorPower),
+            dec("Sensores", "sensorElectronicSensitivity", "Pasivo: sensibilidad electrónica", "emisión electrónica"
+                    + " que el sensor pasivo oye a distancia 0 para la señal ×1 (menos, mejor oído; 0 = no oye);"
+                    + " llega hasta Posicionando", 0, 100_000, Equipment::getSensorElectronicSensitivity,
+                    Equipment::setSensorElectronicSensitivity),
+            dec("Sensores", "sensorThermalSensitivity", "Pasivo: sensibilidad térmica", "emisión térmica que el"
+                    + " sensor pasivo oye a distancia 0 para la señal ×1 (menos, mejor oído; 0 = no oye); llega hasta"
+                    + " Analizando", 0, 100_000, Equipment::getSensorThermalSensitivity,
+                    Equipment::setSensorThermalSensitivity));
 
-    private static final List<Spec<Equipment>> FIRE_CONTROL_FIELDS = List.of(
-            integer("Computadora de tiro", "channels", "Pistas", "blancos que el grupo sigue a la vez: principal,"
-                    + " prioritaria y oportunidad (con menos, las primeras)", 0, 3, Equipment::getChannels,
-                    Equipment::setChannels),
+    /** Una casilla por tipo de pista: las pistas de la computadora son las marcadas (sin límite de número). */
+    private static List<Spec<Equipment>> trackTypeFields() {
+        List<Spec<Equipment>> list = new ArrayList<>();
+        for (TrackingChannel ch : TrackingChannel.POOL) {
+            list.add(bool("Computadora de tiro", "track" + ch.name(), "Pista " + ch.getLabel(), trackHint(ch),
+                    e -> e.hasTrack(ch), (e, on) -> e.setTrack(ch, on)));
+        }
+        return list;
+    }
+
+    private static String trackHint(TrackingChannel ch) {
+        return switch (ch) {
+            case PRINCIPAL -> "el blanco al que se dispara: estable";
+            case PRIORITY -> "el que elige el jugador o el que más vale; releva a la principal";
+            case OPPORTUNITY -> "lo cercano y rápido de rastrear; sube × la bonificación de oportunidad";
+            case OBJECTIVE -> "solo el blanco objetivo de la misión del grupo";
+            default -> "";
+        };
+    }
+
+    private static final List<Spec<Equipment>> FIRE_CONTROL_FIELDS = java.util.stream.Stream.concat(
+            trackTypeFields().stream(), java.util.stream.Stream.of(
             dec("Computadora de tiro", "acquisition", "Adquisición", "lo que sube cada pista por tick (× "
                     + com.microgames.fallenempire.battle.combat.TrackingFormulas.TRACK_RATE_SCALE
                     + " × facilidad de fijación × inteligencia)", 0, 10, Equipment::getAcquisition, Equipment::setAcquisition),
             dec("Computadora de tiro", "retention", "Retención", "parte de la barra que conserva por tick una pista cuyo"
                     + " blanco ya no se puede seguir (0-1)", 0, 1, Equipment::getRetention, Equipment::setRetention),
             dec("Computadora de tiro", "opportunityBonus", "Bonificación de oportunidad", "multiplica la subida de la"
-                    + " pista de oportunidad (solo con 3 pistas)", 0, 10, Equipment::getOpportunityBonus,
-                    Equipment::setOpportunityBonus));
+                    + " pista de oportunidad (solo si la tiene)", 0, 10, Equipment::getOpportunityBonus,
+                    Equipment::setOpportunityBonus))).toList();
 
     private final ShipClassRepository classes;
     private final BattleSettingsRepository settings;
@@ -233,16 +263,22 @@ public class AdminEditService {
                 .map(e -> new AdminView.Option(e.getCode(), e.getName(), e.getCode().equals(selected))).toList();
     }
 
-    /** Firma del grupo para detectarlo con 1 nave, con las de referencia de su tamaño y con 4 veces más. */
+    /** Naves de ejemplo de la firma del grupo en la ficha de la clase. */
+    private static final int[] GROUP_SIGNATURE_SAMPLES = { 1, 5, 10, 40 };
+
+    /** Firma del grupo para detectarlo (IntelFormulas.groupFactor) con varios números de naves. */
     private static String groupSignatureLine(ShipClass c) {
-        int ref = IntelFormulas.groupReference(c.getSize());
-        return "Firma del grupo (detección): " + groupSignature(c, 1) + " con 1 nave, " + groupSignature(c, ref)
-                + " con " + ref + ", " + groupSignature(c, 4 * ref) + " con " + 4 * ref;
+        StringBuilder line = new StringBuilder("Firma del grupo (detección):");
+        for (int i = 0; i < GROUP_SIGNATURE_SAMPLES.length; i++) {
+            int n = GROUP_SIGNATURE_SAMPLES[i];
+            line.append(i == 0 ? " " : ", ").append(groupSignature(c, n)).append(" con ").append(n)
+                    .append(n == 1 ? " nave" : "");
+        }
+        return line.toString();
     }
 
     private static String groupSignature(ShipClass c, int ships) {
-        return AdminCatalogService.num(Math.round(c.getSignature() * IntelFormulas.groupSignatureFactor(c.getSize(), ships)
-                * 10) / 10.0);
+        return AdminCatalogService.num(Math.round(c.getSignature() * IntelFormulas.groupFactor(ships)));
     }
 
     @Transactional(readOnly = true)
@@ -284,14 +320,16 @@ public class AdminEditService {
                 .map(m -> new ShipComponents.Mount(m.getEquipment(), m.getQuantity())).toList());
         List<String> derived = List.of(
                 "Velocidad " + c.getSpeed() + " (empuje " + AdminCatalogService.num(thrust) + ")",
-                "Postquemadores: velocidad " + c.getAfterburnerSpeed() + ", firma ×"
-                        + AdminCatalogService.num(c.getAfterburnerSignature()),
+                "Postquemadores: velocidad " + c.getAfterburnerSpeed() + ", térmica ×"
+                        + AdminCatalogService.num(c.getAfterburnerThermal()),
+                "Emisión térmica por nave " + AdminCatalogService.num(c.getThermalEmission()) + " (a crucero)",
                 "Agilidad " + AdminCatalogService.num(c.getSpeed() / 100.0 * c.getManeuverability()),
-                "Sensores: foco " + AdminCatalogService.num(c.getSensorFocus()) + ", amplitud "
-                        + AdminCatalogService.num(c.getSensorAmplitude()) + ", frecuencia "
-                        + AdminCatalogService.num(c.getSensorFrequency()) + ", emisión +"
-                        + AdminCatalogService.num(c.getSensorEmission()) + " %, potencia "
-                        + AdminCatalogService.num(c.getSensorPower()),
+                "Sensores: cono " + AdminCatalogService.num(c.getSensorAmplitude()) + ", frecuencia "
+                        + AdminCatalogService.num(c.getSensorFrequency()) + ", emisión electrónica "
+                        + AdminCatalogService.num(c.getSensorEmission()) + ", potencia "
+                        + AdminCatalogService.num(c.getSensorPower()) + "; pasivo: electrónica "
+                        + AdminCatalogService.num(c.getSensorElectronicSensitivity()) + ", térmica "
+                        + AdminCatalogService.num(c.getSensorThermalSensitivity()),
                 groupSignatureLine(c));
         return new AdminView.ShipEdit(c.getCode(), c.getName(), groups(SHIP_FIELDS, c), slots, components, others,
                 derived);
@@ -600,6 +638,15 @@ public class AdminEditService {
     }
 
     /** Niveles de inteligencia que puede pedir un arma (desde Contacto), con su umbral. */
+    private static List<String[]> emissionChoices() {
+        List<String[]> list = new ArrayList<>();
+        for (com.microgames.fallenempire.battle.entities.EmissionType t
+                : com.microgames.fallenempire.battle.entities.EmissionType.values()) {
+            list.add(new String[] { t.name(), t.getLabel() });
+        }
+        return list;
+    }
+
     private static List<String[]> intelChoices() {
         List<String[]> list = new ArrayList<>();
         for (IntelLevel l : IntelLevel.values()) {

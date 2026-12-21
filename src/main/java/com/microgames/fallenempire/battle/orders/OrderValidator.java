@@ -4,13 +4,13 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
-import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
+import com.microgames.fallenempire.battle.maneuvers.Bombing;
 import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
@@ -46,18 +46,6 @@ public class OrderValidator {
                     ? Optional.empty()
                     : Optional.of(OrderRejection.STACK_BUSY);
         }
-        // Artillería pendiente: el grupo espera su andanada y solo puede mantenerla o retirarse.
-        if (StackManeuvers.barragePending(stack, ctx.currentTurn())) {
-            return withdraw || behavior == OrderBehavior.HOLD
-                    ? Optional.empty()
-                    : Optional.of(OrderRejection.BARRAGE_PENDING);
-        }
-        // Orden con efecto en curso: el grupo la está ejecutando; solo puede mantenerla o cancelarla con la retirada.
-        if (StackManeuvers.effectActive(stack, ctx.currentTurn())) {
-            return withdraw || behavior == OrderBehavior.HOLD
-                    ? Optional.empty()
-                    : Optional.of(OrderRejection.EFFECT_ACTIVE);
-        }
         // En posición no hay misión que cancelar: para retroceder está el repliegue.
         if (withdraw) {
             return Optional.of(OrderRejection.NOTHING_TO_CANCEL);
@@ -89,22 +77,8 @@ public class OrderValidator {
             return Optional.of(OrderRejection.ON_COOLDOWN);
         }
 
-        // 5b. Puntos de mando del bando.
-        if (type.getCommandPointCost() > stack.getSide().getCommandPoints()) {
-            return Optional.of(OrderRejection.NOT_ENOUGH_COMMAND);
-        }
-
-        // 5c. El bombardeo solo sale con el grupo furtivo (el enemigo no lo ve). El reconocimiento, mientras el enemigo
-        //     no lo tenga Posicionado: fracasaría en el mismo tick, porque el sigilo no borra lo que sabe.
+        // 5b. Reconocimiento: sale solo si el enemigo no lo ve y con combustible para escapar (Reconnaissance).
         double exposure = ctx.exposureInfo(stack.getId());
-        if (type.isCovertStrike() && IntelLevel.reached(exposure, IntelLevel.CONTACT)) {
-            return Optional.of(OrderRejection.NOT_HIDDEN);
-        }
-        if (type.isCovert() && IntelLevel.reached(exposure, IntelLevel.ANALYZING)) {
-            return Optional.of(OrderRejection.DETECTED);
-        }
-
-        // 5c'. Reconocimiento: sale solo si el enemigo no lo ve y con combustible para escapar (Reconnaissance).
         if (Reconnaissance.is(type)) {
             if (!Reconnaissance.hidden(exposure)) {
                 return Optional.of(OrderRejection.EXPOSED);
@@ -113,11 +87,17 @@ public class OrderValidator {
                 return Optional.of(OrderRejection.LOW_FUEL);
             }
         }
-
-        // 5d. Las órdenes que atacan en destino (bombardeo) esperan a que el arma de distancia (torpedos) esté lista:
-        //     el enfriamiento de la orden es el de esa arma.
-        if (type.isCovertStrike() && stack.getSlot2ReadyAtTurn() > ctx.currentTurn()) {
-            return Optional.of(OrderRejection.WEAPON_RELOADING);
+        // 5c. Bombardeo: en Furtivo, con combustible y un objetivo enemigo con al menos Analizando (Bombing).
+        if (Bombing.is(type)) {
+            if (!Bombing.hidden(exposure)) {
+                return Optional.of(OrderRejection.EXPOSED);
+            }
+            if (!Bombing.enoughFuel(stack)) {
+                return Optional.of(OrderRejection.LOW_FUEL);
+            }
+            if (!validBombingTarget(stack, targetStack, ctx)) {
+                return Optional.of(OrderRejection.BOMBING_TARGET_INVALID);
+            }
         }
 
         // 6. Las órdenes van con el grupo entero: para mandar una parte, primero se divide (BattleOrderService.splitGroup).
@@ -126,20 +106,18 @@ public class OrderValidator {
             return Optional.of(OrderRejection.PERCENT_INVALID);
         }
 
-        // 8. Destino dentro del campo (0-8). El repliegue va a una zona de su retaguardia; la incursión, a la zona
-        //    del objetivo (paso 10).
+        // 8. Destino dentro del campo (0-8). El repliegue va a una zona de su retaguardia.
         if (fallBack) {
             if (!StackManeuvers.isValidRetreatZone(stack, retreatZone)) {
                 return Optional.of(OrderRejection.RETREAT_ZONE_INVALID);
             }
-        } else if (type.getZoneOffset() != 0 && behavior != OrderBehavior.STRIKE) {
+        } else if (type.getZoneOffset() != 0) {
             int destination = BattleRules.destinationZone(role, stack.getZoneIndex(), type.getZoneOffset());
             if (!BattleRules.isValidZone(destination)) {
                 return Optional.of(OrderRejection.INVALID_DESTINATION);
             }
         }
-        // Destino o zona objetivo a elegir (reconocimiento: 1 o 2 zonas adelante; fuego de apoyo: su zona o la
-        // siguiente); sin elección, el de su desplazamiento.
+        // Destino o zona objetivo a elegir (entre zoneOffset y maxZoneOffset); sin elección, el de su desplazamiento.
         if (!fallBack && StackManeuvers.hasDestinationChoice(type) && targetZone != null
                 && !StackManeuvers.missionDestinations(stack, type).contains(targetZone)) {
             return Optional.of(OrderRejection.INVALID_DESTINATION);
@@ -155,42 +133,13 @@ public class OrderValidator {
             return Optional.of(OrderRejection.TARGET_INVALID);
         }
 
-        // 10. Incursión: el objetivo debe ser un grupo enemigo con la posición fijada (nivel 1 o más).
-        if (behavior == OrderBehavior.STRIKE && !validStrikeTarget(stack, targetStack, ctx)) {
-            return Optional.of(OrderRejection.STRIKE_TARGET_INVALID);
-        }
-
-        // 11. Transferir energía: a otro grupo propio vivo, en su zona o a 1 zona.
-        if (behavior == OrderBehavior.ENERGY_TRANSFER
-                && !validTransferTarget(stack, targetStack, ctx)) {
-            return Optional.of(OrderRejection.TRANSFER_TARGET_INVALID);
-        }
-
         return Optional.empty();
     }
 
     /** Órdenes que siempre usan el grupo entero (100 %). */
     public static boolean wholeGroup(OrderBehavior behavior) {
-        return behavior == OrderBehavior.REINFORCE || behavior == OrderBehavior.EFFECT
-                || behavior == OrderBehavior.BARRAGE || behavior == OrderBehavior.ENERGY_TRANSFER;
+        return behavior == OrderBehavior.REINFORCE;
     }
-
-    /**
-     * Destino válido de la transferencia de energía: otro grupo propio vivo, en su zona o a 1 zona (donde esté de paso,
-     * si viaja), con o sin orden; no uno que se esté uniendo a otro grupo. El receptor no queda ocupado.
-     */
-    public static boolean validTransferTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
-        return target != null
-                && !ctx.reinforcingStackIds().contains(target.getId())
-                && !target.getId().equals(stack.getId())
-                && target.getShipCount() > 0
-                && target.getSide().getId().equals(stack.getSide().getId())
-                && Math.abs(StackManeuvers.zoneAt(target, ctx.currentTurn()) - stack.getZoneIndex())
-                        <= ENERGY_TRANSFER_RANGE_ZONES;
-    }
-
-    /** Alcance de la transferencia de energía, en zonas. */
-    public static final int ENERGY_TRANSFER_RANGE_ZONES = 1;
 
     private boolean classAllowed(ShipClass shipClass, OrderType type) {
         if (type.getAllowedClasses().isEmpty()) {
@@ -199,12 +148,12 @@ public class OrderValidator {
         return type.getAllowedClasses().stream().anyMatch(c -> c.getId().equals(shipClass.getId()));
     }
 
-    private boolean validStrikeTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
-        return target != null
-                && target.getShipCount() > 0
-                && !target.getSide().getId().equals(stack.getSide().getId())
-                && BattleRules.isValidZone(target.getZoneIndex())
-                && ctx.enemyLevel(target.getId()).atLeast(IntelLevel.ANALYZING);
+    /** Objetivo del bombardeo: un grupo del bando enemigo, vivo, del que se sabe al menos Bombing.TARGET_MIN_LEVEL. */
+    private static boolean validBombingTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
+        if (target == null || target.getSide() == null || target.getSide().getId().equals(stack.getSide().getId())) {
+            return false;
+        }
+        return Bombing.validTarget(target, ctx.enemyIntel().getOrDefault(target.getId(), 0.0));
     }
 
     private boolean validReinforceTarget(BattleStack stack, BattleStack target, OrderContext ctx) {
@@ -214,8 +163,6 @@ public class OrderValidator {
                 && target.getShipClass().getId().equals(stack.getShipClass().getId())
                 && target.getZoneIndex() == stack.getZoneIndex()
                 && target.getStatus() == StackStatus.IN_POSITION
-                && !StackManeuvers.barragePending(target, ctx.currentTurn())
-                && !StackManeuvers.effectActive(target, ctx.currentTurn())
                 && !ctx.reinforcingStackIds().contains(target.getId())
                 && !ctx.committedStackIds().contains(target.getId());
     }

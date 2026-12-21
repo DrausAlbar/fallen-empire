@@ -12,11 +12,6 @@ public enum OrderBehavior {
     WITHDRAW,    // retirada: cancela la misión (en la ida o en destino) y vuelve a la zona anterior a su origen,
                  // sin disparar y con las defensas del viaje
     REINFORCE,   // suma este grupo a otro de su bando, clase y zona (BattleOrder.targetStack)
-    STRIKE,      // incursión: va a la zona de un grupo enemigo localizado (BattleOrder.targetStack) y lo ataca
-    EFFECT,      // sin movimiento: aplica los modificadores de la orden durante durationTurns, al grupo o, si la orden
-                 // es sideWide, a todos los grupos del bando (órdenes de la nave capital); el grupo sigue en posición
-    BARRAGE,     // artillería: deja de disparar hasta que sus dos armas estén listas y entonces dispara todas a la vez
-                 // (BattleStack.barrageTurn); mientras espera solo admite la retirada
-    ENERGY_TRANSFER, // transfiere escudo a un grupo aliado de su zona (BattleOrder.targetStack)
-    RECONNAISSANCE   // misión de reconocimiento (caza ligero): reglas, controles y estados en maneuvers.Reconnaissance
+    RECONNAISSANCE,  // misión de reconocimiento (caza ligero): reglas, controles y estados en maneuvers.Reconnaissance
+    BOMBING          // misión de bombardeo (caza pesado): por ahora solo el sitio en el menú, desactivada (COMING_SOON)
 }

@@ -10,6 +10,7 @@
 
 <style th:replace="~{fragments/battle_cards.html :: cardStyles}"></style>
 <style th:replace="~{fragments/battle_cards.html :: groupPanelStyles}"></style>
+<style th:replace="~{fragments/battle_report.html :: reportStyles}"></style>
 <style>
     .panel-fe { background-color:color-mix(in srgb, var(--mg-accent) 6%, #1E293B); border-radius:10px;
                 border:1px solid color-mix(in srgb, var(--mg-accent) 30%, #475569); }
@@ -111,7 +112,8 @@
     /* sin espacio sobre la batalla: justo debajo de la barra fija */
     body { margin-top:0 !important; }
     .opt-card { left:calc(50% - 130px); right:auto; width:260px; padding:6px; }
-    .opt-item { display:block; padding:8px 12px; border-radius:8px; color:#E2E8F0; text-decoration:none; }
+    .opt-item { display:block; width:100%; padding:8px 12px; border:0; border-radius:8px; background:none; color:#E2E8F0;
+                text-align:left; font:inherit; text-decoration:none; cursor:pointer; }
     .opt-item:hover { background:color-mix(in srgb, var(--mg-accent) 18%, transparent); color:var(--mg-accent); }
     .opt-item i { color:var(--mg-accent); margin-right:6px; }
     .legend-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px 18px; }
@@ -256,35 +258,6 @@
         .ts-item:nth-child(2) { border-left:none; padding-left:0; }
     }
     .legend span.sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
-    .report-lines { padding-left:1.1rem; margin-bottom:.5rem; font-size:.85rem; }
-    /* resumen del turno por grupos */
-    .report-table { width:100%; font-size:.72rem; margin:.3rem 0 .6rem; border-collapse:collapse; }
-    .report-table th { color:#94A3B8; font-weight:normal; text-align:left; border-bottom:1px solid #334155;
-                       padding:2px 4px; white-space:nowrap; }
-    .report-table td { padding:3px 4px; border-bottom:1px solid rgba(51,65,85,.5); vertical-align:top; }
-    .report-table .rep-sub { color:#94A3B8; }
-    .rep-section { font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:#94A3B8; margin-top:.3rem; }
-    .rep-hit { color:#4ADE80; }
-    .rep-miss { color:#94A3B8; }
-    .rep-dmg { color:#FB923C; }
-    .rep-loss { color:#F87171; font-weight:bold; }
-    .rep-foot { font-size:.75rem; color:#CBD5E1; }
-    .rep-shield { color:#38BDF8; }
-    .rep-pen { color:#FACC15; }
-    .rep-table-wrap { overflow-x:auto; }
-    .rep-section-own { color:var(--mg-accent); }
-    .rep-section-enemy { color:#F87171; }
-    .rep-mirror { display:grid; grid-template-columns:1fr 1fr; gap:0; }
-    .rep-side { min-width:0; padding:0 .75rem; }
-    .rep-own { border-right:2px solid var(--mg-accent, #38BDF8); padding-left:0; }
-    .rep-enemy { padding-right:0; }
-    .rep-enemy .rep-section, .rep-enemy .report-table th, .rep-enemy .report-table td { text-align:right; }
-    .rep-line + .rep-line { margin-top:3px; padding-top:3px; border-top:1px dashed rgba(51,65,85,.7); }
-    .rep-reload { color:#FACC15; }
-    @media (max-width: 991.98px) { .rep-mirror { grid-template-columns:1fr; }
-        .rep-own { border-right:0; border-bottom:2px solid var(--mg-accent, #38BDF8); padding:0 0 .5rem; margin-bottom:.5rem; }
-        .rep-enemy { padding:0; } }
-    .rep-own .unit-name + .rep-sub, .rep-enemy .unit-name + .rep-sub { margin-left:2px; }
 </style>
 
 <main>
@@ -570,69 +543,12 @@
                 <i class="fa-solid fa-scroll"></i>
                 <span>Informe de batalla</span>
                 <span class="rep-tab-turn" th:unless="${#lists.isEmpty(battle.reports())}"
-                      th:text="${'· ronda ' + battle.reports()[0].turn()}"></span>
+                      th:text="${'· ronda ' + battle.reports()[0].round()}"></span>
                 <i class="fa-solid fa-chevron-up rep-tab-caret"></i>
             </summary>
             <div class="rep-card">
                 <div class="p-3">
-                    <p th:if="${#lists.isEmpty(battle.reports())}" class="small mb-0">
-                        Todavía no se ha resuelto ninguna UT.
-                    </p>
-                    <details th:each="r, st : ${battle.reports()}" th:open="${st.first}" th:data-turn="${r.turn()}" class="mb-2 rep-turn">
-                        <summary th:text="'Ronda ' + ${r.turn()}"></summary>
-                        <!-- turnos anteriores al resumen por grupos: texto -->
-                        <ul th:if="${r.report() == null}" class="report-lines">
-                            <li th:each="l : ${r.lines()}" th:text="${l}"></li>
-                        </ul>
-                        <th:block th:if="${r.report() != null}" th:with="rep=${r.report()}">
-                            <p th:if="${#lists.isEmpty(rep.groups()) and #lists.isEmpty(rep.enemies())}"
-                               class="small mb-1 rep-sub">UT sin combate ni órdenes.</p>
-                            <div class="rep-mirror" th:unless="${#lists.isEmpty(rep.groups()) and #lists.isEmpty(rep.enemies())}">
-                                <!-- Tus grupos, alineados a la izquierda -->
-                                <div class="rep-side rep-own">
-                                    <div class="rep-section rep-section-own">Tus grupos</div>
-                                    <p th:if="${#lists.isEmpty(rep.groups())}" class="small rep-sub mb-0">Sin grupos.</p>
-                                    <div class="table-responsive" th:unless="${#lists.isEmpty(rep.groups())}">
-                                    <table class="report-table">
-                                        <thead><tr><th>Grupo</th><th>Acción</th><th>Armas</th><th>Resultado</th><th>Otros</th></tr></thead>
-                                        <tbody>
-                                        <tr th:each="g : ${rep.groups()}">
-                                            <td th:replace="~{this :: repGroup(${g})}"></td>
-                                            <td th:text="${g.action()}"></td>
-                                            <td th:replace="~{this :: repWeapons(${g})}"></td>
-                                            <td th:replace="~{this :: repResults(${g})}"></td>
-                                            <td th:replace="~{this :: repOthers(${g})}"></td>
-                                        </tr>
-                                        </tbody>
-                                    </table>
-                                    </div>
-                                </div>
-                                <!-- El enemigo, en espejo y alineado a la derecha: su clase y naves solo si se conocen -->
-                                <div class="rep-side rep-enemy">
-                                    <div class="rep-section rep-section-enemy">Enemigo</div>
-                                    <p th:if="${#lists.isEmpty(rep.enemies())}" class="small rep-sub mb-0">Sin combate.</p>
-                                    <div class="table-responsive" th:unless="${#lists.isEmpty(rep.enemies())}">
-                                    <table class="report-table">
-                                        <thead><tr><th>Otros</th><th>Resultado</th><th>Armas</th><th>Acción</th><th>Grupo</th></tr></thead>
-                                        <tbody>
-                                        <tr th:each="g : ${rep.enemies()}">
-                                            <td th:replace="~{this :: repOthers(${g})}"></td>
-                                            <td th:replace="~{this :: repResults(${g})}"></td>
-                                            <td th:replace="~{this :: repWeapons(${g})}"></td>
-                                            <td class="rep-sub" title="Las órdenes del enemigo no se ven">—</td>
-                                            <td th:replace="~{this :: repGroup(${g})}"></td>
-                                        </tr>
-                                        </tbody>
-                                    </table>
-                                    </div>
-                                </div>
-                            </div>
-                            <div th:each="ev : ${rep.events()}" class="rep-foot rep-objective mt-1">
-                                <i class="fa-solid fa-flag"></i> <span th:text="${ev}">Tomas el control de Tierra de nadie.</span></div>
-                            <div th:if="${rep.fleet()}" class="rep-foot mt-1" th:text="'Tu flota: ' + ${rep.fleet()}"></div>
-                            <div th:if="${rep.result()}" class="rep-foot fw-bold" th:text="${rep.result()}"></div>
-                        </th:block>
-                    </details>
+                    <div th:replace="~{fragments/battle_report.html :: roundReports(${battle.reports()})}"></div>
                 </div>
             </div>
         </details>
@@ -642,6 +558,9 @@
                 <i class="fa-solid fa-chevron-up rep-tab-caret"></i></summary>
             <div class="rep-card opt-card">
                 <a class="opt-item" th:href="@{/games/{id}(id=${game.id()})}"><i class="fa-solid fa-arrow-left"></i> Volver a la partida</a>
+                <button type="button" class="opt-item" id="opt-reset-cards"
+                        title="Devuelve la tarjeta grande de cada grupo y la de los contactos a su sitio">
+                    <i class="fa-solid fa-arrows-to-dot"></i> Reiniciar posición de las tarjetas</button>
             </div>
         </details>
         <details id="legend-drawer" class="rep-drawer">
@@ -722,49 +641,6 @@
     </th:block>
 </main>
 
-<!-- Columnas del resumen del turno (las mismas para los grupos propios y los enemigos) -->
-<table th:if="${false}"><tr>
-    <td th:fragment="repGroup(g)">
-        <span class="unit-name" th:text="${g.name()}"></span>
-        <div class="rep-sub" th:text="${g.className() != null ? g.className() : 'Clase desconocida'}"></div>
-        <div th:if="${g.destroyed()}" class="rep-loss">Destruido</div>
-        <div th:if="${!g.destroyed() and g.ships() != null}" class="rep-sub" th:text="${g.ships()}"></div>
-    </td>
-    <td th:fragment="repWeapons(g)">
-        <span th:if="${#lists.isEmpty(g.weapons())}" class="rep-sub">—</span>
-        <div th:each="w : ${g.weapons()}" class="rep-line">
-            <span th:text="${w.weapon()} + ' ×' + ${w.count()}"></span>
-            <th:block th:if="${w.state() == 'FIRED'}">
-                → <span class="unit-name" th:text="${w.target()}"></span><span th:if="${w.targetClass()}" class="rep-sub"
-                     th:text="${w.targetClass()}"></span>
-                <span th:if="${w.turnsToReady() > 0}" class="rep-reload" th:text="'· recarga ' + ${w.turnsToReady()} + ' UT'"></span>
-            </th:block>
-            <span th:if="${w.state() == 'RELOADING'}" class="rep-reload"
-                  th:text="${w.turnsToReady() == 1 ? '· recargando, lista la próxima UT' : '· recargando, lista en ' + w.turnsToReady() + ' UT'}"></span>
-            <span th:if="${w.state() == 'NO_TARGET'}" class="rep-sub">· sin objetivo</span>
-        </div>
-    </td>
-    <td th:fragment="repResults(g)">
-        <span th:if="${#lists.isEmpty(g.results())}" class="rep-sub">—</span>
-        <div th:each="r : ${g.results()}" class="rep-line">
-            <div>
-                <span class="unit-name" th:text="${r.target()}"></span><span th:if="${r.targetClass()}" class="rep-sub"
-                     th:text="${r.targetClass()}"></span>
-                <span th:if="${r.destroyed()}" class="rep-loss">· destruido</span>
-            </div>
-            <div>
-                <span th:class="${r.hits() > 0 ? 'rep-hit' : 'rep-miss'}" th:text="${r.hits()} + '/' + ${r.shots()} + ' impactos'"></span>
-                <span th:if="${r.shield() > 0}" class="rep-shield" th:text="'· Escudo −' + ${r.shield()}"></span>
-                <span th:if="${r.penetrated() > 0}" class="rep-pen" th:text="'· Penetra ' + ${r.penetrated()}"></span>
-                <span th:if="${r.hull() > 0}" class="rep-dmg" th:text="'· Casco −' + ${r.hull()}"></span>
-            </div>
-        </div>
-    </td>
-    <td th:fragment="repOthers(g)">
-        <span th:if="${#lists.isEmpty(g.others())}" class="rep-sub">—</span>
-        <div th:each="o : ${g.others()}" class="rep-line" th:text="${o}"></div>
-    </td>
-</tr></table>
 
 
 <script th:replace="~{fragments/battle_cards.html :: groupPanelScript}"></script>
@@ -795,27 +671,72 @@
 
     // ---------- Lo abierto en pantalla se conserva al enviar un formulario (informes desplegados y posición) ----------
     function saveUi() {
-        const open = [], closed = [];
-        document.querySelectorAll('details.rep-turn').forEach(function (d) {
-            (d.open ? open : closed).push(d.dataset.turn);
-        });
         try {
             const drawer = document.getElementById('rep-drawer');
             const legend = document.getElementById('legend-drawer');
-            sessionStorage.setItem(uiKey, JSON.stringify({ y: window.scrollY, open: open, closed: closed,
+            sessionStorage.setItem(uiKey, JSON.stringify({ y: window.scrollY, report: reportState(),
                                                            drawer: !!(drawer && drawer.open),
                                                            legend: !!(legend && legend.open) }));
         } catch (e) { /* sin almacenamiento */ }
     }
-    function restoreReports(open, closed) {
-        // Si no hay turno nuevo, se deja abierto el informe que lo estaba; con turno nuevo, solo el más reciente.
-        const reports = document.querySelectorAll('details.rep-turn');
-        const newest = reports.length ? reports[0].dataset.turn : null;
-        const known = newest !== null && (open.indexOf(newest) >= 0 || closed.indexOf(newest) >= 0);
-        if (known) {
-            reports.forEach(function (d) { d.open = open.indexOf(d.dataset.turn) >= 0; });
-        }
+
+    // ---------- Informe: ronda que se mira, vista (ronda o UT a UT) y desplegables abiertos ----------
+    // Se guardan antes de cada actualización y se vuelven a poner después. Mirando la ronda más reciente, se sigue a
+    // la nueva cuando llega; mirando una anterior, se queda en ella.
+    function reportState() {
+        const wrap = document.getElementById('rr-wrap');
+        if (!wrap) { return null; }
+        const sections = wrap.querySelectorAll('section.rr');
+        const active = wrap.querySelector('section.rr.rr-active');
+        const open = [];
+        wrap.querySelectorAll('details[data-rr-key]').forEach(function (d) {
+            if (d.open) { open.push(d.dataset.rrKey); }
+        });
+        return { round: active ? active.dataset.round : null, newest: !active || active === sections[0],
+                 ut: wrap.classList.contains('rr-mode-ut'), open: open };
     }
+    function restoreReport(s) {
+        const wrap = document.getElementById('rr-wrap');
+        if (!wrap || !s) { return; }
+        const sections = Array.from(wrap.querySelectorAll('section.rr'));
+        let pick = s.newest ? sections[0] : sections.find(function (x) { return x.dataset.round === s.round; });
+        if (!pick) { pick = sections[sections.length - 1]; }   // ya no está entre las que se muestran: la más antigua
+        showRound(pick);
+        setReportMode(s.ut);
+        wrap.querySelectorAll('details[data-rr-key]').forEach(function (d) {
+            d.open = (s.open || []).indexOf(d.dataset.rrKey) >= 0;
+        });
+    }
+    function showRound(section) {
+        if (!section) { return; }
+        section.parentElement.querySelectorAll('section.rr').forEach(function (x) {
+            x.classList.toggle('rr-active', x === section);
+        });
+    }
+    function setReportMode(ut) {
+        const wrap = document.getElementById('rr-wrap');
+        if (!wrap) { return; }
+        wrap.classList.toggle('rr-mode-ut', !!ut);
+        wrap.querySelectorAll('[data-rr-mode]').forEach(function (b) {
+            b.classList.toggle('on', (b.dataset.rrMode === 'ut') === !!ut);
+        });
+    }
+    // Delegado: el informe se rehace en cada actualización.
+    document.addEventListener('click', function (e) {
+        const go = e.target.closest('[data-rr-go]');
+        if (go) {
+            const cur = go.closest('section.rr');
+            const next = go.dataset.rrGo === 'older' ? cur.nextElementSibling : cur.previousElementSibling;
+            if (next && next.matches('section.rr')) { showRound(next); }
+            return;
+        }
+        const mode = e.target.closest('[data-rr-mode]');
+        if (mode) { setReportMode(mode.dataset.rrMode === 'ut'); }
+    });
+    // Opciones: reiniciar la posición guardada de las tarjetas (feGroupPanel; delegado: el cajón se rehace al pasar la UT)
+    document.addEventListener('click', function (e) {
+        if (e.target.closest('#opt-reset-cards') && window.feGroupPanel) { window.feGroupPanel.resetPositions(); }
+    });
     // Informe, opciones y leyenda ocupan el mismo sitio: al abrir uno se cierra el otro (toggle no burbujea: se captura)
     document.addEventListener('toggle', function (e) {
         const d = e.target;
@@ -830,7 +751,7 @@
         let ui = null;
         try { ui = JSON.parse(sessionStorage.getItem(uiKey) || 'null'); sessionStorage.removeItem(uiKey); } catch (e) { ui = null; }
         if (!ui) { return; }
-        restoreReports(ui.open, ui.closed);
+        restoreReport(ui.report);
         const drawer = document.getElementById('rep-drawer');
         if (drawer && ui.drawer) { drawer.open = true; }
         const legend = document.getElementById('legend-drawer');
@@ -880,7 +801,7 @@
         anchor = null;
         try { sessionStorage.removeItem(battleKey); } catch (e) { /* sin almacenamiento */ }
     }
-    function select(id) {
+    function select(id, keepPlace) {
         let found = false;
         anchor = null;
         units().forEach(function (u) {
@@ -895,7 +816,7 @@
         });
         if (!found || !popup || !anchor) { close(); return; }
         popup.classList.remove('d-none');
-        place();
+        if (!keepPlace) { place(); }   // al actualizar la UT se queda donde estaba (no salta)
         try { sessionStorage.setItem(battleKey, String(id)); } catch (e) { /* sin almacenamiento */ }
     }
 
@@ -932,6 +853,7 @@
             if (d.kind === 'throttle') { cardPost('throttle', id, { throttle: d.value }); }
             else if (d.kind === 'sensor') { cardPost('sensors', id, { mode: d.value }); }
             else if (d.kind === 'sensorPower') { cardPost('sensor-power', id, { power: d.value }); }
+            else if (d.kind === 'sensorSweep') { cardPost('sensor-sweep', id, { sweep: d.value }); }
             else if (d.kind === 'tactic') { cardPost('tactic', id, { tacticId: d.value }); }
         });
         popup.addEventListener('gp-order', function (e) {
@@ -940,7 +862,7 @@
             if (!id) { return; }
             if (d.order === 'split') { cardPost('split', id, { ships: d.ships }); }
             else if (d.order === 'reinforce') { cardPost('orders', id, { orderTypeId: d.orderType, targetStackId: d.target }); }
-            else { cardPost('orders', id, { orderTypeId: d.order, targetZone: d.zone }); }
+            else { cardPost('orders', id, { orderTypeId: d.order, targetZone: d.zone, reconMode: d.reconMode, targetStackId: d.target }); }
         });
         // su X cierra la ventana (no solo oculta la tarjeta)
         popup.addEventListener('gp-close', function (e) { e.preventDefault(); close(); });
@@ -1027,7 +949,7 @@
             if (once(f, 'live')) { f.addEventListener('submit', submitInPlace); }
         });
         // Desplegables en acordeón: al abrir uno se cierran sus hermanos.
-        ['details.order-grp', 'details.rep-turn'].forEach(function (selector) {
+        ['details.order-grp'].forEach(function (selector) {
             document.querySelectorAll(selector).forEach(function (d) {
                 if (!once(d, 'acc')) { return; }
                 d.addEventListener('toggle', function () {
@@ -1073,7 +995,7 @@
     const KEEP_CARD = { open: true, 'data-dx': true, 'data-dy': true };
     let keepAttr = function (el, name) { return KEEP_ATTRS[name]; };
     function cardKeep(el, name) {
-        return KEEP_CARD[name] || (name === 'style' && el.classList.contains('gp'));
+        return KEEP_CARD[name] || (name === 'style' && (el.classList.contains('gp') || el.classList.contains('gp-pop')));
     }
     function morphPopup(next) {
         const current = {};
@@ -1129,14 +1051,13 @@
     function applyPage(doc) {
         const newMain = doc.querySelector('main');
         if (!newMain || !newMain.querySelector('#battle-state') || !state) { return false; }
+        // la página no se mueve: mientras se cambian los trozos puede encoger un instante y el navegador subiría
+        const pageX = window.scrollX, pageY = window.scrollY;
         const newPopup = newMain.querySelector('#order-popup');
         if (newPopup) { newPopup.remove(); }
 
         // lo que hay abierto ahora
-        const openReports = [], closedReports = [];
-        document.querySelectorAll('details.rep-turn').forEach(function (d) {
-            (d.open ? openReports : closedReports).push(d.dataset.turn);
-        });
+        const report = reportState();
         const field = document.querySelector('.battlefield-wrap');
         const fieldScroll = field ? [field.scrollLeft, field.scrollTop] : null;
         const selected = isOpen() && anchor ? anchor.dataset.stack : null;
@@ -1164,7 +1085,7 @@
         if (popup && newPopup) { morphPopup(newPopup); }
 
         state = document.getElementById('battle-state');
-        restoreReports(openReports, closedReports);
+        restoreReport(report);
         const newDrawer = document.getElementById('rep-drawer');
         if (newDrawer && drawerOpen) {
             newDrawer.open = true;
@@ -1182,13 +1103,14 @@
         if (newField && fieldScroll) { newField.scrollLeft = fieldScroll[0]; newField.scrollTop = fieldScroll[1]; }
         bind();
         if (selected) {
-            select(selected);
+            select(selected, true);
             if (popup) { popup.scrollTop = popupScroll; }
         }
         if (pickOpen) {
             const pick = document.querySelector('details.ps-pick');
             if (pick) { pick.open = true; }
         }
+        if (window.scrollX !== pageX || window.scrollY !== pageY) { window.scrollTo(pageX, pageY); }
         readClock();
         tick();   // en el mismo momento: la cuenta atrás y la barra nuevas no llegan a verse sin valor
         return true;

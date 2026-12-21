@@ -15,11 +15,11 @@ class SensorContactsTest {
     private static final BattleView.Exposure LEVEL = new BattleView.Exposure("Contacto", "contact", 1, "fa-eye-slash");
 
     private static BattleView.SensorContact contact(long id, String name) {
-        return new BattleView.SensorContact(id, name, 50, LEVEL, null, false, false);
+        return new BattleView.SensorContact(id, name, 50, LEVEL, null, false, false, java.util.List.of());
     }
 
     private static BattleView.SensorPanel panel(List<BattleView.SensorContact> contacts) {
-        return new BattleView.SensorPanel("Sensor", "PASSIVE", List.of(), "NORMAL", List.of(), 900, 1200, 100, contacts);
+        return new BattleView.SensorPanel("Sensor", "PASSIVE", List.of(), "NORMAL", List.of(), "WIDE", List.of(), 65, "Analizando", 100, 0, 0, 0, contacts);
     }
 
     @Test

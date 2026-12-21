@@ -164,15 +164,17 @@ public class Weapon {
     public double getTrackingSpeed() { return trackingSpeed; }
     public void setTrackingSpeed(double trackingSpeed) { this.trackingSpeed = trackingSpeed; }
     /**
-     * Delación por disparo (0-100): cada disparo de esta arma (una montura de una nave) cierra este % de lo que le
-     * falta a la inteligencia del enemigo sobre el grupo para llegar a revealCap (IntelFormulas.revealed).
+     * Emisión por disparo (una montura de una nave): la andanada emite esto × disparos^0,68 (IntelFormulas.volleyEmission)
+     * por su canal (emissionType), y si el pasivo enemigo la oye su inteligencia salta (CombatEngine.pulse). 0 = no
+     * delata (bengalas, bahías).
      */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double revealGain = 0;
+    private double emission = 0;
 
-    /** Tope de la delación: disparar nunca sube la información del enemigo por encima de este valor. */
-    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double revealCap = 0;
+    /** Canal de la emisión del disparo: térmica (cañones, torpedos) o electrónica (radar de tiro, guiado). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "VARCHAR(12) NOT NULL DEFAULT 'THERMAL'")
+    private EmissionType emissionType = EmissionType.THERMAL;
 
     /**
      * Bahía de servicio: casco y escudo que repara cada montura por turno, tras el combate, al grupo propio más
@@ -201,10 +203,10 @@ public class Weapon {
     /** No dispara a blancos: servicio o contramedida. */
     public boolean isPassive() { return isService() || isCountermeasure(); }
 
-    public double getRevealGain() { return revealGain; }
-    public void setRevealGain(double revealGain) { this.revealGain = revealGain; }
-    public double getRevealCap() { return revealCap; }
-    public void setRevealCap(double revealCap) { this.revealCap = revealCap; }
+    public double getEmission() { return emission; }
+    public void setEmission(double emission) { this.emission = emission; }
+    public EmissionType getEmissionType() { return EmissionType.orDefault(emissionType); }
+    public void setEmissionType(EmissionType emissionType) { this.emissionType = emissionType; }
 
     public double getLockThreshold() { return lockThreshold; }
     public void setLockThreshold(double lockThreshold) { this.lockThreshold = lockThreshold; }

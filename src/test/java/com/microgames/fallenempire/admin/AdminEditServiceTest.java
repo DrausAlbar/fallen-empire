@@ -42,7 +42,7 @@ class AdminEditServiceTest {
     private final List<ShipClassEquipment> mounted = new ArrayList<>();
 
     private ShipClass cruiser;
-    private Weapon artillery;
+    private Weapon mainBattery;
     private Weapon cannon;
     private ShipClassWeapon slot2;
 
@@ -53,15 +53,15 @@ class AdminEditServiceTest {
         cruiser.setCode("CRUISER");
         cruiser.setName("Crucero");
         cruiser.setHull(800);
-        artillery = weapon(10L, "ARTILLERY");
+        mainBattery = weapon(10L, "MAIN_BATTERY");
         cannon = weapon(11L, "MEDIUM_CANNON");
         slot2 = new ShipClassWeapon();
         slot2.setShipClass(cruiser);
         slot2.setSlot(2);
-        slot2.setWeapon(artillery);
+        slot2.setWeapon(mainBattery);
         slot2.setMounts(4);
         when(classes.findByCode("CRUISER")).thenReturn(Optional.of(cruiser));
-        when(weapons.findByCode("ARTILLERY")).thenReturn(Optional.of(artillery));
+        when(weapons.findByCode("MAIN_BATTERY")).thenReturn(Optional.of(mainBattery));
         when(weapons.findByCode("MEDIUM_CANNON")).thenReturn(Optional.of(cannon));
         when(loadouts.findByShipClassId(4L)).thenReturn(List.of(slot2));
         when(classEquipment.findByShipClassId(4L)).thenAnswer(inv -> new ArrayList<>(mounted));
@@ -106,7 +106,7 @@ class AdminEditServiceTest {
 
         List<String> errors = service.saveEquipment("THRUSTER_MEDIUM",
                 new HashMap<>(Map.of("name", "Propulsor medio estándar", "value", "3", "thrust", "10",
-                        "afterburnerThrust", "2,25", "afterburnerSignature", "1,5")));
+                        "afterburnerThrust", "2,25", "afterburnerThermal", "1,5")));
 
         assertTrue(errors.isEmpty(), errors.toString());
         assertEquals(10, medium.getThrust(), 1e-9);
@@ -157,26 +157,28 @@ class AdminEditServiceTest {
     @Test
     void aWeaponFormAcceptsDecimalCommas() {
         Map<String, String> form = new HashMap<>();
-        form.put("name", "Artillería");
+        form.put("name", "Batería principal");
         form.put("value", "12,5");
         form.put("preferredSize", "LARGE");
         for (String key : List.of("damage", "penetration", "cooldownTurns", "resolution", "projectileSpeed",
                 "trackingSpeed", "minSignature", "rangeUnits", "missileSpeed", "resupplyBudget", "lockThreshold", "lockTicks", "interceptCapacity",
-                "revealGain", "revealCap", "repairHull", "repairShield", "ammoCapacity", "magazineSize", "cadence",
+                "emission", "repairHull", "repairShield", "ammoCapacity", "magazineSize", "cadence",
                 "ammoCost")) {
             form.put(key, "1");
         }
         form.put("projectileSpeed", "2,5");
         form.put("minIntel", "SCANNING");
+        form.put("emissionType", "ELECTRONIC");
 
-        List<String> errors = service.saveWeapon("ARTILLERY", form);
+        List<String> errors = service.saveWeapon("MAIN_BATTERY", form);
 
         assertTrue(errors.isEmpty(), errors.toString());
-        assertEquals(2.5, artillery.getProjectileSpeed(), 1e-9);
-        assertEquals(80, artillery.getMinIntel(), 1e-9);   // se elige por nivel: Escaneando (80)
-        assertEquals(12.5, artillery.getValue(), 1e-9);
-        assertEquals(false, artillery.isInterceptable());
-        verify(weapons).save(artillery);
+        assertEquals(2.5, mainBattery.getProjectileSpeed(), 1e-9);
+        assertEquals(80, mainBattery.getMinIntel(), 1e-9);   // se elige por nivel: Escaneando (80)
+        assertEquals(12.5, mainBattery.getValue(), 1e-9);
+        assertEquals(false, mainBattery.isInterceptable());
+        assertEquals(com.microgames.fallenempire.battle.entities.EmissionType.ELECTRONIC, mainBattery.getEmissionType());
+        verify(weapons).save(mainBattery);
     }
 
     private static Equipment piece(long id, String code, EquipmentType type) {
@@ -220,7 +222,7 @@ class AdminEditServiceTest {
         form.put("resupplyAmmo", "0");
         form.put("slot1.weapon", "");
         form.put("slot1.mounts", "0");
-        form.put("slot2.weapon", "ARTILLERY");
+        form.put("slot2.weapon", "MAIN_BATTERY");
         form.put("slot2.mounts", "4");
         return form;
     }

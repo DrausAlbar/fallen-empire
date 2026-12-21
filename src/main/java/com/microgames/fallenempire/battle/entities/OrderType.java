@@ -74,34 +74,6 @@ public class OrderType {
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int maxZoneOffset = 0;
 
-    /**
-     * Misión encubierta (reconocimiento, bombardeo): en la ida, en destino (salvo covertStrike) y en la vuelta el grupo
-     * no inicia ataques. Si el enemigo lo detecta (le fija la posición), devuelve el fuego ese turno, aunque vaya de
-     * viaje, y tras el combate se retira (como con la orden Retirada) a la zona anterior a su origen.
-     */
-    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
-    private boolean covert = false;
-
-    /**
-     * Encubierta solo en el viaje (bombardeo): en destino ataca con normalidad y no fracasa por ser detectada; la ida
-     * y la vuelta siguen siendo encubiertas.
-     */
-    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
-    private boolean covertStrike = false;
-
-    /**
-     * Sus modificadores solo valen en destino (fuego de apoyo): durante el viaje el grupo combate sin ellos.
-     */
-    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
-    private boolean modifiersOnStation = false;
-
-
-    public boolean isModifiersOnStation() { return modifiersOnStation; }
-    public void setModifiersOnStation(boolean modifiersOnStation) { this.modifiersOnStation = modifiersOnStation; }
-    public boolean isCovertStrike() { return covertStrike; }
-    public void setCovertStrike(boolean covertStrike) { this.covertStrike = covertStrike; }
-
-
     /** Vuelve sola a la zona de origen al terminar. */
     @Column(nullable = false)
     private boolean autoReturn = true;
@@ -138,16 +110,6 @@ public class OrderType {
     /** Profundidad máxima de la zona de origen (misma escala). 8 = sin restricción. */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 8")
     private int maxOriginDepth = 8;
-
-    /** Puntos de mando que cuesta la orden (órdenes de la nave capital). */
-    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
-    private int commandPointCost = 0;
-
-    /** Los modificadores de la orden se aplican a todos los grupos del bando, no solo al que la recibe. */
-    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
-    private boolean sideWide = false;
-
-
 
     /** Clases que pueden recibirla. Vacío = cualquiera. */
     @ManyToMany(fetch = FetchType.LAZY)
@@ -188,8 +150,6 @@ public class OrderType {
     public int getThrottle() { return throttle; }
     public void setThrottle(int throttle) { this.throttle = throttle; }
 
-    public boolean isCovert() { return covert; }
-    public void setCovert(boolean covert) { this.covert = covert; }
     public boolean isSpeedChoice() { return speedChoice; }
     public void setSpeedChoice(boolean speedChoice) { this.speedChoice = speedChoice; }
     public boolean isAutoReturn() { return autoReturn; }
@@ -198,10 +158,6 @@ public class OrderType {
     public void setInRandomPool(boolean inRandomPool) { this.inRandomPool = inRandomPool; }
     public int getMinOriginDepth() { return minOriginDepth; }
     public void setMinOriginDepth(int minOriginDepth) { this.minOriginDepth = minOriginDepth; }
-    public int getCommandPointCost() { return commandPointCost; }
-    public void setCommandPointCost(int commandPointCost) { this.commandPointCost = commandPointCost; }
-    public boolean isSideWide() { return sideWide; }
-    public void setSideWide(boolean sideWide) { this.sideWide = sideWide; }
     public int getMaxOriginDepth() { return maxOriginDepth; }
     public void setMaxOriginDepth(int maxOriginDepth) { this.maxOriginDepth = maxOriginDepth; }
     public Set<ShipClass> getAllowedClasses() { return allowedClasses; }

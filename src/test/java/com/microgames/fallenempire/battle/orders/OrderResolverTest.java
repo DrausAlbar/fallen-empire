@@ -281,27 +281,6 @@ class OrderResolverTest {
         assertEquals(OrderSource.FALLBACK, r.source());
     }
 
-    @Test
-    void strikeNeedsALocatedLiveEnemyTarget() {
-        OrderType strike = orderType(6L, "STRIKE", OrderBehavior.STRIKE, 100, 1);
-        BattleStack a = stack(1L, SideRole.ATTACKER, fighter, 7, 4, StackStatus.IN_POSITION);   // 7 + 1 = 9: fuera del eje
-        BattleStack prize = stack(9L, SideRole.DEFENDER, cruiser, 8, 1, StackStatus.IN_POSITION);
-        OrderContext located = new OrderContext(5, Map.of(), Set.of(), 2, hold, List.of(hold), Map.of(9L, 60.0));
-
-        // el destino es la zona del objetivo, no el desplazamiento de la orden
-        ResolvedOrder ok = resolve(a, request(a, strike, 100, prize), located);
-        assertEquals("STRIKE", ok.orderType().getCode());
-        assertEquals(prize, ok.targetStack());
-
-        // sin la posición fijada (nivel 0), sin objetivo, propio o destruido: no vale
-        assertEquals(OrderRejection.STRIKE_TARGET_INVALID, resolve(a, request(a, strike, 100, prize), ctx()).rejected());
-        assertEquals(OrderRejection.STRIKE_TARGET_INVALID, resolve(a, request(a, strike, 100, null), located).rejected());
-        BattleStack own = stack(9L, SideRole.ATTACKER, cruiser, 6, 1, StackStatus.IN_POSITION);
-        assertEquals(OrderRejection.STRIKE_TARGET_INVALID, resolve(a, request(a, strike, 100, own), located).rejected());
-        prize.setShipCount(0);
-        assertEquals(OrderRejection.STRIKE_TARGET_INVALID, resolve(a, request(a, strike, 100, prize), located).rejected());
-    }
-
     // ---------- Ayudas ----------
 
     private ResolvedOrder resolve(BattleStack s, BattleOrder requested, OrderContext c) {

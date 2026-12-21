@@ -8,6 +8,9 @@ public interface BattleTurnLogRepository extends JpaRepository<BattleTurnLog, Lo
 
     List<BattleTurnLog> findByBattleIdOrderByTurnNumber(Long battleId);
 
+    /** Los informes de las últimas rondas, la más reciente primero (los que se pueden revisar en la batalla). */
+    List<BattleTurnLog> findTop10ByBattleIdOrderByTurnNumberDesc(Long battleId);
+
     /** El informe de una ronda (turnNumber = número de ronda). */
     java.util.Optional<BattleTurnLog> findByBattleIdAndTurnNumber(Long battleId, int turnNumber);
 }

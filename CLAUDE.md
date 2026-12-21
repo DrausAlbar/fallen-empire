@@ -51,7 +51,7 @@ Código, comentarios, UI y commits en **español**.
   (una transacción por partida, `findByIdForUpdate`).
 - **Batalla** (`battle/`): tick de 5 s reales (`BattleRules`; internamente "turno"), ronda = 60 ticks, fase = 6 rondas,
   máximo 200 rondas. Pipeline en `BattleTurnService.resolveTurn`: estrategias y tácticas → órdenes (`orders/`) →
-  maniobras (`maneuvers/`) → combate → persistencia y misiones → registro (`TurnSummaryBuilder`).
+  maniobras (`maneuvers/`) → combate → persistencia y misiones → informe (`report/RoundReportBuilder`).
 - **Combate** (`combat/`): `CombatEngine.resolve(CombatState, CombatCatalog, rng)` es **puro, sin repositorios**.
   Fórmulas en piezas aparte: `CombatFormulas` (impacto, escudo, blindaje, misiles), `IntelFormulas` + `IntelLevel`
   (inteligencia), `TrackingFormulas` (computadora de tiro), `Ammo` (munición), `Countermeasures` (bengalas),
@@ -78,8 +78,8 @@ Código, comentarios, UI y commits en **español**.
   `BattleRules.depth`, `destinationZone` y `ZoneGeometry.STANDARD`, nunca cuentas a mano.
 - Las órdenes van con el grupo entero (`BattleRules.WHOLE_GROUP_PERCENT`); para mandar una parte se divide antes
   (`SplitRules`, `BattleOrderService.splitGroup`). Máximo 30 grupos por bando.
-- Órdenes en rediseño (Movimientos, Tácticas, Misiones): solo se ofrecen las que tienen `OrderType.category`; el código
-  y los modificadores de las antiguas se conservan para rehacerlas.
+- Órdenes: solo existen y se ofrecen las que tienen `OrderType.category` (Movimientos, Misiones, Grupos). Las antiguas
+  se borraron (0.0.3f, `SeederBattleCatalog.OBSOLETE_ORDERS`): una orden retirada va a esa lista y se quita su código.
 
 ## Forma de trabajar
 

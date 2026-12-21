@@ -4,14 +4,13 @@ import java.util.Optional;
 
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.StackStatus;
-import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
  * Dividir un grupo: separar un número de naves en un grupo nuevo, en la misma zona, para darle sus propias órdenes
  * (las órdenes van siempre con el grupo entero: BattleRules.WHOLE_GROUP_PERCENT). Puro, sin BD.
  *
- * Se puede si el grupo está en posición y sin orden en ejecución (artillería esperando o efecto en curso), si se
+ * Se puede si el grupo está en posición, si se
  * separa de 1 nave a todas menos una y si el bando no ha llegado al tope de grupos (BattleRules.MAX_GROUPS_PER_SIDE).
  */
 public final class SplitRules {
@@ -34,8 +33,7 @@ public final class SplitRules {
 
     /** Si el grupo se puede dividir ahora, con cualquier número de naves; si no, por qué. */
     public static Optional<String> canSplit(BattleStack stack, int sideGroupCount, int turn) {
-        if (stack.getStatus() != StackStatus.IN_POSITION || StackManeuvers.barragePending(stack, turn)
-                || StackManeuvers.effectActive(stack, turn)) {
+        if (stack.getStatus() != StackStatus.IN_POSITION) {
             return Optional.of(BUSY);
         }
         if (stack.getShipCount() <= MIN_SHIPS) {

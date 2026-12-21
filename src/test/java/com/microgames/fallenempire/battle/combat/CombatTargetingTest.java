@@ -27,7 +27,7 @@ import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
-/** Paso 3-5 del rediseño: posición durante el viaje, fijación por arma, elección de blanco e incursión. */
+/** Paso 3-5 del rediseño: posición durante el viaje, fijación por arma y elección de blanco. */
 class CombatTargetingTest {
 
     private final CombatEngine engine = new CombatEngine();
@@ -121,27 +121,6 @@ class CombatTargetingTest {
     }
 
     @Test
-    void aStrikeGroupShootsItsTargetEvenIfAnotherIsMoreAttractive() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 1000, 1.0);
-        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 1000, 1.0);
-        Weapon gun = weapon(6L, "GUN", 10, 5, 2);
-        CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
-
-        BattleStack raider = stack(10L, attacker, ship, 4, 3);
-        BattleStack easy = stack(20L, defender, bare, 4, 3);       // sin blindaje: el blanco "natural"
-        BattleStack prize = stack(21L, defender, armored, 5, 1);   // detrás y blindado: el objetivo de la incursión
-
-        TurnReport normal = engine.resolve(state(1, raider, easy, prize), cat, new FixedRandom());
-        assertEquals(20L, targetOf(normal, 10L, "GUN"));
-
-        BattleStack striker = stack(11L, attacker, ship, 4, 3);
-        striker.setMissionTargetId(21L);
-        TurnReport strike = engine.resolve(state(1, striker, stack(22L, defender, bare, 4, 3),
-                stack(21L, defender, armored, 5, 1)), cat, new FixedRandom());
-        assertEquals(21L, targetOf(strike, 11L, "GUN"));
-    }
-
-    @Test
     void eachWeaponPicksItsBestTargetWithoutLookingAtTheOthers() {
         ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 1000, 1.0);
         ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 20, 50, 1000, 1.0);   // blindaje 20: factor 0,5
@@ -157,22 +136,6 @@ class CombatTargetingTest {
         assertEquals(20L, targetOf(r, 10L, "GUN"));
         assertEquals(20L, targetOf(r, 11L, "GUN"));
         assertEquals(20L, targetOf(r, 12L, "GUN"));
-    }
-
-    @Test
-    void aStrikeGroupThatLostItsTargetShootsAnotherGroupInTheMissionZone() {
-        ShipClass bare = shipClass(5L, "BARE", 100, 0, 0, 50, 1000, 1.0);
-        ShipClass armored = shipClass(6L, "ARMORED", 100, 0, 80, 50, 1000, 1.0);
-        Weapon gun = weapon(6L, "GUN", 10, 5, 2);
-        CombatCatalog cat = catalog(List.of(slot(ship, 1, gun, 2)));
-
-        // el objetivo (99) ya no existe; en la zona de la misión (5) queda un grupo blindado y en la 4, uno sin blindaje
-        BattleStack striker = stack(11L, attacker, ship, 4, 3);
-        striker.setMissionTargetId(99L);
-        striker.setDestinationZone(5);
-        TurnReport r = engine.resolve(state(1, striker, stack(22L, defender, bare, 4, 3),
-                stack(21L, defender, armored, 5, 1)), cat, new FixedRandom());
-        assertEquals(21L, targetOf(r, 11L, "GUN"));
     }
 
     // ---------- Esquive y alcance ----------

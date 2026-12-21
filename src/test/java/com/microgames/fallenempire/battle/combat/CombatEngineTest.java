@@ -19,6 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.battle.combat.CombatFixtures.FixedRandom;
+import com.microgames.fallenempire.battle.entities.EmissionType;
 import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
 import com.microgames.fallenempire.battle.entities.BattleEndReason;
 import com.microgames.fallenempire.battle.rules.BattleRules;
@@ -407,27 +408,30 @@ class CombatEngineTest {
     }
 
     @Test
-    void firingRevealsTheShooterUpToTheWeaponCap() {
-        // cada disparo cierra gain % de lo que falta hasta el tope
-        double quiet = defenderInfoAboutTheShooterAfterFiring(0, 0);
-        double tenPercent = defenderInfoAboutTheShooterAfterFiring(10, 100);
+    void firingEmitsAPulseThatTheEnemyPassiveHears() {
+        double quiet = defenderInfoAboutTheShooterAfterFiring(0, EmissionType.THERMAL, 100, 0);
+        double loud = defenderInfoAboutTheShooterAfterFiring(400, EmissionType.THERMAL, 100, 0);
         assertTrue(shots > 1);
-        assertEquals(quiet + (100 - quiet) * (1 - Math.pow(0.9, shots)), tenPercent, 1e-9);
-        double nearCap = defenderInfoAboutTheShooterAfterFiring(50, quiet + 4);
-        assertEquals(quiet + 4 * (1 - Math.pow(0.5, shots)), nearCap,
- 1e-9);   // se acerca a su tope sin pasarlo
-        assertEquals(quiet, defenderInfoAboutTheShooterAfterFiring(50, quiet - 1), 1e-9);   // si ya sabía más, nada
+        assertTrue(loud > quiet, "el pasivo térmico oye el disparo y la inteligencia salta");
+        assertTrue(loud <= IntelFormulas.THERMAL_CEILING + 1e-9, "como mucho hasta el techo del canal");
+        assertEquals(quiet, defenderInfoAboutTheShooterAfterFiring(400, EmissionType.THERMAL, 0, 100), 1e-9,
+                "un disparo térmico no lo oye el oído electrónico");
+        assertTrue(defenderInfoAboutTheShooterAfterFiring(400, EmissionType.ELECTRONIC, 0, 100) > quiet,
+                "el guiado lo oye el oído electrónico");
     }
 
     /** Inteligencia del defensor sobre el atacante tras un tick en que el atacante dispara su arma. */
     /** Disparos del atacante en la última llamada (todas sus andanadas). */
     private long shots;
 
-    private double defenderInfoAboutTheShooterAfterFiring(double gain, double cap) {
+    private double defenderInfoAboutTheShooterAfterFiring(double emission, EmissionType type, double thermalSensitivity,
+                                                          double electronicSensitivity) {
         ship.setSensorFrequency(2);         // sensores lentos: lo que se sabe del que dispara no se satura
+        ship.setSensorThermalSensitivity(thermalSensitivity);
+        ship.setSensorElectronicSensitivity(electronicSensitivity);
         Weapon w = weapon(9L, "REVEAL", 10, 10, 1);
-        w.setRevealGain(gain);
-        w.setRevealCap(cap);
+        w.setEmission(emission);
+        w.setEmissionType(type);
         BattleStack a = stack(10L, attacker, ship, 3, 5);
         BattleStack d = stack(20L, defender, ship, 4, 5);
         CombatState st = state(1, a, d);

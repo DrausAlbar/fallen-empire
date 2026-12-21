@@ -68,21 +68,21 @@ class GroupPanelTest {
 
     @Test
     void laPotenciaSoloActuaConLosSensoresEnActivo() {
-        assertTrue(new BattleView.SensorPanel("Sensor", "ACTIVE", java.util.List.of(), "HIGH", java.util.List.of(), 900,
-                1200, 120, java.util.List.of()).powerActive());
-        assertFalse(new BattleView.SensorPanel("Sensor", "PASSIVE", java.util.List.of(), "HIGH", java.util.List.of(), 900,
-                1200, 120, java.util.List.of()).powerActive());
+        assertTrue(new BattleView.SensorPanel("Sensor", "ACTIVE", java.util.List.of(), "HIGH", java.util.List.of(), "WIDE",
+                java.util.List.of(), 65, "Analizando", 120, 0, 0, 0, java.util.List.of()).powerActive());
+        assertFalse(new BattleView.SensorPanel("Sensor", "PASSIVE", java.util.List.of(), "HIGH", java.util.List.of(), "WIDE",
+                java.util.List.of(), 65, "Analizando", 120, 0, 0, 0, java.util.List.of()).powerActive());
     }
 
     @Test
     void lecturasDelModoElegidoDeLosSensores() {
-        BattleView.SensorReading passive = new BattleView.SensorReading("PASSIVE", "Pasivo", "", "1,5", 6, 0, 4000, 100);
-        BattleView.SensorReading active = new BattleView.SensorReading("ACTIVE", "Activo", "", "3", 12, 10, 4400, 100);
+        BattleView.SensorReading passive = new BattleView.SensorReading("PASSIVE", "Pasivo", "", 0, 4000, 100);
+        BattleView.SensorReading active = new BattleView.SensorReading("ACTIVE", "Activo", "", 10, 4400, 100);
         assertEquals(active, new BattleView.SensorPanel("Sensor", "ACTIVE", java.util.List.of(passive, active), "NORMAL",
-                java.util.List.of(), 900, 1200, 100, java.util.List.of())
+                java.util.List.of(), "WIDE", java.util.List.of(), 65, "Analizando", 100, 0, 0, 0, java.util.List.of())
                 .current());
         assertEquals(passive, new BattleView.SensorPanel("Sensor", "?", java.util.List.of(passive, active), "NORMAL",
-                java.util.List.of(), 900, 1200, 100, java.util.List.of())
+                java.util.List.of(), "WIDE", java.util.List.of(), 65, "Analizando", 100, 0, 0, 0, java.util.List.of())
                 .current());
     }
 

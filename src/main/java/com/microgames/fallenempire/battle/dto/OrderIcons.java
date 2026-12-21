@@ -25,11 +25,8 @@ public final class OrderIcons {
             OrderBehavior.FALL_BACK, "fa-solid fa-angles-left",
             OrderBehavior.WITHDRAW, "fa-solid fa-person-walking-arrow-loop-left",
             OrderBehavior.REINFORCE, "fa-solid fa-people-group",
-            OrderBehavior.STRIKE, "fa-solid fa-crosshairs",
-            OrderBehavior.EFFECT, "fa-solid fa-bolt",
-            OrderBehavior.BARRAGE, "fa-solid fa-explosion",
-            OrderBehavior.ENERGY_TRANSFER, "fa-solid fa-shield-heart",
-            OrderBehavior.RECONNAISSANCE, "fa-solid fa-binoculars");
+            OrderBehavior.RECONNAISSANCE, "fa-solid fa-binoculars",
+            OrderBehavior.BOMBING, "fa-solid fa-bomb");
 
     private OrderIcons() {
     }

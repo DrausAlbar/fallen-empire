@@ -65,7 +65,7 @@ public class BattleActiveModifier {
     @Column(nullable = false)
     private int expiresAtTurn;
 
-    /** Primer turno en que el modificador vale (0 = desde que se crea). Fuego de apoyo: el de la llegada. */
+    /** Primer turno en que el modificador vale (0 = desde que se crea; en las misiones que solo valen en destino, el de la llegada). */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int startsAtTurn = 0;
 

@@ -836,9 +836,9 @@
                 <tr class="adm-group"><th class="adm-field">Misiles</th><td th:each="w : ${weapons}"></td></tr>
                 <tr><th class="adm-field">Interceptable</th><td th:each="w : ${weapons}" th:text="${w.interceptable() ? 'Sí' : '—'}"></td></tr>
                 <tr><th class="adm-field">Intercepta misiles <small>más de 0: antiaéreo</small></th><td th:each="w : ${weapons}" th:text="${w.interceptCapacity()}"></td></tr>
-                <tr class="adm-group"><th class="adm-field">Delación</th><td th:each="w : ${weapons}"></td></tr>
-                <tr><th class="adm-field">Ganancia por andanada</th><td th:each="w : ${weapons}" th:text="${w.revealGain()}"></td></tr>
-                <tr><th class="adm-field">Tope</th><td th:each="w : ${weapons}" th:text="${w.revealCap()}"></td></tr>
+                <tr class="adm-group"><th class="adm-field">Emisión al disparar</th><td th:each="w : ${weapons}"></td></tr>
+                <tr><th class="adm-field">Por disparo</th><td th:each="w : ${weapons}" th:text="${w.emission()}"></td></tr>
+                <tr><th class="adm-field">Canal</th><td th:each="w : ${weapons}" th:text="${w.emissionType()}"></td></tr>
                 <tr class="adm-group"><th class="adm-field">Servicio y suministros</th><td th:each="w : ${weapons}"></td></tr>
                 <tr><th class="adm-field">Repara casco</th><td th:each="w : ${weapons}" th:text="${w.repairHull()}"></td></tr>
                 <tr><th class="adm-field">Repara escudo</th><td th:each="w : ${weapons}" th:text="${w.repairShield()}"></td></tr>
@@ -869,7 +869,7 @@
                 <span th:case="'SENSOR'">Sensores: el foco es la distancia del eje a la que ven mejor; la
                     amplitud modulada, la firma que necesitan en su foco (más firma, más señal; más lejos, necesitan más); la frecuencia de onda, la velocidad de escaneo; la emisión, cuánto suben la firma de quien los lleva; y la potencia (100 = referencia), su eficiencia: más frecuencia, menos firma necesaria y más emisión. La tabla es el objetivo de
                     inteligencia de un grupo de 5 naves con ese sensor contra un grupo de referencia de cada clase, sin
-                    otros observadores, actividad ni misiones.</span>
+                    otros observadores, zona ni misiones.</span>
                 <span th:case="'PROPULSION'">Propulsión: la velocidad de la clase es 100 × √(empuje total / firma). Los
                     postquemadores multiplican el empuje y la firma.</span>
                 <span th:case="'FIRE_CONTROL'">Computadoras de tiro: una por arma. Cada canal sigue un blanco distinto y
@@ -908,12 +908,33 @@
                         </div>
                         <div class="adm-note mb-1">Montado en:
                             <span th:text="${#lists.isEmpty(e.mountedOn()) ? 'ninguna clase' : #strings.listJoin(e.mountedOn(), ', ')}"></span></div>
-                        <table th:unless="${#lists.isEmpty(e.sensorCaps())}" class="table table-dark table-sm table-bordered adm-table mb-0">
-                            <thead><tr><th>Objetivo de inteligencia</th><th>Misma zona</th><th>400</th><th>Frente a frente (800)</th><th>Línea a línea (1400)</th><th>Retaguardias (2100)</th></tr></thead>
+                        <div th:unless="${#lists.isEmpty(e.sensorCaps())}" class="adm-note mb-1">Objetivo de inteligencia de 5 naves con este sensor, solas y sin modificadores, sobre un grupo de cada clase (las naves de referencia de su tamaño).</div>
+                        <table th:unless="${#lists.isEmpty(e.sensorCaps())}" class="table table-dark table-sm table-bordered adm-table mb-2">
+                            <thead><tr><th>Radar (Amplio)</th><th>Misma zona</th><th>400</th><th>Frente a frente (800)</th><th>Línea a línea (1400)</th><th>Retaguardias (2100)</th></tr></thead>
                             <tbody>
                             <tr th:each="r : ${e.sensorCaps()}">
-                                <th th:text="${r.target()}"></th>
-                                <td th:each="c : ${r.caps()}" th:text="${c}"
+                                <th th:text="${r.target() + ' ×' + r.ships()}" th:title="${'firma de grupo ' + r.signature()}"></th>
+                                <td th:each="c : ${r.radar()}" th:text="${c}"
+                                    th:style="${c >= 90 ? 'color:#4ADE80' : (c >= 80 ? 'color:#A3E635' : (c >= 60 ? 'color:#FBBF24' : (c >= 20 ? 'color:#94A3B8' : 'color:#475569')))}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <table th:unless="${#lists.isEmpty(e.sensorCaps())}" class="table table-dark table-sm table-bordered adm-table mb-2">
+                            <thead><tr><th>Pasivo térmico (a crucero)</th><th>Misma zona</th><th>400</th><th>Frente a frente (800)</th><th>Línea a línea (1400)</th><th>Retaguardias (2100)</th></tr></thead>
+                            <tbody>
+                            <tr th:each="r : ${e.sensorCaps()}">
+                                <th th:text="${r.target() + ' ×' + r.ships()}"></th>
+                                <td th:each="c : ${r.thermal()}" th:text="${c}"
+                                    th:style="${c >= 90 ? 'color:#4ADE80' : (c >= 80 ? 'color:#A3E635' : (c >= 60 ? 'color:#FBBF24' : (c >= 20 ? 'color:#94A3B8' : 'color:#475569')))}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <table th:unless="${#lists.isEmpty(e.sensorCaps())}" class="table table-dark table-sm table-bordered adm-table mb-2">
+                            <thead><tr><th>Pasivo electrónico (radar Activo, Media)</th><th>Misma zona</th><th>400</th><th>Frente a frente (800)</th><th>Línea a línea (1400)</th><th>Retaguardias (2100)</th></tr></thead>
+                            <tbody>
+                            <tr th:each="r : ${e.sensorCaps()}">
+                                <th th:text="${r.target() + ' ×' + r.ships()}"></th>
+                                <td th:each="c : ${r.electronic()}" th:text="${c}"
                                     th:style="${c >= 90 ? 'color:#4ADE80' : (c >= 80 ? 'color:#A3E635' : (c >= 60 ? 'color:#FBBF24' : (c >= 20 ? 'color:#94A3B8' : 'color:#475569')))}"></td>
                             </tr>
                             </tbody>
@@ -1003,8 +1024,6 @@
                             <option value="fallback" data-label="Replegándose" data-detail="llega en la UT 41">Repliegue</option>
                             <option value="retreat" data-label="En retirada" data-detail="llega en la UT 41">Retirada</option>
                             <option value="cancelled" data-label="Misión cancelada: Reconocimiento" data-detail="vuelve a su origen, llega en la UT 41">Misión cancelada</option>
-                            <option value="mission" data-label="Artillería: andanada en la UT 44" data-detail="">Artillería</option>
-                            <option value="mission" data-label="Orden de ataque: hasta la UT 50" data-detail="">Orden con efecto</option>
                         </select>
                     </label>
                     <label>Combustible <b data-lab="fuel-text">100 %</b>

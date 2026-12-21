@@ -69,9 +69,13 @@ public class ShipClass {
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int afterburnerSpeed = 0;
 
-    /** Multiplicador de la firma con los postquemadores encendidos. Sale de la propulsión. */
+    /** Multiplicador de la emisión térmica con los postquemadores encendidos. Sale de la propulsión. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
-    private double afterburnerSignature = 1;
+    private double afterburnerThermal = 1;
+
+    /** Emisión térmica por nave a crucero (EmissionFormulas.thermalFromThrust). Sale de la propulsión. */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double thermalEmission = 0;
 
     /**
      * Suministros que cuesta llenar el depósito de combustible de una nave (de 0 a 100 %): empuje total de su
@@ -84,29 +88,44 @@ public class ShipClass {
     @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
     private boolean emergencyManeuvers = false;
 
-    /** Sensores (salen del sensor montado: ShipComponents). Foco: distancia (unidades del eje, 0-3000) a la que el sensor trabaja mejor. */
-    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
-    private double sensorFocus = 0;
-
-    /** Amplitud modulada: firma de grupo que el sensor ve mejor (unidades de firma). */
+    /** Sensores (salen del sensor montado: ShipComponents). Cono del radar: firma de grupo que necesita para ver a distancia 0 con la potencia de referencia
+     * (IntelFormulas.requiredSignature). Ancho (alto): barre más rápido, pero solo ve lo grande. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorAmplitude = 0;
 
-    /** Frecuencia de onda: velocidad a la que se gana inteligencia (3 = 3 % del camino al objetivo por tick). */
+    /** Frecuencia del radar: techo de detalle (IntelFormulas.ceiling: 3 → 65, 5 → 85) y alcance (más, de más cerca). */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorFrequency = 0;
 
-    /** Emisión: % que el sensor encendido sube la firma de la nave para que la detecten (10 = +10 %). */
+    /**
+     * Emisión electrónica por nave con el radar encendido a potencia Media (EmissionFormulas.groupElectronic): lo que
+     * oye el sensor pasivo del enemigo. La misma en una nave grande o pequeña.
+     */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorEmission = 0;
+
+    /** Sensor pasivo: emisión electrónica mínima que oye a distancia 0 (bajo = oído fino; 0 = no oye). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double sensorElectronicSensitivity = 0;
+
+    /** Sensor pasivo: emisión térmica mínima que oye a distancia 0 (bajo = oído fino; 0 = no oye). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double sensorThermalSensitivity = 0;
 
     /** Potencia: eficiencia general del sensor (100 = referencia; IntelFormulas.powerFactor). 0 cuenta como 100. */
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double sensorPower = 0;
 
-    /** Pistas del pool que sigue a la vez (de su computadora de tiro, ShipComponents): principal, prioritaria, oportunidad. */
+    /** Número de pistas del pool que sigue a la vez (de su computadora de tiro, ShipComponents). */
     @Column(name = "track_channels", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 3")
     private int trackChannels = 3;
+
+    /**
+     * Tipos de pista del pool, de su computadora de tiro (ShipComponents): "PRINCIPAL,PRIORITY,OBJECTIVE". null = solo
+     * con el número: las primeras trackChannels de TrackingChannel.legacy.
+     */
+    @Column(name = "track_types", columnDefinition = "VARCHAR(100) NULL")
+    private String trackTypes;
 
     /** Adquisición de su computadora de tiro: lo que gana cada pista por tick (× TrackingFormulas.TRACK_RATE_SCALE). */
     @Column(name = "track_acquisition", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
@@ -197,24 +216,44 @@ public class ShipClass {
     public void setSpeed(int speed) { this.speed = speed; }
     public int getAfterburnerSpeed() { return afterburnerSpeed; }
     public void setAfterburnerSpeed(int afterburnerSpeed) { this.afterburnerSpeed = afterburnerSpeed; }
-    public double getAfterburnerSignature() { return afterburnerSignature; }
-    public void setAfterburnerSignature(double afterburnerSignature) { this.afterburnerSignature = afterburnerSignature; }
+    public double getThermalEmission() { return thermalEmission; }
+    public void setThermalEmission(double thermalEmission) { this.thermalEmission = thermalEmission; }
+    public double getAfterburnerThermal() { return afterburnerThermal; }
+    public void setAfterburnerThermal(double afterburnerThermal) { this.afterburnerThermal = afterburnerThermal; }
     public double getFuelTankCost() { return fuelTankCost; }
     public void setFuelTankCost(double fuelTankCost) { this.fuelTankCost = fuelTankCost; }
     public boolean isEmergencyManeuvers() { return emergencyManeuvers; }
     public void setEmergencyManeuvers(boolean emergencyManeuvers) { this.emergencyManeuvers = emergencyManeuvers; }
-    public double getSensorFocus() { return sensorFocus; }
-    public void setSensorFocus(double sensorFocus) { this.sensorFocus = sensorFocus; }
     public double getSensorAmplitude() { return sensorAmplitude; }
     public void setSensorAmplitude(double sensorAmplitude) { this.sensorAmplitude = sensorAmplitude; }
     public double getSensorFrequency() { return sensorFrequency; }
     public void setSensorFrequency(double sensorFrequency) { this.sensorFrequency = sensorFrequency; }
     public double getSensorEmission() { return sensorEmission; }
     public void setSensorEmission(double sensorEmission) { this.sensorEmission = sensorEmission; }
+    public double getSensorElectronicSensitivity() { return sensorElectronicSensitivity; }
+    public void setSensorElectronicSensitivity(double v) { this.sensorElectronicSensitivity = v; }
+    public double getSensorThermalSensitivity() { return sensorThermalSensitivity; }
+    public void setSensorThermalSensitivity(double v) { this.sensorThermalSensitivity = v; }
     public double getSensorPower() { return sensorPower; }
     public void setSensorPower(double sensorPower) { this.sensorPower = sensorPower; }
     public int getTrackChannels() { return trackChannels; }
-    public void setTrackChannels(int trackChannels) { this.trackChannels = trackChannels; }
+    /** Solo el número de pistas (tipos por defecto: TrackingChannel.legacy); borra los tipos. */
+    public void setTrackChannels(int trackChannels) {
+        this.trackChannels = trackChannels;
+        this.trackTypes = null;
+    }
+    /** Tipos de pista del pool, en el orden de TrackingChannel.POOL. */
+    public java.util.List<TrackingChannel> getTrackTypes() {
+        return trackTypes == null ? TrackingChannel.legacy(trackChannels) : TrackingChannel.parse(trackTypes);
+    }
+    /** Fija los tipos de pista (de la computadora de tiro) y, con ellos, el número de pistas. */
+    public void setTrackTypes(java.util.Collection<TrackingChannel> types) {
+        this.trackTypes = TrackingChannel.format(types);
+        this.trackChannels = TrackingChannel.parse(this.trackTypes).size();
+    }
+    /** Lo guardado de los tipos de pista (para saber si han cambiado). */
+    public String getTrackTypesCode() { return trackTypes; }
+    public boolean hasTrack(TrackingChannel ch) { return getTrackTypes().contains(ch); }
     public double getTrackAcquisition() { return trackAcquisition; }
     public void setTrackAcquisition(double trackAcquisition) { this.trackAcquisition = trackAcquisition; }
     public double getTrackRetention() { return trackRetention; }

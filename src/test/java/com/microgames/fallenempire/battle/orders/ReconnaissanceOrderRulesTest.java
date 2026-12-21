@@ -66,10 +66,6 @@ class ReconnaissanceOrderRulesTest {
         s.setStatus(StackStatus.ON_MISSION);
         assertEquals(Optional.of(OrderRejection.STACK_BUSY),
                 validator.validate(s, recon, 100, null, 4, ctx(Map.of(), Set.of())));
-        s.setStatus(StackStatus.IN_POSITION);
-        s.setEffectUntilTurn(9);   // orden con efecto en curso (turno actual 5)
-        assertEquals(Optional.of(OrderRejection.EFFECT_ACTIVE),
-                validator.validate(s, recon, 100, null, 4, ctx(Map.of(), Set.of())));
     }
 
     // ---------- Ayudas ----------

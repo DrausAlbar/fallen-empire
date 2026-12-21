@@ -13,7 +13,7 @@ public final class AdminView {
                             String resolution, String projectileSpeed, String tracking, String minSignature,
                             String idealDistance, int rangeUnits, String missileSpeed, String resupplyBudget, String lockThreshold, int cooldownTurns,
                             boolean interceptable, int interceptCapacity, String minIntel, String preferredSize,
-                            String revealGain, String revealCap, String repairHull, String repairShield,
+                            String emission, String emissionType, String repairHull, String repairShield,
                             int ammoCapacity, int magazineSize, String cadence, String ammoCost, boolean service,
                             List<String> usedBy) {
     }
@@ -33,7 +33,13 @@ public final class AdminView {
     }
 
     /** Tope de información de un sensor contra una firma, de 0 a 4 zonas. */
-    public record SensorCapRow(String target, int signature, List<Integer> caps) {
+    /**
+     * Fila de las tablas de un sensor: un grupo de la clase (ships naves, las de referencia de su tamaño) y el objetivo
+     * de inteligencia a cada distancia por el radar (Amplio), por el pasivo térmico (a crucero) y por el pasivo
+     * electrónico (con su radar en Activo, Media).
+     */
+    public record SensorCapRow(String target, int ships, int signature, List<Integer> radar, List<Integer> thermal,
+                               List<Integer> electronic) {
     }
 
     /** Constante o regla de una mecánica: nombre, valor y explicación. */

@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.combat;
 
+import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -35,10 +36,19 @@ public final class CombatFormulas {
     public static final double SIGNATURE_EXPONENT = 2.0;
 
     // Firma del grupo contra la firma mínima del arma: (firma / mínima)^SIGNATURE_BONUS_EXPONENT, entre
-    // SIGNATURE_BONUS_MIN y SIGNATURE_BONUS_MAX (PROVISIONAL). Más firma (postquemadores, emisión, naves), más fácil
+    // SIGNATURE_BONUS_MIN y SIGNATURE_BONUS_MAX (PROVISIONAL). Firma física (tamaño y naves: impactGroupFactor), más fácil
     public static final double SIGNATURE_BONUS_EXPONENT = 0.5;
     public static final double SIGNATURE_BONUS_MIN = 0.5;
     public static final double SIGNATURE_BONUS_MAX = 1.5;
+    /**
+     * Firma del grupo para el impacto: firma física de la nave × (n / referencia)^0,5. Con las naves de referencia de
+     * su tamaño, la de una nave; 4 veces más naves, el doble. Es la escala con la que se calibró la firma mínima de
+     * las armas (la detección usa otra: IntelFormulas.groupFactor).
+     */
+    public static final double IMPACT_GROUP_EXPONENT = 0.5;
+    public static final int GROUP_REFERENCE_SMALL = 10;
+    public static final int GROUP_REFERENCE_MEDIUM = 5;
+    public static final int GROUP_REFERENCE_LARGE = 2;
 
     // Bengalas: cuanto más lejos se lanza el misil, más fácil es desviarlo. A esta distancia (unidades del eje) llegan
     // a su máximo; lanzado a quemarropa rinden solo esta fracción.
@@ -116,8 +126,12 @@ public final class CombatFormulas {
     }
 
     /** Resultado de un impacto sobre una nave: lo que quita al escudo, al casco y la parte del casco que llegó con el
-     * escudo en pie (penetrated). */
-    public record Impact(double shield, double hull, double penetrated) {
+     * escudo en pie (penetrated) y lo que paró el blindaje (armor: lo que iba al casco y el blindaje no dejó pasar). */
+    public record Impact(double shield, double hull, double penetrated, double armor) {
+        public Impact(double shield, double hull, double penetrated) {
+            this(shield, hull, penetrated, 0);
+        }
+
         public double total() {
             return shield + hull;
         }
@@ -136,7 +150,7 @@ public final class CombatFormulas {
             return new Impact(0, 0, 0);
         }
         if (shieldLeft <= 1e-9) {
-            return new Impact(0, Math.min(hullLeft, damage * armorFactor), 0);
+            return new Impact(0, Math.min(hullLeft, damage * armorFactor), 0, armorStopped(damage, armorFactor));
         }
         double shieldPart = damage * SHIELD_AFFECTED_SHARE;
         double toShield = shieldPart * shieldHardnessFactor(penetration, hardness,
@@ -145,7 +159,13 @@ public final class CombatFormulas {
         double uncovered = toShield > absorbed ? shieldPart * (1 - absorbed / toShield) : 0;   // lo que el escudo no cubrió
         double bleed = damage * SHIELD_BLEED_SHARE * armorFactor;
         double hull = Math.min(hullLeft, bleed + uncovered * armorFactor);
-        return new Impact(absorbed, hull, Math.min(hull, bleed));
+        return new Impact(absorbed, hull, Math.min(hull, bleed),
+                armorStopped(damage * SHIELD_BLEED_SHARE + uncovered, armorFactor));
+    }
+
+    /** Lo que para el blindaje de un daño que va al casco: la parte que el factor de blindaje no deja pasar. */
+    static double armorStopped(double toHull, double armorFactor) {
+        return Math.max(0, toHull * (1 - armorFactor));
     }
 
     /** Naves de un grupo que hacen fuego focalizado: FOCUS_FRACTION de ellas, redondeando hacia abajo. */
@@ -310,5 +330,25 @@ public final class CombatFormulas {
 
     public static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    /** Naves de referencia del tamaño: con ellas la firma de impacto del grupo es la de una nave. */
+    public static int groupReference(ShipSize size) {
+        if (size == null) {
+            return GROUP_REFERENCE_MEDIUM;
+        }
+        return switch (size) {
+            case SMALL -> GROUP_REFERENCE_SMALL;
+            case MEDIUM -> GROUP_REFERENCE_MEDIUM;
+            case LARGE -> GROUP_REFERENCE_LARGE;
+        };
+    }
+
+    /** Multiplicador de la firma de impacto por el número de naves: (n / referencia)^0,5. Cazas: 1 ×0,32, 10 ×1, 40 ×2. */
+    public static double impactGroupFactor(ShipSize size, double ships) {
+        if (ships <= 0) {
+            return 0;
+        }
+        return Math.pow(ships / groupReference(size), IMPACT_GROUP_EXPONENT);
     }
 }

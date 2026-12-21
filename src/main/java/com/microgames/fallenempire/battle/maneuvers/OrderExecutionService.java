@@ -12,8 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleCooldown;
+import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
+import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
+import com.microgames.fallenempire.battle.repository.BattleOrderRepository;
+import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.entities.BattleContact;
 import com.microgames.fallenempire.battle.combat.ContactMemory;
 import com.microgames.fallenempire.battle.repository.BattleContactRepository;
@@ -54,6 +58,8 @@ public class OrderExecutionService {
     private final BattleActiveModifierRepository activeModifiers;
     private final BattleAcquisitionRepository acquisitions;
     private final OrderTypeRepository orderTypes;
+    private final BattleOrderRepository orders;
+    private final ShipClassWeaponRepository loadouts;
 
     public OrderExecutionService(BattleStackRepository stacks,
                                  BattleCooldownRepository cooldowns,
@@ -62,7 +68,11 @@ public class OrderExecutionService {
                                  BattleActiveModifierRepository activeModifiers,
                                  BattleAcquisitionRepository acquisitions,
                                  OrderTypeRepository orderTypes,
-                                 BattleContactRepository contacts) {
+                                 BattleContactRepository contacts,
+                                 BattleOrderRepository orders,
+                                 ShipClassWeaponRepository loadouts) {
+        this.orders = orders;
+        this.loadouts = loadouts;
         this.contacts = contacts;
         this.acquisitions = acquisitions;
         this.orderTypes = orderTypes;
@@ -114,36 +124,16 @@ public class OrderExecutionService {
             if (type.getBehavior() == OrderBehavior.HOLD || type.getBehavior() == OrderBehavior.REINFORCE) {
                 continue;   // HOLD no hace nada (también el grupo que se queda al dividir); REINFORCE ya se aplicó
             }
+            if (type.getBehavior() == OrderBehavior.WITHDRAW && Bombing.is(stack.getMissionOrder())) {
+                // El bombardeo se cancela sin castigo: vuelve a su origen, sin enfriamiento (Bombing).
+                if (StackManeuvers.canCancelMission(stack)) {
+                    StackManeuvers.cancelToOrigin(stack, currentTurn, geometry);
+                    activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
+                    events.add(new ManeuverEvent(ManeuverEvent.Type.BOMBING_CANCELLED, stack.getId(), null));
+                }
+                continue;
+            }
             if (type.getBehavior() == OrderBehavior.WITHDRAW) {
-                // Retirada de la artillería que espera su andanada: cancela la orden y se retira en tránsito.
-                if (StackManeuvers.barragePending(stack, currentTurn)) {
-                    orderTypes.findAll().stream().filter(t -> t.getBehavior() == OrderBehavior.BARRAGE).findFirst()
-                            .ifPresent(barrage -> cooldownWhenStopped(stack, barrage));
-                    activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
-                    StackManeuvers.withdrawFromPosition(stack, currentTurn, geometry);
-                    withdrawPenaltyIfStopped(stack, currentTurn);
-                    events.add(new ManeuverEvent(ManeuverEvent.Type.RETREAT_STARTED, stack.getId(), null));
-                    continue;
-                }
-                // Retirada de un grupo que ejecuta una orden con efecto: la cancela (también el efecto de todo el bando,
-                // si lo era) y se retira en tránsito. El enfriamiento empieza al terminar de retirarse.
-                if (StackManeuvers.effectActive(stack, currentTurn)) {
-                    OrderType effect = stack.getEffectOrder();
-                    if (effect != null) {
-                        cooldownWhenStopped(stack, effect);
-                        if (effect.isSideWide()) {
-                            activeModifiers.deleteBySideIdAndModifierSourceAndSourceCodeAndStackIsNull(
-                                    stack.getSide().getId(), ModifierSource.ORDER, effect.getCode());
-                        }
-                    }
-                    activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
-                    stack.setEffectOrder(null);
-                    stack.setEffectUntilTurn(null);
-                    StackManeuvers.withdrawFromPosition(stack, currentTurn, geometry);
-                    withdrawPenaltyIfStopped(stack, currentTurn);
-                    events.add(new ManeuverEvent(ManeuverEvent.Type.RETREAT_STARTED, stack.getId(), null));
-                    continue;
-                }
                 // Retirada: cancela la misión y vuelve, sin disparar, a la zona anterior a su origen.
                 if (StackManeuvers.canCancelMission(stack)) {
                     forgetBoostedLocks(stack, stack.getMissionOrder());
@@ -163,98 +153,56 @@ public class OrderExecutionService {
                 retreat(stack, resolved.percent(), zone, currentTurn, geometry, events);
                 continue;
             }
-            if (type.getBehavior() == OrderBehavior.EFFECT
-                    || type.getBehavior() == OrderBehavior.BARRAGE
-                    || type.getBehavior() == OrderBehavior.ENERGY_TRANSFER) {
-                // Órdenes sin movimiento: el grupo sigue en posición. Los puntos de mando se vuelven a mirar aquí
-                // porque dos órdenes del mismo turno pudieron validarse con los mismos puntos.
-                if (!spendCommand(stack, type)) {
-                    continue;
-                }
-                switch (type.getBehavior()) {
-                    case EFFECT -> applyEffect(stack, type, currentTurn);
-                    case BARRAGE -> startBarrage(stack, type, currentTurn);
-                    default -> transferEnergy(stack, resolved.targetStack());
-                }
-                events.add(new ManeuverEvent(ManeuverEvent.Type.EFFECT_APPLIED, stack.getId(),
-                        resolved.targetStack() != null ? resolved.targetStack().getId() : null));
+            if (Bombing.is(type)) {
+                bombing(stack, resolved, currentTurn, geometry, events);
                 continue;
             }
-            startMission(stack, type, resolved.percent(), resolved.targetStack(), resolved.targetZone(),
-                    resolved.throttle(), currentTurn, geometry, events);
+            startMission(stack, type, resolved.percent(), resolved.targetZone(), resolved.throttle(), currentTurn,
+                    geometry, events);
         }
         return events;
     }
 
-    /** Descuenta los puntos de mando de la orden. false si el bando ya no tiene bastantes. */
-    private static boolean spendCommand(BattleStack stack, OrderType type) {
-        int cost = type.getCommandPointCost();
-        if (cost <= 0) {
-            return true;
-        }
-        if (stack.getSide().getCommandPoints() < cost) {
-            return false;
-        }
-        stack.getSide().setCommandPoints(stack.getSide().getCommandPoints() - cost);
-        return true;
-    }
-
     /**
-     * Efecto de una orden sin movimiento: sus modificadores duran durationTurns (este turno incluido), en el grupo o,
-     * si la orden es sideWide, en todos los grupos del bando. El enfriamiento cuenta desde que termina el efecto.
+     * Bombardeo (Bombing): sin munición de torpedo, la orden se anula; con el torpedo aún sin listo, la orden se queda
+     * dada para el tick siguiente (espera); listo, sale ese mismo tick hacia la zona anterior a la del objetivo.
      */
-    private void applyEffect(BattleStack stack, OrderType type, int currentTurn) {
-        int lastTurn = currentTurn + Math.max(1, type.getDurationTurns()) - 1;
-        stack.setEffectOrder(type);   // mientras dura, el grupo solo puede mantener posición
-        stack.setEffectUntilTurn(lastTurn);
-        copyOrderModifiers(stack, type, lastTurn, type.isSideWide());
-        applyCooldown(stack, type, lastTurn + 1);
-    }
-
-    /**
-     * Artillería móvil: espera a que su arma de distancia (arma 2) esté lista y dispara con ella ese turno; el arma 1
-     * no dispara mientras dure, salvo para devolver el fuego. Mientras espera va al 75 % de marcha y sus
-     * modificadores (delata menos, el enemigo pierde antes la información) siguen activos. El enfriamiento empieza
-     * tras la andanada.
-     */
-    private void startBarrage(BattleStack stack, OrderType type, int currentTurn) {
-        int fireTurn = Math.max(currentTurn, stack.getSlot2ReadyAtTurn());
-        stack.setBarrageTurn(fireTurn);
-        copyOrderModifiers(stack, type, fireTurn);
-    }
-
-    /**
-     * Transfiere escudo a un grupo propio a 1 zona o menos: hasta el 25 % del escudo máximo del grupo que la da, sin pasar
-     * del escudo que le queda ni de lo que le falta al receptor (lo que no cabe se queda en el grupo que la da).
-     */
-    private static void transferEnergy(BattleStack giver, BattleStack target) {
-        if (target == null || target.getShipCount() <= 0) {
+    private void bombing(BattleStack stack, ResolvedOrder resolved, int currentTurn, ZoneGeometry geometry,
+                         List<ManeuverEvent> events) {
+        ShipClassWeapon torpedo = Bombing.strikeSlot(loadouts.findByShipClassId(stack.getShipClass().getId()));
+        if (Bombing.torpedoDry(stack, torpedo)) {
+            events.add(new ManeuverEvent(ManeuverEvent.Type.BOMBING_NO_TORPEDO, stack.getId(), null));
             return;
         }
-        double give = StackManeuvers.energyTransferAmount(giver, target);
-        giver.setShieldPool(giver.getShieldPool() - give);
-        target.setShieldPool(target.getShieldPool() + give);
+        if (!Bombing.torpedoReady(stack, torpedo, currentTurn)) {
+            carryOrder(stack, resolved, currentTurn + 1);
+            events.add(new ManeuverEvent(ManeuverEvent.Type.BOMBING_WAITING, stack.getId(), null));
+            return;
+        }
+        BattleStack target = resolved.targetStack();
+        stack.setMissionTargetId(target.getId());
+        int destination = Bombing.destination(stack, StackManeuvers.zoneAt(target, currentTurn));
+        launch(stack, resolved.orderType(), destination, null, currentTurn, geometry, events);
     }
 
-    /**
-     * Tras el combate: las andanadas de artillería ya disparadas terminan y empieza su enfriamiento.
-     * nextTurn = turno siguiente al resuelto.
-     */
-    @Transactional
-    public void finishBarrages(Collection<BattleStack> battleStacks, int nextTurn) {
-        OrderType barrage = null;
-        for (BattleStack s : battleStacks) {
-            if (s.getBarrageTurn() == null || s.getBarrageTurn() >= nextTurn) {
-                continue;
-            }
-            s.setBarrageTurn(null);
-            if (barrage == null) {
-                barrage = orderTypes.findAll().stream()
-                        .filter(t -> t.getBehavior() == OrderBehavior.BARRAGE)
-                        .findFirst().orElse(null);
-            }
-            applyCooldown(s, barrage, nextTurn);
+    /** La orden se queda dada para el tick siguiente (si el jugador no ha dado ya otra para él). */
+    private void carryOrder(BattleStack stack, ResolvedOrder resolved, int nextTurn) {
+        Long battleId = stack.getSide().getBattle().getId();
+        boolean given = orders.findByStackSideBattleIdAndTurnNumber(battleId, nextTurn).stream()
+                .anyMatch(o -> o.getStack().getId().equals(stack.getId()));
+        if (given) {
+            return;
         }
+        BattleOrder next = new BattleOrder();
+        next.setStack(stack);
+        next.setOrderType(resolved.orderType());
+        next.setTurnNumber(nextTurn);
+        next.setCommitmentPercent(resolved.percent());
+        next.setTargetStack(resolved.targetStack());
+        next.setTargetZone(resolved.targetZone());
+        next.setThrottle(resolved.throttle());
+        next.setOrderSource(resolved.source());
+        orders.save(next);
     }
 
     /** Repliegue desde la posición: la parte comprometida se separa y se retira a la zona elegida. */
@@ -290,20 +238,21 @@ public class OrderExecutionService {
         return child;
     }
 
-    private void startMission(BattleStack stack, OrderType type, int percent, BattleStack target, Integer chosenZone,
+    private void startMission(BattleStack stack, OrderType type, int percent, Integer chosenZone,
                               Integer chosenThrottle, int currentTurn, ZoneGeometry geometry, List<ManeuverEvent> events) {
         BattleStack mover = splitOff(stack, percent, events);   // el padre se queda en HOLD
-        if (Reconnaissance.is(type)) {
+        int destination = StackManeuvers.missionDestination(mover, type, chosenZone);
+        launch(mover, type, destination, chosenThrottle, currentTurn, geometry, events);
+    }
+
+    /** Sale hacia un destino ya decidido (el grupo entero: para una parte, antes se divide). */
+    private void launch(BattleStack mover, OrderType type, int destination, Integer chosenThrottle,
+                        int currentTurn, ZoneGeometry geometry, List<ManeuverEvent> events) {
+        if (StackManeuvers.locksControlsOnLaunch(type)) {
             // Controles de la misión: postquemadores y maniobras de emergencia apagados (viaja a la marcha de la orden).
             mover.setAfterburners(false);
             mover.setEmergencyManeuvers(false);
         }
-
-        BattleStack strikeTarget = type.getBehavior() == OrderBehavior.STRIKE ? target : null;
-        // Incursión: va a la zona donde está ahora su objetivo. El resto: la zona elegida o el desplazamiento de la orden.
-        int destination = strikeTarget != null
-                ? strikeTarget.getZoneIndex()
-                : StackManeuvers.missionDestination(mover, type, chosenZone);
         int travel = destination == mover.getZoneIndex() && StackManeuvers.position(mover, geometry) == geometry.center(destination)
                 ? 0
                 : geometry.travelTurnsFrom(StackManeuvers.position(mover, geometry), destination,
@@ -311,29 +260,26 @@ public class OrderExecutionService {
 
         StackManeuvers.startMission(mover, type, destination, travel, currentTurn);
         mover.setMissionThrottle(chosenThrottle);
-        if (strikeTarget != null) {
-            mover.setMissionTargetId(strikeTarget.getId());
-        }
-        // Las bonificaciones de destino (todas las del fuego de apoyo; la adquisición del bombardeo) valen desde que
+        // Las bonificaciones de destino (OrderTypeModifier.onStation) valen desde que
         // llega hasta que emprende el regreso; las demás, toda la misión.
         int arrival = currentTurn + travel;
         int stationLast = StackManeuvers.stationLastTurn(type, travel, currentTurn);
         int missionLast = StackManeuvers.missionLastTurn(type, travel, currentTurn);
         for (OrderTypeModifier m : orderModifiers.findByOrderTypeId(type.getId())) {
-            boolean onStation = type.isModifiersOnStation() || m.isOnStation();
-            saveOrderModifier(mover, type, m, onStation ? arrival : 0, onStation ? stationLast : missionLast, false);
+            boolean onStation = m.isOnStation();
+            saveOrderModifier(mover, type, m, onStation ? arrival : 0, onStation ? stationLast : missionLast);
         }
         events.add(new ManeuverEvent(ManeuverEvent.Type.MISSION_STARTED, mover.getId(), null));
     }
 
     // ---------- Tras el combate: misiones fracasadas ----------
 
-    /** Las misiones encubiertas detectadas se retiran como con la orden WITHDRAW (en tránsito, a la zona anterior a su origen). */
+    /** Las misiones fracasadas (reconocimiento atacado) se retiran como con la orden WITHDRAW (en tránsito, a la zona anterior a su origen). */
     @Transactional
     public List<ManeuverEvent> failMissions(Collection<BattleStack> failed, int currentTurn, ZoneGeometry geometry) {
         List<ManeuverEvent> events = new ArrayList<>();
         for (BattleStack s : failed) {
-            // También de vuelta: un encubierto detectado al regresar se retira para escapar.
+            // También de vuelta: el que fracasa al regresar se retira para escapar.
             if (s.getMissionPhase() == null || s.getMissionPhase() == MissionPhase.NONE) {
                 continue;
             }
@@ -367,30 +313,13 @@ public class OrderExecutionService {
     }
 
     /**
-     * Copia los modificadores de la orden al grupo que la ejecuta (así cambiar el catálogo no altera misiones en curso).
-     * Caducan solos con expiresAtTurn; si la misión se cancela, se borran.
+     * Copia un modificador de la orden al grupo que la ejecuta (así cambiar el catálogo no altera misiones en curso).
+     * Caduca solo con expiresAtTurn; si la misión se cancela, se borra.
      */
-    private void copyOrderModifiers(BattleStack mover, OrderType type, int lastTurn) {
-        copyOrderModifiers(mover, type, 0, lastTurn, false);
-    }
-
-    private void copyOrderModifiers(BattleStack mover, OrderType type, int lastTurn, boolean sideWide) {
-        copyOrderModifiers(mover, type, 0, lastTurn, sideWide);
-    }
-
-    /** sideWide: el modificador vale para todos los grupos del bando (stack = null). */
-    private void copyOrderModifiers(BattleStack mover, OrderType type, int firstTurn, int lastTurn,
-                                    boolean sideWide) {
-        for (OrderTypeModifier m : orderModifiers.findByOrderTypeId(type.getId())) {
-            saveOrderModifier(mover, type, m, firstTurn, lastTurn, sideWide);
-        }
-    }
-
-    private void saveOrderModifier(BattleStack mover, OrderType type, OrderTypeModifier m, int firstTurn, int lastTurn,
-                                   boolean sideWide) {
+    private void saveOrderModifier(BattleStack mover, OrderType type, OrderTypeModifier m, int firstTurn, int lastTurn) {
         BattleActiveModifier copy = new BattleActiveModifier();
         copy.setSide(mover.getSide());
-        copy.setStack(sideWide ? null : mover);
+        copy.setStack(mover);
         copy.setModifierSource(ModifierSource.ORDER);
         copy.setSourceCode(type.getCode());
         copy.setShipClass(m.getShipClass());
@@ -409,7 +338,7 @@ public class OrderExecutionService {
         return advanceMissions(battleStacks, nextTurn, null);
     }
 
-    /** geometry: para el regreso rápido del bombardeo (null en los tests que no lo usan: vuelve al ritmo de la ida). */
+    /** geometry: para el regreso rápido (null en los tests que no lo usan: vuelve al ritmo de la ida). */
     @Transactional
     public List<ManeuverEvent> advanceMissions(Collection<BattleStack> battleStacks, int nextTurn,
                                                ZoneGeometry geometry) {
@@ -419,12 +348,19 @@ public class OrderExecutionService {
                 continue;
             }
             boolean emergency = StackManeuvers.inEmergencyWithdrawal(s);
+            // el bombardeo cancelado vuelve sin enfriamiento (Bombing)
+            boolean cancelledBombing = StackManeuvers.cancelled(s) && Bombing.is(s.getMissionOrder());
             MissionOutcome outcome = StackManeuvers.advance(s, nextTurn, geometry);
             switch (outcome.kind()) {
                 case ARRIVED -> events.add(new ManeuverEvent(ManeuverEvent.Type.ARRIVED, s.getId(), null));
-                case RETURN_STARTED -> events.add(new ManeuverEvent(ManeuverEvent.Type.RETURN_STARTED, s.getId(), null));
+                case RETURN_STARTED -> {
+                    startReturn(s);
+                    events.add(new ManeuverEvent(ManeuverEvent.Type.RETURN_STARTED, s.getId(), null));
+                }
                 case FINISHED -> {
-                    applyCooldown(s, outcome.finishedOrder(), nextTurn);
+                    if (!cancelledBombing) {
+                        applyCooldown(s, outcome.finishedOrder(), nextTurn);
+                    }
                     // Las bonificaciones de la misión terminan con ella (el regreso rápido puede acabar antes de su caducidad).
                     activeModifiers.deleteByStackIdAndModifierSource(s.getId(), ModifierSource.ORDER);
                     forgetBoostedLocks(s, outcome.finishedOrder());
@@ -440,7 +376,50 @@ public class OrderExecutionService {
     }
 
     /**
-     * Las fijaciones conseguidas con una bonificación de adquisición de la orden (bombardeo) no se heredan: al terminar
+     * Vuelta de una misión cumplida en manos del jugador: empieza con los controles que fija cada misión
+     * (Reconnaissance.startReturn, Bombing.startReturn), que el jugador ya puede cambiar.
+     */
+    private static void startReturn(BattleStack s) {
+        if (Reconnaissance.is(s.getMissionOrder())) {
+            Reconnaissance.startReturn(s);
+        } else if (Bombing.is(s.getMissionOrder())) {
+            Bombing.startReturn(s);
+        }
+    }
+
+    // ---------- Tras el combate: bombardeo ----------
+
+    /** Bombardeos detectados en la ida: suben a su marcha de detectado y combaten (StackManeuvers.bombingDetected). */
+    @Transactional
+    public List<ManeuverEvent> detectMissions(Collection<BattleStack> detected, int currentTurn,
+                                              ZoneGeometry geometry) {
+        List<ManeuverEvent> events = new ArrayList<>();
+        for (BattleStack s : detected) {
+            if (Bombing.outbound(s) && !Bombing.detected(s)) {
+                StackManeuvers.bombingDetected(s, currentTurn, geometry);
+                events.add(new ManeuverEvent(ManeuverEvent.Type.BOMBING_DETECTED, s.getId(), null));
+            }
+        }
+        return events;
+    }
+
+    /**
+     * Resultado del ataque de los bombardeos que atacaban este tick: cumplido si lanzó el torpedo a su objetivo
+     * (struckIds); si no, no cumplido. Los dos vuelven igual (advanceMissions).
+     */
+    public List<ManeuverEvent> strikeResults(Collection<BattleStack> survivors, java.util.Set<Long> struckIds) {
+        List<ManeuverEvent> events = new ArrayList<>();
+        for (BattleStack s : survivors) {
+            if (Bombing.striking(s)) {
+                events.add(new ManeuverEvent(struckIds.contains(s.getId())
+                        ? ManeuverEvent.Type.BOMBING_STRUCK : ManeuverEvent.Type.BOMBING_MISSED, s.getId(), null));
+            }
+        }
+        return events;
+    }
+
+    /**
+     * Las fijaciones conseguidas con una bonificación de adquisición de la orden no se heredan: al terminar
      * la misión, o al cancelarse o fracasar, el grupo pierde todas sus fijaciones y las vuelve a ganar a ritmo normal.
      */
     private void forgetBoostedLocks(BattleStack stack, OrderType order) {

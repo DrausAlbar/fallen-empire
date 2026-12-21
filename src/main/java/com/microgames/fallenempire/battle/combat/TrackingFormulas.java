@@ -4,9 +4,11 @@ package com.microgames.fallenempire.battle.combat;
  * Rastreo y fijación de blancos (computadora de tiro del grupo). Funciones puras; constantes PROVISIONALES.
  *
  * Dos capas:
- *  1. Pool de pistas del GRUPO (TrackingChannel PRINCIPAL, PRIORITY y OPPORTUNITY): cada pista tiene su barra (0-1),
- *     que gana la computadora de tiro de la clase (ShipClass.trackAcquisition). Las armas no ganan rastreo: usan
- *     las pistas del grupo. Cada arma dispara a una pista cuya barra llega a su umbral (Weapon.lockThreshold).
+ *  1. Pool de pistas del GRUPO (TrackingChannel PRINCIPAL, PRIORITY, OPPORTUNITY y OBJECTIVE; los tipos que tiene los
+ *     da su computadora de tiro, ShipClass.trackTypes, sin límite de número): cada pista tiene su barra (0-1), que
+ *     gana la computadora de tiro de la clase (ShipClass.trackAcquisition). La de Objetivo solo sigue al blanco de la
+ *     misión del grupo. Las armas no ganan rastreo: usan las pistas del grupo. Cada arma dispara a una pista cuya barra
+ *     llega a su umbral (Weapon.lockThreshold).
  *  2. Fijación propia del ARMA (TrackingChannel WEAPON; misiles y torpedos, Weapon.lockTicks > 0): se llena a partir
  *     de la pista de su blanco (mejor pista, más rápido) y se gasta al disparar: cada lanzamiento hay que volver a
  *     fijar. Corre a la vez que la cadencia: dispara cuando están listas las dos.
@@ -23,11 +25,6 @@ public final class TrackingFormulas {
      * pista de oportunidad se llena más deprisa, está para aprovechar los momentos.
      */
     public static final double DEFAULT_OPPORTUNITY_BONUS = 1.5;
-    /**
-     * Bonificación de rastreo sobre el objetivo de una misión (BattleStack.missionTargetId): las misiones que van a por
-     * un blanco concreto lo rastrean más deprisa.
-     */
-    public static final double MISSION_TARGET_RATE_BONUS = 2.0;
     /**
      * Retención por defecto (la de cada computadora es Equipment.retention → ShipClass): parte de la barra que conserva
      * por tick una pista cuyo blanco deja de poder seguirse.
@@ -48,8 +45,6 @@ public final class TrackingFormulas {
     /** Por debajo de esta probabilidad de impacto un blanco casi no cuenta para elegir (LOW_HIT_FOCUS_WEIGHT). */
     public static final double MIN_FOCUS_HIT_CHANCE = 0.15;
     public static final double LOW_HIT_FOCUS_WEIGHT = 0.1;
-    /** Número máximo de pistas: principal, prioritaria y oportunidad (con menos, las primeras). */
-    public static final int MAX_TRACKS = 3;
 
     // ---------- Fijación propia del arma ----------
     /** Un arma con fijación propia cambia de blanco solo si el nuevo vale al menos esto más (pierde su fijación). */
@@ -76,14 +71,11 @@ public final class TrackingFormulas {
 
     /** Lo que sube la barra de una pista en un tick. */
     public static double trackRate(double acquisition, double trackability, double intel, boolean opportunity,
-                                   double opportunityBonus, boolean missionTarget) {
+                                   double opportunityBonus) {
         double rate = Math.max(0, acquisition) * TRACK_RATE_SCALE * Math.max(0, trackability)
                 * CombatFormulas.intelLockFactor(intel);
         if (opportunity) {
             rate *= Math.max(0, opportunityBonus);
-        }
-        if (missionTarget) {
-            rate *= MISSION_TARGET_RATE_BONUS;
         }
         return rate;
     }

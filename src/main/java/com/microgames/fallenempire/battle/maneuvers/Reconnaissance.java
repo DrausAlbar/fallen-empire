@@ -11,6 +11,7 @@ import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
+import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
@@ -20,19 +21,19 @@ import com.microgames.fallenempire.battle.rules.BattleRules;
  * que pasa tras el combate) y OrderExecutionService (estados). Pura. Valores PROVISIONALES.
  *
  * Requisitos: el enemigo no lo ve (exposición por debajo de Contacto), está en espera de órdenes (en posición, sin
- * misión, sin artillería ni efecto en curso y sin recibir refuerzos: OrderValidator), con al menos MIN_FUEL de
+ * misión y sin recibir refuerzos: OrderValidator), con al menos MIN_FUEL de
  * combustible (para poder escapar) y sin el enfriamiento.
  * Zona objetivo: la suya o cualquiera hacia delante hasta la del primer contacto enemigo conocido (también los
  * recordados y los fantasmas); sin contactos delante, hasta el final del campo.
- * Controles fijados por la misión (el jugador no los puede tocar): marcha MISSION_THROTTLE, sensores en Pasivo a
- * potencia Baja (en destino, en Escucha: ven como activos a potencia Baja sin emitir), postquemadores y maniobras de
- * emergencia apagados y armas bloqueadas (combat.FireControl).
+ * Controles fijados por la misión (el jugador no los puede tocar): marcha MISSION_THROTTLE, sensores en Pasivo (en
+ * destino, el modo que eligió al dar la orden: Pasivo, solo escucha; o Activo, radar a potencia Baja y Enfocado, que ve
+ * más pero emite), postquemadores y maniobras de emergencia apagados y armas bloqueadas (combat.FireControl).
  * Estados:
  *  - En misión (ida y STATION_TICKS en destino): si le disparan (también misiles), devuelve el fuego ese tick y
  *    fracasa: retirada (zona anterior a su origen, con postquemadores y maniobras de emergencia, solo bengalas). Si el
  *    enemigo llega a CANCEL_LEVEL sobre él, la misión se cancela (MissionPhase.CANCELLED).
- *  - Misión cumplida: vuelve a su origen con los mismos controles. Si le disparan, enciende los postquemadores y las
- *    maniobras de emergencia, sin retirarse.
+ *  - Misión cumplida: vuelve a su origen; empieza con los mismos controles, pero ya libres para el jugador
+ *    (startReturn). Si le disparan, enciende los postquemadores y las maniobras de emergencia, sin retirarse.
  *  - Cancelada (estado común a todas las misiones): vuelve a su origen a StackManeuvers.CANCELLED_THROTTLE, todo
  *    bloqueado salvo las bengalas; si le disparan, fracasa y se retira.
  * El enfriamiento (COOLDOWN_TICKS) empieza al terminar la misión, acabe como acabe.
@@ -57,10 +58,12 @@ public final class Reconnaissance {
     public static final IntelLevel CONTACT_LEVEL = IntelLevel.CONTACT;
     /** Sensores en el viaje (y cancelada): pasivos. */
     public static final SensorMode TRAVEL_SENSOR_MODE = SensorMode.PASSIVE;
-    /** Sensores en la zona objetivo: ven como activos, sin emitir. */
-    public static final SensorMode STATION_SENSOR_MODE = SensorMode.LISTENING;
-    /** Potencia de los sensores durante toda la misión. */
+    /** Modo en la zona objetivo si el jugador no elige otro: Pasivo (solo escucha). */
+    public static final SensorMode DEFAULT_STATION_MODE = SensorMode.PASSIVE;
+    /** Potencia de los sensores durante toda la misión (solo actúa en el reconocimiento activo). */
     public static final SensorPower SENSOR_POWER = SensorPower.LOW;
+    /** Barrido del reconocimiento activo en destino: Enfocado (ve pequeño y lejos, arriesga poco). */
+    public static final SensorSweep ACTIVE_STATION_SWEEP = SensorSweep.FOCUSED;
 
     private Reconnaissance() {
     }
@@ -78,7 +81,7 @@ public final class Reconnaissance {
                 && (s.getMissionPhase() == MissionPhase.OUTBOUND || s.getMissionPhase() == MissionPhase.ON_STATION);
     }
 
-    /** En la zona objetivo (donde los sensores pasan a Escucha). */
+    /** En la zona objetivo (donde los sensores pasan al modo elegido en la orden). */
     public static boolean onStation(BattleStack s) {
         return is(s.getMissionOrder()) && s.getMissionPhase() == MissionPhase.ON_STATION;
     }
@@ -89,11 +92,24 @@ public final class Reconnaissance {
     }
 
     /**
-     * Los controles del grupo los fija una misión: el reconocimiento en cualquiera de sus fases o una misión cancelada.
-     * El jugador no puede cambiar la marcha, los sensores, los postquemadores ni las maniobras.
+     * Los controles del grupo los fija una misión: el reconocimiento en misión (ida y destino) o una misión cancelada.
+     * El jugador no puede cambiar la marcha, los sensores, los postquemadores ni las maniobras. Cumplida, la vuelta
+     * empieza con los controles de la misión pero ya en manos del jugador (startReturn).
      */
     public static boolean controlsLocked(BattleStack s) {
-        return inMission(s) || successReturn(s) || StackManeuvers.cancelled(s);
+        return inMission(s) || (StackManeuvers.cancelled(s) && !Bombing.cancelled(s));   // el bombardeo cancelado vuelve libre
+    }
+
+    /**
+     * Empieza la vuelta tras cumplir: con los controles de la misión (marcha MISSION_THROTTLE, sensores en Pasivo a
+     * potencia SENSOR_POWER, postquemadores y maniobras apagados), ya en manos del jugador.
+     */
+    public static void startReturn(BattleStack s) {
+        s.setThrottle(MISSION_THROTTLE);
+        s.setSensorMode(TRAVEL_SENSOR_MODE);
+        s.setSensorPower(SENSOR_POWER);
+        s.setAfterburners(false);
+        s.setEmergencyManeuvers(false);
     }
 
     // ---------- Requisitos ----------
@@ -139,22 +155,31 @@ public final class Reconnaissance {
 
     // ---------- Controles ----------
 
-    /** Modo de sensores que cuenta: el de la misión (Pasivo; en destino, Escucha) o, sin misión, el del jugador. */
+    /**
+     * Modo de sensores que cuenta: el de la misión (Pasivo; en destino, el elegido en la orden) o, sin misión, el del
+     * jugador.
+     */
     public static SensorMode sensorMode(BattleStack s) {
         if (!controlsLocked(s)) {
             return SensorMode.orDefault(s.getSensorMode());
         }
-        return onStation(s) ? STATION_SENSOR_MODE : TRAVEL_SENSOR_MODE;
+        return onStation(s) ? s.getReconSensorMode() : TRAVEL_SENSOR_MODE;
     }
+
+    /** Barrido que cuenta: Enfocado en el reconocimiento activo en destino; si no, el del jugador. */
+    public static SensorSweep sensorSweep(BattleStack s) {
+        if (onStation(s) && s.getReconSensorMode() == SensorMode.ACTIVE) {
+            return ACTIVE_STATION_SWEEP;
+        }
+        return s.getSensorSweep();
+    }
+
+    /** Modos que se pueden elegir para el reconocimiento en destino (el primero, por defecto). */
+    public static final List<SensorMode> STATION_MODES = List.of(SensorMode.PASSIVE, SensorMode.ACTIVE);
 
     /** Potencia de sensores que cuenta: la de la misión (Baja) o, sin misión, la del jugador. */
     public static SensorPower sensorPower(BattleStack s) {
         return controlsLocked(s) ? SENSOR_POWER : SensorPower.orDefault(s.getSensorPower());
-    }
-
-    /** Marcha de la vuelta tras cumplir la misión: la de la orden (la de la ida). 0 si no le toca. */
-    public static int returnThrottle(BattleStack s) {
-        return successReturn(s) ? Math.max(0, s.getMissionOrder().getThrottle()) : 0;
     }
 
     // ---------- Tras el combate ----------
@@ -171,7 +196,9 @@ public final class Reconnaissance {
      * @param attacked   alguna arma enemiga le disparó este tick (también misiles, aunque los derriben)
      */
     public static Outcome outcome(BattleStack s, double enemyIntel, boolean attacked) {
-        if (attacked && (inMission(s) || StackManeuvers.cancelled(s))) {
+        // el bombardeo cancelado no fracasa: su cancelación no tiene castigo (Bombing)
+        boolean cancelledFails = StackManeuvers.cancelled(s) && !Bombing.is(s.getMissionOrder());
+        if (attacked && (inMission(s) || cancelledFails)) {
             return Outcome.FAIL;
         }
         if (attacked && successReturn(s) && s.getAfterburnerFromTurn() == null) {

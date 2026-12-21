@@ -16,25 +16,30 @@ import com.microgames.fallenempire.battle.combat.ActiveCombat;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.combat.Countermeasures;
 import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
+import com.microgames.fallenempire.battle.combat.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.Fuel;
 import com.microgames.fallenempire.battle.combat.ContactMemory;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
+import com.microgames.fallenempire.battle.combat.SensorProfile;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
+import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassEquipment;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
+import com.microgames.fallenempire.battle.entities.TrackingChannel;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.repository.EquipmentRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
 import com.microgames.fallenempire.battle.repository.WeaponRepository;
+import com.microgames.fallenempire.battle.maneuvers.Bombing;
 import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.objective.ObjectiveRules;
@@ -164,8 +169,7 @@ public class AdminCatalogService {
         if (w.isInterceptable()) {
             return bestHit(w, c, flares);
         }
-        double signature = c.getSignature() * (1 + activeEmission(c) / 100.0)
-                * (c.getSize() == null ? 1 : IntelFormulas.groupSignatureFactor(c.getSize(), groupShips(c)));
+        double signature = c.getSignature() * CombatFormulas.impactGroupFactor(c.getSize(), groupShips(c));
         double best = 0;
         for (int u = 0; u <= Math.max(0, w.getRangeUnits()); u += BEST_DISTANCE_STEP) {
             best = Math.max(best, CombatFormulas.hitChance(
@@ -258,8 +262,7 @@ public class AdminCatalogService {
     static double hitAt(Weapon w, ShipClass c, int distanceUnits, double intelFactor) {
         return CombatFormulas.hitChance(
                 CombatFormulas.sizeFactor(c.getSignature(), w.getResolution()),
-                CombatFormulas.signatureBonus(c.getSignature() * (1 + activeEmission(c) / 100.0),
-                        w.getMinSignature()),
+                CombatFormulas.signatureBonus(c.getSignature(), w.getMinSignature()),
                 intelFactor,
                 CombatFormulas.dodgeFactor(agility(c), CombatFormulas.distanceSteps(distanceUnits),
                         w.getProjectileSpeed(), w.getTrackingSpeed()), 1.0);
@@ -403,7 +406,7 @@ public class AdminCatalogService {
                     w.getResupplyBudget() > 0 ? num(w.getResupplyBudget()) : "—", num(w.getLockThreshold()), w.getCooldownTurns(), w.isInterceptable(),
                     w.getInterceptCapacity(), IntelLevel.of(w.getMinIntel()).display(),
                     w.getPreferredSize() == null ? "—" : w.getPreferredSize().getLabel(),
-                    num(w.getRevealGain()), num(w.getRevealCap()), num(w.getRepairHull()), num(w.getRepairShield()),
+                    num(w.getEmission()), w.getEmission() > 0 ? w.getEmissionType().getLabel() : "—", num(w.getRepairHull()), num(w.getRepairShield()),
                     w.getAmmoCapacity(), w.getMagazineSize(), num(w.getCadence()), num(w.getAmmoCost()), w.isService(), usedBy.getOrDefault(w.getId(), List.of())));
         }
         return rows;
@@ -421,7 +424,7 @@ public class AdminCatalogService {
     @Transactional(readOnly = true)
     public List<AdminView.SimTarget> simulatorTargets() {
         return sortedClasses().stream().map(c -> new AdminView.SimTarget(c.getCode(), c.getName(), c.getSignature(),
-                IntelFormulas.groupReference(c.getSize()))).toList();
+                CombatFormulas.groupReference(c.getSize()))).toList();
     }
 
     /** Niveles de inteligencia del simulador: la referencia (×1) y los de IntelLevel con su factor de puntería. */
@@ -523,13 +526,26 @@ public class AdminCatalogService {
                 .sorted(Comparator.comparing(Equipment::getType).thenComparing(Equipment::getId)).toList()) {
             List<AdminView.SensorCapRow> caps = new ArrayList<>();
             if (e.getType() == EquipmentType.SENSOR) {
+                SensorProfile sensor = SensorProfile.of(e);
                 for (ShipClass target : targets) {
-                    int sig = target.getSignature();   // un grupo del número de naves de referencia de su tamaño
-                    List<Integer> byDistance = new ArrayList<>();
+                    // un grupo del número de naves de referencia de su tamaño
+                    int ships = CombatFormulas.groupReference(target.getSize());
+                    double factor = IntelFormulas.groupFactor(ships);
+                    double sig = target.getSignature() * factor;
+                    double thermal = EmissionFormulas.groupThermal(target.getThermalEmission(), 1.0, 1.0, ships);
+                    double electronic = EmissionFormulas.groupElectronic(target.getSensorEmission(),
+                            SensorMode.ACTIVE.emission(), CombatEngine.sensorPower(target, SensorMode.ACTIVE,
+                                    SensorPower.NORMAL), 1.0, ships);
+                    List<Integer> radar = new ArrayList<>();
+                    List<Integer> heat = new ArrayList<>();
+                    List<Integer> radio = new ArrayList<>();
                     for (int d : SENSOR_DISTANCES) {
-                        byDistance.add((int) Math.round(sensorTarget(e, d, sig)));
+                        radar.add((int) Math.round(sensorTarget(e, d, sig)));
+                        heat.add((int) Math.round(sensor.soloHeard(d, thermal, SENSOR_TABLE_SHIPS, true)));
+                        radio.add((int) Math.round(sensor.soloHeard(d, electronic, SENSOR_TABLE_SHIPS, false)));
                     }
-                    caps.add(new AdminView.SensorCapRow(target.getName(), sig, byDistance));
+                    caps.add(new AdminView.SensorCapRow(target.getName(), ships, (int) Math.round(sig), radar, heat,
+                            radio));
                 }
             }
             rows.add(new AdminView.EquipmentRow(e.getCode(), e.getName(), e.getType().name(), e.getType().getLabel(),
@@ -543,13 +559,9 @@ public class AdminCatalogService {
     /** Naves del grupo observador en la tabla de los sensores. */
     private static final int SENSOR_TABLE_SHIPS = 5;
 
-    /** Objetivo de inteligencia de un grupo de 5 naves con ese sensor, solo, sin actividad ni modificadores. */
+    /** Objetivo de inteligencia de un grupo de 5 naves con ese sensor, solo, sin zona ni modificadores. */
     static double sensorTarget(Equipment e, double distance, double groupSignature) {
-        double power = IntelFormulas.powerFactor(e.getSensorPower(), SensorPower.NORMAL.factor());
-        IntelFormulas.Observation o = IntelFormulas.observe(distance, e.getSensorFocus(),
-                IntelFormulas.poweredAmplitude(e.getSensorAmplitude(), power), 1.0, groupSignature,
-                IntelFormulas.poweredFrequency(e.getSensorFrequency(), power), SENSOR_TABLE_SHIPS, 0, 1.0);
-        return IntelFormulas.target(List.of(o), 0).target();
+        return SensorProfile.of(e).soloTarget(distance, groupSignature, SENSOR_TABLE_SHIPS);
     }
 
     /** Pestañas del equipamiento: un tipo por pestaña, con su número de piezas (los tipos sin piezas, al final). */
@@ -572,25 +584,29 @@ public class AdminCatalogService {
         List<AdminView.Stat> stats = new ArrayList<>();
         switch (e.getType()) {
             case SENSOR -> {
-                stats.add(new AdminView.Stat("Foco", num(e.getSensorFocus())));
                 stats.add(new AdminView.Stat("Potencia", num(e.getSensorPower())));
-                stats.add(new AdminView.Stat("Amplitud modulada", num(e.getSensorAmplitude())));
-                stats.add(new AdminView.Stat("Frecuencia de onda", num(e.getSensorFrequency()) + " % por tick"));
-                stats.add(new AdminView.Stat("Emisión", "+" + num(e.getSensorEmission()) + " % de firma"));
+                stats.add(new AdminView.Stat("Amplitud", num(e.getSensorAmplitude())));
+                stats.add(new AdminView.Stat("Frecuencia", num(e.getSensorFrequency()) + " (eficiencia "
+                        + num(IntelFormulas.ceiling(e.getSensorFrequency())) + ")"));
+                stats.add(new AdminView.Stat("Emisión electrónica", num(e.getSensorEmission())));
+                stats.add(new AdminView.Stat("Pasivo: sensibilidad electrónica", num(e.getSensorElectronicSensitivity())));
+                stats.add(new AdminView.Stat("Pasivo: sensibilidad térmica", num(e.getSensorThermalSensitivity())));
             }
             case PROPULSION -> {
                 stats.add(new AdminView.Stat("Empuje por propulsor", num(e.getThrust())));
                 stats.add(new AdminView.Stat("Postquemadores: empuje", "×" + num(e.getAfterburnerThrust())));
-                stats.add(new AdminView.Stat("Postquemadores: firma", "×" + num(e.getAfterburnerSignature())));
+                stats.add(new AdminView.Stat("Emisión térmica (1 propulsor)", num(EmissionFormulas.thermalFromThrust(e.getThrust()))));
+                stats.add(new AdminView.Stat("Postquemadores: térmica", "×" + num(e.getAfterburnerThermal())));
                 stats.add(new AdminView.Stat("Maniobras de emergencia", e.isEmergencyManeuvers() ? "Sí" : "No"));
             }
             case FIRE_CONTROL -> {
-                stats.add(new AdminView.Stat("Pistas", String.valueOf(e.getChannels())));
+                stats.add(new AdminView.Stat("Pistas", e.getChannels() + " · "
+                        + TrackingChannel.labels(e.getTrackTypes())));
                 stats.add(new AdminView.Stat("Adquisición (subida por tick × " + num(TrackingFormulas.TRACK_RATE_SCALE) + ")", num(e.getAcquisition())));
                 stats.add(new AdminView.Stat("Retención", pct(e.getRetention()) + " por tick · se suelta en "
                         + TrackingFormulas.ticksToDrop(e.getRetention()) + " ticks"));
                 stats.add(new AdminView.Stat("Bonificación de oportunidad", "×" + num(e.getOpportunityBonus())
-                        + (e.getChannels() < TrackingFormulas.MAX_TRACKS ? " (sin pista de oportunidad)" : "")));
+                        + (e.hasTrack(TrackingChannel.OPPORTUNITY) ? "" : " (sin pista de oportunidad)")));
             }
             default -> {
             }
@@ -714,12 +730,11 @@ public class AdminCatalogService {
                         "Maniobras: refuerzos (uniones), divisiones, cancelaciones e inicio de misiones; cada viaje "
                                 + "avanza según la velocidad del grupo.",
                         "Inteligencia: cada bando calcula el objetivo y la velocidad de su inteligencia sobre cada "
-                                + "grupo enemigo (sensores, naves, actividad de la zona, misiones) y se acerca a él.",
+                                + "grupo enemigo (sensores, naves, bulto y enmascaramiento de la zona, misiones) y se acerca a él.",
                         "Fijación: cada computadora de tiro elige blancos para sus canales y sube sus barras.",
                         "Disparo: disparan los grupos que pueden combatir (también de viaje; no los que tienen las armas "
                                 + "bloqueadas: reconocimiento, misión cancelada y retirada; el reconocimiento en misión "
-                                + "responde si le disparan ese tick; las misiones encubiertas antiguas "
-                                + "solo si les dispararon). Primero los misiles (intercepción y defensa propia), luego "
+                                + "responde si le disparan ese tick). Primero los misiles (intercepción y defensa propia), luego "
                                 + "las armas de más daño esperado; cada montura de cada nave tira su dado.",
                         "Daño: fuego focalizado y disperso sobre naves virtuales; escudo, penetración y blindaje. "
                                 + "Quien dispara y quien recibe quedan en combate activo.",
@@ -738,16 +753,21 @@ public class AdminCatalogService {
                                 + "empuje; los propulsores van en unidades de firma."),
                         rule("Puntería", "resolución del arma frente a la firma", "La resolución es la firma del "
                                 + "blanco para el que está hecha el arma: contra él, 75 % de base."),
-                        rule("Detección", "señal: firma del grupo frente a la que necesita el sensor", "La amplitud "
-                                + "modulada va en unidades de firma: es la firma que el sensor necesita en su foco."),
-                        rule("Firma efectiva", "firma × marcha / " + StackManeuvers.CRUISE_THROTTLE
-                                + " × postquemadores × modificadores", "En tránsito ×"
-                                + num(CombatFormulas.TRANSIT_SIGNATURE_MULTIPLIER) + "."),
-                        rule("Firma del grupo (solo detección)", "firma × (naves / referencia)^"
-                                + num(IntelFormulas.GROUP_SIGNATURE_EXPONENT), "Referencia: pequeñas "
-                                + IntelFormulas.GROUP_REFERENCE_SMALL + ", medianas " + IntelFormulas.GROUP_REFERENCE_MEDIUM
-                                + ", grandes " + IntelFormulas.GROUP_REFERENCE_LARGE + " naves. 40 cazas se ven como "
-                                + "el doble que 10.")),
+                        rule("Detección", "señal: firma del grupo frente a la que necesita el radar", "El cono va en "
+                                + "unidades de firma: es la firma que el radar necesita a distancia 0."),
+                        rule("Firma de impacto", "firma física × (naves / referencia)^"
+                                + num(CombatFormulas.IMPACT_GROUP_EXPONENT) + " frente a la firma mínima del arma",
+                                "Sin marcha, postquemadores ni emisión: lo grande se acierta mejor. Referencia: pequeñas "
+                                + CombatFormulas.GROUP_REFERENCE_SMALL + ", medianas " + CombatFormulas.GROUP_REFERENCE_MEDIUM
+                                + ", grandes " + CombatFormulas.GROUP_REFERENCE_LARGE + " naves."),
+                        rule("Firma física", "firma × modificadores de firma", "El tamaño: no cambia con la marcha "
+                                + "ni con los sensores. En tránsito ×" + num(CombatFormulas.TRANSIT_SIGNATURE_MULTIPLIER)
+                                + " (también las emisiones)."),
+                        rule("Firma del grupo (detección y control de zona)", "firma × naves^"
+                                + num(IntelFormulas.GROUP_EXPONENT), "Cada vez que se dobla el número de naves, ×"
+                                + num(Math.round(Math.pow(2, IntelFormulas.GROUP_EXPONENT) * 100) / 100.0)
+                                + ". No depende del tamaño de las naves: 10 cazas ligeros, "
+                                + num(Math.round(120 * IntelFormulas.groupFactor(10))) + ".")),
                 null));
         s.add(section("movimiento", "fa-route", "Zonas y movimiento",
                 "El campo es un eje continuo partido en 9 zonas; cada grupo tiene su posición exacta. Armas y sensores "
@@ -760,12 +780,13 @@ public class AdminCatalogService {
                                 "Cada flota empieza en el centro de su retaguardia; los viajes van en línea recta al "
                                         + "centro de la zona de destino."),
                         rule("Marcha", StackManeuvers.THROTTLE_CHOICES + " %", "Velocidad × marcha / 100, agilidad × "
-                                + "marcha / " + StackManeuvers.CRUISE_THROTTLE + " y firma × marcha / "
-                                + StackManeuvers.CRUISE_THROTTLE + " (crucero = " + StackManeuvers.CRUISE_THROTTLE
+                                + "marcha / " + StackManeuvers.CRUISE_THROTTLE + " y emisión térmica × marcha / "
+                                + StackManeuvers.CRUISE_THROTTLE + " (mínimo ×" + num(EmissionFormulas.THROTTLE_THERMAL_FLOOR)
+                                + "; crucero = " + StackManeuvers.CRUISE_THROTTLE
                                 + " %)."),
-                        rule("Postquemadores", "empuje × postquemador, firma × postquemador",
+                        rule("Postquemadores", "empuje × postquemador, emisión térmica × postquemador",
                                 "El jugador los enciende y apaga a mano (botón PQ): en posición dan más evasión y "
-                                        + "más firma; en viaje, el "
+                                        + "más calor; en viaje, el "
                                         + "resto del trayecto se recalcula con la velocidad nueva. También los encienden "
                                         + "las órdenes: el avance con postquemadores, la vuelta de una misión cumplida y "
                                         + "la retirada. La marcha no cuenta. Se apagan solos sin combustible."),
@@ -798,20 +819,24 @@ public class AdminCatalogService {
                 List.of(
                         rule("Niveles", intelLevels(), "Todos empiezan en 0 (furtivos): no salen en el mapa."),
                         rule("Objetivo", "puntos × calidad − " + num(IntelFormulas.COUNTERWEIGHT),
-                                "Puntos = base " + num(IntelFormulas.BASE_TARGET) + " + naves + otros observadores + misión "
-                                        + "+ actividad. Calidad = foco × señal × modo de los sensores (del mejor observador). El "
-                                        + "contrapeso deja en 0 las detecciones flojas."),
-                        rule("Velocidad de escaneo", "frecuencia × " + num(IntelFormulas.FREQUENCY_SCALE)
-                                + " × señal × actividad por tick", "Frecuencia 3 = " + pct(3 * IntelFormulas.FREQUENCY_SCALE)
-                                        + " del camino al objetivo por tick."),
+                                "Puntos = base " + num(IntelFormulas.BASE_TARGET) + " + naves + otros observadores + misión. "
+                                        + "Calidad = señal × modo de los sensores (del mejor observador). El "
+                                        + "contrapeso deja en 0 las detecciones flojas; el techo de su frecuencia lo limita."),
+                        rule("Velocidad de escaneo", pct(IntelFormulas.RADAR_SPEED) + " × (cono / "
+                                + num(IntelFormulas.CONE_REFERENCE) + ")^" + num(IntelFormulas.CONE_SPEED_EXPONENT)
+                                + " × barrido × señal por tick",
+                                "Un cono ancho barre antes; Enfocado, a la mitad. SENSORS la multiplica."),
                         rule("Pérdida", pct(IntelFormulas.DECAY_RATE) + " + " + pct(IntelFormulas.DECAY_LOST_RATE)
                                         + " × parte perdida del exceso por tick (tope " + pct(IntelFormulas.MAX_DECAY_RATE) + ")",
                                 "Cuando el objetivo está por debajo (sale del radar o baja su firma). Parte perdida = 1 − "
                                         + "objetivo / inteligencia: fuera del radar se pierde deprisa, pero nunca de golpe. "
                                         + "INFO_LOSS del grupo la multiplica."),
                         rule("Modo de los sensores", sensorModes(),
-                                "Lo elige el jugador en cada grupo. Pasivos: no emiten (su firma no sube), pero ven peor "
-                                        + "y más despacio."),
+                                "Lo elige el jugador en cada grupo. En Pasivo el radar se apaga: no emite, y solo oye el "
+                                        + "sensor pasivo."),
+                        rule("Canales", "radar, pasivo electrónico y pasivo térmico",
+                                "Cada canal da su objetivo con su techo; manda el más alto (su velocidad), y los otros "
+                                        + "suman como observadores de apoyo sin pasar ese techo."),
                         rule("Naves del mejor observador", "+" + num(IntelFormulas.SHIPS_BONUS_FACTOR) + " × ln(n), sin techo",
                                 "1 nave +0, 5 naves +" + num(IntelFormulas.shipsBonus(5)) + ", 10 naves +"
                                         + num(IntelFormulas.shipsBonus(10)) + ", 40 naves +"
@@ -819,14 +844,24 @@ public class AdminCatalogService {
                                         + "se multiplica por la calidad."),
                         rule("Otros observadores", "+" + num(IntelFormulas.SUPPORT_BONUS) + " × su calidad, la mitad, ...",
                                 "Lo que observan lo mismo suma poco."),
-                        rule("Actividad de la zona", "+" + num(IntelFormulas.ACTIVITY_TARGET_BONUS) + " puntos y velocidad de escaneo ×"
-                                + num(1 + IntelFormulas.ACTIVITY_SPEED_BONUS) + " al máximo",
-                                "Suma de las firmas de detección de todos los grupos de la zona del blanco: 1 - e^(-actividad / "
-                                        + num(IntelFormulas.ACTIVITY_SCALE) + ")."),
+                        rule("Bulto de la zona", "la zona entera como una mancha, techo " + num(IntelFormulas.ZONE_CEILING)
+                                        + " (" + IntelLevel.of(IntelFormulas.ZONE_CEILING).label() + ")",
+                                "Radar y térmico con la suma de firmas y de térmicas de los grupos del bando observado en la "
+                                        + "zona del blanco: estar juntos delata que hay algo, no cuántos ni de qué tamaño. "
+                                        + "Las naves del observador no cuentan."),
+                        rule("Enmascaramiento", "lo que pasa de " + num(IntelFormulas.MASK_FLOOR) + " × √claridad",
+                                "Claridad = (su firma / la del mayor de la zona) × frecuencia del observador × "
+                                        + num(IntelFormulas.MASK_RESOLUTION) + ", como mucho 1 (en el térmico, con la "
+                                        + "térmica). El grande esconde al pequeño; la frecuencia alta lo rompe. El "
+                                        + "electrónico no se enmascara. Objetivo final: el mayor entre el bulto y el suyo."),
                         rule("Misión (INTEL_TARGET)", "+ puntos", "El reconocimiento en destino suma puntos al objetivo."),
-                        rule("Disparar delata", "cada disparo cierra su % del hueco hasta el tope",
-                                "Inteligencia del enemigo sobre quien dispara: 40 cazas con autocañón (1 %) cierran un tercio "
-                                        + "del hueco por andanada; un caza solo, el 1 %. Tope: cañones 60, misiles 45."),
+                        rule("Disparar delata (pulso)", "emisión del arma × disparos^"
+                                        + num(IntelFormulas.GROUP_EXPONENT) + ", salto " + pct(IntelFormulas.PULSE_JUMP)
+                                        + " del camino",
+                                "Cada andanada emite por su canal (térmica o electrónica; REVEAL la "
+                                        + "multiplica). El pasivo enemigo la oye como cualquier emisión (distancia, "
+                                        + "sensibilidad, techo del canal) y su inteligencia salta hacia ese objetivo; si ya "
+                                        + "sabía más o nadie lo oye, nada. Después se pierde poco a poco."),
                         rule("Último contacto", ContactMemory.GHOST_TURNS + " ticks",
                                 "Un grupo que vuelve a ser furtivo deja su último contacto en el mapa. Si reaparece "
                                         + "antes, el último contacto se queda y el grupo sale con otro indicativo y "
@@ -839,44 +874,66 @@ public class AdminCatalogService {
                                         + "se pierde.")),
                 null));
         s.add(section("sensores", "fa-satellite-dish", "Sensores",
-                "Cada sensor tiene foco (distancia), amplitud modulada (la firma que necesita), frecuencia de "
-                        + "onda (velocidad de escaneo), emisión (firma propia) y potencia (eficiencia). El foco premia "
-                        + "la distancia justa; la señal sube con lo que el blanco se deja ver y baja con la distancia.",
+                "Dos canales en el mismo equipo. El radar (Activo) ve la firma: tiene cono (la firma que necesita), "
+                        + "frecuencia (techo de detalle y alcance), emisión electrónica (lo que delata) y potencia "
+                        + "(alcance). El sensor pasivo oye las emisiones electrónica (radares) y térmica (motores) del "
+                        + "enemigo con su sensibilidad. El jugador elige el barrido: Amplio (rápido, solo lo grande) o "
+                        + "Enfocado (cono ×" + num(SensorSweep.FOCUSED.coneFactor()) + ", velocidad ×"
+                        + num(SensorSweep.FOCUSED.speedFactor()) + "). La señal sube con lo que el blanco se deja ver y "
+                        + "baja con la distancia.",
                 List.of(
-                        rule("Foco", "campana sobre la distancia del eje", "Tolerancia "
-                                + num(IntelFormulas.FOCUS_TOLERANCE_NEAR) + " más cerca y "
-                                + num(IntelFormulas.FOCUS_TOLERANCE_FAR) + " más lejos (SENSOR_RANGE las ensancha). "
-                                + "Misma zona 0, frente a frente 800, línea a línea 1400, retaguardias 2100."),
-                        rule("Firma necesaria", "amplitud × 2^((distancia − foco) / "
-                                        + num(IntelFormulas.SIGNAL_DOUBLING_DISTANCE) + ")",
-                                "La amplitud modulada es la firma que el sensor necesita en su foco: el doble cada "
-                                        + num(IntelFormulas.SIGNAL_DOUBLING_DISTANCE) + " unidades más lejos y la mitad cada "
-                                        + "tanto más cerca (SENSOR_RANGE alarga esa distancia)."),
+                        rule("Firma necesaria", "cono × barrido ÷ p × 2^(distancia / d)",
+                                "d = " + num(IntelFormulas.RADAR_DOUBLING_DISTANCE) + " × ("
+                                        + num(IntelFormulas.FREQUENCY_REFERENCE) + " / frecuencia)^0,5 unidades "
+                                        + "(frecuencia 3: " + num(Math.round(IntelFormulas.doublingDistance(3, 1))) + "; 6: "
+                                        + num(Math.round(IntelFormulas.doublingDistance(6, 1))) + "). SENSOR_RANGE alarga d. "
+                                        + "Misma zona 0, frente a frente 800, línea a línea 1400, retaguardias 2100."),
+                        rule("Eficiencia (techo del radar)", num(IntelFormulas.CEILING_BASE) + " + " + num(IntelFormulas.CEILING_PER_FREQUENCY)
+                                        + " × frecuencia (tope " + num(IntelFormulas.CEILING_MAX) + ")",
+                                "Hasta qué inteligencia lleva el radar: frecuencia 3 → "
+                                        + IntelLevel.of(IntelFormulas.ceiling(3)).label() + ", 5 → "
+                                        + IntelLevel.of(IntelFormulas.ceiling(5)).label() + ", 6 → "
+                                        + IntelLevel.of(IntelFormulas.ceiling(6)).label() + "."),
                         rule("Señal", "(firma de detección / firma necesaria)^" + num(IntelFormulas.SIGNAL_EXPONENT)
                                         + ", tope ×" + num(IntelFormulas.SIGNAL_MAX),
                                 "Multiplicador positivo o negativo: el doble de firma ×1,41, la mitad ×0,71. La firma de "
-                                        + "detección lleva el tamaño y el número de naves, la emisión, la marcha, los "
-                                        + "postquemadores, el tránsito y los modificadores. Bajarla no resta: baja el "
-                                        + "objetivo y la inteligencia cae hacia él."),
-                        rule("Frecuencia de onda", "velocidad de escaneo", "SENSORS la multiplica."),
-                        rule("Emisión", "% de firma propia", "Los sensores encendidos delatan a quien los lleva."),
+                                        + "radar es la física × el factor del número de naves. Bajarla no resta: baja el "
+                                        + "objetivo y la inteligencia cae hacia él. Lo mismo para el pasivo con la emisión."),
+                        rule("Emisión térmica", num(EmissionFormulas.THERMAL_BASE) + " × (empuje / "
+                                        + num(EmissionFormulas.THRUST_REFERENCE) + ")^"
+                                        + num(EmissionFormulas.THERMAL_THRUST_EXPONENT) + " por nave",
+                                "× marcha o postquemadores × THERMAL_EMISSION × factor del número de naves. Más empuje "
+                                        + "básico, más calor: muchos cazas no emiten como un acorazado."),
+                        rule("Emisión electrónica", "la del radar × p × ELECTRONIC_EMISSION × factor de naves",
+                                "Solo en Activo: en Pasivo, 0."),
+                        rule("Pasivo: emisión necesaria", "sensibilidad × 2^(distancia / d)",
+                                "Electrónica d = " + num(IntelFormulas.ELECTRONIC_DOUBLING_DISTANCE) + ", techo "
+                                        + num(IntelFormulas.ELECTRONIC_CEILING) + " ("
+                                        + IntelLevel.of(IntelFormulas.ELECTRONIC_CEILING).label() + "); térmica d = "
+                                        + num(IntelFormulas.THERMAL_DOUBLING_DISTANCE) + ", techo "
+                                        + num(IntelFormulas.THERMAL_CEILING) + " ("
+                                        + IntelLevel.of(IntelFormulas.THERMAL_CEILING).label() + "). Velocidad fija "
+                                        + pct(IntelFormulas.PASSIVE_SPEED) + " por tick × señal: escuchar no es barrer."),
                         rule("Potencia", "p = potencia / " + num(IntelFormulas.POWER_REFERENCE) + " × ajuste ("
                                         + sensorPowers() + ")",
-                                "Frecuencia × p; firma necesaria ÷ p (la señal sube × √p, con su tope, así que contra "
-                                        + "un blanco que ya se ve bien no añade nada); emisión × p (la potencia es su "
-                                        + "multiplicador). La potencia solo actúa con los "
-                                        + "sensores en Activo; en Pasivo la potencia no actúa (p = 1). "
-                                        + "El modo no cambia la frecuencia.")),
+                                "Firma necesaria ÷ p (la señal sube × √p, con su tope, así que contra "
+                                        + "un blanco que ya se ve bien no añade nada); emisión electrónica × p. La potencia solo actúa con los "
+                                        + "sensores en Activo; en Pasivo la potencia no actúa (p = 1).")),
                 null));
         s.add(section("fijacion", "fa-crosshairs", "Rastreo y fijación (computadora de tiro)",
                 "Cada grupo tiene una computadora de tiro con un pool de pistas: cada pista sigue un blanco distinto y "
                         + "su barra sube cada tick. Las armas no rastrean: cada una dispara a una pista cuya barra llega "
                         + "a su umbral. Los misiles y torpedos, además, fijan su blanco antes de cada lanzamiento.",
                 List.of(
-                        rule("Pistas (en orden)", "Principal · Prioritaria · Oportunidad",
-                                "Hasta " + TrackingFormulas.MAX_TRACKS + "; con menos pistas, las primeras. Solo "
-                                        + "se rastrea desde " + IntelLevel.of(TrackingFormulas.TRACK_MIN_INTEL).display()
+                        rule("Tipos de pista", TrackingChannel.labels(List.of(TrackingChannel.POOL)),
+                                "Los tipos que tiene cada grupo (sin límite de número) los da su computadora de tiro. "
+                                        + "Cada blanco lo sigue una sola pista. Solo se rastrea desde "
+                                        + IntelLevel.of(TrackingFormulas.TRACK_MIN_INTEL).display()
                                         + " y si alguna arma del grupo puede seguir al blanco."),
+                        rule("Objetivo", "solo el blanco objetivo de la misión",
+                                "Se elige antes que las demás: si otra pista ya lo seguía, se cambian los papeles con "
+                                        + "su barra. Sin objetivo de misión, queda libre. Es una pista más: las armas "
+                                        + "disparan a la pista lista de más daño esperado."),
                         rule("Valor de un blanco", "suma del daño esperado de las armas que le alcanzan",
                                 "El tamaño preferido de cada arma pesa ×"
                                         + num(CombatFormulas.PREFERRED_TARGET_WEIGHT) + "."),
@@ -895,8 +952,7 @@ public class AdminCatalogService {
                         rule("Subida por tick", "adquisición × " + num(TrackingFormulas.TRACK_RATE_SCALE)
                                         + " × facilidad de fijación (TRACKABILITY) × F_inteligencia",
                                 "F_inteligencia lineal: ×" + num(CombatFormulas.MIN_INTEL_LOCK) + " con 0 a ×"
-                                        + num(CombatFormulas.MAX_INTEL_LOCK) + " con Completado. Objetivo de una misión ×"
-                                        + num(TrackingFormulas.MISSION_TARGET_RATE_BONUS) + "."),
+                                        + num(CombatFormulas.MAX_INTEL_LOCK) + " con Completado."),
                         rule("Pérdida", "conserva la retención de la computadora por tick (por defecto "
                                         + pct(TrackingFormulas.DEFAULT_RETENTION) + ")",
                                 "Si ya no se puede rastrear (inteligencia o alcance). Por debajo de "
@@ -920,7 +976,7 @@ public class AdminCatalogService {
                                         + num(CombatFormulas.SIGNATURE_BONUS_EXPONENT),
                                 "Entre ×" + num(CombatFormulas.SIGNATURE_BONUS_MIN) + " y ×"
                                         + num(CombatFormulas.SIGNATURE_BONUS_MAX) + ". La firma del grupo es la de "
-                                        + "detección: marcha, postquemadores, emisión de los sensores y número de naves."),
+                                        + "impacto: la física (sin marcha ni emisión) × el factor de naves del impacto."),
                         rule("F_inteligencia", "×" + num(CombatFormulas.MIN_INTEL_ACCURACY) + " en Posicionando → ×"
                                         + num(CombatFormulas.MAX_INTEL_ACCURACY) + " en Completado, en línea recta",
                                 "Cada arma decide desde qué inteligencia dispara (inteligencia mínima)."),
@@ -969,7 +1025,7 @@ public class AdminCatalogService {
                                 pct(CombatFormulas.interceptChance(CombatFormulas.INTERCEPT_ATTEMPT_CHANCE, 1)) + " con 1 intento, "
                                         + pct(CombatFormulas.interceptChance(CombatFormulas.INTERCEPT_ATTEMPT_CHANCE, 2)) + " con 2, "
                                         + pct(CombatFormulas.interceptChance(CombatFormulas.INTERCEPT_ATTEMPT_CHANCE, 3))
-                                        + " con 3. INTERCEPTION multiplica cada intento."),
+                                        + " con 3."),
                         rule("Bengalas", "Weapon.selfDefense × distancia × velocidad",
                                 "Después del antiaéreo, solo contra misiles lanzados a su propio grupo; cada misil gasta 1 "
                                         + "bengala de una nave. Distancia: " + pct(CombatFormulas.MISSILE_DEFENSE_CLOSE_FACTOR)
@@ -1013,12 +1069,14 @@ public class AdminCatalogService {
                         rule("Movimientos", "Mantener posición · Avanzar · Repliegue · Retirada",
                                 "El repliegue va a la retaguardia que se elija a velocidad normal; la retirada cancela "
                                         + "la misión y vuelve con postquemadores, en tránsito. Ninguno se cancela."),
-                        rule("Misiones", "Patrullar · Reabastecimiento · Reconocimiento", "Patrullar: el grupo se "
+                        rule("Misiones", "Patrullar · Reabastecimiento · Reconocimiento · Bombardeo", "Patrullar: el grupo se "
                                 + "queda donde está, en misión y combatiendo; se cancela con la Retirada. "
-                                + "Reconocimiento: ver su sección."),
+                                + "Reconocimiento y Bombardeo: ver sus secciones. Al terminar una misión, cumplida o "
+                                + "fracasada, los controles quedan libres (la retirada por fracaso no los da: va sola)."),
                         rule("Misión cancelada", "vuelve a su origen al " + StackManeuvers.CANCELLED_THROTTLE
                                 + " % de marcha", "Estado común a todas las misiones: todo bloqueado (solo las "
-                                + "bengalas); si le disparan, fracasa y se retira. Al llegar empieza el enfriamiento."),
+                                + "bengalas); si le disparan, fracasa y se retira. Al llegar empieza el enfriamiento. El bombardeo cancelado no: "
+                                + "vuelve con los controles libres y sin enfriamiento."),
                         rule("Retirada", "zona anterior a su origen, con postquemadores y maniobras de emergencia",
                                 "En tránsito y con las armas bloqueadas (solo las bengalas); lo mismo al fracasar una "
                                         + "misión."),
@@ -1041,7 +1099,7 @@ public class AdminCatalogService {
                 List.of(
                         rule("Requisitos", "exposición por debajo de " + Reconnaissance.EXPOSED_LEVEL.display()
                                 + " · combustible ≥ " + num(Reconnaissance.MIN_FUEL) + " %", "Además, en espera de "
-                                + "órdenes: en posición, sin misión, sin artillería ni efecto en curso, sin recibir "
+                                + "órdenes: en posición, sin misión, sin recibir "
                                 + "refuerzos y sin el enfriamiento."),
                         rule("Zona objetivo", "la suya o delante, hasta el primer contacto", "Contactos con al menos "
                                 + Reconnaissance.CONTACT_LEVEL.display() + ", recordados y fantasmas; sin contactos "
@@ -1050,16 +1108,20 @@ public class AdminCatalogService {
                                 + Reconnaissance.COOLDOWN_TICKS + " ticks desde que termina la misión, acabe como acabe."),
                         rule("Controles", "marcha " + Reconnaissance.MISSION_THROTTLE + " % · sensores "
                                 + Reconnaissance.TRAVEL_SENSOR_MODE.getLabel() + " a potencia "
-                                + Reconnaissance.SENSOR_POWER.getLabel() + " · armas bloqueadas", "En destino, sensores "
-                                + "en " + Reconnaissance.STATION_SENSOR_MODE.getLabel() + ": ven como activos a esa "
-                                + "potencia sin emitir. Postquemadores y maniobras apagados; el jugador no los cambia."),
+                                + Reconnaissance.SENSOR_POWER.getLabel() + " · armas bloqueadas", "En destino, el modo que "
+                                + "eligió al dar la orden: " + Reconnaissance.DEFAULT_STATION_MODE.getShortLabel()
+                                + " (por defecto: solo escucha) o Activo (radar a esa potencia y "
+                                + Reconnaissance.ACTIVE_STATION_SWEEP.getLabel() + ": ve más, pero emite). "
+                                + "Postquemadores y maniobras apagados; el jugador no los cambia."),
                         rule("Cancelación", "el enemigo llega a " + Reconnaissance.CANCEL_LEVEL.display(),
                                 "En la ida o en destino: misión cancelada, vuelve a su origen."),
                         rule("Fracaso", "le disparan (también misiles) en misión o cancelada", "En misión responde "
                                 + "ese tick; después, retirada."),
-                        rule("Misión cumplida", "vuelve a la marcha de la misión", "Si le disparan, enciende "
-                                + "postquemadores y maniobras de emergencia, sin retirarse.")),
+                        rule("Misión cumplida", "empieza la vuelta a la marcha de la misión, en pasivo", "Los "
+                                + "controles quedan libres. Si le disparan, enciende postquemadores y maniobras de "
+                                + "emergencia, sin retirarse.")),
                 null));
+        s.add(bombingSection());
         s.add(section("objetivo", "fa-flag", "Objetivo de la batalla",
                 "Las reglas son del tipo de partida (ObjectiveSettings en fe_game_type): la partida las copia al "
                         + "crearse y cada batalla al empezar. Los valores de abajo son los de la Partida normal.",
@@ -1070,7 +1132,7 @@ public class AdminCatalogService {
                                 "La zona central del eje."),
                         rule("Firma en la zona", "firma de serie de los grupos parados", "Firma de la clase × factor "
                                 + "del número de naves, sin modificadores, marcha ni emisión. Solo cuentan los grupos "
-                                + "quietos en la zona: los que van de paso o en misión encubierta, no (ZoneControl)."),
+                                + "quietos en la zona: los que van de paso, no (ZoneControl)."),
                         rule("Tomar el control", ObjectiveRules.CAPTURE_TICKS + " ticks seguidos por delante",
                                 "Quien tiene más firma en la zona sin controlarla cuenta los ticks; si lo alcanzan, lo "
                                         + "superan o se va, vuelve a empezar. Al llegar la toma y el rival la pierde. "
@@ -1094,6 +1156,40 @@ public class AdminCatalogService {
         return s;
     }
 
+    /** Sección de la misión de bombardeo (Bombing), con sus constantes en vivo. */
+    private static AdminView.Section bombingSection() {
+        return section("bombardeo", "fa-bomb", "Misión: Bombardeo (caza pesado)",
+                "Espera al torpedo, va sin dejarse ver hasta la zona anterior a la de un grupo enemigo, lo ataca y "
+                        + "vuelve. Reglas en Bombing; las armas, en FireControl; la pista Objetivo, en CombatEngine.",
+                List.of(
+                        rule("Requisitos", "exposición por debajo de " + Bombing.EXPOSED_LEVEL.display()
+                                + " · combustible ≥ " + num(Bombing.MIN_FUEL) + " %", "Además, en espera de órdenes, "
+                                + "sin el enfriamiento."),
+                        rule("Objetivo", "grupo enemigo vivo con " + Bombing.TARGET_MIN_LEVEL.display() + " o más",
+                                "Se guarda en BattleStack.missionTargetId y lo sigue la pista Objetivo."),
+                        rule("Salida", "torpedo (" + Bombing.STRIKE_WEAPON_CODE + ") recargado y con munición",
+                                "Mientras no lo está, la orden pasa al tick siguiente; sin munición se anula. Sale en el "
+                                        + "mismo tick en que está listo."),
+                        rule("Destino", "zona anterior a la del objetivo", "Fijada al salir. Si el objetivo está en "
+                                + "su zona o detrás, ataca desde la suya."),
+                        rule("Ida", "marcha " + Bombing.MISSION_THROTTLE + " % · sensores "
+                                + Bombing.SENSOR_MODE.getLabel() + " a potencia " + Bombing.SENSOR_POWER.getLabel()
+                                + " · armas bloqueadas", "En tránsito; solo las bengalas. La computadora sigue las "
+                                + "pistas y fija el torpedo para atacar al llegar."),
+                        rule("Detectada", "el enemigo llega a " + Bombing.DETECTED_LEVEL.display()
+                                + " o le disparan", "Marcha " + Bombing.DETECTED_THROTTLE + " %, combate, puede "
+                                + "encender postquemadores y maniobras; solo el torpedo sigue bloqueado. No cancela."),
+                        rule("Ataque", Bombing.STRIKE_TICKS + " tick en destino", "Armas libres; las armas prefieren "
+                                + "el objetivo si su pista está lista. Cumplida si lanza el torpedo al objetivo, "
+                                + "aunque lo intercepten; si no, vuelve igual sin cumplirla."),
+                        rule("Vuelta", "marcha " + Bombing.RETURN_THROTTLE + " % con postquemadores y maniobras",
+                                "Combatiendo y con los controles libres."),
+                        rule("Cancelar", "con la Retirada, en la ida", "Sin castigo: vuelve a su origen combatiendo, "
+                                + "con los controles libres y sin enfriamiento."),
+                        rule("Enfriamiento", Bombing.COOLDOWN_TICKS + " ticks desde que termina", null)),
+                null);
+    }
+
     private static AdminView.Section section(String id, String icon, String title, String text,
                                              List<AdminView.Rule> rules, List<String> steps) {
         return new AdminView.Section(id, icon, title, text, rules, steps == null ? List.of() : steps);
@@ -1101,11 +1197,6 @@ public class AdminCatalogService {
 
     private static AdminView.Rule rule(String name, String value, String note) {
         return new AdminView.Rule(name, value, note);
-    }
-
-    /** % de emisión de la clase con los sensores en Activo y potencia Normal (con la potencia de su sensor). */
-    static double activeEmission(ShipClass c) {
-        return CombatEngine.emissionPercent(c, SensorMode.ACTIVE, SensorPower.NORMAL);
     }
 
     /** "Baja ×0,5 · Normal ×1 · Alta ×1,25": la tabla de SensorPower. */

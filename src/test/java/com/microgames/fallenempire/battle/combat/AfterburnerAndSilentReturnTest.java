@@ -12,7 +12,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
-/** Postquemadores al volver de una misión cumplida y vuelta del bombardeo con los sensores al mínimo. */
+/** Postquemadores al volver de una misión cumplida y vuelta sigilosa del reconocimiento. */
 class AfterburnerAndSilentReturnTest {
 
     @Test
@@ -32,17 +32,14 @@ class AfterburnerAndSilentReturnTest {
     void theThrottleScalesSpeedAndIsIgnoredWithAfterburners() {
         BattleStack s = stack(attack());
         assertEquals(112, StackManeuvers.speed(s), "a crucero (75 %), el 75 % de la velocidad de la clase");
-        assertEquals(1.0, StackManeuvers.throttleSignatureFactor(s), 1e-9, "a crucero la firma no cambia");
+        assertEquals(1.0, EmissionFormulas.throttleFactor(StackManeuvers.throttle(s), StackManeuvers.CRUISE_THROTTLE), 1e-9, "a crucero la térmica no cambia");
         assertEquals(112.5, StackManeuvers.currentSpeed(s), 1e-9, "para esquivar cuenta la velocidad a la que va");
         s.setThrottle(100);
         assertEquals(1.0, StackManeuvers.throttleFactor(s), 1e-9);
         assertEquals(150, StackManeuvers.speed(s), "al 100 %, la velocidad de la clase");
         s.setThrottle(50);
         assertEquals(0.5, StackManeuvers.throttleFactor(s), 1e-9);
-        assertEquals(50 / 75.0, StackManeuvers.throttleSignatureFactor(s), 1e-9);
-        s.setBarrageTurn(4);
-        assertEquals(75, StackManeuvers.throttle(s), "la artillería móvil va al 75 %");
-        s.setBarrageTurn(null);
+        assertEquals(50 / 75.0, EmissionFormulas.throttleFactor(StackManeuvers.throttle(s), StackManeuvers.CRUISE_THROTTLE), 1e-9);
         s.setMissionPhase(MissionPhase.RETURNING);
         assertEquals(1.0, StackManeuvers.throttleFactor(s), 1e-9, "con postquemadores la marcha no cuenta");
         assertEquals(225, StackManeuvers.currentSpeed(s), 1e-9, "esquiva a la velocidad de los postquemadores");
@@ -65,7 +62,7 @@ class AfterburnerAndSilentReturnTest {
 
     @Test
     void theReconReturnsStealthilyUntilItIsDetected() {
-        BattleStack recon = stack(order(false));
+        BattleStack recon = stack(recon());
         recon.setMissionPhase(MissionPhase.RETURNING);
         recon.setOriginZone(2);
         recon.setZoneIndex(4);
@@ -98,31 +95,18 @@ class AfterburnerAndSilentReturnTest {
         assertTrue(StackManeuvers.afterburnersOn(s), "con los postquemadores elegidos, encendidos en la ida");
     }
 
-    @Test
-    void theBombardReturnsWithItsSensorsOff() {
-        BattleStack bombard = stack(order(true));
-        bombard.setMissionPhase(MissionPhase.ON_STATION);
-        assertFalse(CombatEngine.silentReturn(bombard), "en destino sus sensores funcionan");
-        bombard.setMissionPhase(MissionPhase.RETURNING);
-        assertTrue(CombatEngine.silentReturn(bombard));
-        BattleStack recon = stack(order(false));
-        recon.setMissionPhase(MissionPhase.RETURNING);
-        assertFalse(CombatEngine.silentReturn(recon));
-    }
-
-    /** Misión de ataque con regreso (no encubierta): vuelve con los postquemadores. */
+    /** Misión con regreso que no es un reconocimiento: vuelve con los postquemadores. */
     private static OrderType attack() {
         OrderType o = new OrderType();
-        o.setCode("SUPPORT_FIRE");
+        o.setCode("PATROL");
         o.setAutoReturn(true);
         return o;
     }
 
-    private static OrderType order(boolean covertStrike) {
+    private static OrderType recon() {
         OrderType o = new OrderType();
-        o.setCode(covertStrike ? "BOMBARD" : "RECON");
-        o.setCovert(true);
-        o.setCovertStrike(covertStrike);
+        o.setCode("RECONNAISSANCE");
+        o.setBehavior(com.microgames.fallenempire.battle.entities.OrderBehavior.RECONNAISSANCE);
         o.setAutoReturn(true);
         return o;
     }

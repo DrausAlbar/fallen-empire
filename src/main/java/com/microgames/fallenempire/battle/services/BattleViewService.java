@@ -2,7 +2,6 @@ package com.microgames.fallenempire.battle.services;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -17,6 +16,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.battle.entities.IntelChannel;
 import com.microgames.fallenempire.battle.entities.ModifierOperation;
 import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
 import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository;
@@ -28,12 +28,14 @@ import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
+import com.microgames.fallenempire.battle.combat.SensorProfile;
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.dto.OrderIcons;
 import com.microgames.fallenempire.player.PlayerTag;
 import com.microgames.fallenempire.player.PlayerTagService;
 import com.microgames.fallenempire.player.PlayerStatsService;
 import com.microgames.fallenempire.battle.entities.Battle;
+import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.BattleSide;
@@ -64,6 +66,8 @@ import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.entities.SideRole;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
+import com.microgames.fallenempire.battle.maneuvers.Bombing;
+import com.microgames.fallenempire.battle.maneuvers.MissionControls;
 import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
@@ -84,6 +88,7 @@ import com.microgames.fallenempire.battle.repository.BattleVisibilityRepository;
 import com.microgames.fallenempire.battle.repository.BattleZoneRepository;
 import com.microgames.fallenempire.battle.repository.OrderTypeRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
+import com.microgames.fallenempire.battle.report.RoundReportJson;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 import com.microgames.fallenempire.battle.rules.GroupNames;
 import com.microgames.fallenempire.game.entities.Game;
@@ -95,8 +100,6 @@ import com.microgames.fallenempire.game.repository.GameRepository;
  */
 @Service
 public class BattleViewService {
-
-    private static final int MAX_REPORTS = 8;
 
     private final GameRepository games;
     private final BattleSideRepository sides;
@@ -237,8 +240,14 @@ public class BattleViewService {
 
         Map<Long, Double> infoByStack = new HashMap<>();
         Map<Long, Long> gathererByStack = new HashMap<>();   // enemigo -> grupo propio que recolecta su inteligencia
+        Map<Long, IntelChannel> channelByStack = new HashMap<>();   // enemigo -> canal que lo delata
+        Map<Long, List<BattleView.SignalView>> signalsByStack = new HashMap<>();   // enemigo -> señal de cada canal
         for (BattleVisibility v : visibilities.findByObserverSideId(ownSide.getId())) {
             infoByStack.put(v.getTargetStack().getId(), v.getIntel());
+            signalsByStack.put(v.getTargetStack().getId(), SignalViews.of(v));
+            if (v.getDetectedBy() != null) {
+                channelByStack.put(v.getTargetStack().getId(), v.getDetectedBy());
+            }
             if (v.getBestObserverId() != null) {
                 gathererByStack.put(v.getTargetStack().getId(), v.getBestObserverId());
             }
@@ -285,6 +294,7 @@ public class BattleViewService {
         for (BattleZone z : zoneList) {
             zoneNames.put(z.getAxisIndex(), viewerZoneName(z.getName(), z.getAxisIndex(), ownSide.getSideRole()));
         }
+        EnemyContext enemyCtx = new EnemyContext(channelByStack, zoneNames);
 
         // ---------- Grupos propios con sus órdenes ----------
         List<OrderType> types = canOrder
@@ -295,21 +305,6 @@ public class BattleViewService {
         OrderContext ctx = canOrder ? orderService.buildContext(turn, ownSide, ownStacks, given.values()) : null;
         ZoneGeometry geometry = ZoneGeometry.STANDARD;
         Aiming aiming = new Aiming(turn, enemyStacks, infoByStack, speedStats, zoneList, enemyName);
-
-        // Objetivos de incursión: grupos enemigos Posicionados, descritos según lo que se sabe.
-        List<BattleStack> strikeCandidates = canOrder
-                ? enemyStacks.stream().filter(e -> ctx.enemyLevel(e.getId()).atLeast(IntelLevel.ANALYZING)).toList()
-                : List.of();
-        List<BattleView.TargetOption> strikeTargets = new ArrayList<>();
-        for (BattleStack e : strikeCandidates) {
-            BattleView.UnitCard card = enemyCard(e, enemyName.apply(e.getId()), infoByStack.getOrDefault(e.getId(), 0.0),
-                    IntelFormulas.stableOffset(battle.getSeed(), ownSide.getId(), e.getId()), turn,
-                    contactByStack.get(e.getId()), lastResolved);
-            int ez = StackManeuvers.zoneAt(e, turn);
-            String zone = shortName(zoneNames.getOrDefault(ez, "Zona " + ez));
-            String label = card.name() + " · " + card.title() + " en " + zone + (card.detail() != null ? " (" + card.detail() + ")" : "");
-            strikeTargets.add(new BattleView.TargetOption(e.getId(), label, "ENEMY"));
-        }
 
         // Refuerzos pedidos este turno: grupo que recibe -> grupo que se une. Los dos quedan ocupados.
         Map<Long, String> reinforcedBy = new HashMap<>();
@@ -324,7 +319,7 @@ public class BattleViewService {
         String closedReason = spectator ? "Modo espectador: no se pueden dar órdenes."
                 : "La batalla ha terminado.";
         List<BattleView.SensorContact> sensorContacts = sensorContacts(enemyStacks, infoByStack, contactByStack,
-                enemyName, battle.getSeed(), ownSide.getId(), turn, lastResolved);
+                enemyName, battle.getSeed(), ownSide.getId(), turn, lastResolved, enemyCtx, signalsByStack);
         int aliveOwn = (int) ownStacks.stream().filter(x -> x.getShipCount() > 0).count();
         List<BattleView.StackView> stackViews = new ArrayList<>();
         Map<Long, List<Tactic>> tacticsByClass = new HashMap<>();
@@ -335,24 +330,19 @@ public class BattleViewService {
         for (BattleStack s : ownStacks) {
             BattleOrder g = given.get(s.getId());
             List<BattleStack> candidates = canOrder ? reinforceCandidates(s, ownStacks, ctx) : List.of();
+            List<BattleStack> strikes = canOrder ? strikeCandidates(s, enemyStacks, ctx) : List.of();
             List<BattleView.OrderOption> options = canOrder && BattleRules.ORDERS_ENABLED
                     && !reinforcedBy.containsKey(s.getId())
-                    ? optionsFor(s, g, types, ctx, candidates, strikeCandidates, transferCandidates(s, ownStacks, ctx),
-                            geometry, zoneNames)
+                    ? optionsFor(s, g, types, ctx, candidates, strikes, geometry, zoneNames)
                     : List.of();
             List<BattleView.TargetOption> targets = new ArrayList<>();
             for (BattleStack c : candidates) {
                 targets.add(new BattleView.TargetOption(c.getId(),
                         GroupNames.own(c) + " (" + c.getShipCount() + " naves)", "ALLY"));
             }
-            if (canOrder) {
-                for (BattleStack c : transferCandidates(s, ownStacks, ctx)) {
-                    int room = (int) Math.round(StackManeuvers.energyTransferAmount(s, c));
-                    targets.add(new BattleView.TargetOption(c.getId(), GroupNames.own(c) + " · "
-                            + c.getShipClass().getName() + " (+" + room + " escudo)", "ALLY_ZONE"));
-                }
+            for (BattleStack e : strikes) {
+                targets.add(strikeTarget(e, turn, ctx, enemyName, zoneNames));
             }
-            targets.addAll(strikeTargets);
             if (canOrder) {
                 targets.addAll(retreatTargets(s, turn, geometry, zoneNames));
                 for (OrderType type : types) {
@@ -423,7 +413,7 @@ public class BattleViewService {
                 if (StackManeuvers.zoneAt(e, turn) == z.getAxisIndex() && info != null && ContactMemory.visible(info)) {
                     enemyCards.add(enemyCard(e, enemyName.apply(e.getId()), info,
                             IntelFormulas.stableOffset(battle.getSeed(), ownSide.getId(), e.getId()), turn,
-                            contactByStack.get(e.getId()), lastResolved));
+                            contactByStack.get(e.getId()), lastResolved, enemyCtx));
                     // con la clase sabida va con los de su clase; con el tamaño, con los de su tamaño; si no, contactos
                     BattleContact known = contactByStack.get(e.getId());
                     boolean classKnown = IntelLevel.reached(info, IntelLevel.SCANNING)
@@ -500,19 +490,12 @@ public class BattleViewService {
             };
         }
 
-        // ---------- Resumen de lo ocurrido (el más reciente primero) ----------
-        List<BattleTurnLog> allLogs = logs.findByBattleIdOrderByTurnNumber(battle.getId());
-        int from = Math.max(0, allLogs.size() - MAX_REPORTS);
+        // ---------- Informes de las últimas rondas (la más reciente primero; la en curso, en vivo) ----------
         List<BattleView.ReportLine> reports = new ArrayList<>();
-        for (int i = allLogs.size() - 1; i >= from; i--) {
-            BattleTurnLog l = allLogs.get(i);
-            String text = l.summaryFor(ownSide.getSideRole());
-            TurnSummaryBuilder.SideTurnReport report = TurnReportJson.read(text);
-            List<String> lines = report != null ? List.of()
-                    : text == null || text.isBlank()
-                            ? List.of("Sin resumen disponible para esta UT.")
-                            : Arrays.asList(text.split("\n"));
-            reports.add(new BattleView.ReportLine(l.getTurnNumber(), report, lines));
+        for (BattleTurnLog l : logs.findTop10ByBattleIdOrderByTurnNumberDesc(battle.getId())) {
+            boolean live = active && l.getTurnNumber() == BattleRules.roundOfTick(turn);
+            reports.add(new BattleView.ReportLine(l.getTurnNumber(),
+                    RoundReportJson.read(l.summaryFor(ownSide.getSideRole())), live));
         }
 
         String objectiveZone = objectiveZoneName(battle.getObjective(), zoneList, ownSide.getSideRole());
@@ -619,8 +602,7 @@ public class BattleViewService {
             return null;
         }
         String label = g.getOrderType().getName();
-        if ((g.getOrderType().getBehavior() == OrderBehavior.REINFORCE
-                || g.getOrderType().getBehavior() == OrderBehavior.ENERGY_TRANSFER) && g.getTargetStack() != null) {
+        if (g.getOrderType().getBehavior() == OrderBehavior.REINFORCE && g.getTargetStack() != null) {
             return label + " a " + GroupNames.own(g.getTargetStack());
         }
         if (g.getTargetZone() != null) {
@@ -643,10 +625,34 @@ public class BattleViewService {
                 .toList();
     }
 
+    /** Nombre de la retirada para un bombardeo en curso: lo cancela y vuelve sin castigo (OrderExecutionService). */
+    static final String CANCEL_BOMBING_LABEL = "Cancelar bombardeo";
+
+    /** Tipo de objetivo del bombardeo: un grupo enemigo con inteligencia suficiente (Bombing.validTarget). */
+    static final String STRIKE_TARGET_KIND = "STRIKE";
+
+    /** Grupos enemigos que el bombardeo puede tomar como objetivo: vivos y con «Analizando» o más; por id. */
+    private static List<BattleStack> strikeCandidates(BattleStack stack, List<BattleStack> enemies, OrderContext ctx) {
+        return enemies.stream()
+                .filter(e -> !e.getSide().getId().equals(stack.getSide().getId()))
+                .filter(e -> Bombing.validTarget(e, ctx.enemyIntel().getOrDefault(e.getId(), 0.0)))
+                .sorted(Comparator.comparing(BattleStack::getId))
+                .toList();
+    }
+
+    /** Botón de un objetivo de bombardeo: "nombre · zona · nivel de inteligencia". */
+    private static BattleView.TargetOption strikeTarget(BattleStack e, int turn, OrderContext ctx,
+                                                        java.util.function.Function<Long, String> enemyName,
+                                                        Map<Integer, String> zoneNames) {
+        int zone = StackManeuvers.zoneAt(e, turn);
+        IntelLevel level = IntelLevel.of(ctx.enemyIntel().getOrDefault(e.getId(), 0.0));
+        return new BattleView.TargetOption(e.getId(), enemyName.apply(e.getId()) + " · "
+                + shortName(zoneNames.getOrDefault(zone, "Zona " + zone)) + ", " + level.label(), STRIKE_TARGET_KIND);
+    }
+
     /** Aviso si una orden fija la marcha: al terminar, el grupo vuelve a la elegida. */
     /** Modos de los sensores que se pueden elegir, en el orden de la tabla. */
     private static final List<BattleView.SensorModeOption> SENSOR_MODES = java.util.Arrays.stream(SensorMode.values())
-            .filter(SensorMode::selectable)   // los modos que solo fijan las misiones no se ofrecen
             .map(m ->new BattleView.SensorModeOption(m.name(), m.getLabel(), m.getDescription())).toList();
 
     private static String throttleNote(BattleStack s) {
@@ -663,11 +669,6 @@ public class BattleViewService {
             return "La orden en curso fija la marcha; al terminar vuelve a la elegida.";
         }
         return null;
-    }
-
-    /** Grupos propios de su zona a los que podría transferir escudo. */
-    private static List<BattleStack> transferCandidates(BattleStack stack, List<BattleStack> own, OrderContext ctx) {
-        return own.stream().filter(c -> OrderValidator.validTransferTarget(stack, c, ctx)).toList();
     }
 
     /** Motivos por los que una orden no aparece en el menú: no la puede ejecutar ese grupo o desde esa zona. */
@@ -706,35 +707,27 @@ public class BattleViewService {
 
     private List<BattleView.OrderOption> optionsFor(BattleStack stack, BattleOrder given, List<OrderType> types,
                                                     OrderContext ctx, List<BattleStack> candidates,
-                                                    List<BattleStack> strikeCandidates,
-                                                    List<BattleStack> transferCandidates, ZoneGeometry geometry,
-                                                    Map<Integer, String> zoneNames) {
+                                                    List<BattleStack> strikes, ZoneGeometry geometry, Map<Integer, String> zoneNames) {
         // Una orden dada para este turno aún no se ha ejecutado: se puede cambiar por cualquier otra (sale marcada).
-        // Lo que está en ejecución (misión, efecto, artillería pendiente) solo se cancela con la retirada.
+        // Lo que está en ejecución (misión) solo se cancela con la retirada.
         boolean busy = stack.getStatus() != StackStatus.IN_POSITION;
-        // La artillería que espera su andanada y el grupo que ejecuta una orden con efecto solo pueden cancelarla con
-        // la retirada, como un grupo en misión.
-        boolean barrage = StackManeuvers.barragePending(stack, ctx.currentTurn())
-                || StackManeuvers.effectActive(stack, ctx.currentTurn());
         List<BattleView.OrderOption> result = new ArrayList<>();
         for (OrderType type : types) {
             boolean fallBack = type.getBehavior() == OrderBehavior.FALL_BACK;
             boolean withdraw = type.getBehavior() == OrderBehavior.WITHDRAW;
-            // En misión (o ejecutando una orden) solo cabe la retirada.
-            if ((busy || barrage) && !withdraw) {
+            // En misión solo cabe la retirada.
+            if (busy && !withdraw) {
                 continue;
             }
             boolean reinforce = type.getBehavior() == OrderBehavior.REINFORCE;
-            boolean strike = type.getBehavior() == OrderBehavior.STRIKE;
-            boolean transfer = type.getBehavior() == OrderBehavior.ENERGY_TRANSFER;
-            String targetKind = reinforce ? "ALLY" : strike ? "ENEMY" : fallBack ? "ZONE" : transfer ? "ALLY_ZONE"
+            boolean bombing = Bombing.is(type);
+            String targetKind = reinforce ? "ALLY" : bombing ? STRIKE_TARGET_KIND : fallBack ? "ZONE"
                     : StackManeuvers.hasDestinationChoice(type) ? destinationKind(type) : null;
             boolean hold = type.getBehavior() == OrderBehavior.HOLD;
             // las órdenes van con el grupo entero (para una parte, antes se divide)
             List<Integer> percents = List.of(BattleRules.WHOLE_GROUP_PERCENT);
             int percent = BattleRules.WHOLE_GROUP_PERCENT;
-            List<BattleStack> pool = reinforce ? candidates : strike ? strikeCandidates
-                    : transfer ? transferCandidates : List.of();
+            List<BattleStack> pool = reinforce ? candidates : bombing ? strikes : List.of();
             BattleStack target = pool.isEmpty() ? null : pool.get(0);
 
             Optional<OrderRejection> rejection = validator.validate(stack, type, percent, target, ctx);
@@ -742,9 +735,10 @@ public class BattleViewService {
                 continue;
             }
             String hint = orderHint(stack, type, ctx.currentTurn(), geometry, zoneNames);
-            List<String> scale = missionScale(stack, type, percents);
+            String name = withdraw && Bombing.inMission(stack) ? CANCEL_BOMBING_LABEL : type.getName();
+            List<String> scale = List.of();
             if (rejection.isEmpty()) {
-                result.add(new BattleView.OrderOption(type.getId(), type.getName(), true, null, hint, targetKind,
+                result.add(new BattleView.OrderOption(type.getId(), name, true, null, hint, targetKind,
                         percents, given != null ? type.getId().equals(given.getOrderType().getId()) : hold, scale,
                         orderFacts(type), groupLabel(type),
                         speedOptions(stack, type, geometry)));
@@ -759,29 +753,13 @@ public class BattleViewService {
                         : "En enfriamiento: disponible en " + BattleRules.ut(left) + ".";
             } else if (reinforce && target == null) {
                 reason = "No hay otro grupo de la misma clase en esta zona, en posición y sin órdenes.";
-            } else if (strike && target == null) {
-                reason = "No hay ningún grupo enemigo con la posición fijada.";
-            } else if (transfer && target == null) {
-                reason = "No hay otro grupo propio en esta zona.";
-            } else if (rejection.get() == OrderRejection.NOT_ENOUGH_COMMAND) {
-                reason = "Faltan puntos de mando: cuesta " + type.getCommandPointCost() + " y hay "
-                        + stack.getSide().getCommandPoints() + ".";
-            } else if (rejection.get() == OrderRejection.NOT_HIDDEN) {
-                reason = "Visible: el enemigo ve este grupo. El bombardeo solo sale con la exposición en «Furtivo».";
+            } else if (bombing && target == null) {
+                reason = "Ningún grupo enemigo con «" + Bombing.TARGET_MIN_LEVEL.label() + "» o más: no hay objetivo.";
             } else if (rejection.get() == OrderRejection.LOW_FUEL) {
-                reason = "Combustible: necesita " + Math.round(Reconnaissance.MIN_FUEL) + " % y le queda "
+                reason = "Combustible: necesita " + Math.round(bombing ? Bombing.MIN_FUEL : Reconnaissance.MIN_FUEL) + " % y le queda "
                         + Math.round(stack.getFuel()) + " %.";
-            } else if (rejection.get() == OrderRejection.DETECTED) {
-                reason = "Detectado: el enemigo tiene fijada la posición del grupo. Espera a que la exposición baje"
-                        + " de «Posición fijada».";
-            } else if (rejection.get() == OrderRejection.WEAPON_RELOADING) {
-                int left = stack.getSlot2ReadyAtTurn() - ctx.currentTurn();
-                String weapon = loadouts.findByShipClassId(stack.getShipClass().getId()).stream()
-                        .filter(l -> l.getSlot() == 2).map(l -> l.getWeapon().getName()).findFirst()
-                        .orElse("Arma de distancia");
-                reason = weapon + " recargando: disponible en " + BattleRules.ut(left) + ".";
             }
-            result.add(new BattleView.OrderOption(type.getId(), type.getName(), false, reason, hint, targetKind,
+            result.add(new BattleView.OrderOption(type.getId(), name, false, reason, hint, targetKind,
                     percents, false, scale, orderFacts(type), groupLabel(type),
                     speedOptions(stack, type, geometry)));
         }
@@ -805,9 +783,9 @@ public class BattleViewService {
                             StackManeuvers.missionSpeed(stack, type, choice)))
                     : "";
             String label = choice == StackManeuvers.AFTERBURNER_CHOICE
-                    ? "Postquemadores" + travel + " (firma ×" + decimal(stack.getShipClass().getAfterburnerSignature()) + ")"
+                    ? "Postquemadores" + travel + " (térmica ×" + decimal(stack.getShipClass().getAfterburnerThermal()) + ")"
                     : StackManeuvers.throttleName(choice) + " " + choice + " %" + travel + (choice == StackManeuvers.CRUISE_THROTTLE ? ""
-                            : " (firma ×" + decimal(StackManeuvers.throttleSignatureFactor(choice)) + ")");
+                            : " (térmica ×" + decimal(com.microgames.fallenempire.battle.combat.EmissionFormulas.throttleFactor(choice, StackManeuvers.CRUISE_THROTTLE)) + ")");
             result.add(new BattleView.SpeedOption(choice, label, choice == StackManeuvers.CRUISE_THROTTLE));
         }
         return result;
@@ -830,40 +808,36 @@ public class BattleViewService {
         if (depth < type.getMinOriginDepth() || depth > type.getMaxOriginDepth()) {
             return false;
         }
-        return type.getZoneOffset() == 0 || type.getBehavior() == OrderBehavior.STRIKE
+        return type.getZoneOffset() == 0
                 || BattleRules.isValidZone(BattleRules.destinationZone(role, stack.getZoneIndex(), type.getZoneOffset()));
     }
 
-    /** Texto de las órdenes tácticas (sin movimiento): efecto, duración, coste y enfriamiento. */
-    private static String tacticalHint(OrderType type) {
-        String cost = type.getCommandPointCost() > 0
-                ? " Cuesta " + type.getCommandPointCost() + (type.getCommandPointCost() == 1 ? " punto" : " puntos")
-                        + " de mando."
-                : "";
-        String cd = type.getCooldownTurns() > 0 ? " Enfriamiento " + turnsLabel(type.getCooldownTurns()) + "." : "";
-        String duration = turnsLabel(Math.max(1, type.getDurationTurns()));
-        return switch (type.getBehavior()) {
-            case BARRAGE -> "Espera a que su arma de distancia esté lista y abre fuego con ella esa UT; su arma de"
-                    + " corta distancia no dispara salvo para devolver el fuego. Mientras espera va al 75 % de marcha,"
-                    + " delata menos y el enemigo pierde antes la inteligencia. Solo puede retirarse." + cd;
-            case ENERGY_TRANSFER -> "Pasa hasta el 25 % de su escudo máximo a otro grupo propio de su zona o a 1"
-                    + " zona (lo que no le cabe se queda). El grupo que la recibe puede seguir con sus órdenes." + cost + cd;
-            case EFFECT -> switch (type.getCode()) {
-                case "DRAW_FIRE" -> "Durante " + duration + " va al 100 % de marcha (más agilidad y más firma) y la cadencia de sus armas"
-                        + " sube (×0,5 entre disparos)."
-                        + cost + cd;
-                case "ATTACK_ORDER" -> "Durante " + duration + " todos los grupos del bando aciertan más." + cost + cd;
-                case "EVASION_ORDER" -> "Durante " + duration + " todos los grupos del bando esquivan más (maniobrabilidad"
-                        + " ×1,5) y las bahías de servicio de las naves de apoyo reparan el doble de veces." + cost + cd;
-                case "QUICK_DEFENSE" -> "Durante " + duration + " sus armas disparan a los grupos enemigos más"
-                        + " cercanos, fija los blancos antes (×1,5), sus sensores ganan potencia (×1,25) y sus antiaéreos"
-                        + " derriban misiles con más probabilidad (×1,2)." + cost + cd;
-                case "HIGH_POWER_SCAN" -> "Durante " + duration + " sus sensores ganan potencia (×1,5) a todas las"
-                        + " distancias y alcance (×1,3): ve más y más lejos. A cambio, se le ve más (firma ×1,15)." + cost + cd;
-                default -> "Efecto durante " + duration + "." + cost + cd;
-            };
-            default -> null;
-        };
+    /** Fichas de la misión de bombardeo: requisitos, objetivo, controles y estados (Bombing). */
+    private static List<BattleView.Fact> bombingFacts(OrderType type) {
+        List<BattleView.Fact> f = new ArrayList<>();
+        f.add(new BattleView.Fact("Naves", "grupo entero", "Para mandar solo una parte, antes divide el grupo."));
+        f.add(new BattleView.Fact("Requisitos", "exposición en «" + IntelLevel.STEALTH.label() + "» y "
+                + Math.round(Bombing.MIN_FUEL) + " % de combustible",
+                "El enemigo no debe verlo y necesita combustible para volver. Debe estar en espera de órdenes."));
+        f.add(new BattleView.Fact("Objetivo", "un grupo enemigo con «" + Bombing.TARGET_MIN_LEVEL.label() + "» o más",
+                "Lo sigue la pista Objetivo de la computadora de bombardeo."));
+        f.add(new BattleView.Fact("Salida", "cuando el torpedo está listo",
+                "Recargado y con munición. Mientras tanto la orden sigue en espera y se puede cambiar."));
+        f.add(new BattleView.Fact("Destino", "la zona anterior a la del objetivo",
+                "Fijada al salir; si el objetivo está en su zona o detrás, ataca desde la suya."));
+        f.add(new BattleView.Fact("Controles", "marcha " + Bombing.MISSION_THROTTLE + " %, sensores en pasivo,"
+                + " armas bloqueadas", "Las bengalas defienden siempre."));
+        f.add(new BattleView.Fact("Si lo detectan", "con «" + Bombing.DETECTED_LEVEL.label() + "» o si le disparan",
+                "Marcha al " + Bombing.DETECTED_THROTTLE + " %, puede encender postquemadores y maniobras y combate;"
+                        + " solo el torpedo sigue bloqueado. Sigue hacia el objetivo."));
+        f.add(new BattleView.Fact("En destino", turnsLabel(type.getDurationTurns()),
+                "Desbloquea las armas y lanza el torpedo al objetivo; si no puede, a otra pista. Cumplida si lo lanza"
+                        + " al objetivo, aunque lo intercepten."));
+        f.add(new BattleView.Fact("Vuelta", "al origen al " + Bombing.RETURN_THROTTLE + " %, postquemadores y maniobras",
+                "Combate mientras vuelve y los controles quedan libres."));
+        f.add(new BattleView.Fact("Cancelar", "sin castigo", "Vuelve a su origen sin enfriamiento."));
+        f.add(new BattleView.Fact("Enfriamiento", turnsLabel(type.getCooldownTurns()) + ", desde que termina", null));
+        return f;
     }
 
     /** Fichas de la misión de reconocimiento: requisitos, controles y estados (Reconnaissance). */
@@ -876,9 +850,10 @@ public class BattleViewService {
         f.add(new BattleView.Fact("Zona objetivo", "la suya o hacia delante, hasta el primer contacto enemigo",
                 "Cuentan los contactos que ves, los recordados y los fantasmas. Sin contactos delante, hasta el final."));
         f.add(new BattleView.Fact("En destino", turnsLabel(type.getDurationTurns()),
-                "Sus sensores escuchan: ven como activos a potencia baja, sin emitir."));
-        f.add(new BattleView.Fact("Controles", "marcha " + type.getThrottle() + " %, sensores en pasivo a potencia"
-                + " baja, armas bloqueadas", "Los fija la misión hasta que termina; las bengalas defienden siempre."));
+                "Sensores en el modo que elijas al dar la orden: Pasivo (solo escucha, no se delata) o Activo (radar"
+                        + " a potencia baja y enfocado: ve más, pero su emisión puede delatarlo)."));
+        f.add(new BattleView.Fact("Controles", "marcha " + type.getThrottle() + " %, sensores en pasivo en el viaje,"
+                + " armas bloqueadas", "Los fija la misión hasta que termina: la vuelta empieza al " + Reconnaissance.MISSION_THROTTLE + " % en pasivo, pero ya los puedes cambiar. Las bengalas defienden siempre."));
         f.add(new BattleView.Fact("Si lo detectan", "con «" + Reconnaissance.CANCEL_LEVEL.label() + "» se cancela",
                 "Vuelve a su origen al " + StackManeuvers.CANCELLED_THROTTLE + " % de marcha, con todo bloqueado."));
         f.add(new BattleView.Fact("Si le disparan", "responde esa UT y se retira",
@@ -904,38 +879,20 @@ public class BattleViewService {
         if (type.getBehavior() == OrderBehavior.FALL_BACK) {
             return "Retrocede a la zona elegida a velocidad normal, combatiendo. No se puede cancelar.";
         }
-        if (type.getBehavior() == OrderBehavior.WITHDRAW && StackManeuvers.effectActive(stack, turn)) {
-            int zone = StackManeuvers.defaultRetreatZone(stack);
-            int travel = geometry.travelTurnsFrom(StackManeuvers.position(stack, geometry), zone, StackManeuvers.withdrawSpeed(stack));
-            String name = stack.getEffectOrder() != null ? stack.getEffectOrder().getName() : "la orden";
-            return "Cancela " + name + " y se retira a " + shortName(zoneNames.getOrDefault(zone, "Zona " + zone))
-                    + " (" + turnsLabel(travel) + "), con los postquemadores (más rápido y más firma), sin disparar y con más evasión. No se puede cancelar.";
-        }
-        if (type.getBehavior() == OrderBehavior.WITHDRAW && StackManeuvers.barragePending(stack, turn)) {
-            int zone = StackManeuvers.defaultRetreatZone(stack);
-            int travel = geometry.travelTurnsFrom(StackManeuvers.position(stack, geometry), zone, StackManeuvers.withdrawSpeed(stack));
-            return "Cancela la artillería y se retira a " + shortName(zoneNames.getOrDefault(zone, "Zona " + zone))
-                    + " (" + turnsLabel(travel) + "), con los postquemadores (más rápido y más firma), sin disparar y con más evasión. No se puede cancelar.";
-        }
-        String tactical = tacticalHint(type);
-        if (tactical != null) {
-            return tactical;
-        }
         if (type.getBehavior() == OrderBehavior.WITHDRAW) {
+            if (Bombing.inMission(stack)) {
+                return "Cancela el bombardeo sin castigo: vuelve a su zona de origen y la misión no entra en enfriamiento.";
+            }
             int zone = StackManeuvers.defaultRetreatZone(stack);
             int travel = StackManeuvers.retreatTurns(stack, zone, turn, geometry);
             return "Cancela la misión y vuelve a " + shortName(zoneNames.getOrDefault(zone, "Zona " + zone))
                     + " (" + turnsLabel(travel) + "), con los postquemadores (más rápido y más firma), sin disparar y con más evasión. No se puede cancelar.";
         }
-        if (type.isModifiersOnStation() && "AIR_SUPERIORITY".equals(type.getCode())) {
-            return "Viaja al 100 % de marcha a la zona objetivo (de la suya a 2 adelante), combatiendo por el camino."
-                    + " Al llegar, solo esa UT, la potencia de sus sensores y su adquisición suben ×1,5. Después vuelve"
-                    + " a su zona con los postquemadores, combatiendo y sin las bonificaciones.";
-        }
-        if (type.isModifiersOnStation()) {
-            return "Viaja a la zona objetivo (la suya o la siguiente), combatiendo por el camino. Al llegar, solo esa"
-                    + " UT, su cañón de asalto pasa del 35 % al 70 % de eficacia a 1 zona, a cambio de esquivar menos"
-                    + " (evasión ×0,8) y delatarse más al disparar el cañón (×1,5). Después vuelve a su zona sin ellas.";
+        if (Bombing.is(type)) {
+            return "Espera a tener el torpedo listo y vuela sin dejarse ver (marcha " + Bombing.MISSION_THROTTLE
+                    + " %, sensores en pasivo, armas bloqueadas) a la zona anterior a la del objetivo. Allí lanza el"
+                    + " torpedo al objetivo (o a otro blanco) y vuelve al " + Bombing.RETURN_THROTTLE + " % con"
+                    + " postquemadores y maniobras, combatiendo. Si lo detectan, acelera y solo queda bloqueado el torpedo.";
         }
         if (Reconnaissance.is(type)) {
             return "Vuela sin dejarse ver a la zona objetivo (marcha " + type.getThrottle() + " %, sensores en pasivo,"
@@ -943,7 +900,7 @@ public class BattleViewService {
                     + " enemigo llega a «" + Reconnaissance.CANCEL_LEVEL.label() + "» sobre él, cancela y vuelve; si le"
                     + " disparan, responde esa UT y se retira.";
         }
-        if (type.getZoneOffset() == 0 || type.getBehavior() == OrderBehavior.STRIKE) {
+        if (type.getZoneOffset() == 0) {
             return null;
         }
         if (StackManeuvers.hasDestinationChoice(type)) {
@@ -985,7 +942,7 @@ public class BattleViewService {
 
     /** Tipo de objetivo de una orden con destino a elegir: uno por orden, porque cada una tiene sus zonas. */
     private static String destinationKind(OrderType type) {
-        return (type.isModifiersOnStation() ? "AIM-" : "AHEAD-") + type.getId();
+        return "AHEAD-" + type.getId();
     }
 
     /** Destinos que puede elegir el grupo para la orden, con lo que tarda en llegar a cada uno. */
@@ -994,9 +951,6 @@ public class BattleViewService {
                                                                     Map<Integer, String> zoneNames) {
         List<BattleView.TargetOption> result = new ArrayList<>();
         List<Integer> zones = OrderValidator.destinations(stack, type, ctx);   // el reconocimiento, hasta el 1.er contacto
-        // El fuego de apoyo sale marcado a la zona más lejana que permite (la vecina); el resto, a la más cercana.
-        boolean aim = type.isModifiersOnStation();
-        Integer preferred = aim && !zones.isEmpty() ? zones.get(zones.size() - 1) : null;
         for (int zone : zones) {
             String name = shortName(zoneNames.getOrDefault(zone, "Zona " + zone));
             String label;
@@ -1006,8 +960,7 @@ public class BattleViewService {
                 int travel = geometry.travelTurnsFrom(StackManeuvers.position(stack, geometry), zone, StackManeuvers.missionSpeed(stack, type));
                 label = name + " · " + turnsLabel(travel) + " de viaje";
             }
-            result.add(new BattleView.TargetOption((long) zone, label, destinationKind(type),
-                    preferred != null && zone == preferred));
+            result.add(new BattleView.TargetOption((long) zone, label, destinationKind(type), false));
         }
         return result;
     }
@@ -1022,11 +975,13 @@ public class BattleViewService {
      * Ficha de un grupo enemigo visible con lo que permite su inteligencia (IntelLevel) y, por herencia, lo que se
      * recuerda de él (contact): Contacto, la firma total aproximada; Posicionando, el tamaño y la firma; Analizando,
      * las naves (aproximadas hasta Evaluando) y la velocidad; Escaneando, la clase; Evaluando, casco y escudo;
-     * Completado, el enfriamiento de sus armas. La clase recordada se mantiene; las naves, el casco y el escudo salen como
+     * Completado, el enfriamiento de sus armas. Con los sensores en dos canales (enemyIntelDetails): desde Contacto, por
+     * qué canal se le detecta; desde Posicionando, si lleva el radar encendido; desde Analizando, su posición y la zona
+     * hacia la que va. La clase recordada se mantiene; las naves, el casco y el escudo salen como
      * último dato, con su edad.
      */
     private BattleView.UnitCard enemyCard(BattleStack e, String name, double info, double offset, int turn,
-                                          BattleContact contact, int lastResolved) {
+                                          BattleContact contact, int lastResolved, EnemyContext enemyCtx) {
         IntelLevel level = IntelLevel.of(info);
         boolean classKnown = level.atLeast(IntelLevel.SCANNING) || (contact != null && contact.getKnownClass() != null);
         boolean sizeKnown = level.atLeast(IntelLevel.POSITIONING) || (contact != null && contact.getSize() != null);
@@ -1051,6 +1006,7 @@ public class BattleViewService {
                 details.add(shipsLabel(old) + " " + ago(lastResolved, contact.getCountTurn()));
             }
         }
+        details.addAll(enemyIntelDetails(e, level, turn, enemyCtx));
         boolean status = level.atLeast(IntelLevel.EVALUATING);
         if (!status && contact != null && ContactMemory.fresh(contact.getStatusTurn(), lastResolved)) {
             details.add("casco " + contact.getHullPercent() + " %, escudo " + contact.getShieldPercent() + " % "
@@ -1064,6 +1020,38 @@ public class BattleViewService {
                 knowledgeLabel(info), details.isEmpty() ? null : String.join(" · ", details), true, classKnown, false,
                 (int) Math.round(info), null, weapons,
                 knowledge(info), icon);
+    }
+
+    /** Lo que se sabe de un grupo enemigo para la ficha: canales que lo delatan, zonas por su nombre visto por quien mira. */
+    record EnemyContext(Map<Long, IntelChannel> channels, Map<Integer, String> zoneNames) {
+        String zone(int index) {
+            return zoneNames.getOrDefault(index, "Zona " + index);
+        }
+    }
+
+    /**
+     * Lo nuevo de cada nivel con los sensores en dos canales: Contacto, el canal que lo delata (radar, electrónica,
+     * térmica, zona o disparos); Posicionando, si su radar está encendido (su emisión electrónica lo dice); Analizando,
+     * su posición en el eje y, si viaja, la zona hacia la que va.
+     */
+    static List<String> enemyIntelDetails(BattleStack e, IntelLevel level, int turn, EnemyContext ctx) {
+        List<String> details = new ArrayList<>();
+        IntelChannel channel = ctx == null ? null : ctx.channels().get(e.getId());
+        if (level.atLeast(IntelLevel.CONTACT) && channel != null) {
+            details.add("detectado por " + channel.getLabel().toLowerCase(java.util.Locale.ROOT));
+        }
+        if (level.atLeast(IntelLevel.POSITIONING)) {
+            details.add(MissionControls.sensorMode(e).radarOn() ? "radar encendido" : "radar apagado");
+        }
+        if (level.atLeast(IntelLevel.ANALYZING) && ctx != null) {
+            int position = StackManeuvers.positionAt(e, turn);
+            details.add("posición " + position + " (" + ctx.zone(StackManeuvers.zoneAt(e, turn)) + ")");
+            Integer heading = StackManeuvers.heading(e);
+            if (heading != null) {
+                details.add("rumbo a " + ctx.zone(heading));
+            }
+        }
+        return details;
     }
 
     /**
@@ -1196,28 +1184,6 @@ public class BattleViewService {
      * Nombre de una zona para quien la mira: las suyas sin más ("Frente") y las del enemigo marcadas ("Frente enemigo",
      * "Línea enemiga"), para distinguirlas. Tierra de nadie no es de nadie.
      */
-    /**
-     * Valor y riesgo de un reconocimiento con cada porcentaje de naves, para que el jugador elija: el valor es lo que
-     * suman sus naves al objetivo de inteligencia (IntelFormulas.shipsBonus) y el riesgo, cuánto se le ve por la firma
-     * del grupo (groupSignatureFactor). Vacío si la orden no es de reconocimiento (encubierta sin ataque).
-     */
-    private static List<String> missionScale(BattleStack stack, OrderType type, List<Integer> percents) {
-        if (!type.isCovert() || type.isCovertStrike()) {
-            return List.of();
-        }
-        List<String> result = new ArrayList<>();
-        for (int p : percents) {
-            int ships = BattleRules.shipsSent(stack.getShipCount(), p);
-            double efficiency = IntelFormulas.shipsBonusShare(ships);
-            double detection = IntelFormulas.groupSignatureFactor(stack.getShipClass().getSize(), ships);
-            String value = efficiency < 0.3 ? "Muy bajo" : efficiency < 0.55 ? "Bajo" : efficiency < 0.75 ? "Medio"
-                    : efficiency < 0.88 ? "Alto" : "Muy alto";
-            String risk = detection < 0.6 ? "Bajo" : detection < 0.9 ? "Medio" : detection < 1.25 ? "Alto" : "Muy alto";
-            result.add(ships + (ships == 1 ? " nave" : " naves") + " · Valor: " + value + " ("
-                    + Math.round(efficiency * 100) + " %) · Riesgo: " + risk);
-        }
-        return result;
-    }
 
     /** Tierra de nadie: la zona central del eje. */
     private static final int MIDDLE_ZONE = (BattleRules.FIRST_ZONE + BattleRules.LAST_ZONE) / 2;
@@ -1247,12 +1213,12 @@ public class BattleViewService {
             return Math.abs(StackManeuvers.positionAt(shooter, turn) - StackManeuvers.positionAt(target, turn));
         }
 
-        /** Lo que sube por tick la pista del grupo sobre el blanco (como CombatEngine.trackRate, sin la incursión). */
+        /** Lo que sube por tick la pista del grupo sobre el blanco (como CombatEngine.trackRate). */
         double rate(BattleStack shooter, BattleStack target, boolean opportunity) {
             return TrackingFormulas.trackRate(
                     stats.apply(ModifierStat.ACQUISITION, shooter, shooter.getShipClass().getTrackAcquisition()),
                     stats.apply(ModifierStat.TRACKABILITY, target, 1.0), info.getOrDefault(target.getId(), 0.0),
-                    opportunity, shooter.getShipClass().getTrackOpportunityBonus(), false);
+                    opportunity, shooter.getShipClass().getTrackOpportunityBonus());
         }
 
         /** El arma puede seguir al blanco: la inteligencia que pide y a su alcance. */
@@ -1293,7 +1259,9 @@ public class BattleViewService {
     private List<BattleView.SensorContact> sensorContacts(List<BattleStack> enemies, Map<Long, Double> infoByStack,
                                                           Map<Long, BattleContact> contactByStack,
                                                           java.util.function.Function<Long, String> enemyName,
-                                                          long seed, Long ownSideId, int turn, int lastResolved) {
+                                                          long seed, Long ownSideId, int turn, int lastResolved,
+                                                          EnemyContext enemyCtx,
+                                                          Map<Long, List<BattleView.SignalView>> signalsByStack) {
         List<BattleView.SensorContact> list = new ArrayList<>();
         for (BattleStack e : enemies) {
             Double info = infoByStack.get(e.getId());
@@ -1303,7 +1271,8 @@ public class BattleViewService {
             String name = enemyName.apply(e.getId());
             list.add(new BattleView.SensorContact(e.getId(), name, (int) Math.round(info), knowledge(info),
                     enemyCard(e, name, info, IntelFormulas.stableOffset(seed, ownSideId, e.getId()), turn,
-                            contactByStack.get(e.getId()), lastResolved), false, false));
+                            contactByStack.get(e.getId()), lastResolved, enemyCtx), false, false,
+                    signalsByStack.getOrDefault(e.getId(), List.of())));
         }
         list.sort(Comparator.comparingInt(BattleView.SensorContact::intel).reversed()
                 .thenComparing(BattleView.SensorContact::name));
@@ -1318,7 +1287,7 @@ public class BattleViewService {
                                                    Long priority, Map<Long, Long> gathererByStack) {
         return contacts.stream().map(k -> new BattleView.SensorContact(k.id(), k.name(), k.intel(), k.level(), k.card(),
                 k.id() != null && k.id().equals(priority),
-                k.id() != null && stackId != null && stackId.equals(gathererByStack.get(k.id())))).toList();
+                k.id() != null && stackId != null && stackId.equals(gathererByStack.get(k.id())), k.signals())).toList();
     }
 
     /**
@@ -1331,9 +1300,7 @@ public class BattleViewService {
                 .filter(w -> !w.getWeapon().isPassive())
                 .mapToDouble(w -> TrackingFormulas.threshold(w.getWeapon().getLockThreshold())).min().orElse(1.0);
         List<BattleView.TrackView> result = new ArrayList<>();
-        int tracks = Math.min(TrackingFormulas.MAX_TRACKS, s.getShipClass().getTrackChannels());
-        for (int i = 0; i < tracks; i++) {
-            TrackingChannel ch = TrackingChannel.POOL[i];
+        for (TrackingChannel ch : s.getShipClass().getTrackTypes()) {   // las de su computadora de tiro
             BattleAcquisition a = poolRow(pool, ch);
             if (a == null) {
                 result.add(new BattleView.TrackView(ch.getLabel(), null, null, 0, "", false));
@@ -1371,9 +1338,7 @@ public class BattleViewService {
         }
         double threshold = TrackingFormulas.threshold(w.getLockThreshold());
         List<BattleView.ChannelView> result = new ArrayList<>();
-        int tracks = Math.min(TrackingFormulas.MAX_TRACKS, s.getShipClass().getTrackChannels());
-        for (int i = 0; i < tracks; i++) {
-            TrackingChannel ch = TrackingChannel.POOL[i];
+        for (TrackingChannel ch : s.getShipClass().getTrackTypes()) {   // las de su computadora de tiro
             BattleAcquisition a = poolRow(pool, ch);
             if (a == null) {
                 result.add(new BattleView.ChannelView(ch.getLabel(), null, null, null, 0, null));
@@ -1575,8 +1540,8 @@ public class BattleViewService {
                 c.getArmor(), decimal(Math.round(c.getSpeed() * c.getManeuverability()) / 100.0), c.getSignature(), StackManeuvers.travelSpeed(s),
                 c.getSize() == null ? "—" : c.getSize().getLabel(), acquisitionLabel(c),
                 (int) Math.round(100 * Countermeasures.baseChance(slots)), (int) Math.round(c.getShieldHardness()),
-                (int) Math.round(c.getSensorFocus()), (int) Math.round(c.getSensorAmplitude()),
-                decimal(c.getSensorFrequency()) + " (" + Math.round(100 * c.getSensorFrequency() * IntelFormulas.FREQUENCY_SCALE) + " % por UT)", (int) Math.round(c.getSensorEmission()),
+                (int) Math.round(SensorProfile.of(c).ceiling()), (int) Math.round(c.getSensorAmplitude()),
+                decimal(c.getSensorFrequency()) + " (escaneo " + Math.round(100 * SensorProfile.of(c).speed(SensorSweep.WIDE, 1.0)) + " % por UT)", (int) Math.round(c.getSensorEmission()),
                 sensorRanges(c, s.getShipCount()),
                 (int) Math.floor(s.getFuel() + 1e-9), decimal(c.getFuelTankCost() * n),
                 EmergencyManeuvers.available(c), s.isEmergencyManeuvers());
@@ -1591,18 +1556,15 @@ public class BattleViewService {
 
     /**
      * Objetivo de inteligencia que dan los sensores del grupo, él solo, a cada distancia de referencia contra un blanco
-     * pequeño, mediano y grande de firma normal (sin actividad, misiones ni modificadores).
+     * pequeño, mediano y grande de firma normal (sin zona, misiones ni modificadores).
      */
     private static List<BattleView.SensorRange> sensorRanges(ShipClass c, int ships) {
         List<BattleView.SensorRange> result = new ArrayList<>();
-        double power = IntelFormulas.powerFactor(c.getSensorPower(), 1.0);   // con su potencia de serie (Normal)
+        SensorProfile sensor = SensorProfile.of(c);
         for (int i = 0; i < SENSOR_REFERENCE_DISTANCES.length; i++) {
             List<BattleView.SensorCap> caps = new ArrayList<>();
             for (int sig : SENSOR_REFERENCE_SIGNATURES) {
-                IntelFormulas.Observation o = IntelFormulas.observe(SENSOR_REFERENCE_DISTANCES[i], c.getSensorFocus(),
-                        IntelFormulas.poweredAmplitude(c.getSensorAmplitude(), power), 1.0, sig,
-                        IntelFormulas.poweredFrequency(c.getSensorFrequency(), power), ships, 0, 1.0);
-                double target = IntelFormulas.target(List.of(o), 0).target();
+                double target = sensor.soloTarget(SENSOR_REFERENCE_DISTANCES[i], sig, ships);
                 caps.add(new BattleView.SensorCap((int) Math.round(target), knowledge(target).kind()));
             }
             result.add(new BattleView.SensorRange(SENSOR_REFERENCE_LABELS[i], caps));
@@ -1678,10 +1640,11 @@ public class BattleViewService {
                             + " cada UT de vuelo: cuanto más lejos se lance, más fácil derribarlo. Cada misil atendido"
                             + " ocupa un disparo, que esa UT no dispara."));
         }
-        if (w.getRevealGain() > 0) {
-            f.add(new BattleView.Fact("Delación", decimal(w.getRevealGain()) + " % por disparo, hasta "
-                    + decimal(w.getRevealCap()), "Cada disparo acerca la inteligencia del enemigo sobre el grupo a ese "
-                    + "tope ese % de lo que le falta: muchas naves disparando delatan mucho; una sola, poco."));
+        if (w.getEmission() > 0) {
+            f.add(new BattleView.Fact("Emisión", decimal(w.getEmission()) + " por disparo ("
+                    + w.getEmissionType().getLabel().toLowerCase() + ")", "Disparar delata: si el sensor pasivo enemigo "
+                    + "oye la andanada, su inteligencia sobre el grupo salta de golpe y luego se pierde poco a poco. "
+                    + "Muchas naves disparando emiten mucho; una sola, poco."));
         }
         return f;
     }
@@ -1708,6 +1671,9 @@ public class BattleViewService {
 
     /** Datos de una orden para la ventana (y la tarjeta de muestra de la administración): naves, destino, duración, enfriamiento, coste y efectos. */
     public List<BattleView.Fact> orderFacts(OrderType type) {
+        if (Bombing.is(type)) {
+            return bombingFacts(type);
+        }
         if (Reconnaissance.is(type)) {
             return reconnaissanceFacts(type);
         }
@@ -1716,18 +1682,13 @@ public class BattleViewService {
         f.add(new BattleView.Fact("Naves", "grupo entero", "Para mandar solo una parte, antes divide el grupo."));
         if (b == OrderBehavior.FALL_BACK) {
             f.add(new BattleView.Fact("Destino", "zona de la retaguardia a elegir", null));
-        } else if (type.isModifiersOnStation()) {
-            f.add(new BattleView.Fact("Zona objetivo", type.getMaxZoneOffset() >= 2
-                    ? "de su zona a " + type.getMaxZoneOffset() + " adelante, a elegir" : "su zona o la siguiente, a elegir",
-                    "Viaja allí combatiendo, aplica sus bonificaciones al llegar y vuelve al origen."));
-            f.add(new BattleView.Fact("Bonificaciones", "solo al llegar", "Durante el viaje combate sin ellas."));
         } else if (type.getZoneOffset() > 0) {
             int max = Math.max(type.getZoneOffset(), type.getMaxZoneOffset());
             f.add(new BattleView.Fact("Destino", (max > type.getZoneOffset() ? type.getZoneOffset() + "–" + max
                     : String.valueOf(max)) + (max == 1 ? " zona" : " zonas") + " adelante", null));
         }
         if (type.getDurationTurns() > 0 && b != OrderBehavior.HOLD) {
-            f.add(new BattleView.Fact(type.getZoneOffset() > 0 || type.isModifiersOnStation() ? "En destino" : "Duración",
+            f.add(new BattleView.Fact(type.getZoneOffset() > 0 ? "En destino" : "Duración",
                     turnsLabel(type.getDurationTurns()), null));
         }
         if (type.isSpeedChoice()) {
@@ -1742,23 +1703,14 @@ public class BattleViewService {
                     ? "vuelve sigiloso a su marcha; si lo detectan, enciende los postquemadores (más rápido, más firma)"
                     : "vuelve a su zona con los postquemadores (más rápido, más firma)", null));
         }
-        if (type.isCovert()) {
-            f.add(new BattleView.Fact("Encubierta", type.isCovertStrike() ? "en la ida; ataca en destino" : "no ataca",
-                    type.isCovertStrike()
-                            ? "En la ida no dispara salvo si lo detectan; si lo atacan, fracasa y se retira. Vuelve deprisa (×1,5), sin disparar y sin poder fracasar."
-                            : "Si el enemigo le fija la posición en la ida o en destino, devuelve el fuego, fracasa y se retira. En la vuelta no fracasa: enciende los postquemadores."));
-        }
         f.add(new BattleView.Fact("Enfriamiento", type.getCooldownTurns() > 0
                 ? turnsLabel(type.getCooldownTurns()) + ", desde que termina" : "ninguno", null));
-        if (type.getCommandPointCost() > 0) {
-            f.add(new BattleView.Fact("Coste", type.getCommandPointCost() + " PM", null));
-        }
         for (OrderTypeModifier m : orderModifiers.findByOrderTypeId(type.getId())) {
             String stat = statLabel(m.getStat());
             if (stat != null) {
                 f.add(new BattleView.Fact(stat, (m.getOperation() == ModifierOperation.MULTIPLY ? "×" : "+")
-                        + decimal(m.getAmount()) + (type.isSideWide() ? " (todo el bando)" : "")
-                        + (m.isOnStation() && !type.isModifiersOnStation() ? " (en destino)" : ""), null));
+                        + decimal(m.getAmount())
+                        + (m.isOnStation() ? " (en destino)" : ""), null));
             }
         }
         return f;
@@ -1772,26 +1724,19 @@ public class BattleViewService {
             case ACCURACY -> "Precisión";
             case EVASION -> "Evasión";
             case SIGNATURE -> "Firma";
+            case THERMAL_EMISSION -> "Emisión térmica";
+            case ELECTRONIC_EMISSION -> "Emisión electrónica";
             case SPEED -> "Velocidad";
             case SENSORS -> "Frecuencia de los sensores";
             case ACQUISITION -> "Adquisición";
             case SHIELD_REGEN -> "Regeneración del escudo";
-            case INTERCEPTION -> "Intercepción";
             case TRACKABILITY -> "Facilidad de fijación";
             case TRACKING -> "Seguimiento";
             case INFO_LOSS -> "Pérdida de inteligencia enemiga";
-            case REVEAL -> "Delación al disparar";
+            case REVEAL -> "Emisión al disparar";
             case REACH -> "Alcance de las armas";
             case SENSOR_RANGE -> "Tolerancia del foco de los sensores";
-            case NEIGHBOR_RANGE -> "Sin uso (antigua eficacia a 1 zona)";
-            case CANNON_REVEAL -> "Delación de los cañones";
-            case NEAREST_TARGET -> null;   // se explica en la descripción: blancos más cercanos
-            case SENSORS_SAME_ZONE -> "Frecuencia de los sensores en su zona";
-            case SENSORS_NEXT_ZONE -> "Frecuencia de los sensores a 1 zona";
-            case SENSORS_FAR_ZONE -> "Frecuencia de los sensores a 2 zonas";
             case FOCUS_FIRE -> "Naves con fuego focalizado";
-            case CADENCE -> "Cadencia (UT entre disparos)";
-            case SERVICE_CADENCE -> "Cadencia de las bahías de servicio";
             case INTEL_TARGET -> "Objetivo de inteligencia (puntos)";
         };
     }
@@ -1858,7 +1803,7 @@ public class BattleViewService {
             return s.getStatus() == StackStatus.ON_MISSION ? "fallback" : "retreat";
         }
         return switch (s.getStatus()) {
-            case IN_POSITION -> s.getBarrageTurn() != null || s.getEffectUntilTurn() != null ? "mission" : "position";
+            case IN_POSITION -> "position";
             case ON_MISSION -> "mission";
             default -> "transit";
         };
@@ -1866,13 +1811,6 @@ public class BattleViewService {
 
     /** Estado del grupo y, si tiene una misión en curso, su orden: "En misión: Avance", "Volviendo: Reconocimiento"... */
     private static String statusLabel(BattleStack s) {
-        if (s.getBarrageTurn() != null && s.getStatus() == StackStatus.IN_POSITION) {
-            return "Artillería: andanada en la UT " + s.getBarrageTurn();
-        }
-        if (s.getEffectUntilTurn() != null && s.getStatus() == StackStatus.IN_POSITION) {
-            String name = s.getEffectOrder() != null ? s.getEffectOrder().getName() : "Orden";
-            return name + ": hasta la UT " + s.getEffectUntilTurn();
-        }
         String base = switch (statusKind(s)) {
             case "position" -> "En posición";
             case "mission" -> "En misión";

@@ -3,6 +3,7 @@ package com.microgames.fallenempire.battle.config;
 import java.util.List;
 
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
+import com.microgames.fallenempire.battle.combat.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.Fuel;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
@@ -46,14 +47,14 @@ public final class ShipComponents {
                 && m.equipment().isEmergencyManeuvers());
     }
 
-    /** Multiplicador de la firma con los postquemadores: la media de la propulsión montada, ponderada por su empuje. */
-    public static double afterburnerSignature(List<Mount> mounts) {
+    /** Multiplicador de la térmica con los postquemadores: la media de la propulsión montada, ponderada por su empuje. */
+    public static double afterburnerThermal(List<Mount> mounts) {
         double thrust = thrust(mounts);
         if (thrust <= 0) {
             return 1.0;
         }
         return mounts.stream().filter(m -> m.equipment().getType() == EquipmentType.PROPULSION)
-                .mapToDouble(m -> m.equipment().getAfterburnerSignature() * m.equipment().getThrust() * m.quantity())
+                .mapToDouble(m -> m.equipment().getAfterburnerThermal() * m.equipment().getThrust() * m.quantity())
                 .sum() / thrust;
     }
 
@@ -67,19 +68,21 @@ public final class ShipComponents {
         if (propelled) {
             c.setSpeed(CombatFormulas.speedFromThrust(thrust(mounts), c.getSignature()));
             c.setAfterburnerSpeed(CombatFormulas.speedFromThrust(afterburnerThrust(mounts), c.getSignature()));
-            c.setAfterburnerSignature(afterburnerSignature(mounts));
+            c.setAfterburnerThermal(afterburnerThermal(mounts));
+            c.setThermalEmission(EmissionFormulas.thermalFromThrust(thrust(mounts)));
             c.setFuelTankCost(Fuel.tankCost(thrust(mounts)));
             c.setEmergencyManeuvers(emergencyManeuvers(mounts));
         }
         Equipment sensor = mounts.stream().map(Mount::equipment)
                 .filter(e -> e.getType() == EquipmentType.SENSOR).findFirst().orElse(null);
-        c.setSensorFocus(sensor == null ? 0 : sensor.getSensorFocus());
         c.setSensorAmplitude(sensor == null ? 0 : sensor.getSensorAmplitude());
         c.setSensorFrequency(sensor == null ? 0 : sensor.getSensorFrequency());
         c.setSensorEmission(sensor == null ? 0 : sensor.getSensorEmission());
         c.setSensorPower(sensor == null ? 0 : sensor.getSensorPower());
+        c.setSensorElectronicSensitivity(sensor == null ? 0 : sensor.getSensorElectronicSensitivity());
+        c.setSensorThermalSensitivity(sensor == null ? 0 : sensor.getSensorThermalSensitivity());
         Equipment computer = fireControl(mounts);
-        c.setTrackChannels(computer == null ? 0 : computer.getChannels());
+        c.setTrackTypes(computer == null ? java.util.List.of() : computer.getTrackTypes());   // y su número
         c.setTrackAcquisition(computer == null ? 0 : computer.getAcquisition());
         c.setTrackRetention(computer == null ? TrackingFormulas.DEFAULT_RETENTION : computer.getRetention());
         c.setTrackOpportunityBonus(computer == null ? TrackingFormulas.DEFAULT_OPPORTUNITY_BONUS

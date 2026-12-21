@@ -27,6 +27,12 @@ public class BattleSchemaCleanup {
 
     /** {tabla, columna}. Solo tablas del juego (fe_*). */
     private static final List<String[]> REMOVED_COLUMNS = List.of(
+            new String[] { "fe_weapon", "reveal_gain" },               // 0.0.3f: el disparo emite (emission, emission_type)
+            new String[] { "fe_weapon", "reveal_cap" },
+            new String[] { "fe_equipment", "sensor_focus" },           // 0.0.3f: el radar ya no tiene foco (cono y frecuencia)
+            new String[] { "fe_ship_class", "sensor_focus" },
+            new String[] { "fe_equipment", "afterburner_signature" },  // 0.0.3f: pasa a afterburner_thermal (copyAfterburnerThermal)
+            new String[] { "fe_ship_class", "afterburner_signature" },
             new String[] { "fe_battle_side", "intelligence" },          // 0.0.1f: la inteligencia se rehará con las estrategias
             new String[] { "fe_battle_side", "intelligence_max" },
             new String[] { "fe_order_type", "intelligence_per_turn" },
@@ -61,10 +67,22 @@ public class BattleSchemaCleanup {
             new String[] { "fe_weapon", "range_zones" },              // 0.0.2f: alcance en unidades (convertRangeUnits)
             new String[] { "fe_weapon", "traverse" },                 // 0.0.2f: el esquive de cerca lo da el seguimiento
             // fe_battle_side.morale se quitó en la 0.0.2f y vuelve en la 0.0.3b (moral del bando, objetivo): no se borra
-            new String[] { "fe_ship_class", "resupply_ammo" });        // 0.0.2f: reabastecen las bahías
+            new String[] { "fe_ship_class", "resupply_ammo" },         // 0.0.2f: reabastecen las bahías
+            new String[] { "fe_battle_stack", "barrage_turn" },         // 0.0.3f: fuera las órdenes antiguas (artillería
+            new String[] { "fe_battle_stack", "effect_order_id" },      //        móvil y órdenes con efecto)
+            new String[] { "fe_battle_stack", "effect_until_turn" },
+            new String[] { "fe_order_type", "side_wide" },
+            // fe_battle_stack.mission_target_id se quitó en la 0.0.3f (incursión) y vuelve en la 0.0.3g (objetivo del
+            // bombardeo, pista Objetivo): no se borra
+            new String[] { "fe_order_type", "covert" },                 // 0.0.3f: sin misiones encubiertas antiguas
+            new String[] { "fe_order_type", "covert_strike" },
+            new String[] { "fe_order_type", "modifiers_on_station" },   // 0.0.3f: basta OrderTypeModifier.onStation
+            new String[] { "fe_order_type", "command_point_cost" });    // 0.0.3f: ninguna orden cuesta puntos de mando
 
     /** Estadísticas de modificador que ya no existen: sus filas se borran antes de que Hibernate las lea. */
-    private static final List<String> REMOVED_STATS = List.of("CLOSE_DETECTION");   // 0.0.2f
+    private static final List<String> REMOVED_STATS = List.of("CLOSE_DETECTION",   // 0.0.2f
+            "NEIGHBOR_RANGE", "INTERCEPTION", "CANNON_REVEAL", "NEAREST_TARGET", "SENSORS_SAME_ZONE",   // 0.0.3f: solo
+            "SENSORS_NEXT_ZONE", "SENSORS_FAR_ZONE", "SERVICE_CADENCE", "CADENCE");   // las usaban órdenes borradas
     private static final List<String> MODIFIER_TABLES = List.of("fe_battle_modifier", "fe_order_type_modifier",
             "fe_strategy_type_modifier", "fe_tactic_modifier");
 
@@ -94,6 +112,8 @@ public class BattleSchemaCleanup {
         convertRangeUnits();
         dropWeaponChannelLocks();
         deleteRemovedStats();
+        neutralizeRemovedBehaviors();
+        copyAfterburnerThermal();
         dropRemovedColumns();
         dropRemovedTables();
         convertEnumColumns();
@@ -164,6 +184,19 @@ public class BattleSchemaCleanup {
             }
         } catch (DataAccessException e) {
             // tabla aún sin crear
+        }
+    }
+
+    /**
+     * 0.0.3f: el multiplicador de los postquemadores pasa de la firma a la emisión térmica: copia
+     * afterburner_signature en afterburner_thermal antes de borrarla (una sola vez: después ya no existe).
+     */
+    private void copyAfterburnerThermal() {
+        for (String table : List.of("fe_equipment", "fe_ship_class")) {
+            if (columnExists(table, "afterburner_signature") && columnExists(table, "afterburner_thermal")) {
+                int n = jdbc.update("UPDATE " + table + " SET afterburner_thermal = afterburner_signature");
+                log.info("Postquemadores: térmica copiada de la firma en {} ({} filas)", table, n);
+            }
         }
     }
 
@@ -296,9 +329,39 @@ public class BattleSchemaCleanup {
                             + "WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?",
                     Integer.class, table, column);
             if (found != null && found > 0) {
+                dropForeignKeys(table, column);
                 jdbc.execute("ALTER TABLE " + table + " DROP COLUMN " + column);
                 log.info("Columna retirada: {}.{}", table, column);
             }
+        }
+    }
+
+    /** Claves ajenas de la columna: hay que quitarlas antes de borrarla (MariaDB no la deja borrar con ellas). */
+    private void dropForeignKeys(String table, String column) {
+        List<String> keys = jdbc.queryForList("SELECT constraint_name FROM information_schema.key_column_usage "
+                + "WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ? "
+                + "AND referenced_table_name IS NOT NULL", String.class, table, column);
+        for (String key : keys) {
+            jdbc.execute("ALTER TABLE " + table + " DROP FOREIGN KEY `" + key.replace("`", "") + "`");
+        }
+    }
+
+    /**
+     * 0.0.3f: comportamientos de orden que ya no existen. Sus órdenes las borra el seeder (OBSOLETE_ORDERS), pero si
+     * alguna batalla aún las referencia se quedan: se pasan a STANDARD para que Hibernate pueda leerlas.
+     */
+    private static final List<String> REMOVED_BEHAVIORS = List.of("BARRAGE", "EFFECT", "ENERGY_TRANSFER", "STRIKE");
+
+    private void neutralizeRemovedBehaviors() {
+        try {
+            for (String behavior : REMOVED_BEHAVIORS) {
+                int n = jdbc.update("UPDATE fe_order_type SET behavior = 'STANDARD' WHERE behavior = ?", behavior);
+                if (n > 0) {
+                    log.info("Órdenes con comportamiento retirado {} pasadas a STANDARD: {}", behavior, n);
+                }
+            }
+        } catch (DataAccessException e) {
+            // tabla aún sin crear
         }
     }
 }

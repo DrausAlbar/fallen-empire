@@ -81,8 +81,10 @@ final class CombatFixtures {
     /** Las pruebas dan la firma en la escala antigua (caza 10, crucero 50): se multiplica por 120. */
     static final int SIGNATURE_SCALE = 120;
     /** Sensores de las clases de prueba: los de combate (foco a media distancia, amplitud de crucero). */
-    static final double TEST_SENSOR_FOCUS = 900;
-    static final double TEST_SENSOR_AMPLITUDE = 4800;
+    /** Frecuencia del radar de las pruebas: techo 95 (Evaluando). */
+    static final double TEST_SENSOR_FREQUENCY = 6;
+    /** Cono del radar de las pruebas con sensors = 100; más sensores, cono más estrecho (ve mejor). */
+    static final double TEST_SENSOR_CONE = 1000;
 
     static ShipClass shipClass(long id, String code, int hull, int shield, int armor, int signature, int sensors,
                                double acquisition) {
@@ -95,10 +97,9 @@ final class CombatFixtures {
         c.setShieldHardness(shield);   // dureza = escudo por nave: el escudo frena como el valor que tenía antes
         c.setArmor(armor);
         c.setSignature(signature * SIGNATURE_SCALE);   // las pruebas dan la firma en la escala antigua
-        // 'sensors' era la potencia: ahora da la frecuencia de onda (velocidad), sensors / 10 % por tick
-        c.setSensorFocus(TEST_SENSOR_FOCUS);
-        c.setSensorAmplitude(TEST_SENSOR_AMPLITUDE);
-        c.setSensorFrequency(sensors / 10.0);
+        // 'sensors': 0 = sin radar; más sensores, cono más estrecho (TEST_SENSOR_CONE × 100 / sensors)
+        c.setSensorAmplitude(sensors > 0 ? TEST_SENSOR_CONE * 100.0 / sensors : 0);
+        c.setSensorFrequency(sensors > 0 ? TEST_SENSOR_FREQUENCY : 0);
         // la computadora de tiro del grupo: 'acquisition' es la subida por tick (sin la escala de TrackingFormulas)
         c.setTrackChannels(3);
         c.setTrackAcquisition(acquisition / TrackingFormulas.TRACK_RATE_SCALE);

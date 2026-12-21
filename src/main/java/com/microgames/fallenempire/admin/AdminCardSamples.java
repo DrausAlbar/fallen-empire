@@ -1,5 +1,7 @@
 package com.microgames.fallenempire.admin;
 
+import com.microgames.fallenempire.battle.combat.CombatEngine;
+import com.microgames.fallenempire.battle.combat.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.services.GroupPanelBuilder;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
@@ -10,6 +12,7 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.Tactic;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
+import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.TrackingChannel;
@@ -45,7 +48,7 @@ public class AdminCardSamples {
     private static final String[][] STATUSES = {
             { "position", "En posición" },
             { "ordered", "Orden dada: Avance" },
-            { "mission", "En misión: Bombardeo" },
+            { "mission", "En misión: Patrullar" },
             { "transit", "En tránsito: Avance" },
             { "returning", "Volviendo: Reconocimiento" },
             { "fallback", "Replegándose" },
@@ -71,14 +74,14 @@ public class AdminCardSamples {
     private static final String[][] PANEL_STATUSES = {
             { "position", "En espera" },
             { "combat", "En combate" },
-            { "mission", "En misión: Bombardeo" },
+            { "mission", "En misión: Patrullar" },
             { "retreat", "En retirada" },
             { "transit", "En movimiento: Avance" },
     };
     private static final int[] PANEL_THROTTLE = { 75, 100, 50, 100, 75 };
     /** Lo que hace cada muestra, bajo su situación (la lectura «Orden actual»). */
     private static final String[] PANEL_ORDER_DETAIL = {
-            "Mantiene su zona", "Orden dada para la próxima UT: Patrulla", "Bombardeo · en destino hasta la UT 52",
+            "Mantiene su zona", "Orden dada para la próxima UT: Patrulla", "Patrullar · hasta la UT 52",
             "Vuelve a la retaguardia · llega en la UT 41", "Avance · llega en la UT 38" };
     /** Código de la orden ya dada para la próxima UT (sale marcada); null: ninguna. */
     private static final String[] PANEL_GIVEN_ORDER = { null, "PATROL", null, null, null };
@@ -267,33 +270,37 @@ public class AdminCardSamples {
         return Math.max(1, (int) Math.floor(c.getSpeed() * throttle / 100.0));
     }
 
-    /**
-     * Firma de la muestra sin la emisión, como CombatEngine.detectionSignature sin modificadores ni tránsito: firma
-     * de la nave × marcha (o postquemadores) × factor del número de naves.
-     */
-    private static double sampleSignature(ShipClass c, int ships, int throttle, boolean afterburner) {
-        double move = afterburner && c.getAfterburnerSpeed() > 0 ? c.getAfterburnerSignature()
-                : StackManeuvers.throttleSignatureFactor(throttle);
-        return c.getSignature() * move * IntelFormulas.groupSignatureFactor(c.getSize(), ships);
+    /** Emisión térmica de la muestra, como CombatEngine.thermalEmission sin modificadores ni tránsito. */
+    private static double sampleThermal(ShipClass c, int ships, int throttle, boolean afterburner) {
+        double motion = afterburner && c.getAfterburnerSpeed() > 0 ? c.getAfterburnerThermal()
+                : EmissionFormulas.throttleFactor(throttle, StackManeuvers.CRUISE_THROTTLE);
+        return EmissionFormulas.groupThermal(c.getThermalEmission(), motion, 1.0, ships);
+    }
+
+    /** Emisión electrónica de la muestra con ese modo y potencia, como CombatEngine.electronicEmission sin modificadores. */
+    private static double sampleElectronic(ShipClass c, int ships, SensorMode mode, SensorPower power) {
+        return EmissionFormulas.groupElectronic(c.getSensorEmission(), mode.emission(),
+                CombatEngine.sensorPower(c, mode, power), 1.0, ships);
     }
 
     /**
      * Sensores de la muestra: los de la clase, con las lecturas de cada modo (con la potencia de la muestra) y de cada
-     * potencia en Activo (GroupPanelBuilder.reading) y la firma propia de cada una (sampleSignature con su emisión).
+     * potencia en Activo (GroupPanelBuilder.reading) con su emisión electrónica, la firma de radar y la térmica.
      */
     private BattleView.SensorPanel sensors(ShipClass c, SensorMode mode, SensorPower power, int contacts, int ships,
                                            int throttle, boolean afterburner) {
-        double base = sampleSignature(c, ships, throttle, afterburner);
+        double signature = c.getSignature() * IntelFormulas.groupFactor(ships);
         List<BattleView.SensorReading> modes = SENSOR_BUTTONS.stream()
                 .map(m -> GroupPanelBuilder.reading(c, m, power, m.name(), m.getShortLabel(), m.getDescription(),
-                        base * (1 + GroupPanelBuilder.emissionPercent(c, m, power) / 100.0)))
+                        signature, sampleElectronic(c, ships, m, power)))
                 .toList();
         List<BattleView.SensorReading> powers = GroupPanelBuilder.POWER_BUTTONS.stream()
                 .map(p -> GroupPanelBuilder.reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(),
-                        base * (1 + GroupPanelBuilder.emissionPercent(c, SensorMode.ACTIVE, p) / 100.0)))
+                        signature, sampleElectronic(c, ships, SensorMode.ACTIVE, p)))
                 .toList();
         return GroupPanelBuilder.sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, mode, modes,
-                power, powers, contacts(contacts));
+                power, powers, SensorSweep.WIDE,
+                sampleThermal(c, ships, throttle, afterburner), contacts(contacts));
     }
 
     /** Barra de cada pista de muestra (Principal, Prioritaria, Oportunidad), según la muestra. */
@@ -312,13 +319,16 @@ public class AdminCardSamples {
                 .toList();
         int lowest = marks.stream().mapToInt(BattleView.WeaponMark::percent).min().orElse(100);
         List<BattleView.TrackView> tracks = new ArrayList<>();
-        TrackingChannel[] pool = TrackingChannel.POOL;
-        int channels = Math.max(1, Math.min(c.getTrackChannels(), pool.length));
-        for (int k = 0; k < channels; k++) {
-            int bar = TRACK_BARS[sample % TRACK_BARS.length][k];
+        List<TrackingChannel> pool = c.getTrackTypes();   // las de su computadora de tiro (al menos una en la muestra)
+        if (pool.isEmpty()) {
+            pool = List.of(TrackingChannel.PRINCIPAL);
+        }
+        int[] bars = TRACK_BARS[sample % TRACK_BARS.length];
+        for (int k = 0; k < pool.size(); k++) {
+            int bar = k < bars.length ? bars[k] : 0;
             boolean free = k >= contacts || bar == 0;
             int left = Math.max(0, lowest - bar);
-            tracks.add(new BattleView.TrackView(pool[k].getLabel(), free ? null : CONTACT_TAGS[k],
+            tracks.add(new BattleView.TrackView(pool.get(k).getLabel(), free ? null : CONTACT_TAGS[k % CONTACT_TAGS.length],
                     free ? null : (k == 0 ? "Crucero" : k == 1 ? "Grupo mediano" : "Caza ligero"), free ? 0 : bar,
                     free || left == 0 ? "" : Math.max(1, (int) Math.ceil(left * TRACK_TICKS_PER_PERCENT)) + " t",
                     !free && k == 1 && sample == 3));
@@ -414,7 +424,7 @@ public class AdminCardSamples {
             list.add(new BattleView.SensorContact(null, CONTACT_TAGS[i], CONTACT_INTEL[i],
                     new BattleView.Exposure(l.label(), l.kind(), l.rank(), l.icon()),
                     enemySample(all.get((i * 3 + 1) % all.size()), l.rank(), CONTACT_TAGS[i], CONTACT_INTEL[i]), false,
-                    i % CONTACT_GATHERING_EVERY == 0));
+                    i % CONTACT_GATHERING_EVERY == 0, com.microgames.fallenempire.battle.services.SignalViews.sample()));
         }
         return list;
     }

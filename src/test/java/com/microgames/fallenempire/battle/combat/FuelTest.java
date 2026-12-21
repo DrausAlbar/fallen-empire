@@ -117,10 +117,11 @@ class FuelTest {
     }
 
     @Test
-    void groupsStartWithPassiveSensorsAtHalfPower() {
+    void groupsStartWithPassiveSensorsAndTheRadarOff() {
         BattleStack s = new BattleStack();
         assertEquals(com.microgames.fallenempire.battle.entities.SensorMode.PASSIVE, s.getSensorMode());
-        assertEquals(0.5, com.microgames.fallenempire.battle.entities.SensorMode.PASSIVE.quality(), 1e-9);
+        assertEquals(0.0, com.microgames.fallenempire.battle.entities.SensorMode.PASSIVE.quality(), 1e-9);
+        assertFalse(com.microgames.fallenempire.battle.entities.SensorMode.PASSIVE.radarOn());
     }
 
     @Test
@@ -189,7 +190,7 @@ class FuelTest {
         c.setSpeed(150);
         c.setAfterburnerSpeed(225);
         OrderType o = new OrderType();
-        o.setCode("SUPPORT_FIRE");
+        o.setCode("PATROL");
         o.setAutoReturn(true);
         BattleStack s = new BattleStack();
         s.setShipClass(c);

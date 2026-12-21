@@ -5,7 +5,6 @@ import java.util.List;
 
 import com.microgames.fallenempire.battle.combat.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
-import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
@@ -96,12 +95,11 @@ public final class WeaponSimulator {
     }
 
     /**
-     * Firma del grupo (la que mira la firma mínima del arma): firma por nave × emisión de sus sensores en Activo ×
-     * factor del número de naves (IntelFormulas.groupSignatureFactor).
+     * Firma del grupo (la que mira la firma mínima del arma): firma física por nave × factor del número de naves del
+     * impacto (CombatFormulas.impactGroupFactor), sin emisión ni marcha (CombatEngine.impactSignature).
      */
     static double groupSignature(double signature, ShipClass c, int ships) {
-        double emission = 1 + AdminCatalogService.activeEmission(c) / 100.0;
-        return Math.max(0, signature) * emission * IntelFormulas.groupSignatureFactor(c.getSize(), Math.max(1, ships));
+        return Math.max(0, signature) * CombatFormulas.impactGroupFactor(c.getSize(), Math.max(1, ships));
     }
 
     /** Probabilidad de que las bengalas del blanco desvíen el misil (distancia y velocidad del misil). */

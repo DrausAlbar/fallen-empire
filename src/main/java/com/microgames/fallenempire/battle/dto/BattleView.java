@@ -5,7 +5,7 @@ import java.util.stream.IntStream;
 
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.entities.OrderCategory;
-import com.microgames.fallenempire.battle.services.TurnSummaryBuilder;
+import com.microgames.fallenempire.battle.report.RoundReport;
 
 /**
  * Datos de la pantalla de batalla, calculados en el servidor.
@@ -332,6 +332,16 @@ public record BattleView(
             this(icon, option, List.of());
         }
 
+        /** Es un reconocimiento (la única orden con escala de misión): elige los sensores en destino. */
+        public boolean reconnaissance() {
+            return option.missionScale() != null && !option.missionScale().isEmpty();
+        }
+
+        /** Es un bombardeo: la lista son grupos enemigos objetivo, no zonas. */
+        public boolean strike() {
+            return "STRIKE".equals(option.targetKind());
+        }
+
         /** Zona marcada al abrir la ficha: la preferida, o la primera. */
         public Long defaultZone() {
             return zones.stream().filter(TargetOption::preferred).map(TargetOption::id).findFirst()
@@ -373,17 +383,34 @@ public record BattleView(
     /**
      * Sensores en la tarjeta grande: nombre del sensor montado, modo elegido (código de SensorMode) y las lecturas de
      * cada modo con la potencia elegida (en el orden de los botones); potencia elegida (código de SensorPower) y las
-     * lecturas de cada potencia en Activo (sus botones solo se pulsan en Activo); y los valores que no cambian: foco
-     * (distancia del eje a la que ve mejor), amplitud modulada (firma que necesita en su foco) y potencia del sensor
-     * (100 = referencia). contacts: los enemigos que detecta, de más a menos inteligencia.
+     * lecturas de cada potencia en Activo (sus botones solo se pulsan en Activo); barrido elegido (código de
+     * SensorSweep) y lo que da cada uno; y los valores que no cambian: techo de su frecuencia (y el nivel al que
+     * llega), potencia del sensor (100 = referencia), emisión térmica del grupo (sus motores) y las dos
+     * sensibilidades del sensor pasivo (emisión que oye a distancia 0; menos, mejor oído). contacts: los enemigos que detecta, de más a menos inteligencia.
      */
     public record SensorPanel(String name, String mode, List<SensorReading> modes, String power,
-                              List<SensorReading> powers, int focus, int amplitude, int sensorPower,
-                              List<SensorContact> contacts) {
+                              List<SensorReading> powers, String sweep, List<SweepOption> sweeps, int ceiling,
+                              String ceilingLevel, int sensorPower, int thermal, int electronicSensitivity,
+                              int thermalSensitivity, List<SensorContact> contacts) {
+
+        /** Lo que da el barrido elegido (el primero si no está). */
+        public SweepOption currentSweep() {
+            return sweeps.stream().filter(w -> w.code().equals(sweep)).findFirst()
+                    .orElse(sweeps.isEmpty() ? null : sweeps.get(0));
+        }
 
         /** Si la potencia actúa (sus botones con el estilo normal): solo en Activo; en Pasivo se eligen, pero apagados. */
         public boolean powerActive() {
             return "ACTIVE".equals(mode);
+        }
+
+        /**
+         * Potencia efectiva de la potencia elegida (la que tendría en Activo). En Pasivo se enseña igual, apagada: es
+         * la que se usará al activar.
+         */
+        public int presetPower() {
+            return powers.stream().filter(w -> w.code().equals(power)).findFirst()
+                    .map(SensorReading::power).orElse(current() == null ? 0 : current().power());
         }
 
         /** Lecturas del modo elegido (las del primero si no está). */
@@ -404,12 +431,19 @@ public record BattleView(
     }
 
     /**
-     * Un botón de los sensores (un modo o una potencia) con lo que da en este grupo: frecuencia de onda efectiva (texto y
-     * % del camino al objetivo por tick), emisión (% que sube su propia firma), firma propia (la de detección:
-     * CombatEngine.detectionSignature) y potencia efectiva (la del sensor × el ajuste, en la escala de 100).
+     * Un botón de los sensores (un modo o una potencia) con lo que da en este grupo: emisión electrónica del grupo
+     * (CombatEngine.electronicEmission; 0 en Pasivo), firma de radar (CombatEngine.radarSignature, igual en todos) y
+     * potencia efectiva (la del sensor × el ajuste, en la escala de 100).
      */
-    public record SensorReading(String code, String label, String description, String frequency,
-                                int frequencyPercent, int emission, int signature, int power) {
+    public record SensorReading(String code, String label, String description, int emission, int signature,
+                                int power) {
+    }
+
+    /**
+     * Un botón del barrido del radar (SensorSweep) con lo que da en este grupo: velocidad de escaneo con señal 1 (% del
+     * camino al objetivo por UT) y cono (firma que necesita a distancia 0, con la potencia de serie).
+     */
+    public record SweepOption(String code, String label, String description, int speedPercent, int cone) {
     }
 
     /**
@@ -417,10 +451,17 @@ public record BattleView(
      * tarjeta con lo que ese nivel deja ver (la del mapa; se abre al pulsar el contacto). id: el grupo enemigo (null en
      * las muestras); priority: es el blanco prioritario del grupo (se elige desde la tarjeta del contacto); gathering:
      * este grupo es quien recolecta su inteligencia (el mejor observador del bando: BattleVisibility.bestObserverId);
-     * si no, la comparte de otro.
+     * si no, la comparte de otro. signals: la señal bruta de cada canal en el último tick (SignalViews).
      */
     public record SensorContact(Long id, String name, int intel, Exposure level, UnitCard card, boolean priority,
-                                boolean gathering) {
+                                boolean gathering, List<SignalView> signals) {
+    }
+
+    /**
+     * Una fuente de señal de un contacto: el canal, la señal bruta ("×1,84" o "—"), si se capta y si es la que da el
+     * objetivo más alto (lead).
+     */
+    public record SignalView(String label, String value, boolean heard, boolean lead) {
     }
 
     /**
@@ -529,9 +570,9 @@ public record BattleView(
     public record Details(long hull, long hullMax, long shield, long shieldMax, long shieldRegen,
                           int armor, String agility, int signature, int speed,
                           String size, String acquisition, int missileDefense, int shieldHardness,
-                          int sensorFocus,                   // foco: distancia a la que ve mejor
-                          int sensorAmplitude,               // amplitud modulada: firma de grupo que ve mejor
-                          String sensorFrequency,            // frecuencia de onda: % del camino al objetivo por tick
+                          int sensorCeiling,                 // techo de su frecuencia: hasta qué inteligencia llega
+                          int sensorCone,                    // cono del radar: firma de grupo que necesita a distancia 0
+                          String sensorFrequency,            // frecuencia y velocidad de escaneo (% por UT, Amplio)
                           int sensorEmission,                // emisión: % que sube su propia firma
                           List<SensorRange> sensorRanges,    // objetivo de inteligencia por distancia y tamaño
                           int fuelPercent,                   // combustible de los postquemadores, en %
@@ -607,10 +648,10 @@ public record BattleView(
         }
     }
 
-    /** Resumen de un turno ya resuelto (el más reciente primero). json solo para el personal; null para el resto. */
     /**
-     * Resumen de un turno: report (por grupos) en los turnos nuevos; lines (texto) en los anteriores a ese formato.
+     * Informe de una ronda (las más recientes primero): report = null si es de un formato anterior; live = la ronda en
+     * curso, que se va llenando con cada UT.
      */
-    public record ReportLine(int turn, TurnSummaryBuilder.SideTurnReport report, List<String> lines) {
+    public record ReportLine(int round, RoundReport report, boolean live) {
     }
 }

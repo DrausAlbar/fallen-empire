@@ -18,7 +18,7 @@ public class OrderTypeModifier extends ModifierSpec {
     @JoinColumn(name = "order_type_id")
     private OrderType orderType;
 
-    /** Solo vale en destino (desde que llega hasta que emprende el regreso), no en el viaje: la adquisición del bombardeo. */
+    /** Solo vale en destino (desde que llega hasta que emprende el regreso), no en el viaje. */
     @Column(name = "on_station", nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
     private boolean onStation;
 

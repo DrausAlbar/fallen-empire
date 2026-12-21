@@ -85,7 +85,6 @@ final class SignatureScale {
             Map.entry("HEAVY_MISSILE", new WeaponScale(null, Step.of(3600, 32), null, null)),
             Map.entry("HEAVY_CANNON", new WeaponScale(Step.of(300, 120, 150), Step.of(2500, 25), null, null)),
             Map.entry("MEDIUM_CANNON", new WeaponScale(Step.of(180, 45), Step.of(1600, 25, 20), null, null)),
-            Map.entry("ARTILLERY", new WeaponScale(Step.of(580, 150), Step.of(4800, 40), null, null)),
             Map.entry("SECONDARY_BATTERY", new WeaponScale(Step.of(310, 80), Step.of(1600, 15, 40), null, null)),
             Map.entry("MAIN_BATTERY", new WeaponScale(Step.of(1900, 200), Step.of(6400, 80, 60), null, null)),
             Map.entry("HEAVY_BATTERY", new WeaponScale(Step.of(1200, 300), Step.of(8000, 60, 80), null, null)),

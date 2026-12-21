@@ -10,6 +10,7 @@ import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.entities.Equipment;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.TrackingChannel;
 
 class ShipComponentsTest {
 
@@ -41,22 +42,27 @@ class ShipComponentsTest {
         Equipment thruster = piece(EquipmentType.PROPULSION);
         thruster.setThrust(7.5);
         Equipment sensor = piece(EquipmentType.SENSOR);
-        sensor.setSensorFocus(900);
         sensor.setSensorAmplitude(4800);
         sensor.setSensorFrequency(3);
         sensor.setSensorEmission(10);
+        sensor.setSensorElectronicSensitivity(90);
+        sensor.setSensorThermalSensitivity(240);
 
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(thruster, 2), new ShipComponents.Mount(sensor, 1)));
 
         assertEquals(61, c.getSpeed());
-        assertEquals(900, c.getSensorFocus(), 1e-9);
         assertEquals(4800, c.getSensorAmplitude(), 1e-9);
         assertEquals(3, c.getSensorFrequency(), 1e-9);
         assertEquals(10, c.getSensorEmission(), 1e-9);
+        assertEquals(90, c.getSensorElectronicSensitivity(), 1e-9);
+        assertEquals(240, c.getSensorThermalSensitivity(), 1e-9);
+        assertEquals(com.microgames.fallenempire.battle.combat.EmissionFormulas.thermalFromThrust(15),
+                c.getThermalEmission(), 1e-9, "la térmica sale del empuje total");
 
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(thruster, 2)));
         assertEquals(0, c.getSensorFrequency(), 1e-9);
         assertEquals(0, c.getSensorAmplitude(), 1e-9);
+        assertEquals(0, c.getSensorThermalSensitivity(), 1e-9);
     }
 
     @Test
@@ -79,6 +85,41 @@ class ShipComponentsTest {
         ShipComponents.apply(c, List.of(new ShipComponents.Mount(slotted, 1, 2)));
         assertEquals(2, c.getTrackChannels());
         assertEquals(0.25, c.getTrackAcquisition(), 1e-9);
+    }
+
+    @Test
+    void theGroupTakesTheTrackTypesOfItsFireControl() {
+        ShipClass c = new ShipClass();
+        c.setSignature(4800);
+        Equipment bombing = piece(EquipmentType.FIRE_CONTROL);
+        bombing.setTrackTypes(List.of(TrackingChannel.OBJECTIVE, TrackingChannel.PRINCIPAL, TrackingChannel.PRIORITY));
+
+        ShipComponents.apply(c, List.of(new ShipComponents.Mount(bombing, 1, null)));
+
+        // en el orden de TrackingChannel.POOL, y el número de pistas es el de sus tipos
+        assertEquals(List.of(TrackingChannel.PRINCIPAL, TrackingChannel.PRIORITY, TrackingChannel.OBJECTIVE),
+                c.getTrackTypes());
+        assertEquals(3, c.getTrackChannels());
+
+        // sin computadora, sin pistas
+        ShipComponents.apply(c, List.of(new ShipComponents.Mount(piece(EquipmentType.SENSOR), 1, null)));
+        assertEquals(List.of(), c.getTrackTypes());
+        assertEquals(0, c.getTrackChannels());
+    }
+
+    @Test
+    void aComputerSavedOnlyWithItsNumberOfTracksKeepsTheFirstRoles() {
+        Equipment old = piece(EquipmentType.FIRE_CONTROL);
+        old.setChannels(2);
+        assertEquals(List.of(TrackingChannel.PRINCIPAL, TrackingChannel.PRIORITY), old.getTrackTypes());
+
+        old.setTrack(TrackingChannel.OBJECTIVE, true);
+        old.setTrack(TrackingChannel.OPPORTUNITY, true);
+        assertEquals(4, old.getChannels());   // sin límite de pistas
+        old.setTrack(TrackingChannel.PRIORITY, false);
+        assertEquals(List.of(TrackingChannel.PRINCIPAL, TrackingChannel.OPPORTUNITY, TrackingChannel.OBJECTIVE),
+                old.getTrackTypes());
+        assertEquals(3, old.getChannels());
     }
 
     private static Equipment piece(EquipmentType type) {

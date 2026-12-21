@@ -5,7 +5,7 @@ import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.SideRole;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.maneuvers.MissionControls;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 
 /**
@@ -20,13 +20,12 @@ public final class ZoneControl {
 
     /**
      * El grupo cuenta para el control de la zona: con naves, en ella, sin viajar (los que van de paso no cuentan) y
-     * no escondido en una misión encubierta (quien se oculta no ocupa la zona).
+     * sin los controles fijados por el reconocimiento (quien se oculta no ocupa la zona).
      */
     public static boolean holds(CombatState st, BattleStack s, int zone) {
         return s.getShipCount() > 0
                 && !StackManeuvers.traveling(s)
-                && !CombatEngine.onCovertMission(s)
-                && !Reconnaissance.controlsLocked(s)
+                && !MissionControls.controlsLocked(s)
                 && st.zoneOf(s) == zone;
     }
 

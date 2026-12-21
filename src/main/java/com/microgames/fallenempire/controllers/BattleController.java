@@ -189,6 +189,20 @@ public class BattleController {
         return "redirect:/games/" + id + "/battle";
     }
 
+    /** Barrido del radar de un grupo propio: amplio o enfocado. */
+    @PostMapping("/games/{id}/battle/sensor-sweep")
+    public String sensorSweep(@PathVariable Long id,
+                              @RequestParam Long stackId,
+                              @RequestParam String sweep,
+                              @AuthenticationPrincipal GamePrincipal principal,
+                              RedirectAttributes redirectAttributes) {
+        List<String> errors = battleOrderService.setSensorSweep(id, principal.getUserId(), stackId, sweep);
+        if (!errors.isEmpty()) {            // el barrido elegido ya sale resaltado: sin aviso de éxito
+            redirectAttributes.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/battle";
+    }
+
     /** Postquemadores de un grupo propio, a mano (botón PQ): encender (on = true) o apagar. */
     @PostMapping("/games/{id}/battle/afterburners")
     public String afterburners(@PathVariable Long id,
@@ -238,11 +252,12 @@ public class BattleController {
                         @RequestParam(required = false) Long targetStackId,
                         @RequestParam(required = false) Integer targetZone,
                         @RequestParam(required = false) Integer throttle,
+                        @RequestParam(required = false) String reconMode,
                         @AuthenticationPrincipal GamePrincipal principal,
                         RedirectAttributes redirectAttributes) {
 
         List<String> errors = battleOrderService.submit(id, principal.getUserId(), stackId, orderTypeId,
-                targetStackId, targetZone, throttle);
+                targetStackId, targetZone, throttle, reconMode);
         if (!errors.isEmpty()) {            // la orden dada ya se ve en la tarjeta: sin aviso de éxito
             redirectAttributes.addFlashAttribute("errors", errors);
         }

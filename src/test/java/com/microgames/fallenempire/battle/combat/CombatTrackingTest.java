@@ -277,11 +277,129 @@ class CombatTrackingTest {
         assertEquals(3, fired);   // ticks 2, 4 y 6
     }
 
+    // ---------- Pista Objetivo (computadora de bombardeo) ----------
+
+    /** Clase con la computadora de bombardeo: principal, prioritaria y objetivo. */
+    private ShipClass bomber() {
+        ShipClass c = shipClass(6L, "BOMBER", 100, 0, 0, 50, 1000, 0.2);
+        c.setTrackTypes(List.of(TrackingChannel.PRINCIPAL, TrackingChannel.PRIORITY, TrackingChannel.OBJECTIVE));
+        return c;
+    }
+
+    @Test
+    void theObjectiveTrackFollowsOnlyTheMissionTargetAndTheOthersLeaveIt() {
+        ShipClass bomber = bomber();
+        BattleStack a = stack(10L, attacker, bomber, 4, 1);
+        BattleStack weak = stack(20L, defender, armored, 4, 1);   // el que menos vale: nadie lo elegiría
+        BattleStack b = stack(21L, defender, bare, 4, 1);
+        BattleStack c = stack(22L, defender, bare, 4, 1);
+        a.setMissionTargetId(weak.getId());
+
+        CombatState st = state(1, List.of(a, weak, b, c), new ArrayList<>());
+        engine.resolve(st, catalog(List.of(slot(bomber, 1, gun, 1))), new FixedRandom());
+
+        Map<TrackingChannel, Long> pool = pool(st, a);
+        assertEquals(weak.getId(), pool.get(TrackingChannel.OBJECTIVE));
+        assertEquals(3, pool.size());
+        assertEquals(3, pool.values().stream().distinct().count());   // la principal y la prioritaria, a los otros
+        assertTrue(progress(st, a, POOL, weak) > 0);
+        assertNull(pool.get(TrackingChannel.OPPORTUNITY));            // no la tiene su computadora
+    }
+
+    @Test
+    void withoutAMissionTargetTheObjectiveTrackIsFreeAndIsDroppedWhenTheTargetGoes() {
+        ShipClass bomber = bomber();
+        BattleStack a = stack(10L, attacker, bomber, 4, 1);
+        BattleStack t = stack(20L, defender, bare, 4, 1);
+        BattleStack other = stack(21L, defender, bare, 4, 1);
+
+        CombatState t1 = state(1, List.of(a, t, other), new ArrayList<>());
+        engine.resolve(t1, catalog(List.of(slot(bomber, 1, gun, 1))), new FixedRandom());
+        assertNull(pool(t1, a).get(TrackingChannel.OBJECTIVE));
+
+        a.setMissionTargetId(t.getId());
+        CombatState t2 = state(2, List.of(a, t, other), t1.acquisitions());
+        engine.resolve(t2, catalog(List.of(slot(bomber, 1, gun, 1))), new FixedRandom());
+        assertEquals(t.getId(), pool(t2, a).get(TrackingChannel.OBJECTIVE));
+
+        a.setMissionTargetId(null);
+        CombatState t3 = state(3, List.of(a, t, other), t2.acquisitions());
+        engine.resolve(t3, catalog(List.of(slot(bomber, 1, gun, 1))), new FixedRandom());
+        assertNull(pool(t3, a).get(TrackingChannel.OBJECTIVE));
+    }
+
+    @Test
+    void theObjectiveTakesTheTargetFromThePrincipalWithItsBar() {
+        ShipClass bomber = bomber();
+        BattleStack a = stack(10L, attacker, bomber, 4, 1);
+        BattleStack t = stack(20L, defender, bare, 4, 1);
+        CombatState t1 = state(1, List.of(a, t), new ArrayList<>());
+        engine.resolve(t1, catalog(List.of(slot(bomber, 1, gun, 1))), new FixedRandom());
+        assertEquals(TrackingChannel.PRINCIPAL, row(t1, a, POOL, t).getChannel());
+        double bar = progress(t1, a, POOL, t);
+
+        a.setMissionTargetId(t.getId());
+        CombatState t2 = state(2, List.of(a, t), t1.acquisitions());
+        engine.resolve(t2, catalog(List.of(slot(bomber, 1, gun, 1))), new FixedRandom());
+        assertEquals(TrackingChannel.OBJECTIVE, row(t2, a, POOL, t).getChannel());
+        assertEquals(2 * bar, progress(t2, a, POOL, t), 1e-9);   // sigue subiendo, sin perder la barra
+    }
+
+    @Test
+    void aComputerCanHaveMoreThanThreeTracks() {
+        ShipClass big = shipClass(7L, "BIG", 100, 0, 0, 50, 1000, 0.2);
+        big.setTrackTypes(List.of(TrackingChannel.POOL));
+        BattleStack a = stack(10L, attacker, big, 4, 1);
+        List<BattleStack> enemies = List.of(stack(20L, defender, bare, 4, 1), stack(21L, defender, bare, 4, 1),
+                stack(22L, defender, bare, 4, 1), stack(23L, defender, bare, 4, 1));
+        a.setMissionTargetId(enemies.get(3).getId());
+        List<BattleStack> all = new ArrayList<>(enemies);
+        all.add(0, a);
+
+        CombatState st = state(1, all, new ArrayList<>());
+        engine.resolve(st, catalog(List.of(slot(big, 1, gun, 1))), new FixedRandom());
+
+        Map<TrackingChannel, Long> pool = pool(st, a);
+        assertEquals(4, pool.size());
+        assertEquals(4, pool.values().stream().distinct().count());
+    }
+
     // ---------- Ayudas ----------
 
     private CombatState state(int turn, List<BattleStack> stacks, List<BattleAcquisition> locks) {
         return new CombatState(turn, 4, List.of(attacker, defender), stacks, knownTo(stacks), locks,
                 heldIntel(List.of(attacker, defender), List.of()));
+    }
+
+    @Test
+    void theStrikingBomberFiresItsTorpedoAtTheMissionTargetAndReportsIt() {
+        ShipClass bomber = bomber();
+        Weapon torpedo = weapon(3L, com.microgames.fallenempire.battle.maneuvers.Bombing.STRIKE_WEAPON_CODE, 1, 10, 1);
+        BattleStack a = stack(10L, attacker, bomber, 4, 1);
+        BattleStack weak = stack(20L, defender, armored, 4, 1);   // el que menos daño espera: solo por la misión
+        BattleStack b = stack(21L, defender, bare, 4, 1);
+        com.microgames.fallenempire.battle.entities.OrderType order = new com.microgames.fallenempire.battle.entities.OrderType();
+        order.setBehavior(com.microgames.fallenempire.battle.entities.OrderBehavior.BOMBING);
+        a.setMissionOrder(order);
+        a.setMissionPhase(com.microgames.fallenempire.battle.entities.MissionPhase.ON_STATION);
+        a.setStatus(com.microgames.fallenempire.battle.entities.StackStatus.ON_MISSION);
+        a.setMissionTargetId(weak.getId());
+        List<ShipClassWeapon> loadout = List.of(slot(bomber, 1, torpedo, 1));
+
+        List<BattleAcquisition> locks = new ArrayList<>();
+        TurnReport first = null;
+        for (int turn = 1; turn <= 8 && first == null; turn++) {
+            CombatState st = state(turn, List.of(a, weak, b), locks);
+            TurnReport r = engine.resolve(st, catalog(loadout), new FixedRandom());
+            locks = st.acquisitions();
+            if (r.volleys().stream().anyMatch(v -> v.shooterStackId() == 10L)) {
+                first = r;
+            }
+        }
+        assertTrue(first != null, "llega a disparar");
+        assertTrue(first.volleys().stream().filter(v -> v.shooterStackId() == 10L)
+                .allMatch(v -> v.targetStackId().equals(weak.getId())), "al objetivo, no al que más daño espera");
+        assertEquals(List.of(10L), first.struckMissionStackIds());
     }
 
     private static BattleStack byId(List<BattleStack> stacks, Long id) {

@@ -33,33 +33,30 @@ class SensorPowerTest {
     }
 
     @Test
-    void powerRaisesFrequencyLowersTheRequiredSignatureAndCostsEmission() {
-        assertEquals(4.2, IntelFormulas.poweredFrequency(3, 1.4), 1e-12);
-        assertEquals(1000, IntelFormulas.poweredAmplitude(1400, 1.4), 1e-9);
+    void powerLowersTheRequiredSignatureAndCostsEmission() {
+        assertEquals(1000, IntelFormulas.poweredCone(1400, 1.4), 1e-9);
         assertEquals(10 * 1.25, IntelFormulas.poweredEmission(10, 1.25), 1e-9);   // la potencia es el multiplicador
         assertEquals(10 * 0.5, IntelFormulas.poweredEmission(10, 0.5), 1e-9);
     }
 
     @Test
     void morePowerRaisesTheSignalBySquareRootUntilItsCap() {
-        double normal = IntelFormulas.signal(1000, IntelFormulas.poweredAmplitude(1000, 1.0));
-        double high = IntelFormulas.signal(1000, IntelFormulas.poweredAmplitude(1000, 1.4));
+        double normal = IntelFormulas.signal(1000, IntelFormulas.poweredCone(1000, 1.0));
+        double high = IntelFormulas.signal(1000, IntelFormulas.poweredCone(1000, 1.4));
         assertEquals(Math.sqrt(1.4), high / normal, 1e-9);
         // contra un blanco que ya se ve con el tope, la potencia no añade nada
-        assertEquals(IntelFormulas.SIGNAL_MAX, IntelFormulas.signal(4000, IntelFormulas.poweredAmplitude(1000, 1.4)));
+        assertEquals(IntelFormulas.SIGNAL_MAX, IntelFormulas.signal(4000, IntelFormulas.poweredCone(1000, 1.4)));
     }
 
     @Test
-    void highPowerRaisesTheTargetAndTheScanSpeed() {
-        IntelFormulas.Observation normal = IntelFormulas.observe(900, 900, 4800, 1.0, 4800,
-                IntelFormulas.poweredFrequency(3, 1.0), 1, 0, 1.0);
-        IntelFormulas.Observation high = IntelFormulas.observe(900, 900, IntelFormulas.poweredAmplitude(4800, 1.4), 1.0,
-                4800, IntelFormulas.poweredFrequency(3, 1.4), 1, 0, 1.0);
-        IntelFormulas.IntelTarget n = IntelFormulas.target(List.of(normal), 0);
-        IntelFormulas.IntelTarget h = IntelFormulas.target(List.of(high), 0);
+    void highPowerRaisesTheTargetAndTheScanSpeedOnlyThroughTheSignal() {
+        IntelFormulas.Observation normal = IntelFormulas.observe(0, 4800, 1.0, 6, 1.0, 4800, 1, 1, 0, 1.0);
+        IntelFormulas.Observation high = IntelFormulas.observe(0, 4800, 1.4, 6, 1.0, 4800, 1, 1, 0, 1.0);
+        IntelFormulas.IntelTarget n = IntelFormulas.target(List.of(normal));
+        IntelFormulas.IntelTarget h = IntelFormulas.target(List.of(high));
         assertEquals(60, n.target(), 1e-9);
         assertEquals(70 * Math.sqrt(1.4) - 10, h.target(), 1e-9);   // unos 72,8
-        assertTrue(h.scanSpeed() > n.scanSpeed() * 1.4);              // frecuencia ×1,4 y señal ×1,18
+        assertEquals(n.scanSpeed() * Math.sqrt(1.4), h.scanSpeed(), 1e-12);   // solo por la señal ×1,18
     }
 
     @Test
@@ -70,16 +67,16 @@ class SensorPowerTest {
     }
 
     @Test
-    void theModeNoLongerChangesTheFrequencyOnlyThePowerDoes() {
+    void thePassiveModeIgnoresThePower() {
         ShipClass recon = sensor(120, 15);
         var passive = com.microgames.fallenempire.battle.services.GroupPanelBuilder.reading(recon, SensorMode.PASSIVE,
-                SensorPower.HIGH, "PASSIVE", "", "", 0);
+                SensorPower.HIGH, "PASSIVE", "", "", 0, 0);
         var activeNormal = com.microgames.fallenempire.battle.services.GroupPanelBuilder.reading(recon, SensorMode.ACTIVE,
-                SensorPower.NORMAL, "ACTIVE", "", "", 0);
-        assertEquals("3", passive.frequency());          // frecuencia de serie: ni el modo ni la potencia
+                SensorPower.NORMAL, "ACTIVE", "", "", 0, 18);
         assertEquals(100, passive.power());
-        assertEquals("3,6", activeNormal.frequency());   // 3 × 1,2
+        assertEquals(0, passive.emission());
         assertEquals(120, activeNormal.power());
+        assertEquals(18, activeNormal.emission());   // la emisión electrónica que se le pasa
     }
 
     @Test
@@ -87,9 +84,9 @@ class SensorPowerTest {
         ShipClass recon = sensor(120, 15);
         assertEquals(1.2 * 1.25, CombatEngine.sensorPower(recon, SensorMode.ACTIVE, SensorPower.HIGH), 1e-12);
         assertEquals(1.0, CombatEngine.sensorPower(recon, SensorMode.PASSIVE, SensorPower.HIGH), 1e-12);   // en Pasivo no actúa
-        assertEquals(15 * 1.2 * 1.25, CombatEngine.emissionPercent(recon, SensorMode.ACTIVE, SensorPower.HIGH),
-                1e-9);
-        assertEquals(0, CombatEngine.emissionPercent(recon, SensorMode.PASSIVE, SensorPower.HIGH), 1e-12);   // no emite
-        assertEquals(10, CombatEngine.emissionPercent(sensor(100, 10), SensorMode.ACTIVE, SensorPower.NORMAL), 1e-12);
+        assertEquals(15 * 1.2 * 1.25, EmissionFormulas.groupElectronic(15, SensorMode.ACTIVE.emission(),
+                CombatEngine.sensorPower(recon, SensorMode.ACTIVE, SensorPower.HIGH), 1.0, 1), 1e-9);
+        assertEquals(0, EmissionFormulas.groupElectronic(15, SensorMode.PASSIVE.emission(),
+                CombatEngine.sensorPower(recon, SensorMode.PASSIVE, SensorPower.HIGH), 1.0, 1), 1e-12);   // no emite
     }
 }

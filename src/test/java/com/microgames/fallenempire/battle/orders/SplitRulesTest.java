@@ -34,12 +34,6 @@ class SplitRulesTest {
     @Test
     void ocupadoNoSeDivide() {
         assertEquals(Optional.of(SplitRules.BUSY), SplitRules.validate(stack(7, StackStatus.ON_MISSION), 3, 5, TURN));
-        BattleStack barrage = stack(7, StackStatus.IN_POSITION);
-        barrage.setBarrageTurn(TURN + 2);
-        assertEquals(Optional.of(SplitRules.BUSY), SplitRules.validate(barrage, 3, 5, TURN));
-        BattleStack effect = stack(7, StackStatus.IN_POSITION);
-        effect.setEffectUntilTurn(TURN + 2);
-        assertEquals(Optional.of(SplitRules.BUSY), SplitRules.validate(effect, 3, 5, TURN));
     }
 
     @Test

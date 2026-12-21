@@ -69,8 +69,8 @@ public class BattleStack {
 
     /**
      * Marcha del grupo, en % de lo que dan sus propulsores (la velocidad de la clase es el 100 %): 75 es la de
-     * crucero, sin cambiar la firma; más rápido, más agilidad y más firma (StackManeuvers.throttleFactor y
-     * throttleSignatureFactor).
+     * crucero, sin cambiar la emisión térmica; más rápido, más agilidad y más calor (StackManeuvers.throttleFactor y
+     * EmissionFormulas.throttleFactor).
      */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 75")
     private int throttle = 75;
@@ -103,7 +103,7 @@ public class BattleStack {
     private boolean afterburners = false;
 
     /**
-     * Modo de los sensores que elige el jugador (SensorMode): activos (emiten) o pasivos (no emiten, ven peor). Los
+     * Modo de los sensores que elige el jugador (SensorMode): activos (emiten) o pasivos (el radar se apaga: no emiten y solo oye el sensor pasivo). Los
      * grupos empiezan en pasivo (SensorMode.INITIAL).
      */
     @Enumerated(EnumType.STRING)
@@ -114,6 +114,19 @@ public class BattleStack {
     @Enumerated(EnumType.STRING)
     @Column(name = "sensor_power", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'NORMAL'")
     private SensorPower sensorPower = SensorPower.INITIAL;
+
+    /** Barrido del radar que elige el jugador (SensorSweep): Amplio o Enfocado. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sensor_sweep", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'WIDE'")
+    private SensorSweep sensorSweep = SensorSweep.INITIAL;
+
+    /**
+     * Modo de los sensores del reconocimiento en la zona objetivo, que el jugador elige al dar la orden: Pasivo (por
+     * defecto: solo escucha, no se delata) o Activo (radar a potencia Baja y Enfocado: ve más, pero emite).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recon_sensor_mode", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT 'PASSIVE'")
+    private SensorMode reconSensorMode = SensorMode.PASSIVE;
 
     /**
      * Munición de cada arma, por nave (media del grupo): lo que queda en el cargador y en la reserva. -1 = aún sin
@@ -140,7 +153,7 @@ public class BattleStack {
     @Column
     private Integer afterburnerFromTurn;
 
-    /** Último tick en que le disparó alguna arma enemiga (las misiones encubiertas solo devuelven el fuego). */
+    /** Último tick en que le disparó alguna arma enemiga (el reconocimiento fracasa si le disparan). */
     @Column
     private Integer lastAttackedTurn;
 
@@ -176,6 +189,17 @@ public class BattleStack {
      */
     @Column(name = "priority_target_id")
     private Long priorityTargetId;
+
+    /**
+     * Blanco objetivo de su misión (id del grupo enemigo): lo sigue la pista Objetivo de su computadora de tiro
+     * (TrackingChannel.OBJECTIVE), si la tiene. null = sin objetivo. Lo fijará la misión de bombardeo (pendiente).
+     */
+    @Column(name = "mission_target_id")
+    private Long missionTargetId;
+
+    /** Tick en que el enemigo detectó la misión en la ida (bombardeo: maneuvers.Bombing). null = sin detectar. */
+    @Column(name = "mission_detected_at_turn")
+    private Integer missionDetectedAtTurn;
 
     /** Nombre corto del grupo (p. ej. "CL-3"): se asigna al crearlo o al separarse; al unirse se queda el del receptor. */
     @Column(length = 20)
@@ -214,28 +238,6 @@ public class BattleStack {
     @Column
     private Integer returnAtTurn;
 
-    /** Grupo enemigo de una incursión (STRIKE). Solo el id: si el objetivo muere, la misión sigue sin él. */
-    @Column
-    private Long missionTargetId;
-
-    /**
-     * Orden de artillería (BARRAGE): turno en que el grupo dispara todas sus armas a la vez. Hasta entonces no
-     * dispara; null si no tiene ninguna pendiente.
-     */
-    @Column
-    private Integer barrageTurn;
-
-    /**
-     * Orden con efecto en curso (atraer el fuego, superioridad aérea, órdenes de la capital): hasta effectUntilTurn
-     * (incluido) el grupo la está ejecutando y solo puede mantener posición; no se divide ni refuerza.
-     */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "effect_order_id")
-    private OrderType effectOrder;
-
-    @Column
-    private Integer effectUntilTurn;
-
     // ---------- Táctica (BattleTacticService) ----------
 
     /** Táctica activa: sus bonificaciones valen mientras siga activa. null = aún sin asignar (la de por defecto). */
@@ -258,11 +260,6 @@ public class BattleStack {
     public void setPendingTactic(Tactic pendingTactic) { this.pendingTactic = pendingTactic; }
     public Integer getTacticReadyAtTurn() { return tacticReadyAtTurn; }
     public void setTacticReadyAtTurn(Integer tacticReadyAtTurn) { this.tacticReadyAtTurn = tacticReadyAtTurn; }
-
-    public OrderType getEffectOrder() { return effectOrder; }
-    public void setEffectOrder(OrderType effectOrder) { this.effectOrder = effectOrder; }
-    public Integer getEffectUntilTurn() { return effectUntilTurn; }
-    public void setEffectUntilTurn(Integer effectUntilTurn) { this.effectUntilTurn = effectUntilTurn; }
 
     public Long getId() { return id; }
     public BattleSide getSide() { return side; }
@@ -318,6 +315,12 @@ public class BattleStack {
     public void setSensorMode(SensorMode sensorMode) { this.sensorMode = SensorMode.orDefault(sensorMode); }
     public SensorPower getSensorPower() { return SensorPower.orDefault(sensorPower); }
     public void setSensorPower(SensorPower sensorPower) { this.sensorPower = SensorPower.orDefault(sensorPower); }
+    public SensorSweep getSensorSweep() { return SensorSweep.orDefault(sensorSweep); }
+    public void setSensorSweep(SensorSweep sensorSweep) { this.sensorSweep = SensorSweep.orDefault(sensorSweep); }
+    public SensorMode getReconSensorMode() { return reconSensorMode == null ? SensorMode.PASSIVE : reconSensorMode; }
+    public void setReconSensorMode(SensorMode reconSensorMode) {
+        this.reconSensorMode = reconSensorMode == null ? SensorMode.PASSIVE : reconSensorMode;
+    }
     public Integer getMissionThrottle() { return missionThrottle; }
     public void setMissionThrottle(Integer missionThrottle) { this.missionThrottle = missionThrottle; }
     public Integer getAfterburnerFromTurn() { return afterburnerFromTurn; }
@@ -380,6 +383,10 @@ public class BattleStack {
 
     public Long getPriorityTargetId() { return priorityTargetId; }
     public void setPriorityTargetId(Long priorityTargetId) { this.priorityTargetId = priorityTargetId; }
+    public Long getMissionTargetId() { return missionTargetId; }
+    public void setMissionTargetId(Long missionTargetId) { this.missionTargetId = missionTargetId; }
+    public Integer getMissionDetectedAtTurn() { return missionDetectedAtTurn; }
+    public void setMissionDetectedAtTurn(Integer missionDetectedAtTurn) { this.missionDetectedAtTurn = missionDetectedAtTurn; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public void setSlot2ReadyAtTurn(int slot2ReadyAtTurn) { this.slot2ReadyAtTurn = slot2ReadyAtTurn; }
@@ -399,8 +406,4 @@ public class BattleStack {
     public void setArrivesAtTurn(Integer arrivesAtTurn) { this.arrivesAtTurn = arrivesAtTurn; }
     public Integer getReturnAtTurn() { return returnAtTurn; }
     public void setReturnAtTurn(Integer returnAtTurn) { this.returnAtTurn = returnAtTurn; }
-    public Integer getBarrageTurn() { return barrageTurn; }
-    public void setBarrageTurn(Integer barrageTurn) { this.barrageTurn = barrageTurn; }
-    public Long getMissionTargetId() { return missionTargetId; }
-    public void setMissionTargetId(Long missionTargetId) { this.missionTargetId = missionTargetId; }
 }

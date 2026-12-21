@@ -117,10 +117,11 @@ class CombatReconnaissanceTest {
         BattleStack recon = recon(stack(10L, attacker, scout, 5, 2), MissionPhase.ON_STATION);
         scout.setSensorEmission(50);
         recon.setSensorMode(SensorMode.ACTIVE);   // lo que eligió el jugador no cuenta
-        assertEquals(1.0, CombatEngine.emissionFactor(recon), 1e-9);
+        StatResolver stats = new StatResolver(List.of(), 1);
+        assertEquals(0, CombatEngine.electronicEmission(stats, recon), 1e-9);
         recon.setMissionPhase(MissionPhase.NONE);
         recon.setMissionOrder(null);
-        assertTrue(CombatEngine.emissionFactor(recon) > 1.0, "sin misión, en activo emite");
+        assertTrue(CombatEngine.electronicEmission(stats, recon) > 0, "sin misión, en activo emite");
     }
 
     // ---------- Ayudas ----------

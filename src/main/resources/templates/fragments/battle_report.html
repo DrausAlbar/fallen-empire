@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+
+<!-- Informe de batalla por rondas (RoundReport). Arriba los avisos, después balance, hechos clave, combate por grupo y
+     misiones y órdenes. Dos vistas: la ronda entera o UT a UT (hechos y avisos de cada UT). Solo se ve una ronda a la
+     vez; las flechas pasan a las anteriores. Lo que no tiene novedad no sale. -->
+
+<style th:fragment="reportStyles">
+    .rr { display:none; }
+    .rr.rr-active { display:block; }
+    .rr-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+    .rr-nav { border:1px solid #475569; background:none; color:#E2E8F0; border-radius:6px; width:28px; height:26px;
+              line-height:1; cursor:pointer; }
+    .rr-nav:hover:not(:disabled) { border-color:var(--mg-accent); color:var(--mg-accent); }
+    .rr-nav:disabled { opacity:.35; cursor:default; }
+    .rr-title { font-weight:600; }
+    .rr-live { font-weight:normal; font-size:.75rem; color:#4ADE80; margin-left:4px; }
+    .rr-modes { margin-left:auto; display:inline-flex; border:1px solid #475569; border-radius:6px; overflow:hidden; }
+    .rr-modes button { border:0; background:none; color:#94A3B8; font-size:.75rem; padding:3px 10px; cursor:pointer; }
+    .rr-modes button.on { background:color-mix(in srgb, var(--mg-accent) 25%, transparent); color:#F8FAFC; }
+    .rr-wrap .rr-view-ut { display:none; }
+    .rr-wrap.rr-mode-ut .rr-view-ut { display:block; }
+    .rr-wrap.rr-mode-ut .rr-view-round { display:none; }
+    .rr-sec { font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:#94A3B8; margin:10px 0 4px; }
+    .rr-sub { color:#94A3B8; }
+    .rr-quiet { font-size:.8rem; color:#94A3B8; }
+    /* avisos: banda destacada, separada de los hechos */
+    .rr-warn { border:1px solid rgba(250,204,21,.55); background:rgba(250,204,21,.08); border-radius:8px;
+               padding:6px 10px; font-size:.8rem; }
+    .rr-warn > div + div { margin-top:2px; }
+    .rr-item { font-size:.8rem; display:flex; gap:6px; align-items:baseline; }
+    .rr-item + .rr-item { margin-top:2px; }
+    .rr-ut { color:#64748B; font-size:.7rem; min-width:52px; font-variant-numeric:tabular-nums; }
+    .rr-ico { width:1.1em; text-align:center; }
+    .rr-k-loss .rr-ico, .rr-k-mission-fail .rr-ico { color:#F87171; }
+    .rr-k-kill .rr-ico, .rr-k-mission-ok .rr-ico { color:#4ADE80; }
+    .rr-k-retreat .rr-ico, .rr-k-mission-cancel .rr-ico { color:#FB923C; }
+    .rr-k-objective .rr-ico, .rr-k-end .rr-ico { color:var(--mg-accent); }
+    .rr-k-critical .rr-ico, .rr-k-ammo .rr-ico, .rr-k-fuel .rr-ico { color:#FACC15; }
+    /* balance */
+    .rr-bal { width:100%; font-size:.75rem; border-collapse:collapse; }
+    .rr-bal th { color:#94A3B8; font-weight:normal; text-align:right; padding:2px 6px; border-bottom:1px solid #334155;
+                 white-space:nowrap; }
+    .rr-bal td { text-align:right; padding:3px 6px; border-bottom:1px solid rgba(51,65,85,.5);
+                 font-variant-numeric:tabular-nums; }
+    .rr-bal th:first-child, .rr-bal td:first-child { text-align:left; }
+    .rr-bal .rr-own { color:var(--mg-accent); font-weight:600; }
+    .rr-bal .rr-enemy { color:#F87171; font-weight:600; }
+    .rr-loss { color:#F87171; font-weight:bold; }
+    .rr-tot { font-size:.75rem; color:#CBD5E1; margin-top:4px; }
+    .rr-classes { font-size:.72rem; margin-top:2px; }
+    .rr-classes > summary { cursor:pointer; color:#94A3B8; }
+    /* combate: las mismas tarjetas que en el mapa (.unit), plegadas en una línea */
+    .rr-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:6px; }
+    .rr-card > summary { list-style:none; cursor:pointer; }
+    .rr-card > summary::-webkit-details-marker { display:none; }
+    .rr-card .rr-caret { font-size:.6rem; color:#94A3B8; transition:transform .2s; }
+    .rr-card[open] .rr-caret { transform:rotate(180deg); }
+    .rr-stats { display:flex; flex-wrap:wrap; gap:2px 10px; font-size:.7rem; color:#CBD5E1; margin-top:2px; }
+    .rr-fire { width:100%; font-size:.68rem; border-collapse:collapse; margin-top:4px; }
+    .rr-fire th { color:#94A3B8; font-weight:normal; text-align:right; padding:1px 3px; border-bottom:1px solid #334155; }
+    .rr-fire td { text-align:right; padding:2px 3px; border-bottom:1px solid rgba(51,65,85,.45);
+                  font-variant-numeric:tabular-nums; }
+    .rr-fire th:first-child, .rr-fire td:first-child, .rr-fire th:nth-child(2), .rr-fire td:nth-child(2) { text-align:left; }
+    .rr-shield { color:#38BDF8; }
+    .rr-armor { color:#CBD5E1; }
+    .rr-hull { color:#FB923C; }
+    .rr-missiles { font-size:.68rem; margin-top:4px; color:#CBD5E1; }
+    .rr-list { font-size:.78rem; }
+    .rr-list > div + div { margin-top:2px; }
+    .rr-result { font-weight:bold; font-size:.85rem; margin-top:8px; }
+    .rr-utbox + .rr-utbox { margin-top:6px; padding-top:6px; border-top:1px dashed rgba(51,65,85,.7); }
+    .rr-uthead { font-size:.72rem; color:#94A3B8; margin-bottom:2px; }
+</style>
+
+<!-- Icono de un hecho o aviso según su tipo -->
+<i th:fragment="icon(kind)" class="rr-ico fa-solid" th:classappend="${kind == 'loss' ? 'fa-skull'
+        : kind == 'kill' ? 'fa-crosshairs'
+        : kind == 'retreat' ? 'fa-arrow-rotate-left'
+        : kind == 'mission-ok' ? 'fa-circle-check'
+        : kind == 'mission-fail' ? 'fa-circle-xmark'
+        : kind == 'mission-cancel' ? 'fa-ban'
+        : kind == 'objective' ? 'fa-flag'
+        : kind == 'end' ? 'fa-flag-checkered'
+        : kind == 'critical' ? 'fa-heart-crack'
+        : kind == 'ammo' ? 'fa-box-open'
+        : kind == 'fuel' ? 'fa-gas-pump' : 'fa-circle-info'}"></i>
+
+<!-- Todas las rondas del informe; reports = BattleView.ReportLine, la más reciente primero -->
+<div th:fragment="roundReports(reports)" id="rr-wrap" class="rr-wrap">
+    <p th:if="${#lists.isEmpty(reports)}" class="small mb-0">Todavía no se ha resuelto ninguna UT.</p>
+    <section th:each="r, st : ${reports}" class="rr" th:classappend="${st.first} ? 'rr-active'"
+             th:data-round="${r.round()}">
+        <div class="rr-head">
+            <button type="button" class="rr-nav" data-rr-go="older" th:disabled="${st.last}"
+                    title="Ronda anterior"><i class="fa-solid fa-chevron-left"></i></button>
+            <span class="rr-title">Ronda <span th:text="${r.round()}">3</span>
+                <span th:if="${r.live() and r.report() != null}" class="rr-live"
+                      th:text="'en curso · hasta la ' + ${T(com.microgames.fallenempire.battle.report.RoundReport).utLabel(r.report().lastTurn())}">en curso</span></span>
+            <button type="button" class="rr-nav" data-rr-go="newer" th:disabled="${st.first}"
+                    title="Ronda siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+            <div class="rr-modes">
+                <button type="button" data-rr-mode="round" class="on">Ronda</button>
+                <button type="button" data-rr-mode="ut">Por UT</button>
+            </div>
+        </div>
+
+        <p th:if="${r.report() == null}" class="rr-quiet mb-0">
+            El informe de esta ronda es de una versión anterior y no se puede mostrar.</p>
+
+        <th:block th:if="${r.report() != null}" th:with="rep=${r.report()}">
+            <!-- ===== Vista de la ronda ===== -->
+            <div class="rr-view rr-view-round">
+                <p th:if="${rep.quiet()}" class="rr-quiet mb-0">Sin novedad en esta ronda.</p>
+
+                <!-- Avisos vigentes -->
+                <div th:unless="${#lists.isEmpty(rep.activeWarnings())}" class="rr-warn">
+                    <div th:each="w : ${rep.activeWarnings()}" class="rr-item" th:classappend="'rr-k-' + ${w.kind()}">
+                        <i th:replace="~{fragments/battle_report.html :: icon(${w.kind()})}"></i><span th:text="${w.text()}"></span></div>
+                </div>
+
+                <!-- Balance -->
+                <th:block th:unless="${rep.own().isEmpty() and rep.enemy().isEmpty()}">
+                    <div class="rr-sec">Balance de la ronda</div>
+                    <table class="rr-bal">
+                        <thead><tr><th></th><th>Destruidas</th><th>Valor</th><th>Grupos aniquilados</th>
+                            <th>Dañadas</th><th>Críticas</th><th>Retiradas</th><th>Moral</th></tr></thead>
+                        <tbody>
+                        <tr th:replace="~{fragments/battle_report.html :: balanceRow('Tú', 'rr-own', ${rep.own()}, true)}"></tr>
+                        <tr th:replace="~{fragments/battle_report.html :: balanceRow('Enemigo', 'rr-enemy', ${rep.enemy()}, false)}"></tr>
+                        </tbody>
+                    </table>
+                    <details th:unless="${#lists.isEmpty(rep.own().byClass()) and #lists.isEmpty(rep.enemy().byClass())}"
+                             class="rr-classes" th:data-rr-key="${'cls-' + r.round()}">
+                        <summary>Destruidas por clase</summary>
+                        <div th:unless="${#lists.isEmpty(rep.own().byClass())}">Tuyas:
+                            <span th:each="c, cs : ${rep.own().byClass()}"
+                                  th:text="${c.className()} + ' ×' + ${c.ships()} + ${cs.last ? '' : ', '}"></span></div>
+                        <div th:unless="${#lists.isEmpty(rep.enemy().byClass())}">Enemigas:
+                            <span th:each="c, cs : ${rep.enemy().byClass()}"
+                                  th:text="${c.className()} + ' ×' + ${c.ships()} + ${cs.last ? '' : ', '}"></span></div>
+                    </details>
+                </th:block>
+                <div class="rr-tot" th:if="${rep.ownTotals().shipsDestroyed() > 0 or rep.enemyTotals().shipsDestroyed() > 0}">
+                    En la batalla: pierdes
+                    <span th:text="${rep.ownTotals().shipsDestroyed()} + ' naves'"></span>
+                    (<span th:text="${#numbers.formatInteger(rep.ownTotals().valueDestroyed(), 1, 'POINT')}"></span> de
+                    valor, <span th:text="${rep.ownTotals().percentLost()} + ' %'"></span> de tu flota) · el enemigo,
+                    <span th:text="${rep.enemyTotals().shipsDestroyed()} + ' confirmadas'"></span>
+                    (<span th:text="${#numbers.formatInteger(rep.enemyTotals().valueDestroyed(), 1, 'POINT')}"></span>).
+                </div>
+
+                <!-- Hechos clave -->
+                <th:block th:unless="${#lists.isEmpty(rep.facts())}">
+                    <div class="rr-sec">Hechos clave</div>
+                    <div th:each="f : ${rep.facts()}" class="rr-item" th:classappend="'rr-k-' + ${f.item().kind()}">
+                        <span class="rr-ut" th:text="${T(com.microgames.fallenempire.battle.report.RoundReport).utLabel(f.turn())}"></span>
+                        <i th:replace="~{fragments/battle_report.html :: icon(${f.item().kind()})}"></i><span th:text="${f.item().text()}"></span>
+                    </div>
+                </th:block>
+
+                <!-- Combate por grupo propio -->
+                <th:block th:unless="${#lists.isEmpty(rep.combat())}">
+                    <div class="rr-sec">Combate</div>
+                    <div class="rr-cards">
+                        <details th:each="g : ${rep.combat()}" class="unit rr-card"
+                                 th:classappend="${g.destroyed()} ? 'unit-lost'"
+                                 th:data-rr-key="${'grp-' + r.round() + '-' + g.name()}">
+                            <summary>
+                                <div class="unit-title">
+                                    <span><span class="unit-name" th:text="${g.name()}">CR-1</span>
+                                        <span class="unit-sub" th:text="${g.className()}">Crucero</span></span>
+                                    <span>
+                                        <span th:if="${g.destroyed()}" class="rr-loss">Aniquilado</span>
+                                        <span th:if="${!g.destroyed() and g.shipsLost() > 0}" class="rr-loss"
+                                              th:text="'−' + ${g.shipsLost()} + (${g.shipsLost() == 1} ? ' nave' : ' naves')"></span>
+                                        <i class="fa-solid fa-chevron-down rr-caret"></i></span>
+                                </div>
+                                <div class="rr-stats">
+                                    <span>Hecho <b th:text="${g.damageDealt()}"></b></span>
+                                    <span>Recibido <b th:text="${g.damageReceived()}"></b></span>
+                                    <span th:if="${g.shots() > 0}">Impactos <b th:text="${g.hits()} + '/' + ${g.shots()}"></b></span>
+                                    <span th:if="${g.shots() > 0}" title="Daño hecho por disparo">Eficacia
+                                        <b th:text="${g.efficiency()}"></b>/disparo</span>
+                                </div>
+                            </summary>
+                            <table th:replace="~{fragments/battle_report.html :: fireTable('Disparó a', ${g.fired()})}"></table>
+                            <table th:replace="~{fragments/battle_report.html :: fireTable('Recibió de', ${g.received()})}"></table>
+                            <div th:replace="~{fragments/battle_report.html :: missiles('Misiles lanzados', ${g.missilesOut()})}"></div>
+                            <div th:replace="~{fragments/battle_report.html :: missiles('Misiles recibidos', ${g.missilesIn()})}"></div>
+                        </details>
+                    </div>
+                </th:block>
+
+                <!-- Misiones y órdenes -->
+                <th:block th:unless="${#lists.isEmpty(rep.missions()) and #lists.isEmpty(rep.orders())}">
+                    <div class="rr-sec">Misiones y órdenes</div>
+                    <div class="rr-list">
+                        <div th:each="m : ${rep.missions()}" class="rr-item" th:classappend="'rr-k-' + ${m.kind()}">
+                            <span class="rr-ut" th:text="${T(com.microgames.fallenempire.battle.report.RoundReport).utLabel(m.turn())}"></span>
+                            <i th:replace="~{fragments/battle_report.html :: icon(${m.kind()})}"></i>
+                            <span><b th:text="${m.group()}"></b> · <span th:text="${m.mission()}"></span>:
+                                <b th:text="${m.outcome()}"></b>. <span th:text="${m.reason()}"></span>.
+                                <span class="rr-sub" th:text="${m.consequence()} + '.'"></span></span>
+                        </div>
+                        <div th:each="o : ${rep.orders()}" class="rr-item"
+                             th:classappend="${o.rejected() != null} ? 'rr-k-mission-fail'">
+                            <span class="rr-ut" th:text="${T(com.microgames.fallenempire.battle.report.RoundReport).utLabel(o.turn())}"></span>
+                            <i class="rr-ico fa-solid" th:classappend="${o.rejected() != null} ? 'fa-triangle-exclamation' : 'fa-share'"></i>
+                            <span th:if="${o.rejected() == null}"><b th:text="${o.group()}"></b>: <span th:text="${o.order()}"></span></span>
+                            <span th:if="${o.rejected() != null}"><b th:text="${o.group()}"></b>: orden no cumplida.
+                                <span class="rr-sub" th:text="${o.rejected()}"></span></span>
+                        </div>
+                    </div>
+                </th:block>
+
+                <div th:if="${rep.result()}" class="rr-result" th:text="${rep.result()}"></div>
+            </div>
+
+            <!-- ===== Vista UT a UT: hechos y avisos de cada UT, el más reciente primero ===== -->
+            <div class="rr-view rr-view-ut">
+                <p th:if="${#lists.isEmpty(rep.uts())}" class="rr-quiet mb-0">Ningún hecho clave ni aviso en esta ronda.</p>
+                <div th:each="u : ${rep.utsNewestFirst()}" class="rr-utbox">
+                    <div class="rr-uthead" th:text="${T(com.microgames.fallenempire.battle.report.RoundReport).utLabel(u.turn())}"></div>
+                    <div th:unless="${#lists.isEmpty(u.warnings())}" class="rr-warn mb-1">
+                        <div th:each="w : ${u.warnings()}" class="rr-item" th:classappend="'rr-k-' + ${w.kind()}">
+                            <i th:replace="~{fragments/battle_report.html :: icon(${w.kind()})}"></i><span th:text="${w.text()}"></span></div>
+                    </div>
+                    <div th:each="f : ${u.facts()}" class="rr-item" th:classappend="'rr-k-' + ${f.kind()}">
+                        <i th:replace="~{fragments/battle_report.html :: icon(${f.kind()})}"></i><span th:text="${f.text()}"></span></div>
+                </div>
+            </div>
+        </th:block>
+    </section>
+</div>
+
+<!-- Una fila del balance; own = se ven las retiradas (las del enemigo no se ven) -->
+<table th:if="${false}"><tr th:fragment="balanceRow(label, cls, b, own)">
+    <td th:class="${cls}" th:text="${own} ? ${label} : ${label} + ' (confirmado)'"></td>
+    <td th:classappend="${b.shipsDestroyed() > 0} ? 'rr-loss'" th:text="${b.shipsDestroyed()}"></td>
+    <td th:text="${#numbers.formatInteger(b.valueDestroyed(), 1, 'POINT')}"></td>
+    <td th:text="${b.groupsDestroyed()}"></td>
+    <td th:text="${b.shipsDamaged()}"></td>
+    <td th:text="${b.shipsCritical()}"></td>
+    <td th:text="${own} ? ${b.shipsRetreated()} : '—'" th:title="${own} ? null : 'La retirada enemiga no se ve'"></td>
+    <td th:text="${b.moraleLost() > 0} ? '−' + ${b.moraleLost()} : '0'"></td>
+</tr></table>
+
+<!-- Fuego de un grupo con otros, por grupo y arma: a dónde fue el daño del blanco -->
+<table th:fragment="fireTable(title, lines)" th:unless="${#lists.isEmpty(lines)}" class="rr-fire">
+    <thead><tr><th th:text="${title}">Disparó a</th><th>Arma</th><th>Disp.</th><th>Imp.</th>
+        <th class="rr-shield">Escudo</th><th class="rr-armor">Blindaje</th><th class="rr-hull">Casco</th></tr></thead>
+    <tbody>
+    <tr th:each="l : ${lines}">
+        <td><span th:text="${l.other()}"></span> <span th:if="${l.otherClass()}" class="rr-sub"
+                                                       th:text="${l.otherClass()}"></span></td>
+        <td th:text="${l.weapon()}"></td>
+        <td th:text="${l.shots()}"></td>
+        <td th:text="${l.hits()}"></td>
+        <td class="rr-shield" th:text="${l.shield()}"></td>
+        <td class="rr-armor" th:text="${l.armor()}"></td>
+        <td class="rr-hull" th:text="${l.hull()}"></td>
+    </tr>
+    </tbody>
+</table>
+
+<!-- Misiles de un lado: lanzados, derribados por antiaéreos, desviados por bengalas e impactos -->
+<div th:fragment="missiles(title, m)" th:unless="${m.isEmpty()}" class="rr-missiles">
+    <i class="fa-solid fa-rocket"></i> <span th:text="${title}"></span>:
+    <b th:text="${m.launched()}"></b> · antiaéreo <span th:text="${m.shotDown()}"></span>
+    · bengalas <span th:text="${m.flared()}"></span> · impactos <span th:text="${m.hits()}"></span>
+</div>
+
+</body>
+</html>

@@ -76,10 +76,16 @@ class ReconnaissanceTest {
         assertEquals(SensorPower.LOW, Reconnaissance.sensorPower(s));
 
         s.setMissionPhase(MissionPhase.ON_STATION);
-        assertEquals(SensorMode.LISTENING, Reconnaissance.sensorMode(s), "en destino escucha: ve como activo sin emitir");
-        assertEquals(0.0, SensorMode.LISTENING.emission());
-        assertTrue(SensorMode.LISTENING.powered());
-        assertFalse(SensorMode.LISTENING.selectable(), "el jugador no lo puede elegir");
+        assertEquals(SensorMode.PASSIVE, Reconnaissance.sensorMode(s), "en destino, por defecto, solo escucha");
+        assertEquals(s.getSensorSweep(), Reconnaissance.sensorSweep(s));
+
+        s.setReconSensorMode(SensorMode.ACTIVE);   // lo eligió al dar la orden
+        assertEquals(SensorMode.ACTIVE, Reconnaissance.sensorMode(s), "reconocimiento activo: radar encendido");
+        assertEquals(SensorPower.LOW, Reconnaissance.sensorPower(s), "a potencia baja");
+        assertEquals(Reconnaissance.ACTIVE_STATION_SWEEP, Reconnaissance.sensorSweep(s), "y enfocado");
+
+        s.setMissionPhase(MissionPhase.OUTBOUND);
+        assertEquals(SensorMode.PASSIVE, Reconnaissance.sensorMode(s), "en el viaje, siempre pasivo");
     }
 
     @Test
@@ -92,9 +98,13 @@ class ReconnaissanceTest {
         assertFalse(StackManeuvers.emergencyManeuversWanted(s));
         assertEquals(Reconnaissance.MISSION_THROTTLE, StackManeuvers.throttle(s));
 
-        s.setMissionPhase(MissionPhase.RETURNING);   // misión cumplida: vuelve a la marcha de la misión
+        s.setMissionPhase(MissionPhase.RETURNING);   // misión cumplida: empieza la vuelta a la marcha de la misión
+        Reconnaissance.startReturn(s);
         assertEquals(Reconnaissance.MISSION_THROTTLE, StackManeuvers.throttle(s));
-        s.setAfterburnerFromTurn(7);                 // le dispararon volviendo: postquemadores y maniobras
+        assertFalse(MissionControls.controlsLocked(s), "los controles quedan libres");
+        s.setThrottle(100);
+        assertEquals(100, StackManeuvers.throttle(s), "y el jugador cambia la marcha");
+        StackManeuvers.igniteAfterburners(s, 7, null);   // le dispararon volviendo: enciende postquemadores y maniobras
         assertTrue(StackManeuvers.afterburnersWanted(s));
         assertTrue(EmergencyManeuvers.active(s));
     }

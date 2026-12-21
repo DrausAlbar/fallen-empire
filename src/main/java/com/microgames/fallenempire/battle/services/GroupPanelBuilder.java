@@ -12,6 +12,8 @@ import com.microgames.fallenempire.battle.combat.ActiveCombat;
 import com.microgames.fallenempire.battle.combat.Ammo;
 import com.microgames.fallenempire.battle.combat.CombatEngine;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
+import com.microgames.fallenempire.battle.combat.IntelLevel;
+import com.microgames.fallenempire.battle.combat.SensorProfile;
 import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.dto.BattleView;
 import com.microgames.fallenempire.battle.dto.OrderIcons;
@@ -19,10 +21,11 @@ import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
+import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.Weapon;
-import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
+import com.microgames.fallenempire.battle.maneuvers.MissionControls;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.repository.ShipClassEquipmentRepository;
 import com.microgames.fallenempire.battle.repository.ShipClassWeaponRepository;
@@ -41,6 +44,8 @@ public class GroupPanelBuilder {
     static final List<SensorMode> SENSOR_BUTTONS = List.of(SensorMode.PASSIVE, SensorMode.ACTIVE);
     /** Potencias de los sensores, en el orden de sus botones: Baja | Normal | Alta. */
     public static final List<SensorPower> POWER_BUTTONS = List.of(SensorPower.LOW, SensorPower.NORMAL, SensorPower.HIGH);
+    /** Barridos del radar, en el orden de sus botones: Amplio | Enfocado. */
+    public static final List<SensorSweep> SWEEP_BUTTONS = List.of(SensorSweep.WIDE, SensorSweep.FOCUSED);
     /** Tipo de destino de la orden Reforzar en las opciones del menú (BattleViewService.optionsFor). */
     static final String REINFORCE_TARGET_KIND = "ALLY";
     /** Tipos de objetivo de las órdenes que eligen zona (BattleViewService: retreatTargets y destinationKind). */
@@ -77,53 +82,57 @@ public class GroupPanelBuilder {
     // ---------- Sensores ----------
 
     /**
-     * Sensores del grupo: frecuencia, emisión y firma propia con cada modo (con la potencia elegida) y con cada potencia
-     * (en Activo), y los contactos del bando.
+     * Sensores del grupo: la firma de radar y la emisión térmica del grupo, la emisión electrónica con cada modo (con
+     * la potencia elegida) y con cada potencia (en Activo), y los contactos del bando.
      */
     BattleView.SensorPanel sensors(BattleStack s, StatResolver stats, List<BattleView.SensorContact> contacts) {
         ShipClass c = s.getShipClass();
-        SensorPower chosen = Reconnaissance.sensorPower(s);   // la del jugador o la que fija su misión
+        SensorPower chosen = MissionControls.sensorPower(s);   // la del jugador o la que fija su misión
+        double signature = CombatEngine.radarSignature(stats, s);
         List<BattleView.SensorReading> modes = SENSOR_BUTTONS.stream()
-                .map(m -> reading(c, m, chosen, m.name(), m.getShortLabel(), m.getDescription(),
-                        CombatEngine.detectionSignature(stats, s, m, chosen)))
+                .map(m -> reading(c, m, chosen, m.name(), m.getShortLabel(), m.getDescription(), signature,
+                        CombatEngine.electronicEmission(stats, s, m, chosen)))
                 .toList();
         List<BattleView.SensorReading> powers = POWER_BUTTONS.stream()
-                .map(p -> reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(),
-                        CombatEngine.detectionSignature(stats, s, SensorMode.ACTIVE, p)))
+                .map(p -> reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(), signature,
+                        CombatEngine.electronicEmission(stats, s, SensorMode.ACTIVE, p)))
                 .toList();
-        return sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, Reconnaissance.sensorMode(s), modes, chosen,
-                powers, contacts);
+        return sensorPanel(equipmentName(c, EquipmentType.SENSOR, "Sin sensores"), c, MissionControls.sensorMode(s), modes, chosen,
+                powers, s.getSensorSweep(), CombatEngine.thermalEmission(stats, s), contacts);
     }
 
     /** Junta el panel de sensores con sus lecturas ya calculadas (también lo usan las muestras de la herramienta). */
     public static BattleView.SensorPanel sensorPanel(String name, ShipClass c, SensorMode mode,
                                                      List<BattleView.SensorReading> modes, SensorPower power,
-                                                     List<BattleView.SensorReading> powers,
-                                                     List<BattleView.SensorContact> contacts) {
+                                                     List<BattleView.SensorReading> powers, SensorSweep sweep,
+                                                     double thermal, List<BattleView.SensorContact> contacts) {
         double sensorPower = c.getSensorPower() > 0 ? c.getSensorPower() : IntelFormulas.POWER_REFERENCE;
+        SensorProfile sensor = SensorProfile.of(c);
+        List<BattleView.SweepOption> sweeps = SWEEP_BUTTONS.stream().map(w -> sweepOption(sensor, w)).toList();
         return new BattleView.SensorPanel(name, mode.name(), modes, power.name(), powers,
-                (int) Math.round(c.getSensorFocus()), (int) Math.round(c.getSensorAmplitude()),
-                (int) Math.round(sensorPower), contacts);
+                SensorSweep.orDefault(sweep).name(), sweeps, (int) Math.round(sensor.ceiling()),
+                IntelLevel.of(sensor.ceiling()).label(), (int) Math.round(sensorPower), (int) Math.round(thermal),
+                (int) Math.round(sensor.electronicSensitivity()), (int) Math.round(sensor.thermalSensitivity()), contacts);
+    }
+
+    /** Lo que da un barrido: velocidad de escaneo con señal 1 (% por UT) y cono con la potencia de serie. */
+    static BattleView.SweepOption sweepOption(SensorProfile sensor, SensorSweep sweep) {
+        return new BattleView.SweepOption(sweep.name(), sweep.getLabel(), sweep.getDescription(),
+                (int) Math.round(100 * sensor.speed(sweep, 1.0)),
+                (int) Math.round(IntelFormulas.poweredCone(sensor.cone(sweep), sensor.normalPower())));
     }
 
     /**
-     * Lectura de un botón de los sensores (un modo o una potencia): frecuencia con su potencia (y en % por tick con
-     * IntelFormulas.FREQUENCY_SCALE), emisión, la firma propia que resultaría (signature, ya calculada) y la potencia
-     * efectiva en la escala de 100 (la del sensor × el ajuste; en Pasivo, la del sensor).
+     * Lectura de un botón de los sensores (un modo o una potencia): la emisión electrónica del grupo que resultaría
+     * (electronic, ya calculada; 0 en Pasivo), su firma de radar (signature, igual en todos) y la potencia efectiva en
+     * la escala de 100 (la del sensor × el ajuste; en Pasivo, la del sensor).
      */
     public static BattleView.SensorReading reading(ShipClass c, SensorMode mode, SensorPower power, String code,
-                                                   String label, String description, double signature) {
+                                                   String label, String description, double signature,
+                                                   double electronic) {
         double p = CombatEngine.sensorPower(c, mode, power);
-        double frequency = IntelFormulas.poweredFrequency(c.getSensorFrequency(), p);
-        double emission = emissionPercent(c, mode, power);
-        return new BattleView.SensorReading(code, label, description, decimal(frequency),
-                (int) Math.round(100 * frequency * IntelFormulas.FREQUENCY_SCALE), (int) Math.round(emission),
+        return new BattleView.SensorReading(code, label, description, (int) Math.round(electronic),
                 (int) Math.round(signature), (int) Math.round(p * IntelFormulas.POWER_REFERENCE));
-    }
-
-    /** % que la emisión de los sensores de la clase sube la firma con ese modo y potencia (CombatEngine.emissionPercent). */
-    public static double emissionPercent(ShipClass c, SensorMode mode, SensorPower power) {
-        return CombatEngine.emissionPercent(c, mode, power);
     }
 
     // ---------- Computadora de tiro ----------
@@ -229,9 +238,14 @@ public class GroupPanelBuilder {
                 || targetKind.startsWith(AHEAD_TARGET_PREFIX) || targetKind.startsWith(AIM_TARGET_PREFIX));
     }
 
-    /** Zonas que la orden deja elegir antes de darla (las del grupo con su mismo tipo de objetivo); vacío si ninguna. */
+    /** El bombardeo elige un grupo enemigo como objetivo (BattleViewService.STRIKE_TARGET_KIND); va en la misma lista. */
+    static boolean choosesStrikeTarget(String targetKind) {
+        return BattleViewService.STRIKE_TARGET_KIND.equals(targetKind);
+    }
+
+    /** Zonas (u objetivos del bombardeo) que la orden deja elegir antes de darla, los del grupo con su mismo tipo de objetivo; vacío si ninguno. */
     static List<BattleView.TargetOption> zonesFor(BattleView.OrderOption o, List<BattleView.TargetOption> targets) {
-        if (!choosesZone(o.targetKind()) || targets == null) {
+        if (!(choosesZone(o.targetKind()) || choosesStrikeTarget(o.targetKind())) || targets == null) {
             return List.of();
         }
         return targets.stream().filter(t -> o.targetKind().equals(t.kind())).toList();

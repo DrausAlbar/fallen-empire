@@ -28,11 +28,14 @@ import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.StackStatus;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
+import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.combat.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.combat.Fuel;
 import com.microgames.fallenempire.battle.maneuvers.OrderExecutionService;
 import com.microgames.fallenempire.battle.maneuvers.StackManeuvers;
 import com.microgames.fallenempire.battle.maneuvers.ZoneGeometry;
+import com.microgames.fallenempire.battle.maneuvers.Bombing;
+import com.microgames.fallenempire.battle.maneuvers.MissionControls;
 import com.microgames.fallenempire.battle.maneuvers.Reconnaissance;
 import com.microgames.fallenempire.battle.orders.KnownContacts;
 import com.microgames.fallenempire.battle.orders.OrderContext;
@@ -178,6 +181,16 @@ public class BattleOrderService {
     @Transactional
     public List<String> submit(Long gameId, Long userId, Long stackId, Long orderTypeId,
                                Long targetStackId, Integer targetZone, Integer throttle) {
+        return submit(gameId, userId, stackId, orderTypeId, targetStackId, targetZone, throttle, null);
+    }
+
+    /**
+     * Lo mismo con el modo de los sensores del reconocimiento en destino (reconMode: PASSIVE, por defecto, o ACTIVE),
+     * que se guarda en el grupo al dar la orden.
+     */
+    @Transactional
+    public List<String> submit(Long gameId, Long userId, Long stackId, Long orderTypeId,
+                               Long targetStackId, Integer targetZone, Integer throttle, String reconMode) {
         if (!BattleRules.ORDERS_ENABLED) {
             return List.of("Las órdenes están desactivadas mientras se rediseñan.");
         }
@@ -261,11 +274,14 @@ public class BattleOrderService {
         }
         order.setTargetZone(zone);
         order.setThrottle(StackManeuvers.chosenThrottle(type, throttle));
-        boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || type.getBehavior() == OrderBehavior.STRIKE
-                || type.getBehavior() == OrderBehavior.ENERGY_TRANSFER;
+        boolean needsTarget = type.getBehavior() == OrderBehavior.REINFORCE || Bombing.is(type);
         order.setTargetStack(needsTarget ? target : null);
         order.setOrderSource(OrderSource.PLAYER);
         orders.save(order);
+        if (Reconnaissance.is(type)) {
+            ordered.setReconSensorMode(reconStationMode(reconMode));
+            stacks.save(ordered);
+        }
         return List.of();
     }
 
@@ -323,18 +339,28 @@ public class BattleOrderService {
         return changeFreeControls(gameId, userId, stackId, s -> s.setThrottle(throttle));
     }
 
-    /** Aviso cuando los controles del grupo los fija su misión (Reconnaissance.controlsLocked). */
+    /** Aviso cuando los controles del grupo los fija su misión (MissionControls.controlsLocked). */
     static final String CONTROLS_LOCKED = "Los controles de este grupo los fija su misión hasta que termine.";
 
     /** Cambia un control del grupo si no lo fija su misión. */
     private List<String> changeFreeControls(Long gameId, Long userId, Long stackId, Consumer<BattleStack> change) {
         return tryChangeOwnStack(gameId, userId, stackId, s -> {
-            if (Reconnaissance.controlsLocked(s)) {
+            if (MissionControls.controlsLocked(s)) {
                 return List.of(CONTROLS_LOCKED);
             }
             change.accept(s);
             return List.of();
         });
+    }
+
+    /** Modo del reconocimiento en destino que pide el jugador: uno de Reconnaissance.STATION_MODES, o el de defecto. */
+    static SensorMode reconStationMode(String code) {
+        for (SensorMode m : Reconnaissance.STATION_MODES) {
+            if (m.name().equals(code)) {
+                return m;
+            }
+        }
+        return Reconnaissance.DEFAULT_STATION_MODE;
     }
 
     /** Modo de los sensores del grupo (activos o pasivos): vale desde el próximo tick. */
@@ -345,9 +371,6 @@ public class BattleOrderService {
             chosen = SensorMode.valueOf(mode);
         } catch (IllegalArgumentException | NullPointerException e) {
             return List.of("Ese modo de sensores no existe.");
-        }
-        if (!chosen.selectable()) {
-            return List.of("Ese modo de sensores solo lo fijan las misiones.");
         }
         return changeFreeControls(gameId, userId, stackId, s -> s.setSensorMode(chosen));
     }
@@ -367,6 +390,18 @@ public class BattleOrderService {
         return changeFreeControls(gameId, userId, stackId, s -> s.setSensorPower(chosen));
     }
 
+    /** Barrido del radar del grupo (amplio o enfocado): vale desde el próximo tick. */
+    @Transactional
+    public List<String> setSensorSweep(Long gameId, Long userId, Long stackId, String sweep) {
+        SensorSweep chosen;
+        try {
+            chosen = SensorSweep.valueOf(sweep);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return List.of("Ese barrido del radar no existe.");
+        }
+        return changeFreeControls(gameId, userId, stackId, s -> s.setSensorSweep(chosen));
+    }
+
     /**
      * Enciende o apaga las maniobras de emergencia del grupo (EmergencyManeuvers): solo si su propulsión las permite y,
      * para encenderlas, si le queda combustible. Vale desde el próximo tick.
@@ -374,7 +409,7 @@ public class BattleOrderService {
     @Transactional
     public List<String> setEmergencyManeuvers(Long gameId, Long userId, Long stackId, boolean on) {
         return tryChangeOwnStack(gameId, userId, stackId, s -> {
-            if (Reconnaissance.controlsLocked(s)) {
+            if (MissionControls.afterburnersLocked(s)) {
                 return List.of(CONTROLS_LOCKED);
             }
             if (!EmergencyManeuvers.available(s.getShipClass())) {
@@ -396,7 +431,7 @@ public class BattleOrderService {
     @Transactional
     public List<String> setAfterburners(Long gameId, Long userId, Long stackId, boolean on) {
         return tryChangeOwnStack(gameId, userId, stackId, s -> {
-            if (Reconnaissance.controlsLocked(s)) {
+            if (MissionControls.afterburnersLocked(s)) {
                 return List.of(CONTROLS_LOCKED);
             }
             if (s.getShipClass().getAfterburnerSpeed() <= 0) {

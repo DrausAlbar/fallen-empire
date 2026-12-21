@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.battle.objective;
 
+import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -14,7 +15,6 @@ import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.MissionPhase;
-import com.microgames.fallenempire.battle.entities.OrderType;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.SideRole;
@@ -27,7 +27,7 @@ class ObjectiveControlTest {
 
     private final BattleSide attacker = side(1L, SideRole.ATTACKER);
     private final BattleSide defender = side(2L, SideRole.DEFENDER);
-    // con 5 naves medianas (IntelFormulas.GROUP_REFERENCE_MEDIUM) la firma del grupo es la de la clase
+    // firma del grupo: la de la clase × naves^0,68 (IntelFormulas.groupFactor)
     private final ShipClass small = shipClass(1L, 100);
     private final ShipClass big = shipClass(2L, 300);
 
@@ -42,27 +42,17 @@ class ObjectiveControlTest {
         CombatState st = state(1, still, elsewhere, passing);
 
         assertEquals(ZONE, st.zoneOf(passing));
-        assertEquals(100, ZoneControl.signature(st, attacker, ZONE), 1e-9);
-    }
-
-    @Test
-    void covertGroupsDoNotHoldTheZone() {
-        BattleStack recon = stack(10L, attacker, small, ZONE, 10);
-        OrderType covert = new OrderType();
-        covert.setCovert(true);
-        recon.setMissionOrder(covert);
-        recon.setMissionPhase(MissionPhase.ON_STATION);
-
-        assertEquals(0, ZoneControl.signature(state(1, recon), attacker, ZONE), 1e-9);
+        assertEquals(100 * IntelFormulas.groupFactor(5), ZoneControl.signature(st, attacker, ZONE), 1e-9);
     }
 
     @Test
     void moreShipsMeanMoreSignature() {
-        BattleStack a = stack(10L, attacker, small, ZONE, 20);   // ×2 de firma (20 / 5)^0,5
+        BattleStack a = stack(10L, attacker, small, ZONE, 20);   // el doble de naves: ×1,6 de firma
         BattleStack d = stack(20L, defender, small, ZONE, 10);
         CombatState st = state(1, a, d);
 
-        assertEquals(200, ZoneControl.signature(st, attacker, ZONE), 1e-9);
+        assertEquals(100 * IntelFormulas.groupFactor(20), ZoneControl.signature(st, attacker, ZONE), 1e-9);
+        assertTrue(ZoneControl.signature(st, attacker, ZONE) > ZoneControl.signature(st, defender, ZONE));
         assertEquals(SideRole.ATTACKER, ZoneControl.leader(200, 100));
         assertNull(ZoneControl.leader(100, 100));
         assertNull(ZoneControl.leader(0, 0));

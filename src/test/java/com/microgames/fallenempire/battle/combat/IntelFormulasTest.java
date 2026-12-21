@@ -12,35 +12,35 @@ import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.battle.combat.IntelFormulas.IntelTarget;
 import com.microgames.fallenempire.battle.combat.IntelFormulas.Observation;
-import com.microgames.fallenempire.battle.entities.ShipSize;
 
 /** Piezas del modelo de inteligencia, cada una por separado, y cómo las junta target(). */
 class IntelFormulasTest {
 
     @Test
-    void theTuningIsOneAtTheOptimumAndFallsWithItsOwnToleranceOnEachSide() {
-        assertEquals(1.0, IntelFormulas.tuning(5, 5, 1, 3), 1e-12);
-        assertEquals(Math.exp(-0.5), IntelFormulas.tuning(4, 5, 1, 3), 1e-12);
-        assertEquals(Math.exp(-0.5), IntelFormulas.tuning(8, 5, 1, 3), 1e-12);
+    void theRequiredSignatureIsTheConeAtZeroAndDoublesWithTheDistance() {
+        double d = IntelFormulas.doublingDistance(IntelFormulas.FREQUENCY_REFERENCE, 1);
+        assertEquals(IntelFormulas.RADAR_DOUBLING_DISTANCE, d, 1e-9);
+        assertEquals(3000, IntelFormulas.requiredSignature(3000, 0, 4, 1), 1e-9);
+        assertEquals(6000, IntelFormulas.requiredSignature(3000, d, 4, 1), 1e-9);
+        assertTrue(IntelFormulas.requiredSignature(3000, d, 4, 2) < 6000, "SENSOR_RANGE alarga la distancia");
+        assertEquals(0, IntelFormulas.requiredSignature(0, 900, 4, 1));
     }
 
     @Test
-    void theFocusIsBestAtItsDistanceAndFallsFasterBeyondIt() {
-        assertEquals(1.0, IntelFormulas.focusMatch(900, 900, 1), 1e-12);
-        double nearer = IntelFormulas.focusMatch(300, 900, 1);
-        double farther = IntelFormulas.focusMatch(1500, 900, 1);
-        assertTrue(nearer > farther, "600 por delante del foco se ve mejor que 600 más allá");
-        assertTrue(IntelFormulas.focusMatch(1500, 900, 1.3) > farther, "SENSOR_RANGE ensancha la tolerancia");
+    void moreFrequencyMeansShorterRangeButAHigherCeiling() {
+        assertTrue(IntelFormulas.doublingDistance(6, 1) < IntelFormulas.doublingDistance(3, 1));
+        assertEquals(65, IntelFormulas.ceiling(3), 1e-9);
+        assertEquals(85, IntelFormulas.ceiling(5), 1e-9);
+        assertEquals(IntelFormulas.CEILING_MAX, IntelFormulas.ceiling(20), 1e-9);
+        assertEquals(0, IntelFormulas.ceiling(0), 1e-9);
     }
 
     @Test
-    void theRequiredSignatureIsTheAmplitudeAtTheFocusAndDoublesWithTheDistance() {
-        double d = IntelFormulas.SIGNAL_DOUBLING_DISTANCE;
-        assertEquals(4800, IntelFormulas.requiredSignature(4800, 900, 900, 1), 1e-9);
-        assertEquals(9600, IntelFormulas.requiredSignature(4800, 900 + d, 900, 1), 1e-9);
-        assertEquals(2400, IntelFormulas.requiredSignature(4800, 900 - d, 900, 1), 1e-9);
-        assertTrue(IntelFormulas.requiredSignature(4800, 900 + d, 900, 2) < 9600, "SENSOR_RANGE alarga la distancia");
-        assertEquals(0, IntelFormulas.requiredSignature(0, 900, 900, 1));
+    void aWiderConeScansFaster() {
+        assertEquals(IntelFormulas.RADAR_SPEED, IntelFormulas.radarSpeed(IntelFormulas.CONE_REFERENCE, 1), 1e-12);
+        assertTrue(IntelFormulas.radarSpeed(3000, 1) > IntelFormulas.radarSpeed(600, 1));
+        assertEquals(IntelFormulas.RADAR_SPEED / 2, IntelFormulas.radarSpeed(IntelFormulas.CONE_REFERENCE, 0.5), 1e-12);
+        assertEquals(0, IntelFormulas.radarSpeed(0, 1), 1e-12);
     }
 
     @Test
@@ -53,20 +53,22 @@ class IntelFormulasTest {
     }
 
     @Test
-    void observeJoinsTheFocusAndTheSignal() {
-        IntelFormulas.Observation o = IntelFormulas.observe(900, 900, 4800, 1, 2400, 3, 5, 0, 1);
-        assertEquals(1.0, o.focus(), 1e-12);
+    void observeJoinsTheSignalTheSpeedAndTheCeiling() {
+        // cono 3000 con potencia ×2: necesita 1500 a distancia 0; el blanco tiene 750 → señal √0,5
+        Observation o = IntelFormulas.observe(0, 3000, 2, 3, 1, 750, 1, 5, 0, 1);
         assertEquals(Math.sqrt(0.5), o.signal(), 1e-12);
-        assertEquals(o.focus() * o.signal(), o.quality(), 1e-12);
+        assertEquals(IntelFormulas.radarSpeed(3000, 1), o.speed(), 1e-12, "la potencia no cambia la velocidad");
+        assertEquals(IntelFormulas.ceiling(3), o.ceiling(), 1e-12);
+        assertEquals(o.signal(), o.quality(), 1e-12);
     }
 
     @Test
-    void theGroupSignatureGrowsWithTheSquareRootOfItsShips() {
-        assertEquals(1.0, IntelFormulas.groupSignatureFactor(ShipSize.SMALL, 10), 1e-12);
-        assertEquals(2.0, IntelFormulas.groupSignatureFactor(ShipSize.SMALL, 40), 1e-12);
-        assertEquals(1.0, IntelFormulas.groupSignatureFactor(ShipSize.MEDIUM, 5), 1e-12);
-        assertEquals(1.0, IntelFormulas.groupSignatureFactor(ShipSize.LARGE, 2), 1e-12);
-        assertEquals(0, IntelFormulas.groupSignatureFactor(ShipSize.SMALL, 0));
+    void theGroupSignatureGrowsByOnePointSixWithEachDoublingOfShips() {
+        assertEquals(1.0, IntelFormulas.groupFactor(1), 1e-12);
+        assertEquals(Math.pow(2, IntelFormulas.GROUP_EXPONENT), IntelFormulas.groupFactor(2), 1e-12);
+        assertEquals(IntelFormulas.groupFactor(20) * Math.pow(2, IntelFormulas.GROUP_EXPONENT),
+                IntelFormulas.groupFactor(40), 1e-9);
+        assertEquals(0, IntelFormulas.groupFactor(0));
     }
 
     @Test
@@ -95,12 +97,12 @@ class IntelFormulasTest {
 
     @Test
     void aBiggerObserverGroupRaisesTheTargetByItsBonusTimesQuality() {
-        Observation one = new Observation(1.0, 0.6, 3, 1, 0);
-        Observation forty = new Observation(1.0, 0.6, 3, 40, 0);
-        double gain = IntelFormulas.target(List.of(forty), 0).target() - IntelFormulas.target(List.of(one), 0).target();
+        Observation one = new Observation(0.6, 0.12, 1, 0);
+        Observation forty = new Observation(0.6, 0.12, 40, 0);
+        double gain = IntelFormulas.target(List.of(forty)).target() - IntelFormulas.target(List.of(one)).target();
         assertEquals(IntelFormulas.shipsBonus(40) * 0.6, gain, 1e-9);
-        assertEquals(IntelFormulas.target(List.of(one), 0).scanSpeed(),
-                IntelFormulas.target(List.of(forty), 0).scanSpeed(), 1e-12);   // las naves no aceleran
+        assertEquals(IntelFormulas.target(List.of(one)).scanSpeed(),
+                IntelFormulas.target(List.of(forty)).scanSpeed(), 1e-12);   // las naves no aceleran
     }
 
     @Test
@@ -111,40 +113,60 @@ class IntelFormulasTest {
     }
 
     @Test
-    void theActivityGrowsTowardsItsMaximum() {
-        assertEquals(0, IntelFormulas.activityBonus(0), 1e-12);
-        assertEquals(IntelFormulas.ACTIVITY_TARGET_BONUS * (1 - Math.exp(-1)),
-                IntelFormulas.activityBonus(IntelFormulas.ACTIVITY_SCALE), 1e-9);
-        assertTrue(IntelFormulas.activitySpeedFactor(1e9) <= 1 + IntelFormulas.ACTIVITY_SPEED_BONUS + 1e-12);
+    void theBigHideTheSmallUnlessTheFrequencyIsHigh() {
+        assertEquals(1, IntelFormulas.clarity(500, 500, 3), 1e-12);                 // el mayor no se enmascara
+        assertEquals(100 / 10000.0 * 3 * 1.5, IntelFormulas.clarity(100, 10000, 3), 1e-12);
+        assertEquals(1, IntelFormulas.clarity(1000, 10000, 10), 1e-12);             // la frecuencia alta lo rompe
+        assertEquals(35, IntelFormulas.maskedTarget(35, 0), 1e-12);                 // por debajo de 40, nada
+        assertEquals(40 + 40 * 0.5, IntelFormulas.maskedTarget(80, 0.25), 1e-12);   // lo que pasa de 40 × √claridad
+    }
+
+    @Test
+    void theZoneBulkOnlyRevealsAContactAndTheHigherWins() {
+        IntelTarget zone = IntelTarget.NONE.withTarget(70);
+        assertEquals(IntelFormulas.ZONE_CEILING, IntelFormulas.bulk(zone).target(), 1e-12);
+        IntelTarget own = IntelTarget.NONE.withTarget(10);
+        assertEquals(IntelFormulas.ZONE_CEILING, IntelFormulas.withZone(own, IntelFormulas.bulk(zone)).target(), 1e-12);
+        IntelTarget clear = IntelTarget.NONE.withTarget(60);
+        assertSame(clear, IntelFormulas.withZone(clear, IntelFormulas.bulk(zone)));
     }
 
     @Test
     void theTargetIsThePointsTimesTheQualityOfTheBestObserverMinusTheCounterweight() {
-        Observation perfect = new Observation(1, 1, 3, 1, 0);
-        IntelTarget t = IntelFormulas.target(List.of(perfect), 0);
+        Observation perfect = new Observation(1, 0.12, 1, 0);
+        IntelTarget t = IntelFormulas.target(List.of(perfect));
         assertEquals(IntelFormulas.BASE_TARGET - IntelFormulas.COUNTERWEIGHT, t.target(), 1e-9);
-        assertEquals(3 * IntelFormulas.FREQUENCY_SCALE, t.scanSpeed(), 1e-12);
+        assertEquals(0.12, t.scanSpeed(), 1e-12);
 
-        Observation weak = new Observation(0.5, 1, 9, 1, 0);
-        IntelTarget both = IntelFormulas.target(List.of(weak, perfect), 0);
-        assertEquals(1.0, both.quality(), 1e-12, "el mejor es el de más puntos, no el más rápido");
+        Observation weak = new Observation(0.5, 0.36, 1, 0);
+        IntelTarget both = IntelFormulas.target(List.of(weak, perfect));
+        assertEquals(1.0, both.quality(), 1e-12, "el mejor es el de más objetivo, no el más rápido");
         assertEquals(IntelFormulas.SUPPORT_BONUS * 0.5, both.supportBonus(), 1e-12);
     }
 
     @Test
+    void theCeilingOfTheBestObserverCapsTheTarget() {
+        Observation lowDetail = new Observation(1.5, 0.12, 40, 0, 1.0, 65);
+        assertEquals(65, IntelFormulas.target(List.of(lowDetail)).target(), 1e-12);
+        Observation sharper = new Observation(1.5, 0.12, 1, 0, 1.0, 95);
+        assertEquals(1, IntelFormulas.target(List.of(lowDetail, sharper)).bestIndex(),
+                "el mejor es el que más objetivo da con su techo");
+    }
+
+    @Test
     void theTargetSaysWhichObservationWasTheBest() {
-        Observation weak = new Observation(0.5, 1, 9, 1, 0);
-        Observation perfect = new Observation(1, 1, 3, 1, 0);
-        assertEquals(1, IntelFormulas.target(List.of(weak, perfect), 0).bestIndex());
-        assertEquals(0, IntelFormulas.target(List.of(perfect, weak), 0).bestIndex());
-        assertEquals(IntelFormulas.NO_OBSERVER, IntelFormulas.target(List.of(), 0).bestIndex());
+        Observation weak = new Observation(0.5, 0.36, 1, 0);
+        Observation perfect = new Observation(1, 0.12, 1, 0);
+        assertEquals(1, IntelFormulas.target(List.of(weak, perfect)).bestIndex());
+        assertEquals(0, IntelFormulas.target(List.of(perfect, weak)).bestIndex());
+        assertEquals(IntelFormulas.NO_OBSERVER, IntelFormulas.target(List.of()).bestIndex());
     }
 
     @Test
     void aWeakDetectionStaysOutOfTheRadarAndTheTargetNeverPassesTheMaximum() {
-        assertEquals(0, IntelFormulas.target(List.of(new Observation(0.1, 1, 3, 1, 0)), 0).target(), 1e-12);
-        assertSame(IntelTarget.NONE, IntelFormulas.target(List.of(), 0));
-        assertEquals(100, IntelFormulas.target(List.of(new Observation(1, 1.5, 3, 10, 50)), 1e9).target(), 1e-12);
+        assertEquals(0, IntelFormulas.target(List.of(new Observation(0.1, 0.12, 1, 0))).target(), 1e-12);
+        assertSame(IntelTarget.NONE, IntelFormulas.target(List.of()));
+        assertEquals(100, IntelFormulas.target(List.of(new Observation(1.5, 0.12, 10, 50))).target(), 1e-12);
     }
 
     @Test
@@ -167,8 +189,8 @@ class IntelFormulasTest {
 
     @Test
     void thePassiveModeLowersTheQuality() {
-        assertEquals(0.75, new Observation(1, 1, 3, 1, 0, 0.75).quality(), 1e-12);
-        assertEquals(1.0, new Observation(1, 1, 3, 1, 0).quality(), 1e-12);
+        assertEquals(0.75, new Observation(1, 0.12, 1, 0, 0.75, 100).quality(), 1e-12);
+        assertEquals(1.0, new Observation(1, 0.12, 1, 0).quality(), 1e-12);
     }
 
     @Test
@@ -196,16 +218,12 @@ class IntelFormulasTest {
     }
 
     @Test
-    void eachShotClosesPartOfTheGapToTheRevealCap() {
-        // 1 disparo al 10 %: de 0 a 6 (10 % de 60)
-        assertEquals(6.0, IntelFormulas.revealed(0, 60, 10, 1), 1e-9);
-        // 2 disparos: 60 × (1 − 0,9²) = 11,4
-        assertEquals(11.4, IntelFormulas.revealed(0, 60, 10, 2), 1e-9);
-        // satura: muchos disparos se acercan al tope sin pasarlo
-        double many = IntelFormulas.revealed(0, 60, 10, 200);
-        assertTrue(many < 60 && many > 59.99);
-        // si ya sabía más que el tope, no cambia
-        assertEquals(70.0, IntelFormulas.revealed(70, 60, 10, 5), 1e-9);
-        assertEquals(20.0, IntelFormulas.revealed(20, 60, 10, 0), 1e-9);
+    void theShotPulseJumpsHalfTheWayAndNeverLowers() {
+        assertEquals(0, IntelFormulas.volleyEmission(100, 0), 1e-12);
+        assertEquals(100, IntelFormulas.volleyEmission(100, 1), 1e-12);
+        assertEquals(100 * Math.pow(10, IntelFormulas.GROUP_EXPONENT), IntelFormulas.volleyEmission(100, 10), 1e-9);
+        assertEquals(20 + (60 - 20) * IntelFormulas.PULSE_JUMP, IntelFormulas.pulsed(20, 60), 1e-12);
+        assertEquals(70, IntelFormulas.pulsed(70, 60), 1e-12);   // si ya sabía más, nada
     }
+
 }

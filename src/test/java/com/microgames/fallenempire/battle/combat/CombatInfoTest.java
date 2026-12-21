@@ -1,7 +1,5 @@
 package com.microgames.fallenempire.battle.combat;
 
-import static com.microgames.fallenempire.battle.combat.CombatFixtures.TEST_SENSOR_AMPLITUDE;
-import static com.microgames.fallenempire.battle.combat.CombatFixtures.TEST_SENSOR_FOCUS;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.catalog;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.shipClass;
 import static com.microgames.fallenempire.battle.combat.CombatFixtures.side;
@@ -16,12 +14,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.battle.combat.CombatFixtures.FixedRandom;
+import com.microgames.fallenempire.battle.entities.IntelChannel;
 import com.microgames.fallenempire.battle.entities.BattleActiveModifier;
 import com.microgames.fallenempire.battle.entities.BattleSide;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.ModifierOperation;
 import com.microgames.fallenempire.battle.entities.ModifierSource;
+import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.ShipClass;
@@ -94,17 +94,22 @@ class CombatInfoTest {
     }
 
     @Test
-    void theFocusAndTheSignalDecideHowWellTheSensorSeesAtEachDistance() {
+    void theSignalFallsWithTheDistanceAndTheFocusedSweepSeesFarther() {
         BattleStack enemy = stack(20L, defender, cruiser, 4, 5);
-        // foco 900: a 2 zonas (700) casi en el foco; a 1 zona (400) el foco baja, pero la señal sube (necesita menos
-        // firma de cerca); a 6 zonas (2075) el foco y la señal caen
-        IntelFormulas.IntelTarget near = expected(stack(10L, attacker, cruiser, 3, 5), enemy);
-        IntelFormulas.IntelTarget focused = expected(stack(10L, attacker, cruiser, 2, 5), enemy);
-        IntelFormulas.IntelTarget far = expected(stack(10L, attacker, cruiser, 0, 5), enemy);
-        assertTrue(focused.focus() > near.focus());
-        assertTrue(near.signal() > focused.signal());
-        assertTrue(focused.target() > far.target() && near.target() > far.target());
+        BattleStack nearObserver = stack(10L, attacker, cruiser, 3, 5);
+        BattleStack farObserver = stack(10L, attacker, cruiser, 0, 5);
+        IntelFormulas.IntelTarget near = expected(nearObserver, enemy);
+        IntelFormulas.IntelTarget far = expected(farObserver, enemy);
+        assertTrue(near.signal() > far.signal());
+        assertTrue(near.target() > far.target());
         assertTrue(far.signal() < 1, "lejos, la señal resta");
+
+        farObserver.setSensorSweep(SensorSweep.FOCUSED);
+        IntelFormulas.IntelTarget focused = expected(farObserver, enemy);
+        assertTrue(focused.target() > far.target(), "enfocado ve más lejos");
+        assertTrue(focused.scanSpeed() < far.scanSpeed() * SensorSweep.FOCUSED.speedFactor() * 2.01,
+                "pero barre más despacio (la señal sube como mucho ×2)");
+        assertEquals(focused.target() * focused.scanSpeed(), intelAfterOneTick(farObserver, enemy), 1e-9);
     }
 
     @Test
@@ -127,7 +132,7 @@ class CombatInfoTest {
 
     @Test
     void nobodyGathersWhenTheBestObserverGivesNoIntel() {
-        IntelFormulas.IntelTarget none = IntelFormulas.target(List.of(new IntelFormulas.Observation(0.1, 1, 3, 1, 0)), 0);
+        IntelFormulas.IntelTarget none = IntelFormulas.target(List.of(new IntelFormulas.Observation(0.1, 0.12, 1, 0)));
         assertEquals(0, none.target(), 1e-12);
         assertNull(CombatEngine.gatherer(List.of(stack(10L, attacker, cruiser, 0, 5)), none));
         assertNull(CombatEngine.gatherer(List.of(), IntelFormulas.IntelTarget.NONE));
@@ -164,52 +169,81 @@ class CombatInfoTest {
     }
 
     @Test
-    void theActivityOfACrowdedZoneHelpsToSeeEveryoneInIt() {
-        BattleStack observer = stack(10L, attacker, cruiser, 2, 5);
-        BattleStack enemy = stack(20L, defender, cruiser, 4, 5);
-        double quiet = intelAfterOneTick(observer, enemy);
+    void aBigGroupInTheZoneHidesASmallOne() {
+        BattleStack observer = stack(10L, attacker, cruiser, 4, 5);   // de cerca: lo ve por encima de Posicionando
+        BattleStack enemy = stack(20L, defender, cruiser, 4, 20);
+        double alone = intelAfterOneTick(observer, enemy);
 
-        BattleStack crowd = stack(21L, defender, cruiser, 4, 30);     // otro grupo grande en la misma zona
-        CombatState st = state(List.of(observer, enemy, crowd), new ArrayList<>(), List.of());
+        ShipClass giant = sized(shipClass(4L, "GIANT", 300, 0, 0, 4000, 30, 0.5), ShipSize.LARGE);
+        BattleStack escort = stack(21L, defender, giant, 4, 5);     // un grupo enorme en la misma zona
+        CombatState st = state(List.of(observer, enemy, escort), new ArrayList<>(), List.of());
         engine.resolve(st, cat, new FixedRandom());
 
-        assertTrue(row(st, attacker, enemy).getIntel() > quiet);
+        assertTrue(row(st, attacker, enemy).getIntel() < alone, "el grande esconde al pequeño");
+    }
+
+    @Test
+    void beingTogetherRevealsAContactOfTheWholeZone() {
+        BattleStack observer = stack(10L, attacker, cruiser, 0, 5);
+        ShipClass tiny = sized(shipClass(5L, "TINY", 300, 0, 0, 1, 30, 0.5), ShipSize.SMALL);
+        BattleStack enemy = stack(20L, defender, tiny, 8, 1);
+        assertEquals(0, intelAfterOneTick(observer, enemy), 1e-9, "solo y lejos, fuera del radar");
+
+        BattleStack crowd = stack(21L, defender, sized(shipClass(4L, "GIANT", 300, 0, 0, 4000, 30, 0.5),
+                ShipSize.LARGE), 8, 20);
+        CombatState st = state(List.of(observer, enemy, crowd), new ArrayList<>(), List.of());
+        engine.resolve(st, cat, new FixedRandom());
+        double intel = row(st, attacker, enemy).getIntel();
+        assertTrue(intel > 0, "el bulto de su zona lo delata");
+        assertTrue(intel <= IntelFormulas.ZONE_CEILING, "pero solo hasta Contacto");
     }
 
     @Test
     void theSensorEmissionMakesTheEmitterEasierToSee() {
+        cruiser.setSensorElectronicSensitivity(10);   // el sensor pasivo del observador oye radares
         BattleStack observer = stack(10L, attacker, cruiser, 2, 5);
         BattleStack enemy = stack(20L, defender, cruiser, 4, 5);
+        enemy.setSensorMode(SensorMode.PASSIVE);
         double silent = intelAfterOneTick(observer, enemy);
 
         ShipClass loud = sized(shipClass(3L, "LOUD", 300, 0, 0, 40, 30, 0.5), ShipSize.MEDIUM);
         loud.setSensorEmission(50);
         BattleStack emitter = stack(20L, defender, loud, 4, 5);
-        assertTrue(intelAfterOneTick(observer, emitter) > silent);
+        emitter.setSensorMode(SensorMode.ACTIVE);
+        assertTrue(intelAfterOneTick(observer, emitter) > silent, "su radar lo delata al pasivo enemigo");
     }
 
     @Test
-    void passiveSensorsSeeWorseAtTheSameSpeedAndDoNotRaiseTheSignature() {
-        BattleStack enemy = stack(20L, defender, cruiser, 4, 5);
+    void inPassiveTheRadarIsOffAndOnlyEmissionsAreHeard() {
+        ShipClass hot = sized(shipClass(3L, "HOT", 300, 0, 0, 40, 30, 0.5), ShipSize.MEDIUM);
+        hot.setThermalEmission(500);
+        BattleStack enemy = stack(20L, defender, hot, 4, 5);
         BattleStack active = stack(10L, attacker, cruiser, 2, 5);
         double withActive = intelAfterOneTick(active, enemy);
 
-        BattleStack passive = stack(10L, attacker, cruiser, 2, 5);
-        passive.setSensorMode(SensorMode.PASSIVE);
-        double withPassive = intelAfterOneTick(passive, enemy);
-        IntelFormulas.IntelTarget goal = expected(active, enemy);
-        assertEquals(goal.scanSpeed()   // el modo no cambia la frecuencia (sin potencia propia, p = 1 en los dos)
-                * (goal.points() * goal.quality() * SensorMode.PASSIVE.quality() - IntelFormulas.COUNTERWEIGHT),
-                withPassive, 1e-9);
-        assertTrue(withPassive < withActive);
+        BattleStack deaf = stack(10L, attacker, cruiser, 2, 5);
+        deaf.setSensorMode(SensorMode.PASSIVE);
+        assertEquals(0, intelAfterOneTick(deaf, enemy), 1e-9, "sin radar ni oído no se gana nada");
 
-        // quien tiene los sensores activos y emisión se ve mejor que con los pasivos
-        ShipClass loud = sized(shipClass(3L, "LOUD", 300, 0, 0, 40, 30, 0.5), ShipSize.MEDIUM);
-        loud.setSensorEmission(50);
-        BattleStack emitting = stack(20L, defender, loud, 4, 5);
-        BattleStack listening = stack(20L, defender, loud, 4, 5);
+        cruiser.setSensorThermalSensitivity(100);   // ahora oye motores
+        BattleStack listening = stack(10L, attacker, cruiser, 2, 5);
         listening.setSensorMode(SensorMode.PASSIVE);
-        assertTrue(intelAfterOneTick(active, emitting) > intelAfterOneTick(active, listening));
+        double heard = intelAfterOneTick(listening, enemy);
+        assertTrue(heard > 0, "el pasivo oye el calor de sus motores");
+        assertTrue(heard < withActive, "escuchar es más lento que barrer");
+    }
+
+    @Test
+    void theRowRemembersTheChannelThatDetectsTheGroup() {
+        assertEquals(IntelChannel.RADAR, CombatEngine.leadChannel(50, 30, 40));
+        assertEquals(IntelChannel.ELECTRONIC, CombatEngine.leadChannel(0, 42, 30));
+        assertEquals(IntelChannel.THERMAL, CombatEngine.leadChannel(10, 20, 62));
+
+        BattleStack observer = stack(10L, attacker, cruiser, 2, 5);
+        BattleStack enemy = stack(20L, defender, cruiser, 4, 5);
+        CombatState st = state(List.of(observer, enemy), new ArrayList<>(), List.of());
+        engine.resolve(st, cat, new FixedRandom());
+        assertEquals(IntelChannel.RADAR, row(st, attacker, enemy).getDetectedBy());
     }
 
     @Test
@@ -231,13 +265,11 @@ class CombatInfoTest {
 
     /** Objetivo calculado a mano con las piezas de IntelFormulas (sin modificadores ni emisión). */
     private IntelFormulas.IntelTarget expected(BattleStack observer, BattleStack target) {
-        double groupSig = target.getShipClass().getSignature()
-                * IntelFormulas.groupSignatureFactor(target.getShipClass().getSize(), target.getShipCount());
+        double groupSig = target.getShipClass().getSignature() * IntelFormulas.groupFactor(target.getShipCount());
         int distance = Math.abs(CENTERS[observer.getZoneIndex()] - CENTERS[target.getZoneIndex()]);
-        IntelFormulas.Observation o = IntelFormulas.observe(distance, TEST_SENSOR_FOCUS, TEST_SENSOR_AMPLITUDE, 1.0,
-                groupSig, observer.getShipClass().getSensorFrequency(), observer.getShipCount(), 0, 1.0);
-        double activity = observer.getZoneIndex() == target.getZoneIndex() ? groupSig * 2 : groupSig;
-        return IntelFormulas.target(List.of(o), activity);
+        IntelFormulas.Observation o = SensorProfile.of(observer.getShipClass()).observe(1.0, observer.getSensorSweep(), 1.0,
+                distance, 1.0, groupSig, observer.getShipCount(), 0, 1.0);
+        return IntelFormulas.target(List.of(o));
     }
 
     private double intelAfterOneTick(BattleStack observer, BattleStack enemy) {
