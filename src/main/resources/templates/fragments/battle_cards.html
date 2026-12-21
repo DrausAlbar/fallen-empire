@@ -10,7 +10,7 @@
      Parpadeo: no usa animaciones CSS sino el reloj global de static/js/group-panel.js (clase gp-blink-off en <html>), así un
      trozo nuevo que llegue con la actualización de la página entra ya en fase y no salta ni se reinicia. -->
 
-<!-- Tarjeta grande de un grupo propio (BattleView.GroupPanel) -->
+<!-- Tarjeta grande de un grupo propio (dto/GroupPanel) -->
 <div th:fragment="groupPanel(p)" class="gp" th:classappend="${'gp-st-' + p.statusKind()}">
     <div class="gp-head" title="Arrastra para mover la tarjeta (doble clic: a su sitio)">
         <div class="gp-badge">

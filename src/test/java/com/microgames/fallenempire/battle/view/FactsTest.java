@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.Fact;
 import com.microgames.fallenempire.battle.entities.ModifierOperation;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
@@ -18,8 +18,8 @@ import com.microgames.fallenempire.battle.entities.OrderTypeModifier;
 
 class FactsTest {
 
-    private static Map<String, String> byLabel(List<BattleView.Fact> facts) {
-        return facts.stream().collect(Collectors.toMap(BattleView.Fact::label, BattleView.Fact::value, (a, b) -> a + " | " + b));
+    private static Map<String, String> byLabel(List<Fact> facts) {
+        return facts.stream().collect(Collectors.toMap(Fact::label, Fact::value, (a, b) -> a + " | " + b));
     }
 
     @Test
@@ -44,7 +44,7 @@ class FactsTest {
     void missionsHaveTheirOwnFactsAndDoNotAskForModifiers() {
         OrderType bombing = ViewFixtures.order(8, "Bombardeo");
         bombing.setBehavior(OrderBehavior.BOMBING);
-        List<BattleView.Fact> facts = Facts.orderFacts(bombing, t -> {
+        List<Fact> facts = Facts.orderFacts(bombing, t -> {
             throw new AssertionError("el bombardeo no lee modificadores");
         });
         assertTrue(byLabel(facts).containsKey("Si lo detectan"));

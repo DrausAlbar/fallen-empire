@@ -4,7 +4,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.CardGroup;
+import com.microgames.fallenempire.battle.dto.UnitCard;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 
@@ -36,15 +37,15 @@ public final class CardGroups {
     }
 
     /** Agrupa y ordena las tarjetas de una zona; own: los propios suman sus naves. */
-    public static List<BattleView.CardGroup> cardGroups(Map<GroupKey, List<BattleView.UnitCard>> groups, boolean own) {
+    public static List<CardGroup> cardGroups(Map<GroupKey, List<UnitCard>> groups, boolean own) {
         return groups.entrySet().stream()
-                .sorted(Comparator.comparingLong((Map.Entry<GroupKey, List<BattleView.UnitCard>> en) -> en.getKey().rank())
+                .sorted(Comparator.comparingLong((Map.Entry<GroupKey, List<UnitCard>> en) -> en.getKey().rank())
                         .thenComparing(en -> en.getKey().label()))
                 .map(en -> {
-                    List<BattleView.UnitCard> cards = en.getValue().stream()
-                            .sorted(Comparator.comparing(BattleView.UnitCard::name, GROUP_NAME_ORDER)).toList();
-                    int ships = own ? cards.stream().mapToInt(BattleView.UnitCard::ships).sum() : 0;
-                    return new BattleView.CardGroup(en.getKey().label(), ships, cards);
+                    List<UnitCard> cards = en.getValue().stream()
+                            .sorted(Comparator.comparing(UnitCard::name, GROUP_NAME_ORDER)).toList();
+                    int ships = own ? cards.stream().mapToInt(UnitCard::ships).sum() : 0;
+                    return new CardGroup(en.getKey().label(), ships, cards);
                 })
                 .toList();
     }

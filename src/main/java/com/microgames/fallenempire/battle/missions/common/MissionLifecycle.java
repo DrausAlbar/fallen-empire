@@ -13,8 +13,7 @@ import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 import com.microgames.fallenempire.battle.mechanics.movement.Movement;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.mechanics.propulsion.Afterburners;
-import com.microgames.fallenempire.battle.missions.bombing.Bombing;
-import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.MissionRegistry;
 import com.microgames.fallenempire.battle.rules.BattleRules;
 
 /**
@@ -79,24 +78,22 @@ public final class MissionLifecycle {
         return launchTurn + travelTurns + type.getDurationTurns() + back - 1;
     }
 
-    /**
-     * Orden que vuelve sigilosa, a su marcha (el reconocimiento).
-     */
+    /** Orden que vuelve sigilosa, a su marcha (Mission.stealthyReturn: el reconocimiento). */
     public static boolean stealthyReturn(OrderType order) {
-        return Reconnaissance.is(order);
+        return MissionRegistry.of(order).stealthyReturn();
     }
 
     /**
      * Orden cuya vuelta, cumplida, queda en manos del jugador: empieza con los controles que fija la misión
-     * (Reconnaissance.startReturn, Bombing.startReturn) y el jugador puede cambiarlos.
+     * y el jugador puede cambiarlos (Mission.playerControlledReturn).
      */
     public static boolean playerControlledReturn(OrderType order) {
-        return Reconnaissance.is(order) || Bombing.is(order);
+        return MissionRegistry.of(order).playerControlledReturn();
     }
 
-    /** Misión que fija los controles al salir: postquemadores encendidos a mano no cuentan para su viaje. */
+    /** Misión que fija los controles al salir: postquemadores encendidos a mano no cuentan para su viaje (Mission). */
     public static boolean locksControlsOnLaunch(OrderType type) {
-        return Reconnaissance.is(type) || Bombing.is(type);
+        return MissionRegistry.of(type).locksControlsOnLaunch();
     }
 
     /** Enfriamiento pendiente: la orden se canceló y empieza a enfriarse cuando el grupo termina de retirarse. */
@@ -129,8 +126,9 @@ public final class MissionLifecycle {
         s.setZoneIndex(geometry.zoneOf(pos));
         s.setPosition(pos);
         s.setMissionPhase(MissionPhase.CANCELLED);
-        s.setStatus(Bombing.is(s.getMissionOrder()) ? StackStatus.ON_MISSION : StackStatus.IN_TRANSIT);   // el bombardeo vuelve libre
-        if (Bombing.is(s.getMissionOrder())) {
+        boolean free = !MissionRegistry.of(s).cancelPenalized();   // sin castigo (el bombardeo) vuelve libre
+        s.setStatus(free ? StackStatus.ON_MISSION : StackStatus.IN_TRANSIT);
+        if (free) {
             s.setThrottle(CANCELLED_THROTTLE);   // sale a esta marcha; el jugador la puede cambiar
         }
         s.setDestinationZone(null);
@@ -215,8 +213,8 @@ public final class MissionLifecycle {
                             s.setMissionTravelTurns(back);
                         }
                         s.setMissionPhase(MissionPhase.RETURNING);
-                        // Las misiones que combaten (MovementMode.ADVANCE) y el bombardeo vuelven combatiendo; las demás, en tránsito.
-                        s.setStatus(order.getMovementMode() == MovementMode.ADVANCE || Bombing.is(order)
+                        // Las misiones que combaten (MovementMode.ADVANCE o Mission.returnsInCombat) vuelven combatiendo; las demás, en tránsito.
+                        s.setStatus(order.getMovementMode() == MovementMode.ADVANCE || MissionRegistry.of(order).returnsInCombat()
                                 ? StackStatus.ON_MISSION : StackStatus.IN_TRANSIT);
                         s.setArrivesAtTurn(nextTurn + back);
                         s.setReturnAtTurn(null);

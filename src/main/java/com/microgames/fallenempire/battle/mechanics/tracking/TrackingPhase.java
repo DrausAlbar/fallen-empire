@@ -50,11 +50,9 @@ public final class TrackingPhase {
      *  6. updateWeaponLock: cada misil o torpedo elige su blanco entre las pistas listas para él y sube su fijación
      *     según la pista de ese blanco.
      */
-    public static void run(CombatContext ctx) {
-        CombatState st = ctx.st();
-        CombatCatalog cat = ctx.cat();
-        StatResolver stats = ctx.stats();
-        CombatLinks links = ctx.links();
+    public static void run(CombatContext combat) {
+        CombatState st = combat.st();
+        CombatCatalog cat = combat.cat();
         for (BattleStack shooter : st.allStacks()) {
             // Rastrea quien puede entrar en combate (canEngage). El reconocimiento en misión sigue rastreando con las
             // armas bloqueadas, para poder devolver el fuego.
@@ -68,19 +66,35 @@ public final class TrackingPhase {
             if (weapons.isEmpty()) {
                 continue;
             }
-            updateTracks(st, cat, stats, links, shooter, weapons);
+            updateTracks(combat, shooter, weapons);
             for (ShipClassWeapon slot : weapons) {
                 if (TrackingFormulas.needsWeaponLock(slot.getWeapon().getLockTicks())) {
-                    updateWeaponLock(st, cat, stats, links, shooter, slot);
+                    updateWeaponLock(combat, shooter, slot);
                 }
             }
         }
     }
 
     /** Lo que hace falta para elegir las pistas de un grupo en un tick. */
-    private record TrackContext(CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links,
+    private record TrackContext(CombatContext combat,
                                 BattleStack shooter, List<ShipClassWeapon> weapons, List<BattleStack> candidates,
                                 Map<TrackingChannel, BattleAcquisition> pool, Map<Long, Double> values) {
+        CombatState st() {
+            return combat.st();
+        }
+
+        CombatCatalog cat() {
+            return combat.cat();
+        }
+
+        StatResolver stats() {
+            return combat.stats();
+        }
+
+        CombatLinks links() {
+            return combat.links();
+        }
+
         boolean has(TrackingChannel ch) {
             return shooter.getShipClass().hasTrack(ch);   // los tipos de pista de su computadora de tiro
         }
@@ -95,15 +109,15 @@ public final class TrackingPhase {
         }
     }
 
-    private static void updateTracks(CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links, BattleStack shooter,
+    private static void updateTracks(CombatContext combat, BattleStack shooter,
                               List<ShipClassWeapon> weapons) {
         List<BattleStack> candidates = new ArrayList<>();
-        for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-            if (weapons.stream().anyMatch(s -> Engagement.trackable(st, cat, stats, links, shooter, s.getWeapon(), t))) {
+        for (BattleStack t : combat.st().stacksOf(combat.st().enemyOf(shooter.getSide()))) {
+            if (weapons.stream().anyMatch(s -> Engagement.trackable(combat, shooter, s.getWeapon(), t))) {
                 candidates.add(t);
             }
         }
-        TrackContext ctx = new TrackContext(st, cat, stats, links, shooter, weapons, candidates,
+        TrackContext ctx = new TrackContext(combat, shooter, weapons, candidates,
                 new java.util.EnumMap<>(TrackingChannel.class),
                 new HashMap<>());
         keepPool(ctx);
@@ -123,7 +137,7 @@ public final class TrackingPhase {
             BattleStack t = a.getTargetStack();
             if (ctx.trackable(t)) {
                 a.setProgress(TrackingFormulas.grown(a.getProgress(),
-                        trackRate(stats, links, shooter, t, a.getChannel() == TrackingChannel.OPPORTUNITY)));
+                        trackRate(combat.stats(), combat.links(), shooter, t, a.getChannel() == TrackingChannel.OPPORTUNITY)));
             }
         }
     }
@@ -305,8 +319,8 @@ public final class TrackingPhase {
         return ctx.values().computeIfAbsent(t.getId(), k -> {
             double total = 0;
             for (ShipClassWeapon slot : ctx.weapons()) {
-                if (Engagement.trackable(ctx.st(), ctx.cat(), ctx.stats(), ctx.links(), ctx.shooter(), slot.getWeapon(), t)) {
-                    total += HitModel.expectedDamage(ctx.st(), ctx.cat(), ctx.stats(), ctx.links(), ctx.shooter(), slot, t);
+                if (Engagement.trackable(ctx.combat(), ctx.shooter(), slot.getWeapon(), t)) {
+                    total += HitModel.expectedDamage(ctx.combat(), ctx.shooter(), slot, t);
                 }
             }
             return total;
@@ -368,31 +382,30 @@ public final class TrackingPhase {
      * más: perdería la fijación) y la sube
      * según la pista de ese blanco.
      */
-    private static void updateWeaponLock(CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links,
-                                  BattleStack shooter, ShipClassWeapon slot) {
+    private static void updateWeaponLock(CombatContext combat, BattleStack shooter, ShipClassWeapon slot) {
         Weapon w = slot.getWeapon();
         List<BattleStack> ready = new ArrayList<>();
-        for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-            if (trackReady(st, cat, stats, links, shooter, w, t)) {
+        for (BattleStack t : combat.st().stacksOf(combat.st().enemyOf(shooter.getSide()))) {
+            if (trackReady(combat, shooter, w, t)) {
                 ready.add(t);
             }
         }
         BattleAcquisition lock = null;
-        for (BattleAcquisition a : links.rowsOf(shooter, slot.getSlot())) {
+        for (BattleAcquisition a : combat.links().rowsOf(shooter, slot.getSlot())) {
             if (lock == null && a.getChannel() == TrackingChannel.WEAPON && ready.contains(a.getTargetStack())) {
                 lock = a;
             } else {
-                links.drop(a);
+                combat.links().drop(a);
             }
         }
         // La misión que lo pide (el bombardeo en misión) fija a su objetivo; si no, el blanco que eligió el jugador.
-        BattleStack objective = MissionRegistry.of(shooter).locksOnObjective(shooter) ? missionTarget(st, shooter) : null;
-        BattleStack pinned = objective != null && ready.contains(objective) ? objective : pinnedTarget(st, shooter);
+        BattleStack objective = MissionRegistry.of(shooter).locksOnObjective(shooter) ? missionTarget(combat.st(), shooter) : null;
+        BattleStack pinned = objective != null && ready.contains(objective) ? objective : pinnedTarget(combat.st(), shooter);
         BattleStack best = ready.contains(pinned) ? pinned : null;
         if (best == null) {
             double bestScore = -1;
             for (BattleStack t : ready) {
-                double score = HitModel.expectedDamage(st, cat, stats, links, shooter, slot, t);
+                double score = HitModel.expectedDamage(combat, shooter, slot, t);
                 if (score > bestScore + 1e-12) {
                     best = t;
                     bestScore = score;
@@ -403,25 +416,24 @@ public final class TrackingPhase {
             return;
         }
         if (lock == null) {
-            lock = links.track(shooter, slot.getSlot(), best, TrackingChannel.WEAPON);
+            lock = combat.links().track(shooter, slot.getSlot(), best, TrackingChannel.WEAPON);
         } else if (lock.getTargetStack() != best && (best == pinned || TrackingFormulas.worthSwitching(
-                HitModel.expectedDamage(st, cat, stats, links, shooter, slot, lock.getTargetStack()),
-                HitModel.expectedDamage(st, cat, stats, links, shooter, slot, best), TrackingFormulas.WEAPON_SWITCH_MARGIN))) {
-            links.drop(lock);
-            lock = links.track(shooter, slot.getSlot(), best, TrackingChannel.WEAPON);
+                HitModel.expectedDamage(combat, shooter, slot, lock.getTargetStack()),
+                HitModel.expectedDamage(combat, shooter, slot, best), TrackingFormulas.WEAPON_SWITCH_MARGIN))) {
+            combat.links().drop(lock);
+            lock = combat.links().track(shooter, slot.getSlot(), best, TrackingChannel.WEAPON);
         }
-        BattleAcquisition track = links.acquisitionOrNull(shooter, BattleAcquisition.POOL_SLOT, lock.getTargetStack());
+        BattleAcquisition track = combat.links().acquisitionOrNull(shooter, BattleAcquisition.POOL_SLOT, lock.getTargetStack());
         lock.setProgress(TrackingFormulas.grown(lock.getProgress(),
                 TrackingFormulas.weaponLockRate(track == null ? 0 : track.getProgress(), w.getLockTicks())));
     }
 
     /** El arma puede seguir al blanco y la pista del grupo sobre él llega a su umbral. */
-    public static boolean trackReady(CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links,
-                                      BattleStack shooter, Weapon w, BattleStack t) {
-        if (!Engagement.trackable(st, cat, stats, links, shooter, w, t)) {
+    public static boolean trackReady(CombatContext combat, BattleStack shooter, Weapon w, BattleStack t) {
+        if (!Engagement.trackable(combat, shooter, w, t)) {
             return false;
         }
-        BattleAcquisition track = links.acquisitionOrNull(shooter, BattleAcquisition.POOL_SLOT, t);
+        BattleAcquisition track = combat.links().acquisitionOrNull(shooter, BattleAcquisition.POOL_SLOT, t);
         return track != null && TrackingFormulas.ready(track.getProgress(), w.getLockThreshold());
     }
 

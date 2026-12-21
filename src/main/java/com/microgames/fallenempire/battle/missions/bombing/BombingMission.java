@@ -6,6 +6,8 @@ import com.microgames.fallenempire.battle.entities.SensorMode;
 import com.microgames.fallenempire.battle.entities.SensorPower;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.battle.missions.Mission;
+import com.microgames.fallenempire.battle.missions.MissionEvent;
+import com.microgames.fallenempire.battle.rules.ZoneGeometry;
 
 /** Misión de bombardeo (caza pesado). Las reglas están en Bombing. */
 public final class BombingMission implements Mission {
@@ -75,5 +77,49 @@ public final class BombingMission implements Mission {
     @Override
     public boolean cancelPenalized() {
         return false;
+    }
+
+    @Override
+    public boolean locksControlsOnLaunch() {
+        return true;
+    }
+
+    /** Cumplida, vuelve con los controles de Bombing.startReturn y el jugador los puede cambiar. */
+    @Override
+    public boolean playerControlledReturn() {
+        return true;
+    }
+
+    /** Vuelve combatiendo, cumplida o cancelada. */
+    @Override
+    public boolean returnsInCombat() {
+        return true;
+    }
+
+    @Override
+    public void startReturn(BattleStack s) {
+        Bombing.startReturn(s);
+    }
+
+    /** En la ida sin detectar: sube a su marcha de detectado y combate (Bombing.onDetected). */
+    @Override
+    public boolean onDetected(BattleStack s, int currentTurn, ZoneGeometry geometry) {
+        if (!Bombing.outbound(s) || Bombing.detected(s)) {
+            return false;
+        }
+        Bombing.onDetected(s, currentTurn, geometry);
+        return true;
+    }
+
+    /** En la ida: detectado si el enemigo lo ve o le disparan (Bombing.outcome). */
+    @Override
+    public MissionEvent combatOutcome(BattleStack s, double enemyIntel, boolean attacked) {
+        return Bombing.outcome(s, enemyIntel, attacked) == Bombing.Outcome.DETECTED ? MissionEvent.DETECTED : MissionEvent.NONE;
+    }
+
+    /** Al atacar, con su arma de misión (el torpedo). */
+    @Override
+    public boolean strikesWith(BattleStack s, Weapon w) {
+        return Bombing.striking(s) && Bombing.isStrikeWeapon(w);
     }
 }

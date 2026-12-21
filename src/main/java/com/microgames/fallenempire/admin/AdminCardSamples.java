@@ -6,7 +6,24 @@ import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.services.GroupPanelBuilder;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.Exposure;
+import com.microgames.fallenempire.battle.dto.FireControlPanel;
+import com.microgames.fallenempire.battle.dto.GroupOps;
+import com.microgames.fallenempire.battle.dto.GroupPanel;
+import com.microgames.fallenempire.battle.dto.OrderOption;
+import com.microgames.fallenempire.battle.dto.OrderPanel;
+import com.microgames.fallenempire.battle.dto.PanelOrder;
+import com.microgames.fallenempire.battle.dto.PanelWeapon;
+import com.microgames.fallenempire.battle.dto.ReinforceTarget;
+import com.microgames.fallenempire.battle.dto.SensorContact;
+import com.microgames.fallenempire.battle.dto.SensorPanel;
+import com.microgames.fallenempire.battle.dto.SensorReading;
+import com.microgames.fallenempire.battle.dto.TacticOption;
+import com.microgames.fallenempire.battle.dto.TacticView;
+import com.microgames.fallenempire.battle.dto.TrackView;
+import com.microgames.fallenempire.battle.dto.UnitCard;
+import com.microgames.fallenempire.battle.dto.WeaponMark;
+import com.microgames.fallenempire.battle.dto.WeaponView;
 import com.microgames.fallenempire.battle.entities.EquipmentType;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
 import com.microgames.fallenempire.battle.entities.OrderType;
@@ -63,9 +80,9 @@ public class AdminCardSamples {
     private static final String[] TARGETS = { "K07", "B42", "R15", null, null };
 
     /** Niveles de lo que se sabe de un grupo, de furtivo a completo (IntelLevel, como en BattleViewService). */
-    private static final BattleView.Exposure[] LEVELS = java.util.Arrays.stream(IntelLevel.values())
-            .map(l -> new BattleView.Exposure(l.label(), l.kind(), l.rank(), l.icon()))
-            .toArray(BattleView.Exposure[]::new);
+    private static final Exposure[] LEVELS = java.util.Arrays.stream(IntelLevel.values())
+            .map(l -> new Exposure(l.label(), l.kind(), l.rank(), l.icon()))
+            .toArray(Exposure[]::new);
 
     /**
      * Tarjeta grande (rediseño): una por situación del grupo (en espera, en combate, en misión, en retirada y en
@@ -140,18 +157,18 @@ public class AdminCardSamples {
 
     /** Tarjetas grandes de muestra (rediseño): una por situación, cada una de una clase distinta. */
     @Transactional(readOnly = true)
-    public List<BattleView.GroupPanel> panels() {
+    public List<GroupPanel> panels() {
         List<ShipClass> all = sortedClasses();
         List<OrderType> menu = orderTypes.findAll().stream().filter(OrderType::isPlayerSelectable)
                 .filter(BattleRules::orderEnabled).sorted(BattleRules.MENU_ORDER).toList();
-        List<BattleView.GroupPanel> panels = new ArrayList<>();
+        List<GroupPanel> panels = new ArrayList<>();
         for (int i = 0; i < PANEL_STATUSES.length && !all.isEmpty(); i++) {
             ShipClass c = all.get(i % all.size());
             int ships = 4 + 3 * i;
             long shieldMax = (long) c.getShield() * ships;
             long hullMax = (long) c.getHull() * ships;
-            BattleView.FireControlPanel fc = fireControl(c, PANEL_CONTACTS[i], i);
-            panels.add(new BattleView.GroupPanel(GroupNames.abbreviation(c) + "-" + (i + 1), c.getName(), ships,
+            FireControlPanel fc = fireControl(c, PANEL_CONTACTS[i], i);
+            panels.add(new GroupPanel(GroupNames.abbreviation(c) + "-" + (i + 1), c.getName(), ships,
                     ShipIcons.insignia(c), PANEL_STATUSES[i][0], PANEL_STATUSES[i][1],
                     shieldMax * PANEL_SHIELD[i] / 100, shieldMax, hullMax * PANEL_HULL[i] / 100, hullMax, PANEL_POSITION[i],
                     LEVELS[PANEL_EXPOSURE[i] % LEVELS.length], PANEL_COMBAT[i], engineName(c), PANEL_THROTTLE[i],
@@ -168,12 +185,12 @@ public class AdminCardSamples {
      * Órdenes de la muestra: las del menú que admite la clase. En espera y en combate se pueden dar todas; en misión
      * y en movimiento solo la retirada (las demás salen bloqueadas para ver por qué); en retirada, ninguna.
      */
-    private BattleView.OrderPanel orders(ShipClass c, int sample, int ships, List<OrderType> menu) {
+    private OrderPanel orders(ShipClass c, int sample, int ships, List<OrderType> menu) {
         String status = PANEL_STATUSES[sample][0];
         boolean open = !"retreat".equals(status);
         boolean busy = !"position".equals(status) && !"combat".equals(status);
         String given = PANEL_GIVEN_ORDER[sample];
-        List<BattleView.PanelOrder> list = new ArrayList<>();
+        List<PanelOrder> list = new ArrayList<>();
         for (OrderType type : menu) {
             if (!allows(type, c) || type.getBehavior() == OrderBehavior.REINFORCE) {   // reforzar va en Grupos
                 continue;
@@ -182,12 +199,12 @@ public class AdminCardSamples {
             boolean available = !busy || withdraw;
             boolean selected = given != null ? given.equals(type.getCode())
                     : !busy && type.getBehavior() == OrderBehavior.HOLD;
-            list.add(new BattleView.PanelOrder(OrderIcons.of(type), new BattleView.OrderOption(type.getId(),
+            list.add(new PanelOrder(OrderIcons.of(type), new OrderOption(type.getId(),
                     type.getName(), available, available ? null : BUSY_REASON, sampleHint(type),
                     type.getBehavior() == OrderBehavior.FALL_BACK ? "ZONE" : null, WHOLE_GROUP, selected,
                     List.of(), battleView.orderFacts(type), OrderOptions.groupLabel(type), List.of())));
         }
-        return new BattleView.OrderPanel(PANEL_STATUSES[sample][1], PANEL_ORDER_DETAIL[sample], open,
+        return new OrderPanel(PANEL_STATUSES[sample][1], PANEL_ORDER_DETAIL[sample], open,
                 open ? null : RETREAT_REASON, tactic(c, sample), list, groups(c, sample, ships, open, busy, reinforceId(menu)));
     }
 
@@ -195,20 +212,20 @@ public class AdminCardSamples {
      * Dividir y reforzar de la muestra. Se puede dividir con 2 naves o más y sin otra orden en curso; reforzar, si
      * además hay grupos de su clase (PANEL_REINFORCE). Ocupado o en retirada, ninguna de las dos.
      */
-    private static BattleView.GroupOps groups(ShipClass c, int sample, int ships, boolean open, boolean busy,
+    private static GroupOps groups(ShipClass c, int sample, int ships, boolean open, boolean busy,
                                               Long reinforceId) {
         String blocked = !open ? RETREAT_REASON : busy ? BUSY_REASON : null;
-        List<BattleView.ReinforceTarget> targets = new ArrayList<>();
+        List<ReinforceTarget> targets = new ArrayList<>();
         int[] others = PANEL_REINFORCE[sample];
         for (int k = 0; k < others.length; k++) {
-            targets.add(new BattleView.ReinforceTarget((long) (sample * 10 + k + 1),
+            targets.add(new ReinforceTarget((long) (sample * 10 + k + 1),
                     GroupNames.abbreviation(c) + "-" + (PANEL_STATUSES.length + sample + k + 1), others[k],
                     REINFORCE_ZONES[sample % REINFORCE_ZONES.length]));   // reforzar: solo en su zona
         }
         String splitReason = blocked != null ? blocked
                 : ships <= SplitRules.MIN_SHIPS ? SplitRules.TOO_SMALL : null;
         String reinforceReason = blocked != null ? blocked : targets.isEmpty() ? NO_REINFORCE_TARGET : null;
-        return new BattleView.GroupOps(ships, splitReason == null, splitReason, reinforceId, reinforceReason == null,
+        return new GroupOps(ships, splitReason == null, splitReason, reinforceId, reinforceReason == null,
                 reinforceReason, targets);
     }
 
@@ -243,19 +260,19 @@ public class AdminCardSamples {
      * Táctica de la muestra: las de su clase; según la muestra, la primera activa, la segunda activándose o ninguna
      * (PANEL_TACTIC: índice de la activa, -1 ninguna; PANEL_TACTIC_PENDING: índice de la que se activa, -1 ninguna).
      */
-    private BattleView.TacticView tactic(ShipClass c, int sample) {
+    private TacticView tactic(ShipClass c, int sample) {
         List<Tactic> ofClass = tactics.findByShipClassIdOrderByIdAsc(c.getId());
         int active = PANEL_TACTIC[sample] < ofClass.size() ? PANEL_TACTIC[sample] : -1;
         int pending = PANEL_TACTIC_PENDING[sample] < ofClass.size() ? PANEL_TACTIC_PENDING[sample] : -1;
-        List<BattleView.TacticOption> options = new ArrayList<>();
+        List<TacticOption> options = new ArrayList<>();
         for (int k = 0; k < ofClass.size(); k++) {
             Tactic t = ofClass.get(k);
-            options.add(new BattleView.TacticOption(t.getId(), t.getName(), t.getDescription(), t.getActivationTicks(),
+            options.add(new TacticOption(t.getId(), t.getName(), t.getDescription(), t.getActivationTicks(),
                     k == active, k == pending));
         }
         Tactic on = active >= 0 ? ofClass.get(active) : null;
         Tactic next = pending >= 0 ? ofClass.get(pending) : null;
-        return new BattleView.TacticView(on == null ? null : on.getName(), on == null ? null : on.getDescription(),
+        return new TacticView(on == null ? null : on.getName(), on == null ? null : on.getDescription(),
                 next == null ? null : next.getName(),
                 next == null ? 0 : Math.max(1, next.getActivationTicks() / TACTIC_PENDING_SHARE), options);
     }
@@ -288,14 +305,14 @@ public class AdminCardSamples {
      * Sensores de la muestra: los de la clase, con las lecturas de cada modo (con la potencia de la muestra) y de cada
      * potencia en Activo (GroupPanelBuilder.reading) con su emisión electrónica, la firma de radar y la térmica.
      */
-    private BattleView.SensorPanel sensors(ShipClass c, SensorMode mode, SensorPower power, int contacts, int ships,
+    private SensorPanel sensors(ShipClass c, SensorMode mode, SensorPower power, int contacts, int ships,
                                            int throttle, boolean afterburner) {
         double signature = c.getSignature() * IntelFormulas.groupFactor(ships);
-        List<BattleView.SensorReading> modes = SENSOR_BUTTONS.stream()
+        List<SensorReading> modes = SENSOR_BUTTONS.stream()
                 .map(m -> GroupPanelBuilder.reading(c, m, power, m.name(), m.getShortLabel(), m.getDescription(),
                         signature, sampleElectronic(c, ships, m, power)))
                 .toList();
-        List<BattleView.SensorReading> powers = GroupPanelBuilder.POWER_BUTTONS.stream()
+        List<SensorReading> powers = GroupPanelBuilder.POWER_BUTTONS.stream()
                 .map(p -> GroupPanelBuilder.reading(c, SensorMode.ACTIVE, p, p.name(), p.getLabel(), p.getDescription(),
                         signature, sampleElectronic(c, ships, SensorMode.ACTIVE, p)))
                 .toList();
@@ -313,13 +330,13 @@ public class AdminCardSamples {
      * Computadora de tiro de la muestra: la de la clase (pistas, adquisición y retención), sus pistas con los primeros
      * contactos como blancos (libres si no hay) y el umbral de cada arma como marca.
      */
-    private BattleView.FireControlPanel fireControl(ShipClass c, int contacts, int sample) {
-        List<BattleView.WeaponMark> marks = slots(c).stream().filter(w -> !w.getWeapon().isPassive())
-                .map(w -> new BattleView.WeaponMark(w.getSlot(), w.getWeapon().getName(),
+    private FireControlPanel fireControl(ShipClass c, int contacts, int sample) {
+        List<WeaponMark> marks = slots(c).stream().filter(w -> !w.getWeapon().isPassive())
+                .map(w -> new WeaponMark(w.getSlot(), w.getWeapon().getName(),
                         (int) Math.round(100 * w.getWeapon().getLockThreshold())))
                 .toList();
-        int lowest = marks.stream().mapToInt(BattleView.WeaponMark::percent).min().orElse(100);
-        List<BattleView.TrackView> tracks = new ArrayList<>();
+        int lowest = marks.stream().mapToInt(WeaponMark::percent).min().orElse(100);
+        List<TrackView> tracks = new ArrayList<>();
         List<TrackingChannel> pool = c.getTrackTypes();   // las de su computadora de tiro (al menos una en la muestra)
         if (pool.isEmpty()) {
             pool = List.of(TrackingChannel.PRINCIPAL);
@@ -329,12 +346,12 @@ public class AdminCardSamples {
             int bar = k < bars.length ? bars[k] : 0;
             boolean free = k >= contacts || bar == 0;
             int left = Math.max(0, lowest - bar);
-            tracks.add(new BattleView.TrackView(pool.get(k).getLabel(), free ? null : CONTACT_TAGS[k % CONTACT_TAGS.length],
+            tracks.add(new TrackView(pool.get(k).getLabel(), free ? null : CONTACT_TAGS[k % CONTACT_TAGS.length],
                     free ? null : (k == 0 ? "Crucero" : k == 1 ? "Grupo mediano" : "Caza ligero"), free ? 0 : bar,
                     free || left == 0 ? "" : Math.max(1, (int) Math.ceil(left * TRACK_TICKS_PER_PERCENT)) + " t",
                     !free && k == 1 && sample == 3));
         }
-        return new BattleView.FireControlPanel(equipmentName(c, EquipmentType.FIRE_CONTROL, "Computadora de tiro"),
+        return new FireControlPanel(equipmentName(c, EquipmentType.FIRE_CONTROL, "Computadora de tiro"),
                 c.getTrackChannels(), "+" + decimal(c.getTrackAcquisition()),
                 (int) Math.round(100 * c.getTrackRetention()), tracks, marks);
     }
@@ -344,9 +361,9 @@ public class AdminCardSamples {
      * muestra) y su estado sale de esa pista (lista: disparando o recargando; si no, apuntando); sin pista, sin blanco.
      * Las bahías de servicio y las bengalas no disparan: llevan una línea de información.
      */
-    private List<BattleView.PanelWeapon> panelWeapons(ShipClass c, BattleView.FireControlPanel fc, int sample) {
-        List<BattleView.TrackView> targeted = fc.tracks().stream().filter(t -> t.target() != null).toList();
-        List<BattleView.PanelWeapon> list = new ArrayList<>();
+    private List<PanelWeapon> panelWeapons(ShipClass c, FireControlPanel fc, int sample) {
+        List<TrackView> targeted = fc.tracks().stream().filter(t -> t.target() != null).toList();
+        List<PanelWeapon> list = new ArrayList<>();
         int k = 0;
         for (ShipClassWeapon slot : slots(c)) {
             Weapon w = slot.getWeapon();
@@ -358,14 +375,14 @@ public class AdminCardSamples {
             int magazine = reserveMax > 0 ? (ammo == 0 ? 0 : Math.max(1, magazineSize - sample % magazineSize))
                     : magazineSize * ammo / 100;
             if (w.isService()) {
-                list.add(new BattleView.PanelWeapon(slot.getSlot(), w.getName(), slot.getMounts(), "service",
+                list.add(new PanelWeapon(slot.getSlot(), w.getName(), slot.getMounts(), "service",
                         "Servicio", "Repara y reabastece tras el combate", "service", null, 0, null,
                         "+" + decimal(w.getRepairHull()) + " casco y +" + decimal(w.getRepairShield())
                                 + " escudo por tick, fuera de combate", 0, 0, 0, 0, 0, 0));
                 continue;
             }
             if (w.isCountermeasure()) {
-                list.add(new BattleView.PanelWeapon(slot.getSlot(), w.getName(), slot.getMounts(), "flare",
+                list.add(new PanelWeapon(slot.getSlot(), w.getName(), slot.getMounts(), "flare",
                         "Bengalas", magazine == 0 ? "Sin bengalas" : "Contra misiles", magazine == 0 ? "dry" : "flare",
                         null, 0, null,
                         "Desvía el " + Math.round(100 * w.getSelfDefense()) + " % de los misiles que le lanzan",
@@ -373,7 +390,7 @@ public class AdminCardSamples {
                 continue;
             }
             String role = slot.getSlot() == 1 ? "Corta distancia" : "Distancia";
-            BattleView.TrackView t = targeted.isEmpty() ? null : targeted.get((k + sample) % targeted.size());
+            TrackView t = targeted.isEmpty() ? null : targeted.get((k + sample) % targeted.size());
             k++;
             int threshold = (int) Math.round(100 * w.getLockThreshold());
             String state;
@@ -397,7 +414,7 @@ public class AdminCardSamples {
                 state = "Apuntando " + Math.round(100.0 * t.percent() / Math.max(1, threshold)) + " %";
                 kind = "aim";
             }
-            list.add(new BattleView.PanelWeapon(slot.getSlot(), w.getName(), slot.getMounts(), "weapon", role, state,
+            list.add(new PanelWeapon(slot.getSlot(), w.getName(), slot.getMounts(), "weapon", role, state,
                     kind, t == null ? null : t.target(), toReady, t == null ? null : t.channel(), null,
                     magazine, magazineSize, reserve, reserveMax, w.getCooldownTurns(), w.getCadence()));
         }
@@ -417,13 +434,13 @@ public class AdminCardSamples {
     /** En las muestras, uno de cada tantos contactos lo recolecta el propio grupo; los demás son compartidos. */
     private static final int CONTACT_GATHERING_EVERY = 3;
 
-    private List<BattleView.SensorContact> contacts(int n) {
+    private List<SensorContact> contacts(int n) {
         List<ShipClass> all = sortedClasses();
-        List<BattleView.SensorContact> list = new ArrayList<>();
+        List<SensorContact> list = new ArrayList<>();
         for (int i = 0; i < n && !all.isEmpty(); i++) {
             IntelLevel l = IntelLevel.of(CONTACT_INTEL[i]);
-            list.add(new BattleView.SensorContact(null, CONTACT_TAGS[i], CONTACT_INTEL[i],
-                    new BattleView.Exposure(l.label(), l.kind(), l.rank(), l.icon()),
+            list.add(new SensorContact(null, CONTACT_TAGS[i], CONTACT_INTEL[i],
+                    new Exposure(l.label(), l.kind(), l.rank(), l.icon()),
                     enemySample(all.get((i * 3 + 1) % all.size()), l.rank(), CONTACT_TAGS[i], CONTACT_INTEL[i]), false,
                     i % CONTACT_GATHERING_EVERY == 0, com.microgames.fallenempire.battle.services.SignalViews.sample()));
         }
@@ -451,17 +468,17 @@ public class AdminCardSamples {
 
     /** Un grupo propio de cada clase, cada uno en un estado distinto. */
     @Transactional(readOnly = true)
-    public List<BattleView.UnitCard> own() {
-        List<BattleView.UnitCard> cards = new ArrayList<>();
+    public List<UnitCard> own() {
+        List<UnitCard> cards = new ArrayList<>();
         int i = 0;
         for (ShipClass c : sortedClasses()) {
             String[] status = STATUSES[i % STATUSES.length];
-            List<BattleView.WeaponView> weapons = new ArrayList<>();
+            List<WeaponView> weapons = new ArrayList<>();
             for (ShipClassWeapon slot : slots(c)) {
                 int k = (i + slot.getSlot() - 1) % WEAPON_STATES.length;
                 weapons.add(ownWeapon(slot, k));
             }
-            cards.add(new BattleView.UnitCard((long) -(i + 1), GroupNames.abbreviation(c) + "-" + (i + 1), c.getName(),
+            cards.add(new UnitCard((long) -(i + 1), GroupNames.abbreviation(c) + "-" + (i + 1), c.getName(),
                     2 + 3 * i, HULL[i % HULL.length], SHIELD[i % SHIELD.length], status[1], null, false, true,
                     "ordered".equals(status[0]), -1, status[0], weapons, LEVELS[i % LEVELS.length],
                     ShipIcons.insignia(c), 450 + 137 * i));
@@ -472,9 +489,9 @@ public class AdminCardSamples {
 
     /** Un grupo enemigo por nivel de información, de solo contacto a información completa, y un contacto perdido. */
     @Transactional(readOnly = true)
-    public List<BattleView.UnitCard> enemy() {
+    public List<UnitCard> enemy() {
         List<ShipClass> all = sortedClasses();
-        List<BattleView.UnitCard> cards = new ArrayList<>();
+        List<UnitCard> cards = new ArrayList<>();
         if (all.isEmpty()) {
             return cards;
         }
@@ -484,9 +501,9 @@ public class AdminCardSamples {
             cards.add(enemySample(all.get((level * 2) % all.size()), level, tags[level - 1], info[level - 1]));
         }
         ShipClass ghost = all.get(0);
-        cards.add(new BattleView.UnitCard(null, "Z51", ghost.getName(), 0, -1, -1, "Contacto perdido",
+        cards.add(new UnitCard(null, "Z51", ghost.getName(), 0, -1, -1, "Contacto perdido",
                 "Último contacto: hace 3 turnos · ≈ 30–40 naves (hace 5 t)", true, false, false, -1, null, List.of(),
-                new BattleView.Exposure("Contacto perdido", "lost", 0, "fa-ghost"), ShipIcons.insignia(ghost)));
+                new Exposure("Contacto perdido", "lost", 0, "fa-ghost"), ShipIcons.insignia(ghost)));
         return cards;
     }
 
@@ -499,30 +516,30 @@ public class AdminCardSamples {
      * Tarjeta de un grupo enemigo de muestra con lo que deja ver su nivel de inteligencia (IntelLevel.rank, desde 1):
      * el tamaño desde Posicionando, la clase desde Escaneando, casco y escudo desde Evaluando y las armas en Completado.
      */
-    private BattleView.UnitCard enemySample(ShipClass c, int level, String tag, int info) {
+    private UnitCard enemySample(ShipClass c, int level, String tag, int info) {
         int last = IntelLevel.maxRank();
         level = Math.max(1, Math.min(level, last));
         boolean sizeKnown = level >= IntelLevel.POSITIONING.rank();
         boolean classKnown = level >= IntelLevel.SCANNING.rank();
         boolean status = level >= IntelLevel.EVALUATING.rank();
-        List<BattleView.WeaponView> weapons = new ArrayList<>();
+        List<WeaponView> weapons = new ArrayList<>();
         if (level == last) {
             for (ShipClassWeapon slot : slots(c)) {
-                weapons.add(new BattleView.WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
+                weapons.add(new WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
                         slot.getWeapon().getCooldownTurns(), slot.getSlot() == 1 ? 0 : 2, null, null, null, null,
                         0, 0, slot.getWeapon().isInterceptable(), List.of(), List.of(),
                         slot.getWeapon().isService(), -1, -1, List.of(), List.of()));
             }
         }
         String size = c.getSize() == null ? "?" : c.getSize().getLabel();
-        return new BattleView.UnitCard(null, tag, classKnown ? c.getName() : sizeKnown ? "Grupo " + size : "Contacto",
+        return new UnitCard(null, tag, classKnown ? c.getName() : sizeKnown ? "Grupo " + size : "Contacto",
                 0, status ? 64 : -1, status ? 35 : -1, LEVELS[level].label(),
                 ENEMY_DETAILS[Math.min(level, ENEMY_DETAILS.length) - 1], true, classKnown, false, info, null, weapons,
                 LEVELS[level],
                 classKnown ? ShipIcons.insignia(c) : sizeKnown ? ShipIcons.contact(c) : ShipIcons.UNKNOWN_CONTACT);
     }
 
-    private BattleView.WeaponView ownWeapon(ShipClassWeapon slot, int k) {
+    private WeaponView ownWeapon(ShipClassWeapon slot, int k) {
         boolean service = slot.getWeapon().isService();
         boolean flare = slot.getWeapon().isCountermeasure();
         String kind = service ? (k == 4 ? "dry" : "service") : flare ? (k == 4 ? "dry" : "flare") : WEAPON_STATES[k];
@@ -541,7 +558,7 @@ public class AdminCardSamples {
         int capacity = slot.getWeapon().getAmmoCapacity();
         String ammoLabel = (ammo == 0 ? 0 : 1) + "/" + Math.max(1, slot.getWeapon().getMagazineSize()) + " · "
                 + Math.round(capacity * ammo / 100.0);
-        return new BattleView.WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
+        return new WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
                 slot.getWeapon().getCooldownTurns(), turnsToReady, state, kind, target, ammoLabel, 0, 0,
                 slot.getWeapon().isInterceptable(), List.of(), List.of(), service, ammo, "aim".equals(kind) ? 60 : -1,
                 List.of(), List.of());

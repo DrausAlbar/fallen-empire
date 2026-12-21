@@ -6,7 +6,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import com.microgames.fallenempire.battle.combat.StatResolver;
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.SignalView;
 import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleContact;
@@ -27,7 +27,7 @@ public record ViewScene(Game game, Battle battle, BattleSide ownSide, BattleSide
                         List<BattleStack> ownStacks, List<BattleStack> enemyStacks, Set<Long> enemyIds,
                         StatResolver speedStats, Map<Long, BattleOrder> given, Map<Long, String> reinforcedBy,
                         Map<Long, Double> infoByStack, Map<Long, Long> gathererByStack,
-                        Map<Long, List<BattleView.SignalView>> signalsByStack, Map<Long, BattleContact> contactByStack,
+                        Map<Long, List<SignalView>> signalsByStack, Map<Long, BattleContact> contactByStack,
                         List<BattleGhost> ghostList, Map<Long, Double> enemyInfoByStack,
                         Function<Long, String> enemyName, Map<Long, List<BattleAcquisition>> aimsByStack,
                         List<BattleZone> zoneList, Map<Integer, String> zoneNames, EnemyCards.EnemyContext enemyCtx) {

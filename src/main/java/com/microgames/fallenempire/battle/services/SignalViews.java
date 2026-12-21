@@ -3,7 +3,7 @@ package com.microgames.fallenempire.battle.services;
 import java.util.List;
 import java.util.Locale;
 
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.SignalView;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.IntelChannel;
 
@@ -21,7 +21,7 @@ public final class SignalViews {
     }
 
     /** Los cinco canales en orden fijo: radar, electrónico, térmico, bulto de la zona y disparos. */
-    static List<BattleView.SignalView> of(BattleVisibility v) {
+    static List<SignalView> of(BattleVisibility v) {
         IntelChannel lead = v.getDetectedBy();
         return List.of(
                 view(IntelChannel.RADAR, "Firma (radar)", v.getRadarSignal(), lead),
@@ -32,7 +32,7 @@ public final class SignalViews {
     }
 
     /** Muestra para la herramienta: térmica la que manda, radar de apoyo y el resto sin señal. */
-    public static List<BattleView.SignalView> sample() {
+    public static List<SignalView> sample() {
         return List.of(
                 view(IntelChannel.RADAR, "Firma (radar)", 0.62, IntelChannel.THERMAL),
                 view(IntelChannel.ELECTRONIC, "Emisión electrónica", 0, IntelChannel.THERMAL),
@@ -41,9 +41,9 @@ public final class SignalViews {
                 view(IntelChannel.FIRE, "Disparos", 0, IntelChannel.THERMAL));
     }
 
-    private static BattleView.SignalView view(IntelChannel channel, String label, double signal, IntelChannel lead) {
+    private static SignalView view(IntelChannel channel, String label, double signal, IntelChannel lead) {
         boolean heard = signal > HEARD_MIN;
-        return new BattleView.SignalView(label, heard ? value(signal) : "—", heard, heard && channel == lead);
+        return new SignalView(label, heard ? value(signal) : "—", heard, heard && channel == lead);
     }
 
     /** "×1,84": la señal con dos decimales. */

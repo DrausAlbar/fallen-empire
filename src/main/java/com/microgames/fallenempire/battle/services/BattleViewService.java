@@ -26,6 +26,19 @@ import com.microgames.fallenempire.battle.repository.OrderTypeModifierRepository
 import com.microgames.fallenempire.battle.repository.TacticRepository;
 import com.microgames.fallenempire.battle.entities.Tactic;
 import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.Fact;
+import com.microgames.fallenempire.battle.dto.ObjectiveView;
+import com.microgames.fallenempire.battle.dto.OrderOption;
+import com.microgames.fallenempire.battle.dto.OrderPanel;
+import com.microgames.fallenempire.battle.dto.ReportLine;
+import com.microgames.fallenempire.battle.dto.SensorContact;
+import com.microgames.fallenempire.battle.dto.SideStats;
+import com.microgames.fallenempire.battle.dto.SignalView;
+import com.microgames.fallenempire.battle.dto.StackView;
+import com.microgames.fallenempire.battle.dto.StrategyOption;
+import com.microgames.fallenempire.battle.dto.StrategyView;
+import com.microgames.fallenempire.battle.dto.TargetOption;
+import com.microgames.fallenempire.battle.dto.ZoneView;
 import com.microgames.fallenempire.battle.dto.OrderIcons;
 import com.microgames.fallenempire.player.PlayerTag;
 import com.microgames.fallenempire.player.PlayerTagService;
@@ -202,15 +215,15 @@ public class BattleViewService {
         List<BattleZone> zoneList = sc.zoneList();
         long deadline = orderService.secondsToDeadline(game, battle, Instant.now());
 
-        List<BattleView.StackView> stackViews = ownStackViews(sc);
-        List<BattleView.ZoneView> zoneViews = ZoneMap.zones(sc, enemyCards, weaponViews);
+        List<StackView> stackViews = ownStackViews(sc);
+        List<ZoneView> zoneViews = ZoneMap.zones(sc, enemyCards, weaponViews);
         Indicators ind = Indicators.of(sc);
 
         // Informes de las últimas rondas (la más reciente primero; la en curso, en vivo).
-        List<BattleView.ReportLine> reports = new ArrayList<>();
+        List<ReportLine> reports = new ArrayList<>();
         for (BattleTurnLog l : logs.findTop10ByBattleIdOrderByTurnNumberDesc(battle.getId())) {
             boolean live = active && l.getTurnNumber() == BattleRules.roundOfTick(turn);
-            reports.add(new BattleView.ReportLine(l.getTurnNumber(),
+            reports.add(new ReportLine(l.getTurnNumber(),
                     RoundReportJson.read(l.summaryFor(ownSide.getSideRole())), live));
         }
 
@@ -226,7 +239,7 @@ public class BattleViewService {
                 deadline,
                 orderService.orderWindowSeconds(game, battle),
                 game.getSpeedFactor(),
-                new BattleView.SideStats((int) Math.round(ownSide.getSupplies()),
+                new SideStats((int) Math.round(ownSide.getSupplies()),
                         ownSide.getCommandPoints(), ind.ownShips()),
                 playerTag(ownSide),
                 playerTag(enemySide),
@@ -288,7 +301,7 @@ public class BattleViewService {
         Map<Long, Double> infoByStack = new HashMap<>();
         Map<Long, Long> gathererByStack = new HashMap<>();   // enemigo -> grupo propio que recolecta su inteligencia
         Map<Long, IntelChannel> channelByStack = new HashMap<>();   // enemigo -> canal que lo delata
-        Map<Long, List<BattleView.SignalView>> signalsByStack = new HashMap<>();   // enemigo -> señal de cada canal
+        Map<Long, List<SignalView>> signalsByStack = new HashMap<>();   // enemigo -> señal de cada canal
         for (BattleVisibility v : visibilities.findByObserverSideId(ownSide.getId())) {
             infoByStack.put(v.getTargetStack().getId(), v.getIntel());
             signalsByStack.put(v.getTargetStack().getId(), SignalViews.of(v));
@@ -356,9 +369,9 @@ public class BattleViewService {
     }
 
     /** Tarjetas de los grupos propios, con su menú de órdenes, sus objetivos y su tarjeta grande. */
-    private List<BattleView.StackView> ownStackViews(ViewScene sc) {
+    private List<StackView> ownStackViews(ViewScene sc) {
         Map<Long, Long> gathererByStack = sc.gathererByStack();
-        Map<Long, List<BattleView.SignalView>> signalsByStack = sc.signalsByStack();
+        Map<Long, List<SignalView>> signalsByStack = sc.signalsByStack();
         Map<Long, BattleContact> contactByStack = sc.contactByStack();
         EnemyCards.EnemyContext enemyCtx = sc.enemyCtx();
         int lastResolved = sc.lastResolved();
@@ -392,10 +405,10 @@ public class BattleViewService {
         types.forEach(t -> orderIcons.put(t.getId(), OrderIcons.of(t)));
         String closedReason = spectator ? "Modo espectador: no se pueden dar órdenes."
                 : "La batalla ha terminado.";
-        List<BattleView.SensorContact> sensorContacts = this.enemyCards.sensorContacts(enemyStacks, infoByStack, contactByStack,
+        List<SensorContact> sensorContacts = this.enemyCards.sensorContacts(enemyStacks, infoByStack, contactByStack,
                 enemyName, battle.getSeed(), ownSide.getId(), turn, lastResolved, enemyCtx, signalsByStack);
         int aliveOwn = (int) ownStacks.stream().filter(x -> x.getShipCount() > 0).count();
-        List<BattleView.StackView> stackViews = new ArrayList<>();
+        List<StackView> stackViews = new ArrayList<>();
         Map<Long, List<Tactic>> tacticsByClass = new HashMap<>();
         for (Tactic t : tacticTypes.findAll()) {
             tacticsByClass.computeIfAbsent(t.getShipClass().getId(), k -> new ArrayList<>()).add(t);
@@ -405,13 +418,13 @@ public class BattleViewService {
             BattleOrder g = given.get(s.getId());
             List<BattleStack> candidates = canOrder ? OrderOptions.reinforceCandidates(s, ownStacks, ctx) : List.of();
             List<BattleStack> strikes = canOrder ? OrderOptions.strikeCandidates(s, enemyStacks, ctx) : List.of();
-            List<BattleView.OrderOption> options = canOrder && BattleRules.ORDERS_ENABLED
+            List<OrderOption> options = canOrder && BattleRules.ORDERS_ENABLED
                     && !reinforcedBy.containsKey(s.getId())
                     ? orderOptions.optionsFor(s, g, types, ctx, candidates, strikes, geometry, zoneNames)
                     : List.of();
-            List<BattleView.TargetOption> targets = new ArrayList<>();
+            List<TargetOption> targets = new ArrayList<>();
             for (BattleStack c : candidates) {
-                targets.add(new BattleView.TargetOption(c.getId(),
+                targets.add(new TargetOption(c.getId(),
                         GroupNames.own(c) + " (" + c.getShipCount() + " naves)", "ALLY"));
             }
             for (BattleStack e : strikes) {
@@ -425,7 +438,7 @@ public class BattleViewService {
                     }
                 }
             }
-            BattleView.StackView view = new BattleView.StackView(
+            StackView view = new StackView(
                     s.getId(),
                     GroupNames.own(s),
                     s.getShipClass().getName(),
@@ -452,7 +465,7 @@ public class BattleViewService {
                     GroupControls.tacticView(s, turn, tacticsByClass.getOrDefault(s.getShipClass().getId(), List.of())), null);
             // La tarjeta grande: con los contactos del bando (y su blanco prioritario), sus pistas y sus órdenes.
             String zone = ZoneNames.shortName(zoneNames.getOrDefault(s.getZoneIndex(), "Zona " + s.getZoneIndex()));
-            BattleView.OrderPanel orderPanel = GroupPanelBuilder.orders(view, orderIcons, canOrder,
+            OrderPanel orderPanel = GroupPanelBuilder.orders(view, orderIcons, canOrder,
                     closedReason, SplitRules.canSplit(s, aliveOwn, turn), candidates, zone);
             stackViews.add(view.withPanel(panelBuilder.build(s, view, turn, speedStats,
                     EnemyCards.forStack(sensorContacts, s.getId(), s.getPriorityTargetId(), gathererByStack),
@@ -465,7 +478,7 @@ public class BattleViewService {
      * Control de la zona del objetivo, quién la está tomando (y en cuántas UT) y la moral de cada bando; null si la
      * batalla no tiene objetivo (su tipo de partida no lo lleva).
      */
-    static BattleView.ObjectiveView objectiveView(ObjectiveSettings rules, String zoneName, BattleSide own,
+    static ObjectiveView objectiveView(ObjectiveSettings rules, String zoneName, BattleSide own,
                                                   BattleSide enemy, int lastTick) {
         if (rules == null || !rules.isEnabled()) {
             return null;
@@ -474,24 +487,24 @@ public class BattleViewService {
         Integer ownLeft = Capture.ticksToCapture(own, lastTick, rules.getCaptureTicks());
         Integer enemyLeft = Capture.ticksToCapture(enemy, lastTick, rules.getCaptureTicks());
         String capturing = ownLeft != null ? "OWN" : enemyLeft != null ? "ENEMY" : null;
-        return new BattleView.ObjectiveView(zoneName, rules.getZone(), holder, capturing,
+        return new ObjectiveView(zoneName, rules.getZone(), holder, capturing,
                 ownLeft != null ? ownLeft : enemyLeft,
                 (int) Math.round(own.getMorale()), (int) Math.round(enemy.getMorale()),
                 rules.getCaptureTicks(), (int) Math.round(rules.getMoraleLossPerRound()));
     }
 
     /** Estrategia de un bando para la cabecera; canChoose: el jugador puede elegir la del próximo ciclo. */
-    private BattleView.StrategyView strategyView(BattleSide side, boolean canChoose) {
+    private StrategyView strategyView(BattleSide side, boolean canChoose) {
         StrategyType current = side.getCurrentStrategy();
         StrategyType pending = side.getPendingStrategy();
         Long selectedId = pending != null ? pending.getId() : current != null ? current.getId() : null;
-        List<BattleView.StrategyOption> options = new ArrayList<>();
+        List<StrategyOption> options = new ArrayList<>();
         for (StrategyType t : strategies.available()) {
             boolean selected = selectedId != null ? t.getId().equals(selectedId) : t.isDefaultStrategy();
-            options.add(new BattleView.StrategyOption(t.getId(), t.getName(), t.getDescription(), t.getCommandCost(),
+            options.add(new StrategyOption(t.getId(), t.getName(), t.getDescription(), t.getCommandCost(),
                     selected));
         }
-        return new BattleView.StrategyView(
+        return new StrategyView(
                 current != null ? current.getName() : null,
                 current != null ? current.getDescription() : null,
                 side.getStrategyEndsAtTurn(),
@@ -502,7 +515,7 @@ public class BattleViewService {
     }
 
     /** Datos de una orden para la ventana (y la tarjeta de muestra de la administración): naves, destino, duración, enfriamiento, coste y efectos. */
-    public List<BattleView.Fact> orderFacts(OrderType type) {
+    public List<Fact> orderFacts(OrderType type) {
         return Facts.orderFacts(type, t -> orderModifiers.findByOrderTypeId(t.getId()));
     }
 

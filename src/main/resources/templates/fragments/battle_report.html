@@ -21,7 +21,7 @@
         : kind == 'ammo' ? 'fa-box-open'
         : kind == 'fuel' ? 'fa-gas-pump' : 'fa-circle-info'}"></i>
 
-<!-- Todas las rondas del informe; reports = BattleView.ReportLine, la más reciente primero -->
+<!-- Todas las rondas del informe; reports = dto/ReportLine, la más reciente primero -->
 <div th:fragment="roundReports(reports)" id="rr-wrap" class="rr-wrap">
     <p th:if="${#lists.isEmpty(reports)}" class="small mb-0">Todavía no se ha resuelto ninguna UT.</p>
     <section th:each="r, st : ${reports}" class="rr" th:classappend="${st.first} ? 'rr-active'"

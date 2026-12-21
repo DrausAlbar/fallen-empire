@@ -12,7 +12,8 @@ import java.util.function.Function;
 import com.microgames.fallenempire.battle.mechanics.intel.ContactMemory;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.UnitCard;
+import com.microgames.fallenempire.battle.dto.ZoneView;
 import com.microgames.fallenempire.battle.entities.Battle;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleContact;
@@ -33,7 +34,7 @@ public final class ZoneMap {
     }
 
     /** Las zonas en el orden de quien mira: el defensor ve el eje al revés. */
-    public static List<BattleView.ZoneView> zones(ViewScene sc, EnemyCards cards, WeaponViews weapons) {
+    public static List<ZoneView> zones(ViewScene sc, EnemyCards cards, WeaponViews weapons) {
         List<BattleStack> ownStacks = sc.ownStacks();
         List<BattleStack> enemyStacks = sc.enemyStacks();
         Set<Long> enemyIds = sc.enemyIds();
@@ -53,13 +54,13 @@ public final class ZoneMap {
         int lastResolved = sc.lastResolved();
         ZoneGeometry geometry = ZoneGeometry.STANDARD;
         List<BattleZone> zoneList = sc.zoneList();
-        List<BattleView.ZoneView> zoneViews = new ArrayList<>();
+        List<ZoneView> zoneViews = new ArrayList<>();
         for (BattleZone z : zoneList) {
-            List<BattleView.UnitCard> ownCards = new ArrayList<>();
-            Map<CardGroups.GroupKey, List<BattleView.UnitCard>> ownGroups = new HashMap<>();
+            List<UnitCard> ownCards = new ArrayList<>();
+            Map<CardGroups.GroupKey, List<UnitCard>> ownGroups = new HashMap<>();
             for (BattleStack s : ownStacks) {
                 if (Movement.zoneAt(s, turn) == z.getAxisIndex()) {   // en viaje: la zona por la que pasa
-                    ownCards.add(new BattleView.UnitCard(s.getId(), GroupNames.own(s), s.getShipClass().getName(),
+                    ownCards.add(new UnitCard(s.getId(), GroupNames.own(s), s.getShipClass().getName(),
                             s.getShipCount(), Gauges.hullPercent(s), Gauges.shieldPercent(s),
                             StatusLabels.shownStatusLabel(s, given.get(s.getId()), reinforcedBy.get(s.getId())), StatusLabels.missionLabel(s),
                             false, true, given.containsKey(s.getId()), -1,
@@ -72,8 +73,8 @@ public final class ZoneMap {
                             .add(ownCards.get(ownCards.size() - 1));
                 }
             }
-            List<BattleView.UnitCard> enemyCards = new ArrayList<>();
-            Map<CardGroups.GroupKey, List<BattleView.UnitCard>> enemyGroups = new HashMap<>();
+            List<UnitCard> enemyCards = new ArrayList<>();
+            Map<CardGroups.GroupKey, List<UnitCard>> enemyGroups = new HashMap<>();
             for (BattleStack e : enemyStacks) {
                 Double info = infoByStack.get(e.getId());
                 // bajo el umbral de furtivo no sale en el mapa
@@ -117,7 +118,7 @@ public final class ZoneMap {
                     enemyGroups.computeIfAbsent(CardGroups.GHOST_KEY, k -> new ArrayList<>()).add(enemyCards.get(enemyCards.size() - 1));
                 }
             }
-            zoneViews.add(new BattleView.ZoneView(zoneNames.get(z.getAxisIndex()), ownCards, enemyCards,
+            zoneViews.add(new ZoneView(zoneNames.get(z.getAxisIndex()), ownCards, enemyCards,
                     CardGroups.cardGroups(ownGroups, true), CardGroups.cardGroups(enemyGroups, false),
                     ZoneRulers.of(geometry, z.getAxisIndex(), ownSide.getSideRole())));
         }

@@ -10,7 +10,7 @@ import com.microgames.fallenempire.battle.orders.SplitMerge;
 import com.microgames.fallenempire.battle.orders.execution.OrderCooldowns;
 import com.microgames.fallenempire.battle.orders.execution.StackStateTransfer;
 import com.microgames.fallenempire.battle.missions.bombing.Bombing;
-import com.microgames.fallenempire.battle.missions.reconnaissance.Reconnaissance;
+import com.microgames.fallenempire.battle.missions.MissionRegistry;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -118,8 +118,8 @@ public class OrderExecutionService {
             if (type.getBehavior() == OrderBehavior.HOLD || type.getBehavior() == OrderBehavior.REINFORCE) {
                 continue;   // HOLD no hace nada (también el grupo que se queda al dividir); REINFORCE ya se aplicó
             }
-            if (type.getBehavior() == OrderBehavior.WITHDRAW && Bombing.is(stack.getMissionOrder())) {
-                // El bombardeo se cancela sin castigo: vuelve a su origen, sin enfriamiento (Bombing).
+            if (type.getBehavior() == OrderBehavior.WITHDRAW && !MissionRegistry.of(stack).cancelPenalized()) {
+                // La misión que se cancela sin castigo (el bombardeo) vuelve a su origen, sin enfriamiento (Mission.cancelPenalized).
                 if (MissionLifecycle.canCancelMission(stack)) {
                     MissionLifecycle.cancelToOrigin(stack, currentTurn, geometry);
                     activeModifiers.deleteByStackIdAndModifierSource(stack.getId(), ModifierSource.ORDER);
@@ -370,26 +370,21 @@ public class OrderExecutionService {
 
     /**
      * Vuelta de una misión cumplida en manos del jugador: empieza con los controles que fija cada misión
-     * (Reconnaissance.startReturn, Bombing.startReturn), que el jugador ya puede cambiar.
+     * (Mission.startReturn), que el jugador ya puede cambiar.
      */
     private static void startReturn(BattleStack s) {
-        if (Reconnaissance.is(s.getMissionOrder())) {
-            Reconnaissance.startReturn(s);
-        } else if (Bombing.is(s.getMissionOrder())) {
-            Bombing.startReturn(s);
-        }
+        MissionRegistry.of(s).startReturn(s);
     }
 
     // ---------- Tras el combate: bombardeo ----------
 
-    /** Bombardeos detectados en la ida: suben a su marcha de detectado y combaten (Afterburners.bombingDetected). */
+    /** Misiones detectadas: pasan a su estado de detectadas (Mission.onDetected; el bombardeo en la ida). */
     @Transactional
     public List<ManeuverEvent> detectMissions(Collection<BattleStack> detected, int currentTurn,
                                               ZoneGeometry geometry) {
         List<ManeuverEvent> events = new ArrayList<>();
         for (BattleStack s : detected) {
-            if (Bombing.outbound(s) && !Bombing.detected(s)) {
-                Bombing.onDetected(s, currentTurn, geometry);
+            if (MissionRegistry.of(s).onDetected(s, currentTurn, geometry)) {
                 events.add(new ManeuverEvent(ManeuverEvent.Type.BOMBING_DETECTED, s.getId(), null));
             }
         }
@@ -403,7 +398,7 @@ public class OrderExecutionService {
     public List<ManeuverEvent> strikeResults(Collection<BattleStack> survivors, java.util.Set<Long> struckIds) {
         List<ManeuverEvent> events = new ArrayList<>();
         for (BattleStack s : survivors) {
-            if (Bombing.striking(s)) {
+            if (MissionRegistry.of(s).firesAtObjective(s)) {
                 events.add(new ManeuverEvent(struckIds.contains(s.getId())
                         ? ManeuverEvent.Type.BOMBING_STRUCK : ManeuverEvent.Type.BOMBING_MISSED, s.getId(), null));
             }

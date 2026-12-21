@@ -310,9 +310,13 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   Decisión: **sin interfaz común `CombatPhase`**. Las fases tienen entradas y salidas distintas (el disparo
   devuelve andanadas, el daño las recibe, el servicio devuelve reparaciones…); forzar una interfaz obligaría a
   meter acumuladores mutables en el contexto sin ganar nada. El motor ya es la lista ordenada de fases.
-- [ ] **3.11** (S, opcional) Pasar a `CombatContext` los métodos internos de las fases que aún reciben
+- [x] **3.11** (S, opcional) Pasar a `CombatContext` los métodos internos de las fases que aún reciben
   `(st, cat, stats, links)` sueltos (`Engagement.trackable`, `HitModel.expectedDamage`, `TargetSelection`,
   `MissileDefense`…). Solo limpieza; hacerlo si molesta al tocar esas fases.
+  *Hecho (2026-12-22, al final):* `Engagement.trackable`, `HitModel.expectedDamage`, `TargetSelection`
+  (`pickTarget`, `mostDamage`, `canAttack`), `TrackingPhase` (`updateTracks`, `updateWeaponLock`, `trackReady`; su
+  `TrackContext` guarda el `CombatContext`) y `FirePhase` (`fireTasks`, `shoot`) reciben el contexto. Se quedan con
+  parámetros sueltos las que solo usan una o dos piezas (`MissileDefense`, `ServicePhase.readyBays`, `HitModel.hitChance`).
 
 ### Fase 4 — Misiones como módulos (L)
 
@@ -473,7 +477,10 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   `StatusLabelsTest`, `CardGroupsTest`, `IndicatorsTest`, `FactsTest` (17 tests, con `view/ViewFixtures`). Las piezas
   con repositorios o mucho estado (`OrderOptions`, `EnemyCards`, `WeaponViews`, `ZoneMap`) las sigue cubriendo la huella
   de la vista.
-- [ ] **7.3** (S) `BattleView` (42 records en un archivo) → `view/dto/` agrupados por tarjeta/panel/orden.
+- [x] **7.3** (S) `BattleView` (42 records en un archivo) → `view/dto/` agrupados por tarjeta/panel/orden.
+  *Hecho (2026-12-22, al final):* cada record en su archivo dentro de `battle/dto` (40 archivos; sin mover de
+  paquete). `BattleView` se queda con sus campos y `PlayerTag` (choca con `player/PlayerTag`). Las plantillas no
+  cambian (leen campos, no tipos) y la huella de la vista escribe el nombre corto, que es el mismo: idéntica.
   **Aplazado al final** (decidido el 2026-12-21): mucho movimiento de imports y poco beneficio; hacerlo tras la fase 9.
 
 ### Fase 8 — Catálogo y seeder
@@ -521,6 +528,9 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   **Aplazado al final (con 7.3):** repartir `entities` y `repository` (71 archivos) entre núcleo, catálogo y mecánicas,
   y `config`/`security`/`player`/… a `app`/`platform`. Solo cambia imports en casi todo el proyecto y no hace el juego
   más fácil de modificar; con `ArchitectureTest` vigilando se puede hacer cuando convenga, un paquete por commit.
+  *Descartado por ahora (2026-12-22):* al cerrar los demás aplazados se decide no hacerlo (lo más seguro: no mueve
+  entidades JPA ni repositorios y no toca los imports de casi todo el proyecto). Si algún día molesta, se retoma por
+  aquí, un paquete por commit, con las huellas y `ArchitectureTest` como red.
 - [x] **9.2** (S) Tests a los mismos paquetes que su código.
   *Hecho:* `BombingTest`, `ReconnaissanceTest` y `MissionLifecycleTest` → `missions/<misión>` y `missions/common`;
   `AmmoTest`, `ContactMemoryTest` y `FuelTest`, con su clase (9.1a). Se quedan donde están los que prueban un
@@ -534,9 +544,19 @@ Diseño: `CombatContext` (st, cat, stats, links, rng y acumuladores: volleys, de
   (`MECHANIC_LEVEL`: una carpeta nueva necesita su nivel); las mecánicas solo ven `missions` (interfaz y registro) y
   `missions.common`; las misiones concretas no se importan entre sí; vista, `dto`, informe y `admin` solo los usan
   ellos y quien los monta. Comprobado: un import prohibido en `Throttle` y otro en `Signatures` lo rompen.
-  **Quedan fuera de las reglas (anotado para después):** `missions/common/MissionLifecycle` y
-  `missions/MissionOutcomes` nombran `Bombing` y `Reconnaissance` (pasarlo a ganchos de `Mission` cuando se toquen);
-  `combat` ↔ `objective` se usan en los dos sentidos (fin de batalla); `CombatEngine` es `@Component` (sin
+  *Hecho después (2026-12-22, aplazado 9.0b):* `MissionLifecycle` y `MissionOutcomes` ya no nombran `Bombing`
+  ni `Reconnaissance`: nuevos ganchos de `Mission` (`locksControlsOnLaunch`, `playerControlledReturn`,
+  `stealthyReturn`, `returnsInCombat`, `combatOutcome` → `MissionEvent`, `strikesWith`); la regla común "la misión
+  cancelada con castigo fracasa si le disparan" pasa a `MissionOutcomes.event`. Nueva regla
+  `commonMissionCodeAsksTheInterface`: solo `MissionRegistry` nombra misiones concretas (comprobado con un import en
+  `MissionLifecycle`). Una misión nueva = su paquete + su `Mission` + una línea en `MissionRegistry.ALL`.
+  También `OrderExecutionService` pregunta a `Mission` para empezar la vuelta (`startReturn`), la detección
+  (`onDetected`), el resultado del ataque (`firesAtObjective`) y la cancelación sin castigo (`cancelPenalized`).
+  Siguen nombrando misiones concretas, a propósito: el lanzamiento del bombardeo (necesita las armas de la clase,
+  repositorio), `OrderValidator` (requisitos de cada misión: oculto, combustible, destinos), los textos de la vista
+  (`Facts`, `OrderOptions`), `BattleOrderService` y el seeder. Pasarlos a `Mission` haría que las misiones
+  dependieran de `orders` y de la vista; una misión nueva sí obliga a tocarlos.
+  **Quedan fuera de las reglas:** `combat` ↔ `objective` se usan en los dos sentidos (fin de batalla); `CombatEngine` es `@Component` (sin
   repositorios: se admite).
 
 ### Fase 10 — Documentación de mecánicas junto a su código
@@ -652,3 +672,8 @@ pendiente."*
 | 2026-12-22 | 10.4 | hecho | (sin commit) | CLAUDE.md: fichas `*Doc` y regla de `ArchitectureTest`. Siguiente: 10.2 partir `AdminCatalogService`, 10.3 `AdminEditService` |
 | 2026-12-22 | 10.2 | hecho | (sin commit) | Huella de la herramienta (`AdminCatalogGoldenTest`, `SeededCatalog`); `AdminCatalogService` → fachada + 5 piezas. 436 tests verdes, huellas idénticas. Siguiente: 10.3 `AdminEditService` |
 | 2026-12-22 | 10.3 | hecho | (sin commit) | Huella de la edición (`AdminEditGoldenTest`); listas de campos a `EditFields`, `ShipFields`, `WeaponFields`, `EquipmentFields`. 437 tests verdes, huellas idénticas. Fase 10 completa; quedan los aplazados (7.3, resto de 9.1, 3.11) |
+| 2026-12-22 | commit | hecho | 5602378 | `0.0.4g - Reestructuracion: fichas de mecanicas junto a su codigo, herramienta partida y CLAUDE.md al dia (fase 10)` |
+| 2026-12-22 | 9.0b (aplazado) | hecho | (sin commit) | `MissionLifecycle`, `MissionOutcomes` y parte de `OrderExecutionService` preguntan a `Mission` (8 ganchos nuevos, `MissionEvent`); regla de arquitectura para el código común de misiones. 438 tests verdes, huellas idénticas |
+| 2026-12-22 | 7.3 | hecho | (sin commit) | Records de `BattleView` a un archivo cada uno en `battle/dto` (40). 438 tests verdes, huellas idénticas |
+| 2026-12-22 | 3.11 | hecho | (sin commit) | Las funciones internas del combate con `(st, cat, stats, links)` reciben `CombatContext`. 438 tests verdes, huellas idénticas |
+| 2026-12-22 | 9.1 (resto) | descartado | — | No se reparten `entities`/`repository` ni los paquetes de la aplicación (solo imports, ningún beneficio para cambiar mecánicas). **Plan completo.** |

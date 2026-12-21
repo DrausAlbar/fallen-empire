@@ -11,7 +11,10 @@ import java.util.function.Function;
 
 import com.microgames.fallenempire.battle.mechanics.signature.EmissionFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.Fact;
+import com.microgames.fallenempire.battle.dto.OrderOption;
+import com.microgames.fallenempire.battle.dto.SpeedOption;
+import com.microgames.fallenempire.battle.dto.TargetOption;
 import com.microgames.fallenempire.battle.entities.BattleOrder;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.OrderBehavior;
@@ -50,10 +53,10 @@ public final class OrderOptions {
             OrderRejection.RETREAT_ZONE_INVALID, OrderRejection.NOT_SELECTABLE, OrderRejection.NOTHING_TO_CANCEL);
 
     private final OrderValidator validator;
-    private final Function<OrderType, List<BattleView.Fact>> factsOf;
+    private final Function<OrderType, List<Fact>> factsOf;
 
     /** factsOf da la ficha de cada orden (BattleViewService.orderFacts, que lee sus modificadores). */
-    public OrderOptions(OrderValidator validator, Function<OrderType, List<BattleView.Fact>> factsOf) {
+    public OrderOptions(OrderValidator validator, Function<OrderType, List<Fact>> factsOf) {
         this.validator = validator;
         this.factsOf = factsOf;
     }
@@ -80,12 +83,12 @@ public final class OrderOptions {
     }
 
     /** Botón de un objetivo de bombardeo: "nombre · zona · nivel de inteligencia". */
-    public static BattleView.TargetOption strikeTarget(BattleStack e, int turn, OrderContext ctx,
+    public static TargetOption strikeTarget(BattleStack e, int turn, OrderContext ctx,
                                                         Function<Long, String> enemyName,
                                                         Map<Integer, String> zoneNames) {
         int zone = Movement.zoneAt(e, turn);
         IntelLevel level = IntelLevel.of(ctx.enemyIntel().getOrDefault(e.getId(), 0.0));
-        return new BattleView.TargetOption(e.getId(), enemyName.apply(e.getId()) + " · "
+        return new TargetOption(e.getId(), enemyName.apply(e.getId()) + " · "
                 + ZoneNames.shortName(zoneNames.getOrDefault(zone, "Zona " + zone)) + ", " + level.label(), STRIKE_TARGET_KIND);
     }
 
@@ -99,13 +102,13 @@ public final class OrderOptions {
      * (enfriamiento, tope de grupos...) aparecen desactivadas con el motivo. Un grupo ocupado solo ve la retirada,
      * si su misión aún se puede cancelar; replegándose, en retirada o de vuelta, nada.
      */
-    public List<BattleView.OrderOption> optionsFor(BattleStack stack, BattleOrder given, List<OrderType> types,
+    public List<OrderOption> optionsFor(BattleStack stack, BattleOrder given, List<OrderType> types,
                                                     OrderContext ctx, List<BattleStack> candidates,
                                                     List<BattleStack> strikes, ZoneGeometry geometry, Map<Integer, String> zoneNames) {
         // Una orden dada para este turno aún no se ha ejecutado: se puede cambiar por cualquier otra (sale marcada).
         // Lo que está en ejecución (misión) solo se cancela con la retirada.
         boolean busy = stack.getStatus() != StackStatus.IN_POSITION;
-        List<BattleView.OrderOption> result = new ArrayList<>();
+        List<OrderOption> result = new ArrayList<>();
         for (OrderType type : types) {
             boolean fallBack = type.getBehavior() == OrderBehavior.FALL_BACK;
             boolean withdraw = type.getBehavior() == OrderBehavior.WITHDRAW;
@@ -132,7 +135,7 @@ public final class OrderOptions {
             String name = withdraw && Bombing.inMission(stack) ? CANCEL_BOMBING_LABEL : type.getName();
             List<String> scale = List.of();
             if (rejection.isEmpty()) {
-                result.add(new BattleView.OrderOption(type.getId(), name, true, null, hint, targetKind,
+                result.add(new OrderOption(type.getId(), name, true, null, hint, targetKind,
                         percents, given != null ? type.getId().equals(given.getOrderType().getId()) : hold, scale,
                         factsOf.apply(type), groupLabel(type),
                         speedOptions(stack, type, geometry)));
@@ -153,7 +156,7 @@ public final class OrderOptions {
                 reason = "Combustible: necesita " + Math.round(bombing ? Bombing.MIN_FUEL : Reconnaissance.MIN_FUEL) + " % y le queda "
                         + Math.round(stack.getFuel()) + " %.";
             }
-            result.add(new BattleView.OrderOption(type.getId(), name, false, reason, hint, targetKind,
+            result.add(new OrderOption(type.getId(), name, false, reason, hint, targetKind,
                     percents, false, scale, factsOf.apply(type), groupLabel(type),
                     speedOptions(stack, type, geometry)));
         }
@@ -164,13 +167,13 @@ public final class OrderOptions {
      * Marchas del viaje que se pueden elegir (órdenes con speedChoice, el avance), con los turnos que tardaría y su efecto
      * en la firma. Marcada, la de crucero (80 %).
      */
-    private static List<BattleView.SpeedOption> speedOptions(BattleStack stack, OrderType type, ZoneGeometry geometry) {
+    private static List<SpeedOption> speedOptions(BattleStack stack, OrderType type, ZoneGeometry geometry) {
         if (!type.isSpeedChoice()) {
             return List.of();
         }
         int destination = BattleRules.destinationZone(stack.getSide().getSideRole(), stack.getZoneIndex(),
                 type.getZoneOffset());
-        List<BattleView.SpeedOption> result = new ArrayList<>();
+        List<SpeedOption> result = new ArrayList<>();
         for (int choice : Throttle.SPEED_CHOICES) {
             String travel = BattleRules.isValidZone(destination) && geometry != null
                     ? " · " + ViewText.turnsLabel(geometry.travelTurnsFrom(Movement.position(stack, geometry), destination,
@@ -180,7 +183,7 @@ public final class OrderOptions {
                     ? "Postquemadores" + travel + " (térmica ×" + ViewText.decimal(stack.getShipClass().getAfterburnerThermal()) + ")"
                     : Throttle.throttleName(choice) + " " + choice + " %" + travel + (choice == Throttle.CRUISE_THROTTLE ? ""
                             : " (térmica ×" + ViewText.decimal(EmissionFormulas.throttleFactor(choice, Throttle.CRUISE_THROTTLE)) + ")");
-            result.add(new BattleView.SpeedOption(choice, label, choice == Throttle.CRUISE_THROTTLE));
+            result.add(new SpeedOption(choice, label, choice == Throttle.CRUISE_THROTTLE));
         }
         return result;
     }
@@ -272,13 +275,13 @@ public final class OrderOptions {
     }
 
     /** Zonas a las que puede replegarse el grupo, con lo que tarda en llegar a cada una. */
-    public static List<BattleView.TargetOption> retreatTargets(BattleStack stack, int turn, ZoneGeometry geometry,
+    public static List<TargetOption> retreatTargets(BattleStack stack, int turn, ZoneGeometry geometry,
                                                                 Map<Integer, String> zoneNames) {
-        List<BattleView.TargetOption> result = new ArrayList<>();
+        List<TargetOption> result = new ArrayList<>();
         for (int zone : Retreat.retreatZones(stack)) {
             int travel = Retreat.controlledRetreatTurns(stack, zone, geometry);
             String label = ZoneNames.shortName(zoneNames.getOrDefault(zone, "Zona " + zone)) + " · " + ViewText.turnsLabel(travel);
-            result.add(new BattleView.TargetOption((long) zone, label, "ZONE"));
+            result.add(new TargetOption((long) zone, label, "ZONE"));
         }
         return result;
     }
@@ -289,10 +292,10 @@ public final class OrderOptions {
     }
 
     /** Destinos que puede elegir el grupo para la orden, con lo que tarda en llegar a cada uno. */
-    public static List<BattleView.TargetOption> destinationTargets(BattleStack stack, OrderType type,
+    public static List<TargetOption> destinationTargets(BattleStack stack, OrderType type,
                                                                     OrderContext ctx, ZoneGeometry geometry,
                                                                     Map<Integer, String> zoneNames) {
-        List<BattleView.TargetOption> result = new ArrayList<>();
+        List<TargetOption> result = new ArrayList<>();
         List<Integer> zones = OrderValidator.destinations(stack, type, ctx);   // el reconocimiento, hasta el 1.er contacto
         for (int zone : zones) {
             String name = ZoneNames.shortName(zoneNames.getOrDefault(zone, "Zona " + zone));
@@ -303,7 +306,7 @@ public final class OrderOptions {
                 int travel = geometry.travelTurnsFrom(Movement.position(stack, geometry), zone, Throttle.missionSpeed(stack, type));
                 label = name + " · " + ViewText.turnsLabel(travel) + " de viaje";
             }
-            result.add(new BattleView.TargetOption((long) zone, label, destinationKind(type), false));
+            result.add(new TargetOption((long) zone, label, destinationKind(type), false));
         }
         return result;
     }

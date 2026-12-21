@@ -47,16 +47,13 @@ public final class FirePhase {
 
     public static List<Volley> run(CombatContext ctx) {
         CombatState st = ctx.st();
-        CombatCatalog cat = ctx.cat();
-        StatResolver stats = ctx.stats();
-        CombatLinks links = ctx.links();
         RandomGenerator rng = ctx.rng();
         List<Volley> volleys = new ArrayList<>();
         Map<Long, Double> interceptLeft = new HashMap<>();   // misiles que aún puede atacar cada grupo este turno
         Map<Long, Long> interceptsMade = new HashMap<>();    // intentos de intercepción: cada uno ocupa un arma antiaérea
 
         // 1. Disparan los grupos que pueden combatir.
-        shoot(fireTasks(st, cat, stats, links, s -> Engagement.canEngage(s, st.turn())), st, cat, stats, links, rng, volleys,
+        shoot(fireTasks(ctx, s -> Engagement.canEngage(s, st.turn())), ctx, rng, volleys,
                 interceptLeft, interceptsMade);
         // 2. Devolver el fuego: los grupos con las armas bloqueadas que responden (FireControl.returnsFire) disparan en
         //    el mismo tick en que les han disparado. Es simultáneo: el daño se aplica después de todos los disparos.
@@ -64,9 +61,9 @@ public final class FirePhase {
         for (Volley v : volleys) {
             attacked.add(v.target().getId());
         }
-        shoot(fireTasks(st, cat, stats, links, s -> s.getShipCount() > 0 && !Engagement.canEngage(s, st.turn())
+        shoot(fireTasks(ctx, s -> s.getShipCount() > 0 && !Engagement.canEngage(s, st.turn())
                         && FireControl.returnsFire(s) && attacked.contains(s.getId())),
-                st, cat, stats, links, rng, volleys, interceptLeft, interceptsMade);
+                ctx, rng, volleys, interceptLeft, interceptsMade);
         FirePulse.run(ctx, shotsOf(volleys));
         return volleys;
     }
@@ -81,22 +78,21 @@ public final class FirePhase {
     }
 
     /** Armas listas de los grupos que disparan en esta pasada, ordenadas para disparar (fireOrder). */
-    private static List<FireTask> fireTasks(CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links,
-                                     java.util.function.Predicate<BattleStack> shooters) {
+    private static List<FireTask> fireTasks(CombatContext ctx, java.util.function.Predicate<BattleStack> shooters) {
         // Las armas listas disparan de una en una (fireOrder): primero los misiles, luego las que más daño esperan hacer.
         List<FireTask> tasks = new ArrayList<>();
-        for (BattleStack shooter : st.allStacks()) {
+        for (BattleStack shooter : ctx.st().allStacks()) {
             if (!shooters.test(shooter)) {
                 continue;
             }
-            for (ShipClassWeapon slot : cat.loadout(shooter.getShipClass().getId())) {
-                if (!weaponReady(st, shooter, slot) || FireControl.weaponLocked(shooter, slot.getWeapon())) {
+            for (ShipClassWeapon slot : ctx.cat().loadout(shooter.getShipClass().getId())) {
+                if (!weaponReady(ctx.st(), shooter, slot) || FireControl.weaponLocked(shooter, slot.getWeapon())) {
                     continue;   // sin cargar, recargando o bloqueada por su situación (el torpedo del bombardeo)
                 }
                 double best = -1;
-                for (BattleStack t : st.stacksOf(st.enemyOf(shooter.getSide()))) {
-                    if (TargetSelection.canAttack(st, cat, stats, links, shooter, slot, t)) {
-                        best = Math.max(best, HitModel.expectedDamage(st, cat, stats, links, shooter, slot, t));
+                for (BattleStack t : ctx.st().stacksOf(ctx.st().enemyOf(shooter.getSide()))) {
+                    if (TargetSelection.canAttack(ctx, shooter, slot, t)) {
+                        best = Math.max(best, HitModel.expectedDamage(ctx, shooter, slot, t));
                     }
                 }
                 if (best >= 0) {
@@ -109,9 +105,12 @@ public final class FirePhase {
     }
 
     /** Dispara las armas de la pasada, en su orden, y añade sus andanadas a volleys. */
-    private static void shoot(List<FireTask> tasks, CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links,
-                       RandomGenerator rng, List<Volley> volleys, Map<Long, Double> interceptLeft,
-                       Map<Long, Long> interceptsMade) {
+    private static void shoot(List<FireTask> tasks, CombatContext ctx, RandomGenerator rng, List<Volley> volleys,
+                              Map<Long, Double> interceptLeft, Map<Long, Long> interceptsMade) {
+        CombatState st = ctx.st();
+        CombatCatalog cat = ctx.cat();
+        StatResolver stats = ctx.stats();
+        CombatLinks links = ctx.links();
         for (FireTask task : tasks) {
             BattleStack shooter = task.shooter();
             ShipClassWeapon slot = task.slot();
@@ -121,7 +120,7 @@ public final class FirePhase {
             boolean firedAny = false;
             double cadence = w.getCadence();
             for (int round = 0; round < Ammo.shotsPerTurn(cadence) && Ammo.loaded(shooter, slotNo); round++) {
-            BattleStack target = TargetSelection.pickTarget(st, cat, stats, links, shooter, slot);
+            BattleStack target = TargetSelection.pickTarget(ctx, shooter, slot);
             if (target == null) {
                 break;
             }

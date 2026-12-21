@@ -8,7 +8,11 @@ import java.util.Map;
 import com.microgames.fallenempire.battle.mechanics.intel.ContactMemory;
 import com.microgames.fallenempire.battle.combat.IntelFormulas;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.Exposure;
+import com.microgames.fallenempire.battle.dto.SensorContact;
+import com.microgames.fallenempire.battle.dto.SignalView;
+import com.microgames.fallenempire.battle.dto.UnitCard;
+import com.microgames.fallenempire.battle.dto.WeaponView;
 import com.microgames.fallenempire.battle.entities.BattleContact;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.IntelChannel;
@@ -42,7 +46,7 @@ public final class EnemyCards {
      * hacia la que va. La clase recordada se mantiene; las naves, el casco y el escudo salen como
      * último dato, con su edad.
      */
-    public BattleView.UnitCard enemyCard(BattleStack e, String name, double info, double offset, int turn,
+    public UnitCard enemyCard(BattleStack e, String name, double info, double offset, int turn,
                                           BattleContact contact, int lastResolved, EnemyContext enemyCtx) {
         IntelLevel level = IntelLevel.of(info);
         boolean classKnown = level.atLeast(IntelLevel.SCANNING) || (contact != null && contact.getKnownClass() != null);
@@ -74,10 +78,10 @@ public final class EnemyCards {
             details.add("casco " + contact.getHullPercent() + " %, escudo " + contact.getShieldPercent() + " % "
                     + ago(lastResolved, contact.getStatusTurn()));
         }
-        List<BattleView.WeaponView> weapons = level.atLeast(IntelLevel.COMPLETE) ? enemyWeapons(e, turn) : List.of();
+        List<WeaponView> weapons = level.atLeast(IntelLevel.COMPLETE) ? enemyWeapons(e, turn) : List.of();
         String icon = classKnown ? ShipIcons.insignia(e.getShipClass())
                 : sizeKnown ? ShipIcons.contact(e.getShipClass()) : ShipIcons.UNKNOWN_CONTACT;
-        return new BattleView.UnitCard(null, name, title, 0,
+        return new UnitCard(null, name, title, 0,
                 status ? Gauges.hullPercent(e) : -1, status ? Gauges.shieldPercent(e) : -1,
                 Gauges.knowledgeLabel(info), details.isEmpty() ? null : String.join(" · ", details), true, classKnown, false,
                 (int) Math.round(info), null, weapons,
@@ -121,7 +125,7 @@ public final class EnemyCards {
      * él (tamaño y clase si se supieron y el último número de naves, si no ha caducado) y hace cuántos UT se perdió. Sale
      * de un BattleContact (el grupo sigue furtivo) o de un BattleGhost (el grupo reapareció con otro indicativo).
      */
-    public BattleView.UnitCard ghostCard(ShipClass known, ShipSize sizeSeen, int lastSeenTurn, Integer countSeen,
+    public UnitCard ghostCard(ShipClass known, ShipSize sizeSeen, int lastSeenTurn, Integer countSeen,
                                           Double countInfo, Integer countTurn, String name, double offset,
                                           int lastResolved) {
         List<String> details = new ArrayList<>();
@@ -137,9 +141,9 @@ public final class EnemyCards {
                 : sizeSeen != null ? "contacto-" + sizeSeen.name().toLowerCase(java.util.Locale.ROOT)
                 : ShipIcons.UNKNOWN_CONTACT;
         String title = known != null ? known.getName() : sizeSeen != null ? "Grupo " + sizeSeen.getLabel() : "Contacto";
-        return new BattleView.UnitCard(null, name, title, 0, -1, -1,
+        return new UnitCard(null, name, title, 0, -1, -1,
                 "Contacto perdido", String.join(" · ", details), true, false, false, -1, null, List.of(),
-                new BattleView.Exposure("Contacto perdido", "lost", 0, "fa-ghost"), icon);
+                new Exposure("Contacto perdido", "lost", 0, "fa-ghost"), icon);
     }
 
     /** Alias del indicativo de un grupo enemigo (0 si aún no hay contacto). */
@@ -158,16 +162,16 @@ public final class EnemyCards {
     }
 
     /** Armas de un grupo enemigo con información completa: solo el tipo y los turnos que le faltan para disparar. */
-    private List<BattleView.WeaponView> enemyWeapons(BattleStack e, int turn) {
-        List<BattleView.WeaponView> result = new ArrayList<>();
+    private List<WeaponView> enemyWeapons(BattleStack e, int turn) {
+        List<WeaponView> result = new ArrayList<>();
         for (ShipClassWeapon slot : slotsOfClass.apply(e.getShipClass().getId())) {
             int readyAt = e.readyAt(slot.getSlot());
-            result.add(new BattleView.WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
+            result.add(new WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
                     slot.getWeapon().getCooldownTurns(), Math.max(0, readyAt - turn), null, null, null, null,
                     0, 0, slot.getWeapon().isInterceptable(), List.of(), List.of(), slot.getWeapon().isService(), -1, -1,
                     List.of(), List.of()));
         }
-        result.sort(Comparator.comparingInt(BattleView.WeaponView::slot));
+        result.sort(Comparator.comparingInt(WeaponView::slot));
         return result;
     }
 
@@ -175,26 +179,26 @@ public final class EnemyCards {
      * Contactos de los sensores del bando (lo mismo para todos sus grupos): los enemigos que se ven, con su
      * inteligencia, su nivel y su tarjeta, de más a menos inteligencia.
      */
-    public List<BattleView.SensorContact> sensorContacts(List<BattleStack> enemies, Map<Long, Double> infoByStack,
+    public List<SensorContact> sensorContacts(List<BattleStack> enemies, Map<Long, Double> infoByStack,
                                                           Map<Long, BattleContact> contactByStack,
                                                           java.util.function.Function<Long, String> enemyName,
                                                           long seed, Long ownSideId, int turn, int lastResolved,
                                                           EnemyContext enemyCtx,
-                                                          Map<Long, List<BattleView.SignalView>> signalsByStack) {
-        List<BattleView.SensorContact> list = new ArrayList<>();
+                                                          Map<Long, List<SignalView>> signalsByStack) {
+        List<SensorContact> list = new ArrayList<>();
         for (BattleStack e : enemies) {
             Double info = infoByStack.get(e.getId());
             if (info == null || !ContactMemory.visible(info) || e.getShipCount() <= 0) {
                 continue;
             }
             String name = enemyName.apply(e.getId());
-            list.add(new BattleView.SensorContact(e.getId(), name, (int) Math.round(info), Gauges.knowledge(info),
+            list.add(new SensorContact(e.getId(), name, (int) Math.round(info), Gauges.knowledge(info),
                     enemyCard(e, name, info, IntelFormulas.stableOffset(seed, ownSideId, e.getId()), turn,
                             contactByStack.get(e.getId()), lastResolved, enemyCtx), false, false,
                     signalsByStack.getOrDefault(e.getId(), List.of())));
         }
-        list.sort(Comparator.comparingInt(BattleView.SensorContact::intel).reversed()
-                .thenComparing(BattleView.SensorContact::name));
+        list.sort(Comparator.comparingInt(SensorContact::intel).reversed()
+                .thenComparing(SensorContact::name));
         return list;
     }
 
@@ -202,9 +206,9 @@ public final class EnemyCards {
      * Los contactos del bando vistos desde un grupo: con su blanco prioritario marcado y los que recolecta él
      * (gathererByStack: enemigo -> grupo que recolecta su inteligencia).
      */
-    public static List<BattleView.SensorContact> forStack(List<BattleView.SensorContact> contacts, Long stackId,
+    public static List<SensorContact> forStack(List<SensorContact> contacts, Long stackId,
                                                    Long priority, Map<Long, Long> gathererByStack) {
-        return contacts.stream().map(k -> new BattleView.SensorContact(k.id(), k.name(), k.intel(), k.level(), k.card(),
+        return contacts.stream().map(k -> new SensorContact(k.id(), k.name(), k.intel(), k.level(), k.card(),
                 k.id() != null && k.id().equals(priority),
                 k.id() != null && stackId != null && stackId.equals(gathererByStack.get(k.id())), k.signals())).toList();
     }

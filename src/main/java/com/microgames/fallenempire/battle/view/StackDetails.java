@@ -6,7 +6,9 @@ import java.util.List;
 import com.microgames.fallenempire.battle.mechanics.missiles.Countermeasures;
 import com.microgames.fallenempire.battle.mechanics.propulsion.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.combat.SensorProfile;
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.Details;
+import com.microgames.fallenempire.battle.dto.SensorCap;
+import com.microgames.fallenempire.battle.dto.SensorRange;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.SensorSweep;
 import com.microgames.fallenempire.battle.entities.ShipClass;
@@ -20,10 +22,10 @@ public final class StackDetails {
     }
 
     /** Casco y escudo en números, y las características de la clase para la ventana de órdenes. */
-    public static BattleView.Details details(BattleStack s, List<ShipClassWeapon> slots) {
+    public static Details details(BattleStack s, List<ShipClassWeapon> slots) {
         ShipClass c = s.getShipClass();
         long n = s.getShipCount();
-        return new BattleView.Details(
+        return new Details(
                 Math.round(s.getHullPool()), n * c.getHull(),
                 Math.round(s.getShieldPool()), n * c.getShield(), n * c.getShieldRegen(),
                 c.getArmor(), ViewText.decimal(Math.round(c.getSpeed() * c.getManeuverability()) / 100.0), c.getSignature(), Throttle.travelSpeed(s),
@@ -47,16 +49,16 @@ public final class StackDetails {
      * Objetivo de inteligencia que dan los sensores del grupo, él solo, a cada distancia de referencia contra un blanco
      * pequeño, mediano y grande de firma normal (sin zona, misiones ni modificadores).
      */
-    private static List<BattleView.SensorRange> sensorRanges(ShipClass c, int ships) {
-        List<BattleView.SensorRange> result = new ArrayList<>();
+    private static List<SensorRange> sensorRanges(ShipClass c, int ships) {
+        List<SensorRange> result = new ArrayList<>();
         SensorProfile sensor = SensorProfile.of(c);
         for (int i = 0; i < SENSOR_REFERENCE_DISTANCES.length; i++) {
-            List<BattleView.SensorCap> caps = new ArrayList<>();
+            List<SensorCap> caps = new ArrayList<>();
             for (int sig : SENSOR_REFERENCE_SIGNATURES) {
                 double target = sensor.soloTarget(SENSOR_REFERENCE_DISTANCES[i], sig, ships);
-                caps.add(new BattleView.SensorCap((int) Math.round(target), Gauges.knowledge(target).kind()));
+                caps.add(new SensorCap((int) Math.round(target), Gauges.knowledge(target).kind()));
             }
-            result.add(new BattleView.SensorRange(SENSOR_REFERENCE_LABELS[i], caps));
+            result.add(new SensorRange(SENSOR_REFERENCE_LABELS[i], caps));
         }
         return result;
     }

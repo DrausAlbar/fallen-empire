@@ -179,6 +179,27 @@ class ArchitectureTest {
         assertNone("Una misión importa otra misión", broken);
     }
 
+    /**
+     * Las piezas comunes de las misiones (battle.missions y battle.missions.common) preguntan a la interfaz Mission;
+     * solo MissionRegistry nombra las misiones concretas (su lista).
+     */
+    @Test
+    void commonMissionCodeAsksTheInterface() {
+        List<String> broken = new ArrayList<>();
+        for (Source s : sources) {
+            boolean common = s.pkg().equals(BATTLE + "missions") || s.pkg().equals(BATTLE + "missions.common");
+            if (!common || s.file().endsWith("MissionRegistry.java")) {
+                continue;
+            }
+            for (String imp : s.imports()) {
+                if (concreteMission(packageOf(imp)) != null) {
+                    broken.add(s.file() + " → " + imp);
+                }
+            }
+        }
+        assertNone("El código común de misiones nombra una misión concreta (usar Mission / MissionRegistry)", broken);
+    }
+
     @Test
     void readOnlyLayersAreOnlyUsedByTheirAssemblers() {
         List<String> broken = new ArrayList<>();

@@ -1,10 +1,8 @@
 package com.microgames.fallenempire.battle.mechanics.engagement;
 
-import com.microgames.fallenempire.battle.combat.CombatCatalog;
-import com.microgames.fallenempire.battle.combat.CombatLinks;
+import com.microgames.fallenempire.battle.combat.CombatContext;
 import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.missions.common.FireControl;
-import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.ModifierStat;
@@ -34,16 +32,15 @@ public final class Engagement {
     }
 
     /** El arma puede seguir al blanco: tiene sobre él la inteligencia mínima del arma y le alcanza. */
-    public static boolean trackable(CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links,
-                                    BattleStack shooter, Weapon w, BattleStack t) {
-        if (!TrackingFormulas.intelEnough(links.intel(shooter.getSide(), t), w.getMinIntel())) {
+    public static boolean trackable(CombatContext ctx, BattleStack shooter, Weapon w, BattleStack t) {
+        if (!TrackingFormulas.intelEnough(ctx.links().intel(shooter.getSide(), t), w.getMinIntel())) {
             return false;
         }
-        int zones = Math.abs(st.zoneOf(shooter) - st.zoneOf(t));
-        if (zones > stats.apply(ModifierStat.REACH, shooter, NO_REACH_LIMIT) + 1e-9) {
+        int zones = Math.abs(ctx.st().zoneOf(shooter) - ctx.st().zoneOf(t));
+        if (zones > ctx.stats().apply(ModifierStat.REACH, shooter, NO_REACH_LIMIT) + 1e-9) {
             return false;   // REACH limita a cuántas zonas disparan sus armas
         }
-        return cat.reaches(w, distance(st, shooter, t));
+        return ctx.cat().reaches(w, distance(ctx.st(), shooter, t));
     }
 
     /** Distancia entre dos grupos: unidades del eje entre sus posiciones (también a mitad de viaje). */

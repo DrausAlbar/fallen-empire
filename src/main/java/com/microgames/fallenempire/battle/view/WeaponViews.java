@@ -9,7 +9,10 @@ import com.microgames.fallenempire.battle.mechanics.ammo.Ammo;
 import com.microgames.fallenempire.battle.combat.IntelLevel;
 import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.ChannelView;
+import com.microgames.fallenempire.battle.dto.TargetChoice;
+import com.microgames.fallenempire.battle.dto.TrackView;
+import com.microgames.fallenempire.battle.dto.WeaponView;
 import com.microgames.fallenempire.battle.entities.BattleAcquisition;
 import com.microgames.fallenempire.battle.entities.BattleStack;
 import com.microgames.fallenempire.battle.entities.BattleZone;
@@ -87,22 +90,22 @@ public final class WeaponViews {
      * Pistas de la computadora de tiro del grupo para la tarjeta: blanco, barra (0-100 % de la pista completa), lo que
      * le falta para el umbral más bajo de sus armas y si es el blanco prioritario.
      */
-    public List<BattleView.TrackView> trackViews(BattleStack s, List<BattleAcquisition> aims, Aiming aiming) {
+    public List<TrackView> trackViews(BattleStack s, List<BattleAcquisition> aims, Aiming aiming) {
         List<BattleAcquisition> pool = aims.stream().filter(a -> a.getSlot() == BattleAcquisition.POOL_SLOT).toList();
         double lowest = slotsOfClass.apply(s.getShipClass().getId()).stream()
                 .filter(w -> !w.getWeapon().isPassive())
                 .mapToDouble(w -> TrackingFormulas.threshold(w.getWeapon().getLockThreshold())).min().orElse(1.0);
-        List<BattleView.TrackView> result = new ArrayList<>();
+        List<TrackView> result = new ArrayList<>();
         for (TrackingChannel ch : s.getShipClass().getTrackTypes()) {   // las de su computadora de tiro
             BattleAcquisition a = poolRow(pool, ch);
             if (a == null) {
-                result.add(new BattleView.TrackView(ch.getLabel(), null, null, 0, "", false));
+                result.add(new TrackView(ch.getLabel(), null, null, 0, "", false));
                 continue;
             }
             BattleStack t = a.getTargetStack();
             String left = a.getProgress() >= lowest ? ""
                     : eta(a.getProgress(), lowest, aiming.rate(s, t, ch == TrackingChannel.OPPORTUNITY));
-            result.add(new BattleView.TrackView(ch.getLabel(), aiming.names().apply(t.getId()), aiming.label(t),
+            result.add(new TrackView(ch.getLabel(), aiming.names().apply(t.getId()), aiming.label(t),
                     percentOf(a.getProgress(), 1.0), left, t.getId().equals(s.getPriorityTargetId())));
         }
         return result;
@@ -122,7 +125,7 @@ public final class WeaponViews {
      * Lo que ve un arma de la computadora de tiro del grupo: cada pista, con su barra respecto al umbral del arma y lo
      * que le falta; y, si es un misil o torpedo, su fijación propia.
      */
-    private static List<BattleView.ChannelView> channelViews(BattleStack s, ShipClassWeapon slot,
+    private static List<ChannelView> channelViews(BattleStack s, ShipClassWeapon slot,
                                                              List<BattleAcquisition> pool,
                                                              List<BattleAcquisition> ownLocks, Aiming aiming) {
         Weapon w = slot.getWeapon();
@@ -130,27 +133,27 @@ public final class WeaponViews {
             return List.of();
         }
         double threshold = TrackingFormulas.threshold(w.getLockThreshold());
-        List<BattleView.ChannelView> result = new ArrayList<>();
+        List<ChannelView> result = new ArrayList<>();
         for (TrackingChannel ch : s.getShipClass().getTrackTypes()) {   // las de su computadora de tiro
             BattleAcquisition a = poolRow(pool, ch);
             if (a == null) {
-                result.add(new BattleView.ChannelView(ch.getLabel(), null, null, null, 0, null));
+                result.add(new ChannelView(ch.getLabel(), null, null, null, 0, null));
                 continue;
             }
             BattleStack t = a.getTargetStack();
-            result.add(new BattleView.ChannelView(ch.getLabel(), t.getId(), aiming.names().apply(t.getId()),
+            result.add(new ChannelView(ch.getLabel(), t.getId(), aiming.names().apply(t.getId()),
                     aiming.label(t), percentOf(a.getProgress(), threshold),
                     eta(a.getProgress(), threshold, aiming.rate(s, t, ch == TrackingChannel.OPPORTUNITY))));
         }
         if (TrackingFormulas.needsWeaponLock(w.getLockTicks())) {
             BattleAcquisition lock = ownLocks.isEmpty() ? null : ownLocks.get(0);
             if (lock == null) {
-                result.add(new BattleView.ChannelView(TrackingChannel.WEAPON.getLabel(), null, null, null, 0, null));
+                result.add(new ChannelView(TrackingChannel.WEAPON.getLabel(), null, null, null, 0, null));
             } else {
                 BattleStack t = lock.getTargetStack();
                 BattleAcquisition track = pool.stream().filter(x -> x.getTargetStack() == t).findFirst().orElse(null);
                 double rate = TrackingFormulas.weaponLockRate(track == null ? 0 : track.getProgress(), w.getLockTicks());
-                result.add(new BattleView.ChannelView(TrackingChannel.WEAPON.getLabel(), t.getId(),
+                result.add(new ChannelView(TrackingChannel.WEAPON.getLabel(), t.getId(),
                         aiming.names().apply(t.getId()), aiming.label(t), percentOf(lock.getProgress(), 1.0),
                         eta(lock.getProgress(), 1.0, rate)));
             }
@@ -163,7 +166,7 @@ public final class WeaponViews {
      * pista que ya los sigue, su barra respecto al umbral del arma y lo que tardaría como prioritario; requested: es el
      * blanco prioritario que eligió el jugador.
      */
-    private static List<BattleView.TargetChoice> targetChoices(BattleStack s, ShipClassWeapon slot,
+    private static List<TargetChoice> targetChoices(BattleStack s, ShipClassWeapon slot,
                                                                List<BattleAcquisition> pool, Aiming aiming) {
         Weapon w = slot.getWeapon();
         if (w.isPassive() || s.getShipClass().getTrackChannels() <= 0) {
@@ -174,13 +177,13 @@ public final class WeaponViews {
                 .filter(t -> aiming.reachable(s, w, t))
                 .sorted(Comparator.comparingInt((BattleStack t) -> aiming.distance(s, t)).thenComparing(BattleStack::getId))
                 .toList();
-        List<BattleView.TargetChoice> result = new ArrayList<>();
+        List<TargetChoice> result = new ArrayList<>();
         for (BattleStack t : options) {
             BattleAcquisition a = pool.stream().filter(x -> x.getTargetStack().getId().equals(t.getId()))
                     .findFirst().orElse(null);
             double progress = a == null ? 0 : a.getProgress();
             int d = aiming.distance(s, t);
-            result.add(new BattleView.TargetChoice(t.getId(), aiming.names().apply(t.getId()), aiming.label(t),
+            result.add(new TargetChoice(t.getId(), aiming.names().apply(t.getId()), aiming.label(t),
                     "a " + d + " u",
                     a == null || a.getChannel() == null ? null : a.getChannel().getLabel(),
                     percentOf(progress, threshold), eta(progress, threshold, aiming.rate(s, t, false)),
@@ -222,10 +225,10 @@ public final class WeaponViews {
      * - Sin blanco.
      * Los blancos se nombran con el indicativo enemigo (o "destruido").
      */
-    public List<BattleView.WeaponView> weaponsOf(BattleStack s, int turn, List<BattleAcquisition> aims,
+    public List<WeaponView> weaponsOf(BattleStack s, int turn, List<BattleAcquisition> aims,
                                                   java.util.function.Function<Long, String> enemyName, Aiming aiming) {
         int lastTurn = turn - 1;
-        List<BattleView.WeaponView> result = new ArrayList<>();
+        List<WeaponView> result = new ArrayList<>();
         for (ShipClassWeapon slot : slotsOfClass.apply(s.getShipClass().getId())) {
             // Las pistas del grupo (ranura 0) y la fijación propia del arma (su ranura: misiles y torpedos).
             List<BattleAcquisition> pool = aims.stream().filter(a -> a.getSlot() == BattleAcquisition.POOL_SLOT).toList();
@@ -275,7 +278,7 @@ public final class WeaponViews {
                 state = "Sin blanco";
                 kind = "idle";
             }
-            result.add(new BattleView.WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
+            result.add(new WeaponView(slot.getSlot(), slot.getWeapon().getName(), slot.getMounts(),
                     slot.getWeapon().getCooldownTurns(), toReady, state, kind, target, ammoLabel(s, slot),
                     (int) Math.round(slot.getWeapon().getDamage()), (int) Math.round(slot.getWeapon().getPenetration()),
                     slot.getWeapon().isInterceptable(), slot.getWeapon().isService() ? List.of() : Facts.ranges(slot.getWeapon()),
@@ -284,7 +287,7 @@ public final class WeaponViews {
                     aiming == null ? List.of() : channelViews(s, slot, pool, ownLocks, aiming),
                     aiming == null ? List.of() : targetChoices(s, slot, pool, aiming)));
         }
-        result.sort(Comparator.comparingInt(BattleView.WeaponView::slot));
+        result.sort(Comparator.comparingInt(WeaponView::slot));
         return result;
     }
 

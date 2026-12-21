@@ -1,10 +1,10 @@
 package com.microgames.fallenempire.battle.mechanics.engagement;
 
+import com.microgames.fallenempire.battle.combat.CombatContext;
 import com.microgames.fallenempire.battle.mechanics.movement.Throttle;
 import com.microgames.fallenempire.battle.combat.CombatCatalog;
 import com.microgames.fallenempire.battle.combat.CombatFormulas;
 import com.microgames.fallenempire.battle.combat.CombatLinks;
-import com.microgames.fallenempire.battle.combat.CombatState;
 import com.microgames.fallenempire.battle.mechanics.propulsion.EmergencyManeuvers;
 import com.microgames.fallenempire.battle.combat.StatResolver;
 import com.microgames.fallenempire.battle.combat.TrackingFormulas;
@@ -69,15 +69,14 @@ public final class HitModel {
      * (focusWeight). No mira lo que disparan las demás armas: el daño de sobra lo reparten el fuego concentrado y el
      * disperso.
      */
-    public static double expectedDamage(CombatState st, CombatCatalog cat, StatResolver stats, CombatLinks links,
-                                        BattleStack shooter, ShipClassWeapon slot, BattleStack t) {
+    public static double expectedDamage(CombatContext ctx, BattleStack shooter, ShipClassWeapon slot, BattleStack t) {
         Weapon w = slot.getWeapon();
-        int distance = Engagement.distance(st, shooter, t);
-        double hit = hitChance(cat, stats, links, shooter, w, t, distance);
-        double intel = links.intel(shooter.getSide(), t);
-        TargetEstimate estimate = TargetEstimate.of(t, intel, cat);
+        int distance = Engagement.distance(ctx.st(), shooter, t);
+        double hit = hitChance(ctx.cat(), ctx.stats(), ctx.links(), shooter, w, t, distance);
+        double intel = ctx.links().intel(shooter.getSide(), t);
+        TargetEstimate estimate = TargetEstimate.of(t, intel, ctx.cat());
         double useful = Math.min(estimate.lifeLeft(),   // más daño del que le queda no sirve (un grupo de 1 nave)
-                (double) slot.getMounts() * shooter.getShipCount() * hit * impactValue(stats, shooter, w, t, estimate));
+                (double) slot.getMounts() * shooter.getShipCount() * hit * impactValue(ctx.stats(), shooter, w, t, estimate));
         double score = useful * TrackingFormulas.focusWeight(hit)
                 * TrackingFormulas.classPriority(t.getShipClass().getTargetPriority(), intel);
         if (w.getPreferredSize() != null && w.getPreferredSize() == t.getShipClass().getSize()) {

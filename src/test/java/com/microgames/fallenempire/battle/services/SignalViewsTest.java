@@ -8,7 +8,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.microgames.fallenempire.battle.dto.BattleView;
+import com.microgames.fallenempire.battle.dto.SignalView;
 import com.microgames.fallenempire.battle.entities.BattleVisibility;
 import com.microgames.fallenempire.battle.entities.IntelChannel;
 
@@ -22,7 +22,7 @@ class SignalViewsTest {
         v.setThermalSignal(1.836);
         v.setDetectedBy(IntelChannel.THERMAL);
 
-        List<BattleView.SignalView> s = SignalViews.of(v);
+        List<SignalView> s = SignalViews.of(v);
 
         assertEquals(5, s.size());
         assertEquals("×0,50", s.get(0).value());
