@@ -86,7 +86,7 @@ class EmpireFoundingTest {
                 galaxies.repository(GalaxyRepository.class), sectors.repository(SectorRepository.class),
                 planets.repository(PlanetRepository.class), empires.repository(EmpireRepository.class),
                 colonies.repository(ColonyRepository.class), new EmpireLog(logs.repository(EmpireLogRepository.class),
-                players.repository(GamePlayerRepository.class)));
+                players.repository(GamePlayerRepository.class)), List.of());
     }
 
     private GamePlayer join(long userId) {

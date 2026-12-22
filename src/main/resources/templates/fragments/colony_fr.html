@@ -9,6 +9,7 @@
             <span th:text="${h.credits()}"></span> cr</span>
         <span class="ms-auto co-date"><i class="fa-regular fa-calendar"></i> <span th:text="${h.date()}"></span></span>
         <a th:href="@{/games/{id}/empire(id=${h.gameId()})}">Imperio</a>
+        <a th:href="@{/games/{id}/fleets(id=${h.gameId()})}">Flotas</a>
         <a th:href="@{/games/{id}/map(id=${h.gameId()})}">Mapa</a>
         <a th:href="@{/games/{id}/log(id=${h.gameId()})}">Registro</a>
         <a th:href="@{/games/{id}(id=${h.gameId()})}">Partida</a>

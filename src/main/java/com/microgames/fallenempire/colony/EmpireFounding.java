@@ -38,11 +38,13 @@ public class EmpireFounding {
     private final EmpireRepository empires;
     private final ColonyRepository colonies;
     private final EmpireLog log;
+    private final List<EmpireFoundedListener> listeners;
 
     public EmpireFounding(GamePlayerRepository players, GalaxyRepository galaxies, SectorRepository sectors,
                           PlanetRepository planets, EmpireRepository empires, ColonyRepository colonies,
-                          EmpireLog log) {
+                          EmpireLog log, List<EmpireFoundedListener> listeners) {
         this.log = log;
+        this.listeners = List.copyOf(listeners);
         this.players = players;
         this.galaxies = galaxies;
         this.sectors = sectors;
@@ -115,6 +117,7 @@ public class EmpireFounding {
         colonies.save(new Colony(game, player, home.get(), null, home.get().getName(), at));
         log.add(game, player, at, LogKind.REPORT, "Nace tu imperio", "Tu imperio empieza en el sector "
                 + sector.getName() + ". El planeta natal, " + home.get().getName() + ", es tu primera colonia.");
+        listeners.forEach(l -> l.founded(game, empire, at));
         return Optional.of(empire);
     }
 

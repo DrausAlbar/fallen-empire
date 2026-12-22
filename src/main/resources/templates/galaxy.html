@@ -21,6 +21,8 @@
         <span class="ms-auto gx-date" th:if="${imperialDate != null}"><i class="fa-regular fa-calendar"></i> <span th:text="${imperialDate}"></span></span>
         <a th:if="${start != null and start.homeSector() != null}" th:href="@{/games/{id}/empire(id=${galaxy.gameId()})}">
             <i class="fa-solid fa-landmark"></i> Imperio</a>
+        <a th:if="${start != null and start.homeSector() != null}" th:href="@{/games/{id}/fleets(id=${galaxy.gameId()})}">
+            <i class="fa-solid fa-rocket"></i> Flotas</a>
         <a th:if="${isPlayer}" th:href="@{/games/{id}/log(id=${galaxy.gameId()})}" class="gx-log-link">
             <i class="fa-solid fa-scroll"></i> Registro<span th:if="${unseen > 0}" class="gx-badge" th:text="${unseen}"></span></a>
         <a th:href="@{/games/{id}(id=${galaxy.gameId()})}">Volver a la partida</a>
@@ -80,7 +82,14 @@
                         <text class="gx-system-name" th:attr="x=${s.x()},y=${s.y() + 260}" th:text="${s.name()}"></text>
                     </g>
                 </g>
-                <g class="gx-labels">
+                <g class="gx-fleets" aria-hidden="true">
+            <g th:each="fl : ${galaxy.fleets()}" th:class="${'gx-fleet' + (fl.own() ? ' gx-fleet-own' : ' gx-fleet-other') + (fl.moving() ? ' gx-fleet-moving' : '')}"
+               th:attr="transform=${'translate(' + fl.x() + ' ' + fl.y() + ')'}">
+                <title th:text="${fl.label()}"></title>
+                <path d="M0,-70 L60,50 L0,25 L-60,50 Z"></path>
+            </g>
+        </g>
+        <g class="gx-labels">
                     <text th:each="s : ${galaxy.sectors()}" class="gx-sector-name"
                           th:attr="x=${s.x()},y=${s.labelY()},data-sector=${s.id()}" th:text="${s.name()}"></text>
                 </g>

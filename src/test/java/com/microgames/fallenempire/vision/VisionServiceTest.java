@@ -30,7 +30,9 @@ class VisionServiceTest {
     private final MemoryTable<SystemBase> bases = new MemoryTable<>("fe_system_base", 1);
     private final Game game = new Game();
     private final VisionService vision = new VisionService(players.repository(GamePlayerRepository.class),
-            colonies.repository(ColonyRepository.class), bases.repository(SystemBaseRepository.class));
+            colonies.repository(ColonyRepository.class), bases.repository(SystemBaseRepository.class),
+            new com.microgames.fallenempire.testsupport.MemoryTable<com.microgames.fallenempire.fleet.MapFleet>(
+                    "fe_map_fleet", 1).repository(com.microgames.fallenempire.fleet.MapFleetRepository.class));
 
     VisionServiceTest() throws Exception {
         set(game, "id", GAME_ID);

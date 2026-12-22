@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.map.view;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +19,7 @@ import com.microgames.fallenempire.map.Galaxy;
 import com.microgames.fallenempire.map.GalaxyRepository;
 import com.microgames.fallenempire.map.Hyperlane;
 import com.microgames.fallenempire.map.HyperlaneRepository;
+import com.microgames.fallenempire.map.MapFleets;
 import com.microgames.fallenempire.map.MapSight;
 import com.microgames.fallenempire.map.Planet;
 import com.microgames.fallenempire.map.PlanetDistrict;
@@ -45,6 +47,8 @@ public class GalaxyViewService {
     /** Radio del círculo de un sector en el dibujo (algo mayor que el de sus sistemas). */
     static final int SECTOR_RADIUS = 1150;
     static final int LABEL_GAP = 90;
+    /** Las flotas se dibujan por encima de su estrella. */
+    static final int FLEET_OFFSET = 170;
 
     private final GalaxyRepository galaxies;
     private final SectorRepository sectors;
@@ -56,11 +60,13 @@ public class GalaxyViewService {
     private final PlanetTraitRepository traits;
     private final PlaceCatalogLoader catalogs;
     private final MapSight sight;
+    private final MapFleets fleets;
 
     public GalaxyViewService(GalaxyRepository galaxies, SectorRepository sectors, StarSystemRepository systems,
                              HyperlaneRepository lanes, PlanetRepository planets, PlanetDistrictRepository districts,
                              DistrictSourceRepository sources, PlanetTraitRepository traits,
-                             PlaceCatalogLoader catalogs, MapSight sight) {
+                             PlaceCatalogLoader catalogs, MapSight sight, MapFleets fleets) {
+        this.fleets = fleets;
         this.galaxies = galaxies;
         this.sectors = sectors;
         this.systems = systems;
@@ -101,14 +107,46 @@ public class GalaxyViewService {
             }
         }
         List<GalaxyViews.SystemView> systemViews = new ArrayList<>();
+        Map<Long, StarSystem> byId = new HashMap<>();
         for (StarSystem s : systems.findByGalaxyIdOrderById(g.getId())) {
+            byId.put(s.getId(), s);
             boolean visible = staff || seen.contains(s.getId());
             systemViews.add(new GalaxyViews.SystemView(s.getId(), s.getName(),
                     c.name(PlaceKind.STAR, s.getStarTypeCode()), color(c, s), s.getSector().getId(), s.getX(),
                     s.getY(), visible, visible && homes.contains(s.getId())));
         }
         return Optional.of(new GalaxyViews.GalaxyPage(gameId, gameName, g.getWidth(), g.getHeight(), staff,
-                sectorViews, laneViews, systemViews));
+                sectorViews, laneViews, systemViews, fleetViews(gameId, userId, staff, seen, byId)));
+    }
+
+    /**
+     * Las flotas que ve el jugador: las suyas y las ajenas que están en un sistema que ve (o viajan desde o hacia
+     * uno), dibujadas sobre su estrella o en su punto del tramo.
+     */
+    private List<GalaxyViews.FleetView> fleetViews(long gameId, long userId, boolean staff, Set<Long> seen,
+                                                   Map<Long, StarSystem> byId) {
+        List<GalaxyViews.FleetView> out = new ArrayList<>();
+        for (MapFleets.Marker m : fleets.markers(gameId, userId)) {
+            StarSystem from = byId.get(m.systemId());
+            if (from == null) {
+                continue;
+            }
+            StarSystem to = m.nextSystemId() == 0 ? null : byId.get(m.nextSystemId());
+            boolean shown = staff || m.own() || seen.contains(m.systemId())
+                    || (to != null && seen.contains(to.getId()));
+            if (!shown) {
+                continue;
+            }
+            double x = from.getX();
+            double y = from.getY();
+            if (to != null) {
+                x += (to.getX() - from.getX()) * m.progress();
+                y += (to.getY() - from.getY()) * m.progress();
+            }
+            out.add(new GalaxyViews.FleetView((int) Math.round(x), (int) Math.round(y) - FLEET_OFFSET, m.own(),
+                    to != null, m.label()));
+        }
+        return out;
     }
 
     /** Detalle de un sistema de la partida, o vacío si no es suyo. */

@@ -1,0 +1,39 @@
+package com.microgames.fallenempire.fleet;
+
+import static com.microgames.fallenempire.battle.core.doc.DocText.rule;
+import static com.microgames.fallenempire.battle.core.doc.DocText.section;
+
+import java.util.Arrays;
+import java.util.List;
+
+import com.microgames.fallenempire.battle.core.doc.DocSection;
+import com.microgames.fallenempire.fleet.rules.FleetStance;
+import com.microgames.fallenempire.fleet.rules.InitialFleet;
+import com.microgames.fallenempire.fleet.rules.TravelRules;
+
+/**
+ * Ficha de la pestaña Mecánicas (modo colonias): flotas del mapa y su movimiento. Lee sus constantes en vivo; al
+ * cambiar estas reglas, cambiar aquí su texto.
+ */
+public final class FleetDoc {
+
+    private FleetDoc() {
+    }
+
+    public static DocSection doc() {
+        return section("col-flotas", "fa-rocket", "Flotas y movimiento",
+                "Una flota está en un sistema o viaja por las rutas, por el camino más corto, a la velocidad de su "
+                        + "nave más lenta (la velocidad de la clase en el catálogo de batalla). Cada tramo termina con "
+                        + "un evento de llegada; detenerla la deja en el siguiente sistema.",
+                List.of(
+                        rule("Tiempo de un tramo", "longitud × " + (long) TravelRules.SECONDS_PER_UNIT_AT_SPEED_1
+                                + " / velocidad s", "Mínimo " + TravelRules.MIN_LEG_SECONDS + " s de juego."),
+                        rule("Flota inicial", InitialFleet.ships().toString(), "En el sistema del planeta natal, al "
+                                + "nacer el imperio. Borrador hasta que haya astilleros."),
+                        rule("Dividir y unir", "solo paradas", "Al dividir queda al menos una nave; se unen flotas "
+                                + "propias paradas en el mismo sistema."),
+                        rule("Visión", "donde están sus flotas", "Si viaja, el último sistema que dejó.")),
+                Arrays.stream(FleetStance.values()).map(s -> "Postura: " + s.getLabel()
+                        + " (sus reglas llegan con el combate automático)").toList());
+    }
+}

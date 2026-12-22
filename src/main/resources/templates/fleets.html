@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
+
+<main class="co-page">
+<link rel="stylesheet" th:href="@{/css/colony.css}">
+<link rel="stylesheet" th:href="@{/css/fleets.css}">
+    <div th:replace="~{fragments/colony_fr.html :: coHead(${page.head()}, 'Flotas')}"></div>
+    <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
+    <p class="co-warn" th:unless="${page.head().running()}">La partida aún no ha empezado: las flotas se podrán mover
+        cuando empiece.</p>
+    <p class="co-note" th:if="${#lists.isEmpty(page.fleets())}">No tienes flotas.</p>
+
+    <div class="fl-list">
+        <section class="co-box fl-card" th:each="f : ${page.fleets()}" th:id="${'fleet-' + f.id()}">
+            <div class="fl-head">
+                <form method="post" class="fl-rename" th:action="@{/games/{id}/fleets/{f}/rename(id=${page.head().gameId()},f=${f.id()})}">
+                    <input class="form-control form-control-sm" name="name" th:value="${f.name()}" maxlength="40"
+                           aria-label="Nombre de la flota">
+                    <button type="submit" class="fe-btn" title="Cambiar el nombre"><i class="fa-solid fa-pen"></i></button>
+                </form>
+                <span class="co-small" th:text="${'Velocidad ' + f.speed()}"></span>
+            </div>
+            <div class="fl-where" th:classappend="${f.moving() ? 'fl-moving' : ''}">
+                <i th:class="${f.moving() ? 'fa-solid fa-route' : 'fa-solid fa-location-dot'}"></i>
+                <span th:text="${f.where()}"></span>
+                <span class="co-small" th:if="${f.moving()}"
+                      th:text="${'· llega en ' + f.nextArrival() + ' · destino ' + f.destination() + ' (' + f.jumpsLeft() + (f.jumpsLeft() == 1 ? ' salto)' : ' saltos)')}"></span>
+            </div>
+            <ul class="co-stock">
+                <li th:each="s : ${f.ships()}"><span th:text="${s.className()}"></span> <b th:text="${s.count()}"></b></li>
+            </ul>
+
+            <div class="fl-actions">
+                <form method="post" class="fl-row" th:if="${page.head().running()}"
+                      th:action="@{/games/{id}/fleets/{f}/move(id=${page.head().gameId()},f=${f.id()})}">
+                    <select name="target" class="form-select form-select-sm" aria-label="Destino">
+                        <option th:each="d : ${page.destinations()}" th:value="${d.value()}" th:text="${d.label()}"></option>
+                    </select>
+                    <button type="submit" class="fe-btn">Ir</button>
+                </form>
+                <form method="post" th:if="${f.moving() and f.jumpsLeft() > 1}"
+                      th:action="@{/games/{id}/fleets/{f}/stop(id=${page.head().gameId()},f=${f.id()})}">
+                    <button type="submit" class="fe-btn">Parar en el siguiente sistema</button>
+                </form>
+                <form method="post" class="fl-row"
+                      th:action="@{/games/{id}/fleets/{f}/stance(id=${page.head().gameId()},f=${f.id()})}">
+                    <select name="stance" class="form-select form-select-sm" aria-label="Postura">
+                        <option th:each="s : ${page.stances()}" th:value="${s.value()}" th:text="${s.label()}"
+                                th:selected="${s.value() == f.stance()}"></option>
+                    </select>
+                    <button type="submit" class="fe-btn">Postura</button>
+                </form>
+                <form method="post" class="fl-row" th:unless="${#lists.isEmpty(f.mergeWith())}"
+                      th:action="@{/games/{id}/fleets/{f}/merge(id=${page.head().gameId()},f=${f.id()})}">
+                    <select name="other" class="form-select form-select-sm" aria-label="Flota que se une a esta">
+                        <option th:each="o : ${f.mergeWith()}" th:value="${o.value()}" th:text="${o.label()}"></option>
+                    </select>
+                    <button type="submit" class="fe-btn">Unir aquí</button>
+                </form>
+                <details th:if="${!f.moving()}">
+                    <summary>Dividir</summary>
+                    <form method="post" class="fl-split"
+                          th:action="@{/games/{id}/fleets/{f}/split(id=${page.head().gameId()},f=${f.id()})}">
+                        <label th:each="s : ${f.ships()}"><span th:text="${s.className() + ' (de ' + s.count() + ')'}"></span>
+                            <input class="form-control form-control-sm" type="number" min="0" th:max="${s.count()}"
+                                   th:name="${'take_' + s.classCode()}" value="0"></label>
+                        <label>Nombre de la nueva <input class="form-control form-control-sm" name="name"
+                                                         maxlength="40" th:value="${f.name() + ' B'}"></label>
+                        <button type="submit" class="fe-btn">Separar</button>
+                    </form>
+                </details>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
+</body>
+</html>

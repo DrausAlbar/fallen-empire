@@ -88,7 +88,7 @@ class GalaxyViewServiceTest {
                 sectors.repository(SectorRepository.class), systems.repository(StarSystemRepository.class),
                 lanes.repository(HyperlaneRepository.class), planets.repository(PlanetRepository.class),
                 districts.repository(PlanetDistrictRepository.class), sources.repository(DistrictSourceRepository.class),
-                traits.repository(PlanetTraitRepository.class), loader, sight);
+                traits.repository(PlanetTraitRepository.class), loader, sight, (gameId, userId) -> java.util.List.of());
     }
 
     @Test

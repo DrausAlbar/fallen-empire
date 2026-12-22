@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.colony.SystemBaseRepository;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
@@ -16,7 +17,7 @@ import com.microgames.fallenempire.vision.rules.SystemSight;
 
 /**
  * Qué sistemas ve cada jugador (docs/plan-colonias.md 2.4): los de sus colonias (también las de las lunas) y sus bases
- * estelares. Las flotas se suman en el paso 5.3.
+ * estelares, y donde están sus flotas (si viajan, el último sistema que dejaron).
  */
 @Service
 public class VisionService implements MapSight {
@@ -24,8 +25,11 @@ public class VisionService implements MapSight {
     private final GamePlayerRepository players;
     private final ColonyRepository colonies;
     private final SystemBaseRepository bases;
+    private final MapFleetRepository fleets;
 
-    public VisionService(GamePlayerRepository players, ColonyRepository colonies, SystemBaseRepository bases) {
+    public VisionService(GamePlayerRepository players, ColonyRepository colonies, SystemBaseRepository bases,
+                         MapFleetRepository fleets) {
+        this.fleets = fleets;
         this.players = players;
         this.colonies = colonies;
         this.bases = bases;
@@ -43,6 +47,7 @@ public class VisionService implements MapSight {
                 .map(c -> c.getPlanet().getSystem().getId()).toList();
         List<Long> baseSystems = bases.findByOwnerIdOrderById(id).stream()
                 .map(b -> b.getSystem().getId()).toList();
-        return SystemSight.visible(colonySystems, baseSystems);
+        List<Long> fleetSystems = fleets.findByOwnerIdOrderById(id).stream().map(f -> f.getSystem().getId()).toList();
+        return SystemSight.visible(colonySystems, baseSystems, fleetSystems);
     }
 }

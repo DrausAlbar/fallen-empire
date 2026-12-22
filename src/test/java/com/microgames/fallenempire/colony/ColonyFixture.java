@@ -56,6 +56,7 @@ public final class ColonyFixture {
     public final MemoryTable<Planet> planets = new MemoryTable<>("fe_planet", 1);
     public final MemoryTable<PlanetDistrict> districts = new MemoryTable<>("fe_planet_district", 1);
     public final MemoryTable<DistrictSource> sources = new MemoryTable<>("fe_district_source", 1);
+    public final MemoryTable<Hyperlane> lanes = new MemoryTable<>("fe_hyperlane", 1);
     public final MemoryTable<Empire> empires = new MemoryTable<>("fe_empire", 1);
     public final MemoryTable<Colony> colonies = new MemoryTable<>("fe_colony", 1);
     public final MemoryTable<EmpireLogEntry> logs = new MemoryTable<>("fe_empire_log", 1);
@@ -86,7 +87,7 @@ public final class ColonyFixture {
         game.setClockRealAt(NOW);
         new GalaxyStore(new GalaxyStore.Repos(galaxies.repository(GalaxyRepository.class),
                 sectors.repository(SectorRepository.class), systems.repository(StarSystemRepository.class),
-                new MemoryTable<Hyperlane>("fe_hyperlane", 1).repository(HyperlaneRepository.class),
+                lanes.repository(HyperlaneRepository.class),
                 planets.repository(PlanetRepository.class), districts.repository(PlanetDistrictRepository.class),
                 sources.repository(DistrictSourceRepository.class),
                 new MemoryTable<PlanetTrait>("fe_planet_trait", 1).repository(PlanetTraitRepository.class)))
@@ -97,7 +98,7 @@ public final class ColonyFixture {
         founding = new EmpireFounding(players.repository(GamePlayerRepository.class),
                 galaxies.repository(GalaxyRepository.class), sectors.repository(SectorRepository.class),
                 planets.repository(PlanetRepository.class), empires.repository(EmpireRepository.class),
-                colonies.repository(ColonyRepository.class), log);
+                colonies.repository(ColonyRepository.class), log, java.util.List.of());
         sites = new ColonySites(districts.repository(PlanetDistrictRepository.class),
                 sources.repository(DistrictSourceRepository.class),
                 catalog.economy.resources.repository(ResourceRepository.class));

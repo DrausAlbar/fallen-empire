@@ -83,3 +83,9 @@
 .gx-date i, .gx-log-link i { color: var(--mg-accent, #38BDF8); }
 .gx-badge { display: inline-block; min-width: 1.3rem; margin-left: .3rem; padding: 0 .35rem; border-radius: 999px;
     background: var(--mg-accent, #38BDF8); color: #0B1220; font-size: .75rem; font-weight: 700; text-align: center; }
+
+/* Flotas (paso 5.4): triángulos sobre su estrella o en su punto del tramo */
+.gx-fleet path { stroke: #050A14; stroke-width: 14px; }
+.gx-fleet-own path { fill: #22C55E; }
+.gx-fleet-other path { fill: #EF4444; }
+.gx-fleet-moving path { stroke: #F8FAFC; }

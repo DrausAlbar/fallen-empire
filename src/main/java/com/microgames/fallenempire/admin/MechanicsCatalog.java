@@ -23,6 +23,8 @@ import com.microgames.fallenempire.battle.orders.OrdersDoc;
 import com.microgames.fallenempire.battle.rules.TimeDoc;
 import com.microgames.fallenempire.battle.turn.TurnDoc;
 import com.microgames.fallenempire.factions.FactionsDoc;
+import com.microgames.fallenempire.colony.ColonyDoc;
+import com.microgames.fallenempire.fleet.FleetDoc;
 import com.microgames.fallenempire.strategic.StrategicDoc;
 import com.microgames.fallenempire.victory.VictoryDoc;
 import com.microgames.fallenempire.warfare.BattleResolverDoc;
@@ -59,6 +61,8 @@ final class MechanicsCatalog {
     /** Las fichas del modo colonias: el tiempo y el motor, y sus piezas intercambiables (docs/plan-colonias.md 5.3). */
     static final List<Supplier<DocSection>> COLONY_DOCS = List.of(
             StrategicDoc::doc,
+            ColonyDoc::doc,
+            FleetDoc::doc,
             VictoryDoc::doc,
             BattleResolverDoc::doc,
             ProtectionDoc::doc,

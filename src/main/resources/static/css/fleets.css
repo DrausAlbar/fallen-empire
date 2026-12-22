@@ -1,0 +1,12 @@
+/* Pantalla de flotas (fleets.html); usa también colony.css */
+.fl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .75rem; }
+.fl-head { display: flex; align-items: center; gap: .5rem; }
+.fl-rename { display: flex; gap: .3rem; flex: 1; }
+.fl-where { margin: .35rem 0; color: #F1F5F9; }
+.fl-where i { color: #22C55E; }
+.fl-moving i { color: var(--mg-accent, #38BDF8); }
+.fl-actions { display: flex; flex-direction: column; gap: .35rem; margin-top: .5rem; }
+.fl-row { display: flex; gap: .35rem; }
+.fl-row select { flex: 1; min-width: 0; }
+.fl-split { display: flex; flex-direction: column; gap: .3rem; margin-top: .3rem; font-size: .85rem; }
+.fl-actions summary { cursor: pointer; color: #CBD5E1; font-size: .9rem; }
