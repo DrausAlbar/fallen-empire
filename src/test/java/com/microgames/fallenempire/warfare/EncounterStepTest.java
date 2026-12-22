@@ -19,6 +19,7 @@ import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyFixture;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.fleet.FleetArrivalHandler;
 import com.microgames.fallenempire.fleet.FleetOrders;
 import com.microgames.fallenempire.fleet.FleetShipClassRepository;
 import com.microgames.fallenempire.fleet.MapFleet;
@@ -26,15 +27,18 @@ import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.fleet.MapFleetShip;
 import com.microgames.fallenempire.fleet.MapFleetShipRepository;
 import com.microgames.fallenempire.fleet.rules.FleetStance;
+import com.microgames.fallenempire.game.engine.GameEvent;
 import com.microgames.fallenempire.game.engine.PulseContext;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.logistics.LogisticsOrder;
 import com.microgames.fallenempire.logistics.LogisticsOrderRepository;
 import com.microgames.fallenempire.map.GalaxyRepository;
 import com.microgames.fallenempire.map.HyperlaneRepository;
+import com.microgames.fallenempire.map.StarSystem;
 import com.microgames.fallenempire.map.StarSystemRepository;
 import com.microgames.fallenempire.testsupport.MemoryTable;
 import com.microgames.fallenempire.warfare.rules.EncounterRules;
+import com.microgames.fallenempire.warfare.rules.InterceptionRules;
 
 /**
  * Encuentros: se abren con flotas hostiles paradas en el mismo sistema, combaten una ronda por pulso, se cierran al
@@ -59,10 +63,14 @@ class EncounterStepTest {
                     ships.repository(MapFleetShipRepository.class), fleetOrders,
                     f.colonies.repository(ColonyRepository.class),
                     logisticsTable.repository(LogisticsOrderRepository.class), f.log),
-            new CombatCatalog(classes.repository(FleetShipClassRepository.class),
-                    loadouts.repository(CombatLoadoutRepository.class)));
+            catalog(), fleetOrders);
     private final Colony a = f.homeColony(100);
     private final Colony b = f.homeColony(200);
+
+    private CombatCatalog catalog() {
+        return new CombatCatalog(classes.repository(FleetShipClassRepository.class),
+                loadouts.repository(CombatLoadoutRepository.class));
+    }
 
     EncounterStepTest() {
         Weapon cannon = new Weapon();
@@ -172,6 +180,79 @@ class EncounterStepTest {
         assertFalse(encounterTable.rows().get(0).open());
         MapFleetShip fort = ships.rows().stream().filter(s -> s.getFleet() == intruder).findFirst().orElseThrow();
         assertTrue(fort.getHullDamage() > 0, "el daño al casco se guarda");
+    }
+
+    @Test
+    void engagedFleetsRetreatOnlyToANeighbourAfterTheNextRound() {
+        armed(a, a, "FORT", 1, FleetStance.TO_THE_DEATH);
+        MapFleet intruder = armed(b, a, "WARSHIP", 1, FleetStance.TO_THE_DEATH);
+        step.run(pulse(600));
+        assertTrue(intruder.isEngaged(), "frente a una flota hostil queda trabada");
+        long here = intruder.getSystem().getId();
+        long neighbour = fleetOrders.graph(f.game).get(here).get(0).to();
+        long far = b.getPlanet().getSystem().getId();
+        assertEquals(List.of(FleetOrders.ENGAGED_MOVE), fleetOrders.orderRetreat(f.game, intruder.getOwner(), intruder,
+                far));
+        assertEquals(List.of(), fleetOrders.orderRetreat(f.game, intruder.getOwner(), intruder, neighbour));
+        assertFalse(intruder.moving(), "no sale hasta la próxima ronda");
+
+        step.run(pulse(1200));
+        assertTrue(intruder.moving(), "sale tras la ronda");
+        assertEquals(neighbour, intruder.getNextSystem().getId());
+        assertFalse(intruder.isEngaged());
+        assertTrue(f.logs.rows().stream().anyMatch(l -> l.getText().contains("se retira por orden")));
+    }
+
+    @Test
+    void reinforcementsJoinTheNextRoundAndAreReported() {
+        armed(a, a, "FORT", 1, FleetStance.TO_THE_DEATH);
+        armed(b, a, "WARSHIP", 1, FleetStance.TO_THE_DEATH);
+        step.run(pulse(600));
+        armed(a, a, "FORT", 1, FleetStance.TO_THE_DEATH);
+        step.run(pulse(1200));
+        assertEquals(2, encounterTable.rows().get(0).getRounds());
+        assertTrue(f.logs.rows().stream().anyMatch(l -> l.getText().contains("se une al combate")));
+        assertTrue(f.logs.rows().stream().anyMatch(l -> l.getText().contains("Llegan refuerzos enemigos")));
+    }
+
+    @Test
+    void anArmedInterceptingFleetStopsHostileFleetsPassingThrough() {
+        armed(a, a, "WARSHIP", 3, FleetStance.PRUDENT);
+        MapFleet passing = passingThrough();
+        handler().handle(f.game, new GameEvent(f.game, 100, FleetOrders.ARRIVAL_EVENT, passing.getId(), "", 0));
+        assertFalse(passing.moving(), "se queda en el sistema");
+        assertEquals(a.getPlanet().getSystem().getId(), passing.getSystem().getId());
+        assertTrue(passing.isEngaged());
+        assertTrue(passing.routeIds().isEmpty());
+        assertEquals(1, logs(passing.getName() + " interceptada"));
+    }
+
+    @Test
+    void fleetsThatAvoidCombatLetHostileFleetsPass() {
+        armed(a, a, "WARSHIP", 3, FleetStance.RETREAT);
+        MapFleet passing = passingThrough();
+        handler().handle(f.game, new GameEvent(f.game, 100, FleetOrders.ARRIVAL_EVENT, passing.getId(), "", 0));
+        assertTrue(passing.moving(), "sigue su viaje");
+        assertFalse(passing.isEngaged());
+        assertFalse(InterceptionRules.intercepts(1, FleetStance.TO_THE_DEATH, false, 2), "sin armas no intercepta");
+        assertFalse(InterceptionRules.intercepts(1, FleetStance.PRUDENT, true, 1), "no a las propias");
+    }
+
+    private FleetArrivalHandler handler() {
+        return new FleetArrivalHandler(fleets.repository(MapFleetRepository.class), fleetOrders,
+                List.of(new FleetInterceptor(fleets.repository(MapFleetRepository.class),
+                        ships.repository(MapFleetShipRepository.class), catalog(), f.log)));
+    }
+
+    /** Una flota de b que llega al sistema de a desde un vecino y aún tiene que seguir. */
+    private MapFleet passingThrough() {
+        long s = a.getPlanet().getSystem().getId();
+        long from = fleetOrders.graph(f.game).get(s).get(0).to();
+        StarSystem origin = f.systems.repository(StarSystemRepository.class).findById(from).orElseThrow();
+        MapFleet passing = fleetOrders.create(f.game, b.getOwner(), origin, "Paso", Map.of("WARSHIP", 1));
+        passing.startLeg(a.getPlanet().getSystem(), 0, 100);
+        passing.setRouteIds(List.of(from));
+        return passing;
     }
 
     @Test

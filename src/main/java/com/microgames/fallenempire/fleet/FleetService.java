@@ -37,8 +37,9 @@ public class FleetService {
 
     @Transactional
     public List<String> move(long gameId, long userId, long fleetId, long targetId) {
-        return act(gameId, userId, fleetId, true, free((game, player, fleet) -> orders.move(game, player, fleet,
-                targetId, game.currentGameSeconds(Instant.now()))));
+        return act(gameId, userId, fleetId, true, free((game, player, fleet) -> fleet.isEngaged()
+                ? orders.orderRetreat(game, player, fleet, targetId)
+                : orders.move(game, player, fleet, targetId, game.currentGameSeconds(Instant.now()))));
     }
 
     @Transactional
@@ -49,7 +50,7 @@ public class FleetService {
     @Transactional
     public List<String> split(long gameId, long userId, long fleetId, Map<String, Integer> take, String name) {
         return act(gameId, userId, fleetId, false,
-                free((game, player, fleet) -> orders.split(game, player, fleet, take, name)));
+                loose((game, player, fleet) -> orders.split(game, player, fleet, take, name)));
     }
 
     @Transactional
@@ -61,8 +62,11 @@ public class FleetService {
         if (other.get().busy()) {
             return List.of(BUSY);
         }
+        if (other.get().isEngaged()) {
+            return List.of(ENGAGED);
+        }
         return act(gameId, userId, fleetId, false,
-                free((game, player, fleet) -> orders.merge(player, fleet, other.get())));
+                loose((game, player, fleet) -> orders.merge(player, fleet, other.get())));
     }
 
     @Transactional
@@ -92,9 +96,16 @@ public class FleetService {
 
     static final String BUSY = "Esa flota cumple una orden logística: quítala de la orden para darle órdenes.";
 
+    static final String ENGAGED = "Esa flota está trabada en combate: no se divide ni se une hasta que salga de él.";
+
     /** La acción solo con la flota libre (sin tarea). */
     private static Action free(Action action) {
         return (game, player, fleet) -> fleet.busy() ? List.of(BUSY) : action.run(game, player, fleet);
+    }
+
+    /** La acción solo con la flota libre y fuera de combate. */
+    private static Action loose(Action action) {
+        return free((game, player, fleet) -> fleet.isEngaged() ? List.of(ENGAGED) : action.run(game, player, fleet));
     }
 
     private List<String> act(long gameId, long userId, long fleetId, boolean needsClock, Action action) {

@@ -113,13 +113,16 @@ public class FleetViewService {
         } else {
             where = "En " + f.getSystem().getName();
         }
-        List<FleetViews.Option> mergeWith = f.moving() || f.busy() ? List.of() : mine.stream()
-                .filter(o -> !o.getId().equals(f.getId()) && !o.moving() && !o.busy()
+        List<FleetViews.Option> mergeWith = f.moving() || f.busy() || f.isEngaged() ? List.of() : mine.stream()
+                .filter(o -> !o.getId().equals(f.getId()) && !o.moving() && !o.busy() && !o.isEngaged()
                         && o.getSystem().getId().equals(f.getSystem().getId()))
                 .map(o -> new FleetViews.Option(String.valueOf(o.getId()), o.getName())).toList();
         return new FleetViews.FleetRow(f.getId(), f.getName(), where, f.moving(), next, destination, jumps,
                 f.getStance().name(), f.getStance().getLabel(), orders.speed(f), ships, mergeWith, f.busy(),
-                orders.cargoCapacity(f), cargo(f));
+                orders.cargoCapacity(f), cargo(f), f.isEngaged(),
+                f.getRetreatSystemId() == null ? "" : Optional.ofNullable(byId.get(f.getRetreatSystemId()))
+                        .map(StarSystem::getName).orElse(""),
+                f.getStance().getDescription());
     }
 
     /** Lo que lleva a bordo: "Mena de hierro 1200", o vacío. */

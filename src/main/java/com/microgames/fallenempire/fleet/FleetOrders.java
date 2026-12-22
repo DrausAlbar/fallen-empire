@@ -181,13 +181,47 @@ public class FleetOrders {
         return List.of();
     }
 
-    /** La flota para en el siguiente sistema (si está parada, no cambia nada). */
+    /** La flota para en el siguiente sistema (si está parada, no cambia nada); anula una retirada pendiente. */
     public List<String> stop(GamePlayer player, MapFleet fleet) {
         if (!fleet.getOwner().getId().equals(player.getId())) {
             return List.of("No es tu flota.");
         }
         fleet.setRouteIds(List.of());
+        fleet.setRetreatSystemId(null);
         return List.of();
+    }
+
+    /** Lo que se le dice al jugador que mueve una flota trabada a un sistema que no es vecino. */
+    public static final String ENGAGED_MOVE = "La flota está trabada en combate: solo puede retirarse a un sistema "
+            + "vecino, y sale tras la próxima ronda.";
+
+    /**
+     * Orden de retirada de una flota trabada en combate (paso 7.3): a un sistema vecino; sale tras la próxima ronda de
+     * combate, en la que no dispara (la cumple la etapa de combate con {@link #retreatNow}).
+     */
+    public List<String> orderRetreat(Game game, GamePlayer player, MapFleet fleet, long targetId) {
+        if (!fleet.getOwner().getId().equals(player.getId())) {
+            return List.of("No es tu flota.");
+        }
+        boolean neighbour = graph(game).getOrDefault(fleet.getSystem().getId(), List.of()).stream()
+                .anyMatch(e -> e.to() == targetId);
+        if (!neighbour) {
+            return List.of(ENGAGED_MOVE);
+        }
+        fleet.setRetreatSystemId(targetId);
+        return List.of();
+    }
+
+    /** Cumple la retirada pendiente de una flota: sale hacia el sistema vecino. Devuelve los errores de la orden. */
+    public List<String> retreatNow(Game game, MapFleet fleet, long now) {
+        Long target = fleet.getRetreatSystemId();
+        fleet.setRetreatSystemId(null);
+        if (target == null) {
+            return List.of();
+        }
+        fleet.setEngaged(false);
+        fleet.setCombatStartValue(0);
+        return move(game, fleet.getOwner(), fleet, target, now);
     }
 
     /** Fin de un tramo (lo llama el evento): llega y sigue con el siguiente tramo, o se queda si era el último. */

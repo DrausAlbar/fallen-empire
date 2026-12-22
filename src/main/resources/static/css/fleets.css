@@ -15,3 +15,8 @@
 .fl-encounters { border-color: #e57373; margin-bottom: 1rem; }
 .fl-encounters h5 { color: #e57373; }
 .fl-encounters ul { margin: 0 0 .25rem; padding-left: 1.2rem; }
+
+/* Flotas trabadas en combate y posturas (paso 7.3) */
+.fl-engaged { color: #e57373; }
+.fl-row { flex-wrap: wrap; }
+.fl-row .co-small { flex-basis: 100%; }

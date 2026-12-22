@@ -10,7 +10,8 @@ import java.util.stream.Collectors;
 /**
  * Encuentros (docs/plan-colonias.md 7.1): hay encuentro en un sistema cuando están paradas en él flotas de dueños
  * hostiles entre sí. Hasta la diplomacia (fase 11) todos los imperios son hostiles; la protección imperial no impide
- * combatir. Una flota que solo pasa por un sistema no se encuentra con nadie (las intercepciones, con las posturas).
+ * combatir. Una flota que solo pasa por un sistema no se encuentra con nadie, salvo que la intercepten
+ * ({@link InterceptionRules}).
  */
 public final class EncounterRules {
 

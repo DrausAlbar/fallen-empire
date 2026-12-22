@@ -9,6 +9,7 @@ import java.util.TreeMap;
 
 import org.springframework.stereotype.Component;
 
+import com.microgames.fallenempire.fleet.FleetOrders;
 import com.microgames.fallenempire.fleet.MapFleet;
 import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.game.engine.EmpireLog;
@@ -26,7 +27,8 @@ import com.microgames.fallenempire.warfare.rules.EncounterRules;
  * Etapa de encuentros y combate del pulso (docs/plan-colonias.md 7.1 y 7.2): abre un encuentro donde haya flotas
  * hostiles paradas en el mismo sistema, resuelve una ronda de combate automático en cada encuentro abierto
  * ({@link EncounterCombat}) y cierra los que ya no tienen flotas hostiles frente a frente; avisa a cada imperio en su
- * registro. El azar es el del pulso, en orden de encuentro.
+ * registro. Marca trabadas las flotas paradas frente a flotas hostiles y cumple las retiradas pendientes de las que ya
+ * no lo están (paso 7.3). El azar es el del pulso, en orden de encuentro.
  */
 @Component
 public class EncounterStep implements PulseStep {
@@ -37,9 +39,12 @@ public class EncounterStep implements PulseStep {
     private final GamePlayerRepository gamePlayers;
     private final EncounterCombat combat;
     private final CombatCatalog catalog;
+    private final FleetOrders fleetOrders;
 
     public EncounterStep(MapFleetRepository fleets, EncounterRepository encounters, EmpireLog log,
-                         GamePlayerRepository gamePlayers, EncounterCombat combat, CombatCatalog catalog) {
+                         GamePlayerRepository gamePlayers, EncounterCombat combat, CombatCatalog catalog,
+                         FleetOrders fleetOrders) {
+        this.fleetOrders = fleetOrders;
         this.gamePlayers = gamePlayers;
         this.fleets = fleets;
         this.encounters = encounters;
@@ -68,6 +73,11 @@ public class EncounterStep implements PulseStep {
                 combat.round(context, e, bySystem.getOrDefault(e.getSystem().getId(), List.of()), ships);
             }
             sync(context);
+        }
+        for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
+            if (!f.moving() && !f.isEngaged() && f.getRetreatSystemId() != null) {
+                fleetOrders.retreatNow(context.game(), f, context.atGameSeconds());
+            }
         }
     }
 
@@ -131,6 +141,9 @@ public class EncounterStep implements PulseStep {
                                     + rounds(ended.getRounds()) + ".");
                 }
             }
+        }
+        for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
+            f.setEngaged(!f.moving() && now.containsKey(f.getSystem().getId()));
         }
         result.sort((a, b) -> Long.compare(a.getId() == null ? 0 : a.getId(), b.getId() == null ? 0 : b.getId()));
         return result;

@@ -160,6 +160,17 @@ class LogisticsOrdersTest {
     }
 
     @Test
+    void anEngagedFleetIsNotMoved() {
+        f.warehouse.add(home, GOOD, 1000);
+        MapFleet hauler = fleet("HAULER");
+        create(hauler, 700, 0);
+        hauler.setEngaged(true);
+        logistics.pulse(f.game, 0);
+        assertEquals(LogisticsProblem.ENGAGED, orderTable.rows().get(0).getStatus());
+        assertFalse(hauler.moving());
+    }
+
+    @Test
     void deletingFreesTheFleetAndUnloadsAtAnOwnColony() {
         f.warehouse.add(home, GOOD, 1000);
         MapFleet hauler = fleet("HAULER");

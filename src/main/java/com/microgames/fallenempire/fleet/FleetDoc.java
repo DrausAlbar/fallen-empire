@@ -47,7 +47,7 @@ public final class FleetDoc {
                         rule("Dividir y unir", "solo paradas", "Al dividir queda al menos una nave; se unen flotas "
                                 + "propias paradas en el mismo sistema."),
                         rule("Visión", "donde están sus flotas", "Si viaja, el último sistema que dejó.")),
-                Arrays.stream(FleetStance.values()).map(s -> "Postura: " + s.getLabel()
-                        + " (sus reglas de retirada, en la ficha Combate automático)").toList());
+                Arrays.stream(FleetStance.values()).map(s -> "Postura: " + s.getLabel() + ". " + s.getDescription())
+                        .toList());
     }
 }

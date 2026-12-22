@@ -175,6 +175,9 @@ public class LogisticsOrders {
         if (fleet.moving()) {
             return LogisticsProblem.TRAVELLING;
         }
+        if (fleet.isEngaged()) {
+            return LogisticsProblem.ENGAGED;
+        }
         int capacity = fleetOrders.cargoCapacity(fleet);
         if (capacity <= 0 && !fleet.loaded()) {
             return LogisticsProblem.NO_CARGO_SHIPS;

@@ -20,8 +20,12 @@ public final class EncounterDoc {
                 List.of(
                         rule("Hostiles", "todos los imperios distintos", "Hasta la diplomacia (fase 11). La "
                                 + "protección imperial no impide combatir."),
-                        rule("Flotas que pasan", "no se encuentran", "Solo cuentan las paradas en el sistema al llegar "
-                                + "el pulso; las intercepciones llegan con las posturas (7.3)."),
+                        rule("Flotas que pasan", "interceptadas o no", "Una flota de paso queda detenida si en el "
+                                + "sistema hay una flota hostil armada que intercepta (Combatir con prudencia, Luchar a "
+                                + "muerte); si no, sigue su viaje."),
+                        rule("Trabadas", "paradas frente a flotas hostiles", "No se dividen ni se unen y la logística no "
+                                + "las mueve; el jugador solo puede retirarlas a un sistema vecino: salen tras la próxima "
+                                + "ronda, en la que no disparan."),
                         rule("Combate", "una ronda por pulso", "Combate automático (ficha propia) mientras siga "
                                 + "abierto; se cierra cuando ya no hay flotas hostiles paradas frente a frente, con el "
                                 + "número de rondas en el aviso.")),

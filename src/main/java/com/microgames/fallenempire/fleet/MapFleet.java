@@ -84,6 +84,17 @@ public class MapFleet {
     @Column(name = "combat_start_value", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double combatStartValue;
 
+    /**
+     * Trabada en combate (paso 7.3): parada frente a flotas hostiles o interceptada. No se divide ni se une, la
+     * logística no la mueve y solo puede retirarse a un sistema vecino ({@link #retreatSystemId}).
+     */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean engaged;
+
+    /** Sistema vecino al que se retirará por orden del jugador tras la próxima ronda de combate; null = ninguno. */
+    @Column(name = "retreat_system_id")
+    private Long retreatSystemId;
+
     protected MapFleet() {
     }
 
@@ -115,6 +126,10 @@ public class MapFleet {
         }
     }
 
+    public boolean isEngaged() { return engaged; }
+    public void setEngaged(boolean engaged) { this.engaged = engaged; }
+    public Long getRetreatSystemId() { return retreatSystemId; }
+    public void setRetreatSystemId(Long retreatSystemId) { this.retreatSystemId = retreatSystemId; }
     public double getCombatStartValue() { return combatStartValue; }
     public void setCombatStartValue(double value) { this.combatStartValue = Math.max(0, value); }
     public String getTask() { return task; }

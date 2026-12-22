@@ -51,6 +51,9 @@
                 <i class="fa-solid fa-box"></i>
                 <span th:text="${'Bodega ' + f.cargoCapacity() + (#strings.isEmpty(f.cargo()) ? ' · vacía' : ' · lleva ' + f.cargo())}"></span>
             </div>
+            <p class="co-note fl-engaged" th:if="${f.engaged()}"><i class="fa-solid fa-explosion"></i> Trabada en
+                combate: solo puede retirarse a un sistema vecino, y sale tras la próxima ronda (sin disparar).
+                <b th:if="${!#strings.isEmpty(f.retreatTo())}" th:text="${'Se retirará a ' + f.retreatTo() + '.'}"></b></p>
             <p class="co-note fl-busy" th:if="${f.busy()}"><i class="fa-solid fa-truck-ramp-box"></i> Cumple una orden
                 logística: se gestiona en <a th:href="@{/games/{id}/logistics(id=${page.head().gameId()})}">Logística</a>.</p>
 
@@ -60,7 +63,11 @@
                     <select name="target" class="form-select form-select-sm" aria-label="Destino">
                         <option th:each="d : ${page.destinations()}" th:value="${d.value()}" th:text="${d.label()}"></option>
                     </select>
-                    <button type="submit" class="fe-btn">Ir</button>
+                    <button type="submit" class="fe-btn" th:text="${f.engaged() ? 'Retirarse' : 'Ir'}">Ir</button>
+                </form>
+                <form method="post" th:if="${!#strings.isEmpty(f.retreatTo())}"
+                      th:action="@{/games/{id}/fleets/{f}/stop(id=${page.head().gameId()},f=${f.id()})}">
+                    <button type="submit" class="fe-btn">Anular la retirada</button>
                 </form>
                 <form method="post" th:if="${f.moving() and f.jumpsLeft() > 1 and !f.busy()}"
                       th:action="@{/games/{id}/fleets/{f}/stop(id=${page.head().gameId()},f=${f.id()})}">
@@ -73,6 +80,7 @@
                                 th:selected="${s.value() == f.stance()}"></option>
                     </select>
                     <button type="submit" class="fe-btn">Postura</button>
+                    <span class="co-small" th:text="${f.stanceDescription()}"></span>
                 </form>
                 <form method="post" class="fl-row" th:unless="${#lists.isEmpty(f.mergeWith())}"
                       th:action="@{/games/{id}/fleets/{f}/merge(id=${page.head().gameId()},f=${f.id()})}">
@@ -81,7 +89,7 @@
                     </select>
                     <button type="submit" class="fe-btn">Unir aquí</button>
                 </form>
-                <details th:if="${!f.moving() and !f.busy()}">
+                <details th:if="${!f.moving() and !f.busy() and !f.engaged()}">
                     <summary>Dividir</summary>
                     <form method="post" class="fl-split"
                           th:action="@{/games/{id}/fleets/{f}/split(id=${page.head().gameId()},f=${f.id()})}">

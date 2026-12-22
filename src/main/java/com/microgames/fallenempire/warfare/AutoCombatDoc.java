@@ -48,6 +48,11 @@ public final class AutoCombatDoc {
                         rule("Retirarse en inferioridad", "lo hostil vale ×" + RetreatRules.RETREAT_INFERIORITY,
                                 "Se retira tras la ronda."),
                         rule("Luchar a muerte", "nunca se retira", "Combate hasta el final."),
+                        rule("Retirada por orden", "a un sistema vecino", "El jugador puede retirar una flota trabada: "
+                                + "aguanta la ronda siguiente sin disparar (" + Math.round(
+                                AutoCombatFormulas.RETREAT_EXPOSURE * 100) + " % del fuego) y sale tras ella."),
+                        rule("Refuerzos", "se unen en la ronda siguiente", "Una flota que llega a un combate empezado "
+                                + "combate desde el pulso siguiente; el informe lo avisa a los dos bandos."),
                         rule("Retirada", "al sistema propio más cercano", "Viaja un salto hacia el sistema con colonia "
                                 + "propia más cercano (si no, al vecino más cercano). Una flota sin naves se pierde con "
                                 + "su carga.")),

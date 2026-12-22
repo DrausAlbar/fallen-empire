@@ -94,18 +94,29 @@ public class EncounterCombat {
             }
         }
         if (!AutoCombat.canFight(stacks)) {
+            for (MapFleet f : order) {
+                if (f.getRetreatSystemId() != null) {
+                    fleetOrders.retreatNow(context.game(), f, context.atGameSeconds());
+                }
+            }
             return false;
         }
+        Map<Long, Outcome> outcomes = new TreeMap<>();
+        order.forEach(f -> outcomes.computeIfAbsent(f.getOwner().getId(), k -> new Outcome(f.getOwner())));
         Set<Long> retreating = new TreeSet<>();
         Map<Long, Double> own = ownValues(stacks, false);
         Map<Long, Double> armed = ownValues(stacks, true);
         for (MapFleet f : order) {
             double value = fleetValue(stacks, f.getId());
+            long owner = f.getOwner().getId();
             if (f.getCombatStartValue() <= 0) {
                 f.setCombatStartValue(value);
+                if (encounter.getRounds() > 0 && value > 0) {
+                    reinforcement(outcomes, f);
+                }
             }
-            long owner = f.getOwner().getId();
-            if (RetreatRules.beforeRound(f.getStance(), own.getOrDefault(owner, 0.0), hostile(armed, owner))) {
+            if (f.getRetreatSystemId() != null
+                    || RetreatRules.beforeRound(f.getStance(), own.getOrDefault(owner, 0.0), hostile(armed, owner))) {
                 retreating.add(f.getId());
                 stacks.stream().filter(s -> s.fleetId() == f.getId()).forEach(s -> s.setHoldFire(true));
             }
@@ -114,8 +125,6 @@ public class EncounterCombat {
         resolver().resolveRound(stacks, context.random());
         encounter.addRound();
 
-        Map<Long, Outcome> outcomes = new TreeMap<>();
-        order.forEach(f -> outcomes.computeIfAbsent(f.getOwner().getId(), k -> new Outcome(f.getOwner())));
         for (int i = 0; i < stacks.size(); i++) {
             CombatStack s = stacks.get(i);
             MapFleetShip row = rows.get(i);
@@ -153,7 +162,11 @@ public class EncounterCombat {
                     value, own.getOrDefault(owner, 0.0), hostile(armed, owner))) {
                 retreating.add(f.getId());
             }
-            if (retreating.contains(f.getId())) {
+            if (f.getRetreatSystemId() != null) {
+                List<String> errors = fleetOrders.retreatNow(context.game(), f, context.atGameSeconds());
+                o.notes.add(errors.isEmpty() ? f.getName() + " se retira por orden."
+                        : f.getName() + " no puede retirarse: " + String.join(" ", errors));
+            } else if (retreating.contains(f.getId())) {
                 if (graph == null) {
                     graph = fleetOrders.graph(context.game());
                 }
@@ -182,7 +195,15 @@ public class EncounterCombat {
             return f.getName() + " no puede retirarse: " + String.join(" ", errors);
         }
         f.setCombatStartValue(0);
+        f.setEngaged(false);
         return f.getName() + " se retira (" + f.getStance().getLabel().toLowerCase() + ").";
+    }
+
+    /** Una flota que llega a un combate ya empezado: se avisa a su imperio y a los demás. */
+    private static void reinforcement(Map<Long, Outcome> outcomes, MapFleet f) {
+        outcomes.forEach((owner, o) -> o.notes.add(owner.equals(f.getOwner().getId())
+                ? f.getName() + " se une al combate."
+                : "Llegan refuerzos enemigos: " + f.getName() + "."));
     }
 
     private static String report(Outcome o) {

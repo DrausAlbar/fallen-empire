@@ -17,11 +17,13 @@ public final class FleetViews {
 
     /**
      * Una flota: dónde está o hacia dónde va, cuándo llega al siguiente sistema, su destino final y los saltos que
-     * le faltan, postura, velocidad, naves y las flotas con las que se puede unir.
+     * le faltan, postura, velocidad, naves, las flotas con las que se puede unir, si está trabada en combate y adónde se
+     * retirará (paso 7.3).
      */
     public record FleetRow(long id, String name, String where, boolean moving, String nextArrival, String destination,
                            int jumpsLeft, String stance, String stanceLabel, int speed, List<ShipLine> ships,
-                           List<Option> mergeWith, boolean busy, int cargoCapacity, String cargo) {
+                           List<Option> mergeWith, boolean busy, int cargoCapacity, String cargo, boolean engaged,
+                           String retreatTo, String stanceDescription) {
     }
 
     public record ShipLine(String classCode, String className, int count) {
