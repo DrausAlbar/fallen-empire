@@ -421,8 +421,9 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   compraventa con la bodega de una flota parada en la estación. (M)
 - [ ] 8.2b Mercado dinámico: factor local (oferta, demanda, facción, zona), reposición y demanda NPC en el pulso,
   eventos de mercado del catálogo. Cuando el usuario lo decida ("por ahora" el precio es fijo). (L)
-- [ ] 8.3 Reputación por jugador y facción, con sus beneficios y puntos. Bloquea: P9d. (M)
-- [ ] 8.4 Encargos de facción (entregas, escoltas). Bloquea: P9d. (M)
+- [ ] 8.3 Reputación por jugador y facción, con sus beneficios y puntos. En pausa por decisión del usuario (22-12-2026):
+  por ahora no hay reputación. (M)
+- [ ] 8.4 Encargos de facción (entregas, escoltas). En pausa con 8.3. (M)
 
 ### Fase 9 — Colonización, control y victoria · hito D (MVP)
 - [x] 9.1 Colonización: la nave colonia crea el distrito orbital del planeta; subcolonias en las lunas; base estelar de
@@ -454,7 +455,7 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 
 | # | Pregunta | Antes de | Recomendación |
 |---|---|---|---|
-| P9d | Reputación con cada facción (cómo sube y baja, rivalidad entre facciones) y qué da: beneficios, puntos, encargos. | 8.3, 8.4 | Por afinidad: Legitimistas → prestigio y protección imperial; Constitucionalistas → políticas y estabilidad; Autonomistas Económicos → precios, contratos y logística; el Imperio, tecnología. |
+| P9d | Reputación con cada facción (cómo sube y baja) y qué da: beneficios, puntos, encargos. En pausa: no se aplica todavía. Las facciones tienen una tregua entre ellas, así que de momento no hay rivalidad. | 8.3, 8.4 (en pausa) | Por afinidad: Legitimistas → prestigio y protección imperial; Constitucionalistas → políticas y estabilidad; Autonomistas Económicos → precios, contratos y logística; el Imperio, tecnología. |
 | P15b | Grupos de la web (solo para unirse a partidas): qué necesita la web (crear, unirse, roles) y cuánto dura una reserva de cupos. | 11b | Reserva de 24 h reales. |
 
 Las correcciones del catálogo (P5b) están hechas: ver la sección 2.2. Quedan dos para el paso 8.2, al pasar los
@@ -517,3 +518,4 @@ pendiente."*
 | 2026-12-22 | Preguntas | Resuelta P5d (por ahora) | — | Los nitratos se fabrican y se venden como una mercancía más; su uso como fertilizante de las granjas queda pendiente para cuando el usuario lo aplique (no bloquea ningún paso). |
 | 2026-12-22 | Preguntas | Resueltas P9c y la parte de P15 | — | Cuatro facciones (el Imperio Caído y las tres), sistema imperial en el centro del núcleo, comercio T1–T2 en todas y T3–T4 solo en el núcleo, a referencia ± 13 %. La diplomacia de la web solo sirve para unirse a partidas; la del juego es otra: la fase 11 ya no espera a P15b (que pasa a 11b). Nueva P9d: reputación y encargos. |
 | 2026-12-22 | 8.1–8.2 | Hecho | — | Catálogo `fe_faction` (`Faction`, `FactionCatalogBaseline`: FAC01 Imperio Caído en el núcleo, T1–T4; FAC02–FAC04 en las zonas 1–3, T1–T2; margen 13 %; comportamiento Comerciante, que ya funciona). Estaciones (`map/NpcStations`): el sistema más cercano al centro de cada sector no jugador (el del núcleo es el sistema imperial); el mapa las marca con un rombo. `Markets` (estaciones y precios con `economy/ReferencePrices`, que la herramienta de economía también usa) y `TradeOrders`: comprar a la bodega (un recurso a la vez) y vender lo que lleva, con una flota parada en la estación, al momento y con los créditos del imperio (`MarketRules`). Panel en la pantalla de flotas. Herramienta: Mapa → Facciones (nombre, idea, color, niveles, margen y lista de precios). Ficha `MarketDoc`. El mercado dinámico queda como 8.2b. |
+| 2026-12-22 | Preguntas | P9d en pausa | — | Las facciones tienen una tregua entre ellas (sin rivalidad) y por ahora no se aplica la reputación: 8.3 y 8.4 quedan en pausa hasta que el usuario lo decida. |
