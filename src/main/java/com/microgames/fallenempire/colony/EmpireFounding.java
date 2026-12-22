@@ -10,6 +10,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.colony.rules.StartSectors;
+import com.microgames.fallenempire.game.engine.EmpireLog;
+import com.microgames.fallenempire.game.engine.LogKind;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
@@ -35,9 +37,12 @@ public class EmpireFounding {
     private final PlanetRepository planets;
     private final EmpireRepository empires;
     private final ColonyRepository colonies;
+    private final EmpireLog log;
 
     public EmpireFounding(GamePlayerRepository players, GalaxyRepository galaxies, SectorRepository sectors,
-                          PlanetRepository planets, EmpireRepository empires, ColonyRepository colonies) {
+                          PlanetRepository planets, EmpireRepository empires, ColonyRepository colonies,
+                          EmpireLog log) {
+        this.log = log;
         this.players = players;
         this.galaxies = galaxies;
         this.sectors = sectors;
@@ -108,6 +113,8 @@ public class EmpireFounding {
         Empire empire = empires.save(new Empire(game, player, sector, home.get(),
                 game.getColony().getStartingCredits(), at));
         colonies.save(new Colony(game, player, home.get(), null, home.get().getName(), at));
+        log.add(game, player, at, LogKind.REPORT, "Nace tu imperio", "Tu imperio empieza en el sector "
+                + sector.getName() + ". El planeta natal, " + home.get().getName() + ", es tu primera colonia.");
         return Optional.of(empire);
     }
 

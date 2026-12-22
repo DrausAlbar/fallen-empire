@@ -20,7 +20,8 @@ public record GameView(
         String winnerName,           // null mientras no haya ganador
         boolean spectator,           // personal que la ve sin jugar en ella
         List<BattleResult> battles,   // batallas de la partida, de la primera a la última
-        boolean hasMap) {             // colonias: la partida tiene mapa (galaxy.html)
+        boolean hasMap,               // colonias: la partida tiene mapa (galaxy.html)
+        String imperialDate) {        // colonias: fecha imperial (Ciclo · Jornada); null en las demás
 
     public record PlayerScore(String name, int wins, boolean you, PlayerRecord record) {
     }

@@ -125,7 +125,10 @@ public final class MemoryTable<T> {
         }
     }
 
-    /** Consulta derivada por nombre: condiciones unidas con And (igualdad) y, si lleva, OrderBy de una propiedad. */
+    /**
+     * Consulta derivada por nombre: condiciones unidas con And (igualdad o LessThan[Equal] / GreaterThan[Equal]) y, si
+     * lleva, OrderBy de una propiedad.
+     */
     private Object derived(Method method, Object[] a) {
         String m = method.getName();
         String rest = m.substring(m.indexOf("By") + 2);
@@ -141,9 +144,11 @@ public final class MemoryTable<T> {
         }
         List<T> found = new ArrayList<>(rows());
         for (int i = 0; i < conditions.size(); i++) {
-            String prop = conditions.get(i);
+            String condition = conditions.get(i);
             Object expected = a[i];
-            found.removeIf(r -> !same(property(r, prop), expected));
+            String op = operator(condition);
+            String prop = condition.substring(0, condition.length() - op.length());
+            found.removeIf(r -> !matches(property(r, prop), op, expected));
         }
         if (order != null) {
             boolean desc = order.endsWith("Desc");
@@ -170,6 +175,28 @@ public final class MemoryTable<T> {
             return found;
         }
         return found.isEmpty() ? null : found.get(0);
+    }
+
+    /** Comparaciones que entiende, además de la igualdad (las más largas primero). */
+    private static final List<String> OPERATORS = List.of("LessThanEqual", "GreaterThanEqual", "LessThan",
+            "GreaterThan");
+
+    private static String operator(String condition) {
+        return OPERATORS.stream().filter(condition::endsWith).findFirst().orElse("");
+    }
+
+    private static boolean matches(Object actual, String op, Object expected) {
+        if (op.isEmpty()) {
+            return same(actual, expected);
+        }
+        double x = ((Number) actual).doubleValue();
+        double y = ((Number) expected).doubleValue();
+        return switch (op) {
+            case "LessThanEqual" -> x <= y;
+            case "GreaterThanEqual" -> x >= y;
+            case "LessThan" -> x < y;
+            default -> x > y;
+        };
     }
 
     private static boolean same(Object actual, Object expected) {

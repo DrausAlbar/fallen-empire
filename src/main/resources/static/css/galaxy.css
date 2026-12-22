@@ -77,3 +77,9 @@
 .gx-start-option { margin: 0; }
 .gx-start-option button i { margin-right: .35rem; }
 .gx-home-note i { color: var(--mg-accent, #38BDF8); margin-right: .25rem; }
+
+/* Fecha imperial y registro (fase 3) */
+.gx-date { color: #CBD5E1; font-size: .9rem; }
+.gx-date i, .gx-log-link i { color: var(--mg-accent, #38BDF8); }
+.gx-badge { display: inline-block; min-width: 1.3rem; margin-left: .3rem; padding: 0 .35rem; border-radius: 999px;
+    background: var(--mg-accent, #38BDF8); color: #0B1220; font-size: .75rem; font-weight: 700; text-align: center; }

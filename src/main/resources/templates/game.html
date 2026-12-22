@@ -32,6 +32,7 @@
          th:data-speed="${game.speedFactor()}"
          th:data-running="${game.status().name() == 'RUNNING'}">00:00:00</div>
     <p class="small">Velocidad x<span th:text="${game.speedFactor()}"></span></p>
+    <p th:if="${game.imperialDate() != null}">Fecha imperial: <strong th:text="${game.imperialDate()}"></strong></p>
     <div th:if="${game.battleTest()}" class="mb-3">
         <p class="mb-1">Marcador · al mejor de <span th:text="${game.bestOf()}"></span> batallas (puede acabar en empate)</p>
         <div th:each="p : ${game.scores()}">

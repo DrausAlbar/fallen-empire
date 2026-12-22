@@ -5,7 +5,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Borra una partida entera (solo el personal): sus batallas con todo lo que cuelga de ellas, sus imperios y colonias,
+ * Borra una partida entera (solo el personal): sus batallas con todo lo que cuelga de ellas, su motor estratégico
+ * (eventos, reloj del pulso y registro de los imperios), sus imperios y colonias,
  * su galaxia (sectores,
  * sistemas, rutas, planetas, distritos, fuentes, rasgos y bases estelares) y sus jugadores. El historial de los
  * jugadores (fe_player_stats) se conserva. Solo toca tablas fe_*. Las tablas de los paquetes map y colony que
@@ -52,6 +53,9 @@ public class GameDeletionService {
         jdbc.update("DELETE sd FROM fe_battle_side sd JOIN fe_battle b ON b.id = sd.battle_id WHERE b.game_id = ?", gameId);
         jdbc.update("DELETE l FROM fe_battle_turn_log l JOIN fe_battle b ON b.id = l.battle_id WHERE b.game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_battle WHERE game_id = ?", gameId);
+        jdbc.update("DELETE FROM fe_game_event WHERE game_id = ?", gameId);
+        jdbc.update("DELETE FROM fe_strategic_clock WHERE game_id = ?", gameId);
+        jdbc.update("DELETE FROM fe_empire_log WHERE game_id = ?", gameId);
         deleteEmpires(gameId);
         deleteGalaxy(gameId);
         jdbc.update("DELETE FROM fe_game_player WHERE game_id = ?", gameId);

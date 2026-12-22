@@ -356,12 +356,12 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   Núcleo puro en `vision/`. (M)
 
 ### Fase 3 — Motor estratégico · hito B
-- [ ] 3.1 Cola `fe_game_event` y despachador por tipo, dentro de `GameTickProcessor`. (M)
-- [ ] 3.2 Pulso estratégico con etapas fijas y recuperación de pulsos atrasados con tope; fijar el intervalo por
+- [x] 3.1 Cola `fe_game_event` y despachador por tipo, dentro de `GameTickProcessor`. (M)
+- [x] 3.2 Pulso estratégico con etapas fijas y recuperación de pulsos atrasados con tope; fijar el intervalo por
   defecto. (L)
-- [ ] 3.3 Azar determinista por pulso compartido por sus etapas. (S)
-- [ ] 3.4 Registro de sucesos del imperio: informes y avisos al jugador. (M)
-- [ ] 3.5 Calendario imperial puro (segundos de juego → ciclo y jornada; duraciones "en 1 ciclo y 3 jornadas") y su
+- [x] 3.3 Azar determinista por pulso compartido por sus etapas. (S)
+- [x] 3.4 Registro de sucesos del imperio: informes y avisos al jugador. (M)
+- [x] 3.5 Calendario imperial puro (segundos de juego → ciclo y jornada; duraciones "en 1 ciclo y 3 jornadas") y su
   uso en la UI. (S)
 
 ### Fase 4 — Colonias y economía · hito B
@@ -497,3 +497,4 @@ pendiente."*
 | 2026-12-22 | 0.4 | Hecho | — | `game.rules.ColonyModule` (código, nombre, descripción y paso pendiente) y `ModuleRegistry` (lista fija, sin Spring). Familias en sus núcleos puros: `VictoryCondition` + `SectorPointsVictory` (meta o más puntos al acabar; empate compartido; se conecta en 9.3), `ProtectionPolicy` (imperial y sin protección; decide por los `SiegeEffects` del objetivo, así uno nuevo queda cubierto), `SiegeObjective` (bloquear, saquear, conquistar), `BattleResolver` (automático 7.2, táctico 17) y `FactionBehavior` (comerciante 8.1, piratas 10, expansionista 18); las que aún no funcionan dicen su paso. Pestaña Mecánicas: sección «Modo colonias» con una ficha por familia (`MechanicsCatalog.COLONY_DOCS`). 535 tests en verde. |
 | 2026-12-22 | 2.1–2.3 | Hecho | — | `colony/Empire` (`fe_empire`: jugador, sector y planeta natal, créditos, puntos) y `colony/Colony` (`fe_colony`: un dueño por cuerpo; las subcolonias apuntan a la colonia del planeta), ambas en `GameDeletionService`. Créditos iniciales en `ColonyRules` (1000, provisional hasta P5c). Al unirse a una partida de colonias se va al mapa a elegir sector inicial (`EmpireService.chooseSector`, con la partida bloqueada y restricción única por sector); el planeta natal pasa a ser la primera colonia. Arranque por cupo cuando todas las plazas tienen imperio; al empezar por fecha, `EmpireFounding.assignRemaining` da sector libre a quien no eligió (reglas puras en `colony/rules/StartSectors`). Los sectores iniciales sin dueño quedan neutrales. La flota inicial queda para 5.3. 544 tests en verde. |
 | 2026-12-22 | 2.4 | Hecho | — | `map/MapSight` pasa a interfaz (la pantalla del mapa no conoce colonias); la implementa `vision/VisionService`: sistemas con colonia propia (también de luna) o base estelar propia, unión pura en `vision/rules/SystemSight`. El personal lo ve todo (lo decide la vista). Las flotas se suman en 5.3; sensores y última información conocida, en el paso 15. |
+| 2026-12-22 | 3.1–3.5 | Hecho | — | Piezas comunes en `game/engine` (por debajo de todos los paquetes): `GameEvent` (`fe_game_event`) con `GameEventHandler` por tipo y `GameEventQueue`; `PulseStage` (orden fijo de 5.2), `PulseStep` y `PulseContext`; registro `EmpireLog` (`fe_empire_log`, informes, avisos y alertas; al leerlo quedan vistos). Motor en `strategic`: `EventDispatcher` (orden instante e id, se borran al ejecutarse, tope 2000 por tic), `PulseRunner` (`fe_strategic_clock`; piezas por etapa y código; azar `PulseRandom` = semilla de la galaxia × 1000003 + pulso) y `StrategicEngine`, que los intercala por instante dentro de `GameTickProcessor`; recuperación con tope de 12 pulsos por tic. Pulso fijado en 600 s de juego (6 por jornada). `game.rules.ImperialCalendar` (jornada 3600 s, ciclo 24 jornadas, duraciones redondeando a la jornada) en la partida, el mapa y el registro; pantalla `/games/{id}/log` y enlace con los sucesos sin ver desde el mapa. Ficha «Tiempo y motor estratégico» en Mecánicas. Aún no hay etapas del pulso (llegan con la producción, 4.5). 559 tests en verde. |

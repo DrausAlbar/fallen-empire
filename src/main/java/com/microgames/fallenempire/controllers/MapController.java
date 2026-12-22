@@ -18,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.microgames.fallenempire.colony.EmpireService;
 import com.microgames.fallenempire.colony.view.StartViewService;
 import com.microgames.fallenempire.game.dto.GameView;
+import com.microgames.fallenempire.game.engine.EmpireLog;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.map.view.GalaxyViewService;
 import com.microgames.fallenempire.map.view.GalaxyViews;
@@ -35,9 +36,11 @@ public class MapController {
     private final GalaxyViewService views;
     private final EmpireService empires;
     private final StartViewService starts;
+    private final EmpireLog log;
 
     public MapController(GameService games, GalaxyViewService views, EmpireService empires,
-                         StartViewService starts) {
+                         StartViewService starts, EmpireLog log) {
+        this.log = log;
         this.games = games;
         this.views = views;
         this.empires = empires;
@@ -60,6 +63,9 @@ public class MapController {
         }
         model.addAttribute("galaxy", page.get());
         model.addAttribute("start", starts.startChoice(id, principal.getUserId()).orElse(null));
+        model.addAttribute("imperialDate", game.get().imperialDate());
+        model.addAttribute("unseen", log.unseen(id, principal.getUserId()));
+        model.addAttribute("isPlayer", !game.get().spectator());
         return "galaxy";
     }
 

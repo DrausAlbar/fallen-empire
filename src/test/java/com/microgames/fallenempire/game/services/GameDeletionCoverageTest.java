@@ -16,13 +16,15 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Toda tabla de los paquetes que cuelgan de una partida (map, colony; sin los catálogos) se borra con la partida:
+ * Toda tabla de los paquetes que cuelgan de una partida (los del modo colonias y el motor; sin los catálogos) se borra
+ * con la partida:
  * GameDeletionService tiene que nombrarla (CLAUDE.md). Lee las fuentes, como ArchitectureTest.
  */
 class GameDeletionCoverageTest {
 
     private static final Path ROOT = Path.of("src", "main", "java", "com", "microgames", "fallenempire");
-    private static final List<String> GAME_PACKAGES = List.of("map", "colony");
+    private static final List<String> GAME_PACKAGES = List.of("map", "colony", "strategic", "game/engine", "vision",
+            "fleet", "logistics", "warfare", "factions", "diplomacy", "trade", "research", "victory");
     private static final Pattern TABLE = Pattern.compile("@Table\\(name\\s*=\\s*\"(fe_\\w+)\"");
 
     @Test

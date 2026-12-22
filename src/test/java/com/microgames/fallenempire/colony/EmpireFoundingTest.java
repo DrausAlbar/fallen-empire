@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.colony.view.StartViewService;
 import com.microgames.fallenempire.colony.view.StartViews;
+import com.microgames.fallenempire.game.engine.EmpireLog;
+import com.microgames.fallenempire.game.engine.EmpireLogEntry;
+import com.microgames.fallenempire.game.engine.EmpireLogRepository;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.entities.GameStatus;
@@ -58,6 +61,7 @@ class EmpireFoundingTest {
     private final MemoryTable<Planet> planets = new MemoryTable<>("fe_planet", 1);
     private final MemoryTable<Empire> empires = new MemoryTable<>("fe_empire", 1);
     private final MemoryTable<Colony> colonies = new MemoryTable<>("fe_colony", 1);
+    private final MemoryTable<EmpireLogEntry> logs = new MemoryTable<>("fe_empire_log", 1);
 
     private final Game game = new Game();
     private final EmpireFounding founding;
@@ -81,7 +85,8 @@ class EmpireFoundingTest {
         founding = new EmpireFounding(players.repository(GamePlayerRepository.class),
                 galaxies.repository(GalaxyRepository.class), sectors.repository(SectorRepository.class),
                 planets.repository(PlanetRepository.class), empires.repository(EmpireRepository.class),
-                colonies.repository(ColonyRepository.class));
+                colonies.repository(ColonyRepository.class), new EmpireLog(logs.repository(EmpireLogRepository.class),
+                players.repository(GamePlayerRepository.class)));
     }
 
     private GamePlayer join(long userId) {
@@ -113,6 +118,8 @@ class EmpireFoundingTest {
         assertSame(e.getHomePlanet(), c.getPlanet());
         assertSame(p, c.getOwner());
         assertEquals(e.getHomePlanet().getName(), c.getName());
+        assertEquals(1, logs.rows().size(), "el registro cuenta el nacimiento");
+        assertSame(p, logs.rows().get(0).getPlayer());
     }
 
     @Test

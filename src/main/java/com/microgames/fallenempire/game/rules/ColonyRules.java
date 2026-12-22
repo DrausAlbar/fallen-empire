@@ -20,7 +20,7 @@ public class ColonyRules {
     public static final int STANDARD_DURATION_CYCLES = 14;
     public static final int MIN_DURATION_CYCLES = 3;
     public static final int MAX_DURATION_CYCLES = 42;
-    /** Una sexta parte de una jornada (el valor definitivo se fija con el pulso, paso 3.2). */
+    /** Seis pulsos por jornada (fijado en el paso 3.2; los ritmos de producción se calibran sobre él). */
     public static final int STANDARD_PULSE_SECONDS = 600;
     public static final ProtectionMode STANDARD_PROTECTION = ProtectionMode.IMPERIAL;
     public static final int STANDARD_POINTS_GOAL = 0;

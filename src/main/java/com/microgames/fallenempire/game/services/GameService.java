@@ -36,6 +36,7 @@ import com.microgames.fallenempire.game.repository.GameTypeRepository;
 import com.microgames.fallenempire.colony.EmpireService;
 import com.microgames.fallenempire.map.GalaxyService;
 import com.microgames.fallenempire.game.rules.ColonyRules;
+import com.microgames.fallenempire.game.rules.ImperialCalendar;
 import com.microgames.fallenempire.player.PlayerAccount;
 import com.microgames.fallenempire.player.PlayerAccountRepository;
 import com.microgames.fallenempire.player.PlayerStatsService;
@@ -319,7 +320,8 @@ public class GameService {
                     winner,
                     !player,
                     battleResults(g.getId()),
-                    GalaxyService.hasMap(g.getGameType()));
+                    GalaxyService.hasMap(g.getGameType()),
+                    g.getColony().hasMap() ? ImperialCalendar.date(g.currentGameSeconds(Instant.now())) : null);
         });
     }
 

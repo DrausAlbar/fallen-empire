@@ -18,7 +18,10 @@
                   id="gx-to-sector"></button></span>
             <span id="gx-crumb-system" class="gx-crumb-part d-none"> › <span id="gx-crumb-system-name"></span></span>
         </nav>
-        <a class="ms-auto" th:href="@{/games/{id}(id=${galaxy.gameId()})}">Volver a la partida</a>
+        <span class="ms-auto gx-date" th:if="${imperialDate != null}"><i class="fa-regular fa-calendar"></i> <span th:text="${imperialDate}"></span></span>
+        <a th:if="${isPlayer}" th:href="@{/games/{id}/log(id=${galaxy.gameId()})}" class="gx-log-link">
+            <i class="fa-solid fa-scroll"></i> Registro<span th:if="${unseen > 0}" class="gx-badge" th:text="${unseen}"></span></a>
+        <a th:href="@{/games/{id}(id=${galaxy.gameId()})}">Volver a la partida</a>
     </div>
     <div class="gx-flash gx-flash-ok" th:if="${message}" th:text="${message}" role="status"></div>
     <div class="gx-flash gx-flash-err" th:if="${errors}" role="alert">
