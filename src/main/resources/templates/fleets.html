@@ -84,6 +84,14 @@
                     <button type="submit" class="fe-btn">Postura</button>
                     <span class="co-small" th:text="${f.stanceDescription()}"></span>
                 </form>
+                <form method="post" class="fl-row" th:unless="${#lists.isEmpty(f.colonizeTargets())}"
+                      th:action="@{/games/{id}/fleets/{f}/colonize(id=${page.head().gameId()},f=${f.id()})}">
+                    <select name="planet" class="form-select form-select-sm" aria-label="Planeta que colonizar">
+                        <option th:each="p : ${f.colonizeTargets()}" th:value="${p.value()}" th:text="${p.label()}"></option>
+                    </select>
+                    <button type="submit" class="fe-btn">Colonizar</button>
+                    <span class="co-small">Gasta una nave colonia: la colonia nace con su distrito orbital.</span>
+                </form>
                 <div class="fl-siege" th:with="sg=${sieges.get(f.id())}" th:if="${sg != null}">
                     <form method="post" class="fl-row" th:unless="${#strings.isEmpty(sg.current())}"
                           th:action="@{/games/{id}/fleets/{f}/siege/lift(id=${page.head().gameId()},f=${f.id()})}">

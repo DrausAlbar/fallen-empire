@@ -18,6 +18,7 @@ import com.microgames.fallenempire.colony.Empire;
 import com.microgames.fallenempire.colony.EmpireRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
+import com.microgames.fallenempire.fleet.Colonization;
 import com.microgames.fallenempire.fleet.FleetOrders;
 import com.microgames.fallenempire.fleet.FleetShipClassRepository;
 import com.microgames.fallenempire.fleet.MapFleet;
@@ -46,10 +47,13 @@ public class FleetViewService {
     private final StarSystemRepository systems;
     private final FleetOrders orders;
     private final ResourceRepository resources;
+    private final Colonization colonization;
 
     public FleetViewService(GameRepository games, GamePlayerRepository players, EmpireRepository empires,
                             MapFleetRepository fleets, FleetShipClassRepository classes, GalaxyRepository galaxies,
-                            StarSystemRepository systems, FleetOrders orders, ResourceRepository resources) {
+                            StarSystemRepository systems, FleetOrders orders, ResourceRepository resources,
+                            Colonization colonization) {
+        this.colonization = colonization;
         this.resources = resources;
         this.games = games;
         this.players = players;
@@ -122,7 +126,9 @@ public class FleetViewService {
                 orders.cargoCapacity(f), cargo(f), f.isEngaged(),
                 f.getRetreatSystemId() == null ? "" : Optional.ofNullable(byId.get(f.getRetreatSystemId()))
                         .map(StarSystem::getName).orElse(""),
-                f.getStance().getDescription());
+                f.getStance().getDescription(),
+                colonization.targets(f).stream()
+                        .map(p -> new FleetViews.Option(String.valueOf(p.getId()), p.getName())).toList());
     }
 
     /** Lo que lleva a bordo: "Mena de hierro 1200", o vacío. */

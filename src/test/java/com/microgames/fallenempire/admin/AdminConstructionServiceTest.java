@@ -64,8 +64,8 @@ class AdminConstructionServiceTest {
     @Test
     void theDraftIsCompleteAndConsistent() {
         AdminConstructionService.Page page = service.page();
-        assertEquals(24, page.rows().size());
-        assertEquals("CON25", page.nextCode());
+        assertEquals(26, page.rows().size());
+        assertEquals("CON27", page.nextCode());
         assertEquals(2, page.rows().stream().filter(r -> r.kind().equals("DEFENSE")).count(), "batería y plataforma");
         assertEquals(List.of(ConstructionCatalogBaseline.BATTERY_CLASS),
                 page.defenseClasses().stream().map(AdminConstructionService.Option::value).toList());
@@ -83,9 +83,9 @@ class AdminConstructionServiceTest {
     @Test
     void createsAndValidates() {
         Map<String, String> ok = form("Torre de comunicaciones", "HOUSING", "", "DIS01", "ORB");
-        ok.put("code", "CON25");
+        ok.put("code", "CON27");
         assertEquals(List.of(), service.save(null, ok));
-        ConstructionType t = types.repository(ConstructionTypeRepository.class).findByCode("CON25").orElseThrow();
+        ConstructionType t = types.repository(ConstructionTypeRepository.class).findByCode("CON27").orElseThrow();
         assertEquals("DIS01,ORB", t.getDistricts());
 
         Map<String, String> bad = form("Mina", "PRODUCTION", "", new String[0]);
@@ -118,15 +118,15 @@ class AdminConstructionServiceTest {
     @Test
     void defensesNeedAStaticClassAndUnits() {
         Map<String, String> noClass = form("Torreta", "DEFENSE", "", "ORB");
-        noClass.put("code", "CON25");
+        noClass.put("code", "CON27");
         noClass.put("defenseUnits", "2");
         assertFalse(service.save(null, noClass).isEmpty());
         noClass.put("defenseClass", ConstructionCatalogBaseline.BATTERY_CLASS);
         assertEquals(List.of(), service.save(null, noClass));
-        assertEquals(2, types.repository(ConstructionTypeRepository.class).findByCode("CON25").orElseThrow()
+        assertEquals(2, types.repository(ConstructionTypeRepository.class).findByCode("CON27").orElseThrow()
                 .getDefenseUnits());
         Map<String, String> housing = form("Casas", "HOUSING", "", "DIS01");
-        housing.put("code", "CON26");
+        housing.put("code", "CON28");
         housing.put("defenseClass", ConstructionCatalogBaseline.BATTERY_CLASS);
         assertFalse(service.save(null, housing).isEmpty(), "solo las defensas llevan clase de defensa");
     }

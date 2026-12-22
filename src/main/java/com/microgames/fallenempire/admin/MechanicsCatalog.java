@@ -24,6 +24,7 @@ import com.microgames.fallenempire.battle.rules.TimeDoc;
 import com.microgames.fallenempire.battle.turn.TurnDoc;
 import com.microgames.fallenempire.factions.FactionsDoc;
 import com.microgames.fallenempire.colony.ColonyDoc;
+import com.microgames.fallenempire.fleet.ColonizationDoc;
 import com.microgames.fallenempire.fleet.FleetDoc;
 import com.microgames.fallenempire.logistics.LogisticsDoc;
 import com.microgames.fallenempire.warfare.EncounterDoc;
@@ -66,6 +67,7 @@ final class MechanicsCatalog {
     static final List<Supplier<DocSection>> COLONY_DOCS = List.of(
             StrategicDoc::doc,
             ColonyDoc::doc,
+            ColonizationDoc::doc,
             FleetDoc::doc,
             LogisticsDoc::doc,
             EncounterDoc::doc,

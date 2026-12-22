@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.colony;
 
+import java.util.List;
 import java.lang.reflect.Field;
 import java.time.Instant;
 
@@ -68,6 +69,7 @@ public final class ColonyFixture {
     public final MemoryTable<ColonyBuilding> buildings = new MemoryTable<>("fe_colony_building", 1);
     public final MemoryTable<ColonyConstruction> constructions = new MemoryTable<>("fe_colony_construction", 1);
     public final MemoryTable<ColonyStock> stocks = new MemoryTable<>("fe_colony_stock", 1);
+    public final MemoryTable<SystemBase> systemBases = new MemoryTable<>("fe_system_base", 1);
 
     public final Game game = new Game();
     public final EmpireLog log;
@@ -112,7 +114,10 @@ public final class ColonyFixture {
         orders = new ConstructionOrders(types.repository(ConstructionTypeRepository.class),
                 buildings.repository(ColonyBuildingRepository.class),
                 constructions.repository(ColonyConstructionRepository.class),
-                empires.repository(EmpireRepository.class), sites, queue, log);
+                empires.repository(EmpireRepository.class), sites, queue, log,
+                List.of(new MoonColonyEffect(planets.repository(PlanetRepository.class),
+                                colonies.repository(ColonyRepository.class), log),
+                        new SystemBaseEffect(systemBases.repository(SystemBaseRepository.class), log)));
         warehouse = new ColonyStocks(colonies.repository(ColonyRepository.class),
                 stocks.repository(ColonyStockRepository.class), buildings.repository(ColonyBuildingRepository.class),
                 types.repository(ConstructionTypeRepository.class));

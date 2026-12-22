@@ -11,7 +11,7 @@ import com.microgames.fallenempire.fleet.FleetShipClassRepository;
 import com.microgames.fallenempire.fleet.ShipCosts;
 import com.microgames.fallenempire.testsupport.MemoryTable;
 
-/** Clases de carga: solo modo colonias, civiles, con su valor de ShipValue y sin repetir. */
+/** Clases de carga y nave colonia: solo modo colonias, civiles, con su valor de ShipValue y sin repetir. */
 class CargoClassBaselineTest {
 
     private final MemoryTable<ShipClass> classes = new MemoryTable<>("fe_ship_class", 1);
@@ -21,7 +21,7 @@ class CargoClassBaselineTest {
         FleetShipClassRepository repo = classes.repository(FleetShipClassRepository.class);
         CargoClassBaseline.ensure(repo);
         CargoClassBaseline.ensure(repo);
-        assertEquals(3, classes.rows().size(), "no se repiten");
+        assertEquals(4, classes.rows().size(), "no se repiten: tres cargueros y la nave colonia");
         for (ShipClass c : classes.rows()) {
             assertTrue(c.isColoniesOnly());
             assertTrue(ShipCosts.civil(c));

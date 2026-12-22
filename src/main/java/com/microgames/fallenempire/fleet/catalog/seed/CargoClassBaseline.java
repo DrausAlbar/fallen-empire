@@ -3,6 +3,7 @@ package com.microgames.fallenempire.fleet.catalog.seed;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.fleet.FleetShipClassRepository;
+import com.microgames.fallenempire.fleet.rules.ColonizationRules;
 
 /**
  * Clases de carga del modo colonias (docs/plan-colonias.md 6.1): en el catálogo de naves, marcadas "solo modo
@@ -22,6 +23,9 @@ public final class CargoClassBaseline {
         cargo(classes, "HAULER_LIGHT", "Carguero ligero", ShipSize.SMALL, 800, 2, 300, 120, 2.0, 500, 449.4);
         cargo(classes, "HAULER_MEDIUM", "Carguero mediano", ShipSize.MEDIUM, 3000, 5, 1200, 80, 1.0, 2500, 1515.5);
         cargo(classes, "HAULER_HEAVY", "Carguero pesado", ShipSize.LARGE, 9000, 10, 4000, 50, 0.5, 10000, 4191.0);
+        // Nave colonia (paso 9.1): sin bodega; se gasta al colonizar.
+        cargo(classes, ColonizationRules.COLONY_SHIP, "Nave colonia", ShipSize.MEDIUM, 4000, 5, 1500, 60, 0.8, 0,
+                1724.0);
     }
 
     private static void cargo(FleetShipClassRepository classes, String code, String name, ShipSize size, int hull,
@@ -45,7 +49,7 @@ public final class CargoClassBaseline {
         c.setCargoCapacity(cargo);
         c.setColoniesOnly(true);
         c.setValue(value);
-        c.setRole("Carga");
+        c.setRole(cargo > 0 ? "Carga" : "Colonización");
         c.setUtilityShare(100);
         classes.save(c);
     }

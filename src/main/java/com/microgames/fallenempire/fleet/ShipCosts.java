@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.fleet;
 
+import com.microgames.fallenempire.fleet.rules.ColonizationRules;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -61,7 +62,7 @@ public class ShipCosts {
     }
 
     public static boolean civil(ShipClass c) {
-        return c.getCargoCapacity() > 0;
+        return c.getCargoCapacity() > 0 || ColonizationRules.COLONY_SHIP.equals(c.getCode());
     }
 
     public static double value(ShipClass c) {

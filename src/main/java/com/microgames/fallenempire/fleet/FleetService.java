@@ -26,9 +26,11 @@ public class FleetService {
     private final GamePlayerRepository players;
     private final MapFleetRepository fleets;
     private final FleetOrders orders;
+    private final Colonization colonization;
 
     public FleetService(GameRepository games, GamePlayerRepository players, MapFleetRepository fleets,
-                        FleetOrders orders) {
+                        FleetOrders orders, Colonization colonization) {
+        this.colonization = colonization;
         this.games = games;
         this.players = players;
         this.fleets = fleets;
@@ -77,6 +79,13 @@ public class FleetService {
             return List.of("Esa postura no existe.");
         }
         return act(gameId, userId, fleetId, false, (game, player, fleet) -> orders.stance(player, fleet, s.get()));
+    }
+
+    @Transactional
+    public List<String> colonize(long gameId, long userId, long fleetId, long planetId) {
+        return act(gameId, userId, fleetId, true, (game, player, fleet) -> fleet.busy() ? List.of(BUSY)
+                : colonization.colonize(game, player, fleet, planetId,
+                game.currentGameSeconds(java.time.Instant.now())));
     }
 
     @Transactional

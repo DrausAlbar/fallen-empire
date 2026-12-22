@@ -3,6 +3,7 @@ package com.microgames.fallenempire.colony;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.colony.catalog.ConstructionType;
@@ -32,10 +33,20 @@ public class ConstructionOrders {
     private final ColonySites sites;
     private final GameEventQueue events;
     private final EmpireLog log;
+    private final List<ConstructionEffect> effects;
 
     public ConstructionOrders(ConstructionTypeRepository types, ColonyBuildingRepository buildings,
                               ColonyConstructionRepository constructions, EmpireRepository empires,
                               ColonySites sites, GameEventQueue events, EmpireLog log) {
+        this(types, buildings, constructions, empires, sites, events, log, List.of());
+    }
+
+    @Autowired
+    public ConstructionOrders(ConstructionTypeRepository types, ColonyBuildingRepository buildings,
+                              ColonyConstructionRepository constructions, EmpireRepository empires,
+                              ColonySites sites, GameEventQueue events, EmpireLog log,
+                              List<ConstructionEffect> effects) {
+        this.effects = effects;
         this.types = types;
         this.buildings = buildings;
         this.constructions = constructions;
@@ -61,6 +72,9 @@ public class ConstructionOrders {
             return List.of("Esa ranura no existe.");
         }
         String problem = BuildRules.placeProblem(type.get(), site.get());
+        if (problem == null) {
+            problem = effect(type.get()).map(e -> e.problem(colony)).orElse(null);
+        }
         if (problem != null) {
             return List.of(problem);
         }
@@ -122,10 +136,16 @@ public class ConstructionOrders {
                     c.getTargetLevel()));
         }
         constructions.delete(c);
-        String name = types.findByCode(c.getTypeCode()).map(ConstructionType::getName).orElse(c.getTypeCode());
+        Optional<ConstructionType> type = types.findByCode(c.getTypeCode());
+        String name = type.map(ConstructionType::getName).orElse(c.getTypeCode());
         log.add(game, colony.getOwner(), at, LogKind.REPORT, "Obra terminada en " + colony.getName(),
                 name + (c.getTargetLevel() > 1 ? " sube al nivel " + c.getTargetLevel() : " ya funciona") + ".");
+        type.flatMap(this::effect).ifPresent(e -> e.complete(game, colony, at));
         startNext(game, colony, at);
+    }
+
+    private Optional<ConstructionEffect> effect(ConstructionType type) {
+        return effects.stream().filter(e -> e.kind() == type.getKind()).findFirst();
     }
 
     private void startNext(Game game, Colony colony, long at) {

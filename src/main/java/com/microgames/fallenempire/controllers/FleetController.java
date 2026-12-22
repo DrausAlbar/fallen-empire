@@ -103,6 +103,12 @@ public class FleetController {
         return back(id, flash, fleets.stance(id, principal.getUserId(), fleetId, stance), "Postura cambiada.");
     }
 
+    @PostMapping("/games/{id}/fleets/{fleetId}/colonize")
+    public String colonize(@PathVariable Long id, @PathVariable Long fleetId, @RequestParam("planet") long planet,
+                           @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        return back(id, flash, fleets.colonize(id, principal.getUserId(), fleetId, planet), "Colonia fundada.");
+    }
+
     @PostMapping("/games/{id}/fleets/{fleetId}/siege")
     public String siege(@PathVariable Long id, @PathVariable Long fleetId, @RequestParam("target") String target,
                         @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {

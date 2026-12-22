@@ -23,7 +23,7 @@ public final class FleetViews {
     public record FleetRow(long id, String name, String where, boolean moving, String nextArrival, String destination,
                            int jumpsLeft, String stance, String stanceLabel, int speed, List<ShipLine> ships,
                            List<Option> mergeWith, boolean busy, int cargoCapacity, String cargo, boolean engaged,
-                           String retreatTo, String stanceDescription) {
+                           String retreatTo, String stanceDescription, List<Option> colonizeTargets) {
     }
 
     public record ShipLine(String classCode, String className, int count) {

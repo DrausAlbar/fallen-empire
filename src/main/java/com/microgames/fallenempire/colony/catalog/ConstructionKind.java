@@ -18,7 +18,11 @@ public enum ConstructionKind {
      * Defensa planetaria u orbital (paso 7.4): cada nivel pone en los combates de su sistema unidades de una clase
      * estática del catálogo de naves.
      */
-    DEFENSE("Defensa");
+    DEFENSE("Defensa"),
+    /** Funda al terminar la subcolonia en la luna del planeta (paso 9.1). */
+    MOON_COLONY("Colonia lunar"),
+    /** Construye al terminar la base estelar del sistema (paso 9.1). */
+    SYSTEM_BASE("Base estelar");
 
     private final String label;
 

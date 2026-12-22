@@ -32,6 +32,7 @@ public final class ConstructionCatalogBaseline {
             ensureJobs(repo);
             ensureShipyard(repo);
             ensureDefenses(repo);
+            ensureSettlement(repo);
             return;
         }
         other(repo, "CON01", "Viviendas", ConstructionKind.HOUSING, "DIS01,ORB", 5, SHORT, 150, -1, 0, 100);
@@ -59,6 +60,30 @@ public final class ConstructionCatalogBaseline {
         shipyard(repo, SHIPYARD_CODE);
         battery(repo, BATTERY_CODE);
         platform(repo, PLATFORM_CODE);
+        moonColony(repo, MOON_COLONY_CODE);
+        systemBase(repo, SYSTEM_BASE_CODE);
+    }
+
+    /** Códigos de la colonia lunar y la base estelar del borrador (paso 9.1). */
+    public static final String MOON_COLONY_CODE = "CON25";
+    public static final String SYSTEM_BASE_CODE = "CON26";
+
+    private static void moonColony(ConstructionTypeRepository repo, String code) {
+        other(repo, code, "Colonia lunar", ConstructionKind.MOON_COLONY, "ORB", 1, VERY_LONG, 800, -2, 0, 0);
+    }
+
+    private static void systemBase(ConstructionTypeRepository repo, String code) {
+        other(repo, code, "Base estelar de sistema", ConstructionKind.SYSTEM_BASE, "ORB", 1, VERY_LONG, 1500, -5, 0, 0);
+    }
+
+    /** Añade la colonia lunar y la base estelar a un catálogo de antes de 9.1 que no las tiene. */
+    static void ensureSettlement(ConstructionTypeRepository repo) {
+        if (repo.findAll().stream().noneMatch(t -> t.getKind() == ConstructionKind.MOON_COLONY)) {
+            moonColony(repo, free(repo, MOON_COLONY_CODE));
+        }
+        if (repo.findAll().stream().noneMatch(t -> t.getKind() == ConstructionKind.SYSTEM_BASE)) {
+            systemBase(repo, free(repo, SYSTEM_BASE_CODE));
+        }
     }
 
     /** Códigos de las defensas del borrador (paso 7.4) y las clases estáticas que ponen en combate. */
