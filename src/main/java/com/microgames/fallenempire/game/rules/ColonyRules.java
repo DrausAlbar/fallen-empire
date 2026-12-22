@@ -8,7 +8,8 @@ import jakarta.persistence.Enumerated;
 /**
  * Reglas de una partida de colonias (docs/plan-colonias.md 0.2): el mapa (plantilla de galaxia; vacía = la partida no
  * tiene mapa), la duración en ciclos, el intervalo del pulso estratégico en segundos de juego, la protección de las
- * colonias y la meta de puntos de la condición de victoria (0 = sin meta: gana quien más tenga al acabar).
+ * colonias, la meta de puntos de la condición de victoria (0 = sin meta: gana quien más tenga al acabar) y los créditos
+ * con que empieza cada imperio.
  * <p>
  * Como {@code ObjectiveSettings}, va en el tipo de partida (valores prediseñados) y se copia a la partida al crearla;
  * ahí se aplican las opciones elegidas en el formulario, solo las que el tipo permite ({@link #allowsOptions()}).
@@ -23,6 +24,8 @@ public class ColonyRules {
     public static final int STANDARD_PULSE_SECONDS = 600;
     public static final ProtectionMode STANDARD_PROTECTION = ProtectionMode.IMPERIAL;
     public static final int STANDARD_POINTS_GOAL = 0;
+    /** Provisional hasta fijar los precios (P5c, paso 4.6b). */
+    public static final int STANDARD_STARTING_CREDITS = 1000;
 
     @Column(name = "galaxy_template_code", nullable = false, length = 10,
             columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
@@ -41,6 +44,9 @@ public class ColonyRules {
 
     @Column(name = "colony_points_goal", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int pointsGoal = STANDARD_POINTS_GOAL;
+
+    @Column(name = "colony_starting_credits", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 1000")
+    private int startingCredits = STANDARD_STARTING_CREDITS;
 
     public ColonyRules() {
     }
@@ -65,6 +71,7 @@ public class ColonyRules {
         r.pulseSeconds = pulseSeconds;
         r.protection = protection;
         r.pointsGoal = pointsGoal;
+        r.startingCredits = startingCredits;
         return r;
     }
 
@@ -96,4 +103,5 @@ public class ColonyRules {
     public int getPulseSeconds() { return pulseSeconds; }
     public ProtectionMode getProtection() { return protection; }
     public int getPointsGoal() { return pointsGoal; }
+    public int getStartingCredits() { return startingCredits; }
 }

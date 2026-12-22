@@ -9,4 +9,6 @@ public interface PlanetRepository extends JpaRepository<Planet, Long> {
     List<Planet> findByGalaxyIdOrderById(Long galaxyId);
 
     List<Planet> findBySystemIdOrderById(Long systemId);
+
+    List<Planet> findBySystemSectorIdOrderById(Long sectorId);
 }

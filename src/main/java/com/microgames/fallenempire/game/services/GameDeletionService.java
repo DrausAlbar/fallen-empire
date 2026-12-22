@@ -5,7 +5,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Borra una partida entera (solo el personal): sus batallas con todo lo que cuelga de ellas, su galaxia (sectores,
+ * Borra una partida entera (solo el personal): sus batallas con todo lo que cuelga de ellas, sus imperios y colonias,
+ * su galaxia (sectores,
  * sistemas, rutas, planetas, distritos, fuentes, rasgos y bases estelares) y sus jugadores. El historial de los
  * jugadores (fe_player_stats) se conserva. Solo toca tablas fe_*. Las tablas de los paquetes map y colony que
  * cuelgan de una partida las vigila GameDeletionCoverageTest.
@@ -51,10 +52,18 @@ public class GameDeletionService {
         jdbc.update("DELETE sd FROM fe_battle_side sd JOIN fe_battle b ON b.id = sd.battle_id WHERE b.game_id = ?", gameId);
         jdbc.update("DELETE l FROM fe_battle_turn_log l JOIN fe_battle b ON b.id = l.battle_id WHERE b.game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_battle WHERE game_id = ?", gameId);
+        deleteEmpires(gameId);
         deleteGalaxy(gameId);
         jdbc.update("DELETE FROM fe_game_player WHERE game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_game WHERE id = ?", gameId);
         return true;
+    }
+
+    /** Imperios y colonias (antes que la galaxia y los jugadores, a los que apuntan; las subcolonias primero). */
+    private void deleteEmpires(long gameId) {
+        jdbc.update("DELETE FROM fe_colony WHERE parent_id IS NOT NULL AND game_id = ?", gameId);
+        jdbc.update("DELETE FROM fe_colony WHERE game_id = ?", gameId);
+        jdbc.update("DELETE FROM fe_empire WHERE game_id = ?", gameId);
     }
 
     /** La galaxia con todo lo que cuelga de ella, de las hojas a la raíz (las lunas antes que sus planetas). */

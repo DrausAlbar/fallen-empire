@@ -10,9 +10,13 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.microgames.fallenempire.colony.EmpireService;
+import com.microgames.fallenempire.colony.view.StartViewService;
 import com.microgames.fallenempire.game.dto.GameView;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.map.view.GalaxyViewService;
@@ -21,17 +25,23 @@ import com.microgames.fallenempire.security.GamePrincipal;
 
 /**
  * Pantalla del mapa de una partida de colonias (galaxy.html): la galaxia dibujada y, al elegir un sistema, su detalle
- * por JSON (planetas, lunas y distritos si el jugador lo ve). Solo para sus jugadores y el personal.
+ * por JSON (planetas, lunas y distritos si el jugador lo ve), y la elección del sector inicial. Solo para sus jugadores
+ * y el personal.
  */
 @Controller
 public class MapController {
 
     private final GameService games;
     private final GalaxyViewService views;
+    private final EmpireService empires;
+    private final StartViewService starts;
 
-    public MapController(GameService games, GalaxyViewService views) {
+    public MapController(GameService games, GalaxyViewService views, EmpireService empires,
+                         StartViewService starts) {
         this.games = games;
         this.views = views;
+        this.empires = empires;
+        this.starts = starts;
     }
 
     @GetMapping("/games/{id}/map")
@@ -49,7 +59,20 @@ public class MapController {
             return "redirect:/games/" + id;
         }
         model.addAttribute("galaxy", page.get());
+        model.addAttribute("start", starts.startChoice(id, principal.getUserId()).orElse(null));
         return "galaxy";
+    }
+
+    @PostMapping("/games/{id}/map/sector")
+    public String chooseSector(@PathVariable Long id, @RequestParam("sectorId") Long sectorId,
+                               @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        List<String> errors = empires.chooseSector(id, principal.getUserId(), sectorId);
+        if (errors.isEmpty()) {
+            flash.addFlashAttribute("message", "Tu imperio empieza aquí: tu planeta natal ya es tu primera colonia.");
+        } else {
+            flash.addFlashAttribute("errors", errors);
+        }
+        return "redirect:/games/" + id + "/map";
     }
 
     @GetMapping("/games/{id}/map/systems/{systemId}")

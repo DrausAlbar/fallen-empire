@@ -348,10 +348,10 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   `static/js`). El jugador solo ve estrellas, sectores y rutas hasta que haya visión (2.4). (L)
 
 ### Fase 2 — Jugadores en el mapa · hito A
-- [ ] 2.1 `Empire`: estado del jugador en la partida (créditos, puntos; luego reputación y tecnología). (S)
-- [ ] 2.2 Elegir sector al unirse (marca de `GameService.join`): pantalla de elección, planeta natal, colonia inicial
-  y flota inicial (plantilla del tipo de partida). (M)
-- [ ] 2.3 Arranque LOBBY → RUNNING por fecha o cupo; los sectores no elegidos quedan neutrales. (S)
+- [x] 2.1 `Empire`: estado del jugador en la partida (créditos, puntos; luego reputación y tecnología). (S)
+- [x] 2.2 Elegir sector al unirse (marca de `GameService.join`): pantalla de elección, planeta natal, colonia inicial
+  y flota inicial (plantilla del tipo de partida). (M) La flota inicial queda para 5.3 (aún no hay flotas en el mapa).
+- [x] 2.3 Arranque LOBBY → RUNNING por fecha o cupo; los sectores no elegidos quedan neutrales. (S)
 - [ ] 2.4 Visión básica: cada jugador ve los planetas, bases y naves de los sistemas donde tiene colonia, base o flota.
   Núcleo puro en `vision/`. (M)
 
@@ -495,3 +495,4 @@ pendiente."*
 | 2026-12-22 | 0.2 | Hecho | — | `strategic/ColonyRules` (embebido en `GameType` y `Game`, se copia al crear): plantilla de galaxia (sustituye al campo suelto de 0.1, misma columna), duración en ciclos (14; elegible de 3 a 42 al crear), pulso (600 s de juego, provisional hasta 3.2), protección (`ProtectionMode.IMPERIAL`) y meta de puntos (0 = gana quien más tenga al acabar). El formulario de nueva partida enseña las reglas del tipo y la duración solo en los tipos de colonias. 516 tests en verde. |
 | 2026-12-22 | 0.3 | Hecho | — | Paquetes de 5.1 con su `package-info`; `ColonyRules` y `ProtectionMode` pasan a `game.rules`. `ArchitectureTest`: niveles `COLONY_LEVEL`, núcleos puros (`rules`, `generation`), vista solo para controladores y herramienta, y batalla táctica separada del modo colonias (reglas en 5.1). 521 tests en verde. |
 | 2026-12-22 | 0.4 | Hecho | — | `game.rules.ColonyModule` (código, nombre, descripción y paso pendiente) y `ModuleRegistry` (lista fija, sin Spring). Familias en sus núcleos puros: `VictoryCondition` + `SectorPointsVictory` (meta o más puntos al acabar; empate compartido; se conecta en 9.3), `ProtectionPolicy` (imperial y sin protección; decide por los `SiegeEffects` del objetivo, así uno nuevo queda cubierto), `SiegeObjective` (bloquear, saquear, conquistar), `BattleResolver` (automático 7.2, táctico 17) y `FactionBehavior` (comerciante 8.1, piratas 10, expansionista 18); las que aún no funcionan dicen su paso. Pestaña Mecánicas: sección «Modo colonias» con una ficha por familia (`MechanicsCatalog.COLONY_DOCS`). 535 tests en verde. |
+| 2026-12-22 | 2.1–2.3 | Hecho | — | `colony/Empire` (`fe_empire`: jugador, sector y planeta natal, créditos, puntos) y `colony/Colony` (`fe_colony`: un dueño por cuerpo; las subcolonias apuntan a la colonia del planeta), ambas en `GameDeletionService`. Créditos iniciales en `ColonyRules` (1000, provisional hasta P5c). Al unirse a una partida de colonias se va al mapa a elegir sector inicial (`EmpireService.chooseSector`, con la partida bloqueada y restricción única por sector); el planeta natal pasa a ser la primera colonia. Arranque por cupo cuando todas las plazas tienen imperio; al empezar por fecha, `EmpireFounding.assignRemaining` da sector libre a quien no eligió (reglas puras en `colony/rules/StartSectors`). Los sectores iniciales sin dueño quedan neutrales. La flota inicial queda para 5.3. 544 tests en verde. |

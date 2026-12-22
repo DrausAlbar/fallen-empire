@@ -20,6 +20,33 @@
         </nav>
         <a class="ms-auto" th:href="@{/games/{id}(id=${galaxy.gameId()})}">Volver a la partida</a>
     </div>
+    <div class="gx-flash gx-flash-ok" th:if="${message}" th:text="${message}" role="status"></div>
+    <div class="gx-flash gx-flash-err" th:if="${errors}" role="alert">
+        <div th:each="e : ${errors}" th:text="${e}"></div>
+    </div>
+
+    <section class="gx-start" th:if="${start != null and start.mustChoose()}" aria-labelledby="gx-start-title">
+        <h4 id="gx-start-title"><i class="fa-solid fa-flag"></i> Elige tu sector inicial</h4>
+        <p class="gx-note mb-2">Todos los sectores iniciales son equivalentes: mismas estrellas, planetas y riqueza, y un
+            planeta natal que será tu primera colonia. Si no eliges antes de que empiece la partida, se te asigna uno
+            libre. Los que nadie ocupe quedan neutrales.</p>
+        <div class="gx-start-list">
+            <form th:each="o : ${start.options()}" method="post"
+                  th:action="@{/games/{id}/map/sector(id=${galaxy.gameId()})}" class="gx-start-option">
+                <input type="hidden" name="sectorId" th:value="${o.sectorId()}">
+                <button type="submit" class="btn fe-btn" th:disabled="${!o.free()}"
+                        th:attr="data-sector=${o.sectorId()}"
+                        th:title="${o.free() ? 'Empezar en este sector' : 'Ya lo ha elegido otro jugador'}">
+                    <i th:class="${o.free() ? 'fa-solid fa-location-dot' : 'fa-solid fa-lock'}"></i>
+                    <span th:text="${o.name()}"></span>
+                </button>
+            </form>
+        </div>
+    </section>
+    <p class="gx-note gx-home-note" th:if="${start != null and start.homeSector() != null}">
+        <i class="fa-solid fa-house-flag"></i> Tu sector: <strong th:text="${start.homeSector()}"></strong> · planeta
+        natal <strong th:text="${start.homePlanet()}"></strong>
+    </p>
     <p class="gx-note" th:if="${galaxy.seesAll()}"><i class="fa-solid fa-eye"></i> Personal: ves todos los sistemas.</p>
     <p class="gx-note" th:unless="${galaxy.seesAll()}">Conoces las estrellas, los sectores y las rutas. Los planetas
         de un sistema solo se ven si tienes allí una colonia, una base o una flota.</p>

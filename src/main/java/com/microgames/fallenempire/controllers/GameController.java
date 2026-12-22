@@ -128,7 +128,11 @@ public class GameController {
             RedirectAttributes redirectAttributes) {
 
         var errors = gameService.join(id, principal.getUserId(), principal.isStaff());
-        if (errors.isEmpty()) {
+        if (errors.isEmpty() && gameService.hasMap(id)) {
+            // colonias: lo siguiente es elegir el sector inicial, en el mapa
+            redirectAttributes.addFlashAttribute("message", "Te has unido a la partida: elige tu sector inicial.");
+            return "redirect:/games/" + id + "/map";
+        } else if (errors.isEmpty()) {
             redirectAttributes.addFlashAttribute("message", "Te has unido a la partida.");
         } else {
             redirectAttributes.addFlashAttribute("errors", errors);

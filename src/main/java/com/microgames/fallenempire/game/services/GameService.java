@@ -33,6 +33,7 @@ import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
+import com.microgames.fallenempire.colony.EmpireService;
 import com.microgames.fallenempire.map.GalaxyService;
 import com.microgames.fallenempire.game.rules.ColonyRules;
 import com.microgames.fallenempire.player.PlayerAccount;
@@ -61,6 +62,7 @@ public class GameService {
     private final BattleRepository battleRepository;
     private final BattleSideRepository battleSideRepository;
     private final GalaxyService galaxies;
+    private final EmpireService empires;
 
     public GameService(GameRepository gameRepository,
             GameTypeRepository gameTypeRepository,
@@ -69,8 +71,10 @@ public class GameService {
             PlayerStatsService playerStats,
             BattleRepository battleRepository,
             BattleSideRepository battleSideRepository,
-            GalaxyService galaxies) {
+            GalaxyService galaxies,
+            EmpireService empires) {
         this.galaxies = galaxies;
+        this.empires = empires;
         this.battleRepository = battleRepository;
         this.battleSideRepository = battleSideRepository;
         this.playerAccounts = playerAccounts;
@@ -197,7 +201,7 @@ public class GameService {
      * personas
      * no ocupen a la vez la última plaza. Devuelve los errores (lista vacía =
      * éxito).
-     * Fase 2: recibirá el sector elegido y asignará el planeta inicial aquí mismo.
+     * En las partidas de colonias el jugador elige después su sector inicial en el mapa (EmpireService).
      */
     @Transactional
     public List<String> join(Long gameId, Long userId, boolean staff) {
@@ -267,6 +271,12 @@ public class GameService {
                     !joined && players < g.getMaxPlayers(),
                     staff && !joined);
         }).toList();
+    }
+
+    /** Si la partida tiene mapa (es de colonias). */
+    @Transactional(readOnly = true)
+    public boolean hasMap(Long gameId) {
+        return gameRepository.findById(gameId).map(g -> g.getColony().hasMap()).orElse(false);
     }
 
     /** Si el usuario es jugador de la partida. */
@@ -363,6 +373,7 @@ public class GameService {
         for (Game game : due) {
             long players = gamePlayerRepository.countByGameId(game.getId());
             if (players >= game.getGameType().getMinPlayers()) {
+                empires.assignRemaining(game, now); // colonias: sector para quien no lo eligió
                 game.start(now); // el reloj de juego arranca en 0
                 started++;
             }
