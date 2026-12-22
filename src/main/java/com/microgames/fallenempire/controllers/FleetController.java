@@ -18,6 +18,7 @@ import com.microgames.fallenempire.fleet.FleetService;
 import com.microgames.fallenempire.fleet.view.FleetViewService;
 import com.microgames.fallenempire.fleet.view.FleetViews;
 import com.microgames.fallenempire.security.GamePrincipal;
+import com.microgames.fallenempire.warfare.view.EncounterViewService;
 
 /** Pantalla de flotas de una partida de colonias (fleets.html): mover, detener, dividir, unir, postura y nombre. */
 @Controller
@@ -29,7 +30,10 @@ public class FleetController {
     private final FleetViewService views;
     private final FleetService fleets;
 
-    public FleetController(FleetViewService views, FleetService fleets) {
+    private final EncounterViewService encounters;
+
+    public FleetController(FleetViewService views, FleetService fleets, EncounterViewService encounters) {
+        this.encounters = encounters;
         this.views = views;
         this.fleets = fleets;
     }
@@ -43,6 +47,7 @@ public class FleetController {
             return "redirect:/games/" + id;
         }
         model.addAttribute("page", page.get());
+        model.addAttribute("encounters", encounters.open(id, principal.getUserId()));
         return "fleets";
     }
 

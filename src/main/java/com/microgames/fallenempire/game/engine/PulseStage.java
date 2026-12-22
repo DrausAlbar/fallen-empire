@@ -8,6 +8,7 @@ public enum PulseStage {
     PRODUCTION("Producción"),
     POPULATION("Consumo y población"),
     LOGISTICS("Logística"),
+    COMBAT("Encuentros y combate"),
     MARKETS("Mercados"),
     FACTIONS("Facciones y piratas"),
     VISION("Visión"),

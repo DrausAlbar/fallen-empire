@@ -15,6 +15,16 @@
     <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
     <p class="co-warn" th:unless="${page.head().running()}">La partida aún no ha empezado: las flotas se podrán mover
         cuando empiece.</p>
+    <section class="co-box fl-encounters" th:if="${encounters != null and !#lists.isEmpty(encounters)}" role="alert">
+        <h5><i class="fa-solid fa-triangle-exclamation"></i> Encuentros hostiles</h5>
+        <ul>
+            <li th:each="e : ${encounters}">
+                <b th:text="${e.system()}"></b>
+                <span class="co-small" th:text="${'desde hace ' + e.since() + ' · tuyas: ' + #strings.listJoin(e.ownFleets(), ', ') + ' · ajenas: ' + e.foreignFleets()}"></span>
+            </li>
+        </ul>
+        <div class="co-small">El combate automático de los encuentros llega en una próxima versión.</div>
+    </section>
     <p class="co-note" th:if="${#lists.isEmpty(page.fleets())}">No tienes flotas.</p>
 
     <div class="fl-list">

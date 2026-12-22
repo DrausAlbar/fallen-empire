@@ -10,3 +10,8 @@
 .fl-row select { flex: 1; min-width: 0; }
 .fl-split { display: flex; flex-direction: column; gap: .3rem; margin-top: .3rem; font-size: .85rem; }
 .fl-actions summary { cursor: pointer; color: #CBD5E1; font-size: .9rem; }
+
+/* Encuentros hostiles (paso 7.1) */
+.fl-encounters { border-color: #e57373; margin-bottom: 1rem; }
+.fl-encounters h5 { color: #e57373; }
+.fl-encounters ul { margin: 0 0 .25rem; padding-left: 1.2rem; }
