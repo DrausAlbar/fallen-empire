@@ -179,6 +179,19 @@ public class ShipClass {
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int utilityShare = 0;
 
+    /** Modo colonias (docs/plan-colonias.md 6.1): carga que lleva cada nave (0 = no es de carga). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int cargoCapacity = 0;
+
+    /** Solo modo colonias: no sale en las partidas tácticas ni en el equilibrio de la herramienta de batalla. */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean coloniesOnly = false;
+
+    public int getCargoCapacity() { return cargoCapacity; }
+    public void setCargoCapacity(int cargoCapacity) { this.cargoCapacity = cargoCapacity; }
+    public boolean isColoniesOnly() { return coloniesOnly; }
+    public void setColoniesOnly(boolean coloniesOnly) { this.coloniesOnly = coloniesOnly; }
+
     public double getValue() { return value; }
     public void setValue(double value) { this.value = value; }
     public String getRole() { return role; }

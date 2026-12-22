@@ -92,8 +92,9 @@ class ColonyEconomyTest {
         assertEquals(0.0, home.getComfortMet(), "no hay bienes de confort");
         assertTrue(home.getPopulation() > pop);
         assertEquals(200 - PopulationRules.demand(pop, 2), f.warehouse.amount(home, "RES000"), 1e-9);
-        assertEquals(ColonyRules.STANDARD_STARTING_CREDITS + Math.round(PopulationRules.taxes(pop, 0)),
-                empire.getCredits());
+        double taxes = PopulationRules.taxes(pop, 0);
+        assertEquals(ColonyRules.STANDARD_STARTING_CREDITS + (long) Math.floor(taxes), empire.getCredits());
+        assertEquals(taxes - Math.floor(taxes), empire.getCreditFraction(), 1e-9, "la fracción espera al siguiente pulso");
     }
 
     @Test

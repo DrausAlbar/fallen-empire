@@ -50,7 +50,7 @@ public class ColonyPopulationStep implements PulseStep {
             taxes.merge(colony.getOwner().getId(), t, Double::sum);
         }
         taxes.forEach((playerId, amount) -> empires.findByPlayerId(playerId)
-                .ifPresent(e -> e.setCredits(e.getCredits() + Math.round(amount))));
+                .ifPresent(e -> e.addCredits(amount)));
     }
 
     /** Un pulso de la población de la colonia; devuelve sus impuestos. */

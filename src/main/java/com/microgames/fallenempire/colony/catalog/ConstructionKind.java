@@ -11,7 +11,9 @@ public enum ConstructionKind {
     /** Almacén: más capacidad para las mercancías de la colonia. */
     STORAGE("Almacén"),
     /** Edificio diplomático: depósitos de los tratados de comercio (paso 12). */
-    DIPLOMATIC("Diplomático");
+    DIPLOMATIC("Diplomático"),
+    /** Astillero: construye naves (paso 5.2); cada nivel acorta lo que tarda cada nave. */
+    SHIPYARD("Astillero");
 
     private final String label;
 

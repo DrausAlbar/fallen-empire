@@ -30,6 +30,7 @@ public final class ConstructionCatalogBaseline {
     public static void seed(ConstructionTypeRepository repo) {
         if (repo.count() > 0) {
             ensureJobs(repo);
+            ensureShipyard(repo);
             return;
         }
         other(repo, "CON01", "Viviendas", ConstructionKind.HOUSING, "DIS01,ORB", 5, SHORT, 150, -1, 0, 100);
@@ -54,6 +55,26 @@ public final class ConstructionCatalogBaseline {
         production(repo, "CON19", "Fábrica militar", "BLD015", false, INDUSTRY + ",ORB", VERY_LONG, 600, -6);
         production(repo, "CON20", "Refinería espacial", "BLD016", false, "DIS04,ORB", LONG, 400, -5);
         production(repo, "CON21", "Fábrica civil", "BLD017", false, "DIS01,DIS04", MEDIUM, 300, -3);
+        shipyard(repo, SHIPYARD_CODE);
+    }
+
+    /** Código del astillero orbital del borrador. */
+    static final String SHIPYARD_CODE = "CON22";
+
+    private static void shipyard(ConstructionTypeRepository repo, String code) {
+        other(repo, code, "Astillero orbital", ConstructionKind.SHIPYARD, "ORB", 5, VERY_LONG, 800, -4, 0, 0);
+    }
+
+    /** Añade el astillero orbital a un catálogo de antes de 5.2 que aún no tiene ningún astillero. */
+    static void ensureShipyard(ConstructionTypeRepository repo) {
+        if (repo.findAll().stream().anyMatch(t -> t.getKind() == ConstructionKind.SHIPYARD)) {
+            return;
+        }
+        String code = SHIPYARD_CODE;
+        for (int n = 22; repo.findByCode(code).isPresent(); n++) {
+            code = String.format("CON%02d", n + 1);
+        }
+        shipyard(repo, code);
     }
 
     static int draftJobs(ConstructionType t) {

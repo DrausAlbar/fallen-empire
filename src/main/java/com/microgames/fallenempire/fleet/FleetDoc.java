@@ -9,6 +9,8 @@ import java.util.List;
 import com.microgames.fallenempire.battle.core.doc.DocSection;
 import com.microgames.fallenempire.fleet.rules.FleetStance;
 import com.microgames.fallenempire.fleet.rules.InitialFleet;
+import com.microgames.fallenempire.fleet.rules.ShipCostDraft;
+import com.microgames.fallenempire.fleet.rules.ShipyardRules;
 import com.microgames.fallenempire.fleet.rules.TravelRules;
 
 /**
@@ -21,7 +23,7 @@ public final class FleetDoc {
     }
 
     public static DocSection doc() {
-        return section("col-flotas", "fa-rocket", "Flotas y movimiento",
+        return section("col-flotas", "fa-rocket", "Flotas, astilleros y movimiento",
                 "Una flota está en un sistema o viaja por las rutas, por el camino más corto, a la velocidad de su "
                         + "nave más lenta (la velocidad de la clase en el catálogo de batalla). Cada tramo termina con "
                         + "un evento de llegada; detenerla la deja en el siguiente sistema.",
@@ -29,7 +31,19 @@ public final class FleetDoc {
                         rule("Tiempo de un tramo", "longitud × " + (long) TravelRules.SECONDS_PER_UNIT_AT_SPEED_1
                                 + " / velocidad s", "Mínimo " + TravelRules.MIN_LEG_SECONDS + " s de juego."),
                         rule("Flota inicial", InitialFleet.ships().toString(), "En el sistema del planeta natal, al "
-                                + "nacer el imperio. Borrador hasta que haya astilleros."),
+                                + "nacer el imperio."),
+                        rule("Coste de una nave", "valor × " + ShipCostDraft.GOODS_PER_VALUE + " mercancías, × "
+                                + ShipCostDraft.CREDITS_PER_VALUE + " cr, × " + (long) ShipCostDraft.SECONDS_PER_VALUE
+                                + " s", "Borrador de cada clase según su valor (Flotas → Coste de naves). Militares: "
+                                + "placas, blindajes, armas, láser, escudos, propulsores, sensores y computadoras; las "
+                                + "de carga, placas, piezas mecánicas, componentes y propulsores."),
+                        rule("Astillero", "tiempo de la nave / nivel", "Se construye en el distrito orbital. Se paga "
+                                + "todo el pedido al encargarlo (créditos del imperio y mercancías del almacén); una "
+                                + "nave tras otra, cada una se une a la flota de la colonia. Hasta "
+                                + ShipyardRules.MAX_QUEUE + " pedidos de " + ShipyardRules.MAX_QUANTITY
+                                + " naves; cancelar devuelve lo de las que faltan."),
+                        rule("Mantenimiento", "valor × " + ShipCostDraft.UPKEEP_PER_VALUE + " cr por nave y pulso",
+                                "Se paga en cada pulso. Con créditos en negativo no se puede encargar nada."),
                         rule("Dividir y unir", "solo paradas", "Al dividir queda al menos una nave; se unen flotas "
                                 + "propias paradas en el mismo sistema."),
                         rule("Visión", "donde están sus flotas", "Si viaja, el último sistema que dejó.")),

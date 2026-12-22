@@ -15,21 +15,28 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.microgames.fallenempire.colony.ConstructionService;
 import com.microgames.fallenempire.colony.view.ColonyViewService;
 import com.microgames.fallenempire.colony.view.ColonyViews;
+import com.microgames.fallenempire.fleet.ShipyardService;
+import com.microgames.fallenempire.fleet.view.ShipyardViewService;
 import com.microgames.fallenempire.security.GamePrincipal;
 
 /**
  * Resumen del imperio (empire.html) y pantalla de colonia (colony.html) de una partida de colonias, con encargar y
- * cancelar obras. Solo para el dueño.
+ * cancelar obras y naves del astillero. Solo para el dueño.
  */
 @Controller
 public class ColonyController {
 
     private final ColonyViewService views;
     private final ConstructionService constructions;
+    private final ShipyardViewService shipyardViews;
+    private final ShipyardService shipyards;
 
-    public ColonyController(ColonyViewService views, ConstructionService constructions) {
+    public ColonyController(ColonyViewService views, ConstructionService constructions,
+                            ShipyardViewService shipyardViews, ShipyardService shipyards) {
         this.views = views;
         this.constructions = constructions;
+        this.shipyardViews = shipyardViews;
+        this.shipyards = shipyards;
     }
 
     @GetMapping("/games/{id}/empire")
@@ -53,6 +60,7 @@ public class ColonyController {
             return "redirect:/games/" + id + "/empire";
         }
         model.addAttribute("page", page.get());
+        model.addAttribute("shipyard", shipyardViews.of(id, principal.getUserId(), colonyId).orElse(null));
         return "colony";
     }
 
@@ -62,6 +70,22 @@ public class ColonyController {
                         @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         report(flash, constructions.order(id, principal.getUserId(), colonyId, position, slot, type), "Obra encargada.");
         return "redirect:/games/" + id + "/colonies/" + colonyId;
+    }
+
+    @PostMapping("/games/{id}/colonies/{colonyId}/ships")
+    public String orderShips(@PathVariable Long id, @PathVariable Long colonyId,
+                             @RequestParam("classCode") String classCode, @RequestParam("quantity") int quantity,
+                             @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        report(flash, shipyards.order(id, principal.getUserId(), colonyId, classCode, quantity), "Naves encargadas.");
+        return "redirect:/games/" + id + "/colonies/" + colonyId + "#co-shipyard";
+    }
+
+    @PostMapping("/games/{id}/colonies/{colonyId}/ships/{orderId}/cancel")
+    public String cancelShips(@PathVariable Long id, @PathVariable Long colonyId, @PathVariable Long orderId,
+                              @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        report(flash, shipyards.cancel(id, principal.getUserId(), orderId),
+                "Pedido cancelado: se devuelve lo de las naves que faltaban.");
+        return "redirect:/games/" + id + "/colonies/" + colonyId + "#co-shipyard";
     }
 
     @PostMapping("/games/{id}/colonies/{colonyId}/cancel/{constructionId}")

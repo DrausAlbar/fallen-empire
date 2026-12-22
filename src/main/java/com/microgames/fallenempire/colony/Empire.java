@@ -51,6 +51,10 @@ public class Empire {
     @Column(nullable = false)
     private long credits;
 
+    /** Fracción de crédito aún sin sumar (impuestos y mantenimiento por pulso no son números enteros). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double creditFraction;
+
     /** Puntos de sector acumulados (los suma el pulso, paso 9.3). */
     @Column(nullable = false)
     private long points;
@@ -79,6 +83,15 @@ public class Empire {
     public Planet getHomePlanet() { return homePlanet; }
     public long getCredits() { return credits; }
     public void setCredits(long credits) { this.credits = credits; }
+    public double getCreditFraction() { return creditFraction; }
+
+    /** Suma (o resta) créditos con decimales: lo entero va a los créditos y la fracción espera al siguiente pulso. */
+    public void addCredits(double amount) {
+        double total = creditFraction + amount;
+        long whole = (long) Math.floor(total);
+        credits += whole;
+        creditFraction = total - whole;
+    }
     public long getPoints() { return points; }
     public void setPoints(long points) { this.points = points; }
     public long getFoundedAtGameSeconds() { return foundedAtGameSeconds; }

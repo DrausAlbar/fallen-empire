@@ -103,6 +103,16 @@ public class AdminEconomyService {
         return new Page(raws, recipeRows, extraction, needs, tiers, (int) Math.round(PriceModel.VALUE_ADDED * 100));
     }
 
+    /** Precio de referencia de cada recurso (por código). */
+    @Transactional(readOnly = true)
+    public Map<String, Double> prices() {
+        List<Resource> all = resources.findAll();
+        List<Recipe> allRecipes = recipes.findAll();
+        Map<Long, List<RecipeInput>> byRecipe = new HashMap<>();
+        inputs.findAll().forEach(i -> byRecipe.computeIfAbsent(i.getRecipe().getId(), k -> new ArrayList<>()).add(i));
+        return PriceModel.prices(nodes(all, allRecipes, byRecipe));
+    }
+
     /** El catálogo en la forma que lee el modelo de precios. */
     static Map<String, PriceModel.Node> nodes(List<Resource> all, List<Recipe> allRecipes,
                                               Map<Long, List<RecipeInput>> byRecipe) {

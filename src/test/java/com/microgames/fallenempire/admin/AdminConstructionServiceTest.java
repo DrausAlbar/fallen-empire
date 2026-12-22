@@ -53,8 +53,8 @@ class AdminConstructionServiceTest {
     @Test
     void theDraftIsCompleteAndConsistent() {
         AdminConstructionService.Page page = service.page();
-        assertEquals(21, page.rows().size());
-        assertEquals("CON22", page.nextCode());
+        assertEquals(22, page.rows().size());
+        assertEquals("CON23", page.nextCode());
         List<String> buildingCodes = page.buildings().stream().map(AdminConstructionService.Option::value).toList();
         for (AdminConstructionService.Row r : page.rows()) {
             assertTrue(r.kind().equals("PRODUCTION") == !r.productionBuilding().isEmpty(), r.code());
@@ -69,9 +69,9 @@ class AdminConstructionServiceTest {
     @Test
     void createsAndValidates() {
         Map<String, String> ok = form("Torre de comunicaciones", "HOUSING", "", "DIS01", "ORB");
-        ok.put("code", "CON22");
+        ok.put("code", "CON23");
         assertEquals(List.of(), service.save(null, ok));
-        ConstructionType t = types.repository(ConstructionTypeRepository.class).findByCode("CON22").orElseThrow();
+        ConstructionType t = types.repository(ConstructionTypeRepository.class).findByCode("CON23").orElseThrow();
         assertEquals("DIS01,ORB", t.getDistricts());
 
         Map<String, String> bad = form("Mina", "PRODUCTION", "", new String[0]);

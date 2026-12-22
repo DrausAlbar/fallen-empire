@@ -69,6 +69,26 @@ public class FleetOrders {
         return fleet;
     }
 
+    /**
+     * Entrega naves nuevas en un sistema: a la flota parada del dueño con ese nombre, o a una nueva si no hay.
+     */
+    public MapFleet deliver(Game game, GamePlayer owner, StarSystem system, String name, String classCode, int n) {
+        Optional<MapFleet> existing = fleets.findByOwnerIdOrderById(owner.getId()).stream()
+                .filter(f -> !f.moving() && f.getSystem().getId().equals(system.getId()) && f.getName().equals(name))
+                .findFirst();
+        if (existing.isEmpty()) {
+            return create(game, owner, system, name, Map.of(classCode, n));
+        }
+        MapFleet fleet = existing.get();
+        Optional<MapFleetShip> row = ships.findByFleetIdAndClassCode(fleet.getId(), classCode);
+        if (row.isPresent()) {
+            row.get().setCount(row.get().getCount() + n);
+        } else {
+            ships.save(new MapFleetShip(fleet, classCode, n));
+        }
+        return fleet;
+    }
+
     /** Naves por clase de una flota. */
     public Map<String, Integer> content(MapFleet fleet) {
         Map<String, Integer> out = new LinkedHashMap<>();

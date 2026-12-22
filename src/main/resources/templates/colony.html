@@ -122,6 +122,10 @@
         </section>
     </div>
 
+    <th:block th:if="${shipyard != null}">
+        <th:block th:replace="~{fragments/colony_fr.html :: coShipyard(${shipyard}, ${page})}"></th:block>
+    </th:block>
+
     <p class="co-note" th:unless="${#lists.isEmpty(page.others())}">Otras colonias:
         <th:block th:each="o, st : ${page.others()}"><a
                 th:href="@{/games/{id}/colonies/{c}(id=${page.head().gameId()},c=${o.id()})}"
