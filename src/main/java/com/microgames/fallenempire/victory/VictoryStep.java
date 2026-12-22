@@ -3,13 +3,19 @@ package com.microgames.fallenempire.victory;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.colony.Empire;
 import com.microgames.fallenempire.colony.EmpireRepository;
+import com.microgames.fallenempire.diplomacy.Diplomacy;
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.game.engine.EmpireLog;
 import com.microgames.fallenempire.game.engine.LogKind;
 import com.microgames.fallenempire.game.engine.PulseContext;
@@ -37,9 +43,18 @@ public class VictoryStep implements PulseStep {
     private final EmpireLog log;
     private final PlayerAccountRepository accounts;
     private final PlayerStatsService stats;
+    private final Diplomacy diplomacy;
 
+    /** Sin diplomacia: cada uno por su cuenta. */
     public VictoryStep(EmpireRepository empires, EmpireLog log, PlayerAccountRepository accounts,
                        PlayerStatsService stats) {
+        this(empires, log, accounts, stats, (game, now) -> Relations.none());
+    }
+
+    @Autowired
+    public VictoryStep(EmpireRepository empires, EmpireLog log, PlayerAccountRepository accounts,
+                       PlayerStatsService stats, Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
         this.empires = empires;
         this.log = log;
         this.accounts = accounts;
@@ -65,36 +80,60 @@ public class VictoryStep implements PulseStep {
             return;
         }
         List<Empire> all = empires.findByGameIdOrderById(game.getId());
+        // Una alianza gana junta (paso 11): sus puntos se suman y la representa su imperio de menor id.
+        Relations relations = diplomacy.relations(game.getId(), context.atGameSeconds());
+        Map<Long, Long> teamOf = teams(all, relations);
+        Map<Long, Long> points = new TreeMap<>();
+        all.forEach(e -> points.merge(teamOf.get(e.getId()), e.getPoints(), Long::sum));
         List<VictoryStandings.Score> scores = new ArrayList<>();
-        all.forEach(e -> scores.add(new VictoryStandings.Score(e.getId(), e.getPoints())));
+        points.forEach((team, sum) -> scores.add(new VictoryStandings.Score(team, sum)));
         VictoryResult result = condition.get().evaluate(new VictoryStandings(scores, game.getColony().getPointsGoal(),
                 PointsRules.timeUp(context.atGameSeconds(), game.getColony().getDurationCycles())));
         if (!result.decided()) {
             return;
         }
-        List<Empire> winners = all.stream().filter(e -> result.winners().contains(e.getId())).toList();
+        List<Empire> winners = all.stream().filter(e -> result.winners().contains(teamOf.get(e.getId()))).toList();
+        boolean oneTeam = result.winners().size() == 1;
         game.finish(Instant.now());
         game.setWinnerUserId(winners.size() == 1 ? winners.get(0).getPlayer().getUserId() : null);
-        record(all, winners);
+        record(all, winners, oneTeam);
         String board = standings(all);
         for (Empire e : all) {
             boolean won = winners.contains(e);
             log.add(game, e.getPlayer(), context.atGameSeconds(), won ? LogKind.REPORT : LogKind.ALERT,
-                    won ? (winners.size() > 1 ? "Victoria compartida" : "Victoria") : "Fin de la partida",
+                    won ? (winners.size() == 1 ? "Victoria" : oneTeam ? "Victoria de la alianza" : "Victoria compartida")
+                            : "Fin de la partida",
                     result.reason() + ". " + board);
         }
     }
 
     /** Historial (paso 9.4): una victoria para el ganador único; con empate, empate para los ganadores; derrota para el resto. */
-    private void record(List<Empire> all, List<Empire> winners) {
+    private void record(List<Empire> all, List<Empire> winners, boolean oneTeam) {
         List<Long> users = all.stream().map(e -> e.getPlayer().getUserId()).toList();
         if (winners.size() == 1) {
             stats.recordGame(winners.get(0).getPlayer().getUserId(), users);
             return;
         }
+        if (oneTeam) {
+            winners.forEach(w -> stats.recordGame(w.getPlayer().getUserId(), List.of(w.getPlayer().getUserId())));
+            stats.recordGame(null, all.stream().filter(e -> !winners.contains(e)).map(e -> e.getPlayer().getUserId())
+                    .toList());
+            return;
+        }
         stats.recordGameDraw(winners.stream().map(e -> e.getPlayer().getUserId()).toList());
         stats.recordGame(null, all.stream().filter(e -> !winners.contains(e)).map(e -> e.getPlayer().getUserId())
                 .toList());
+    }
+
+    /** Equipo de cada imperio (id de imperio → id del imperio que representa a su alianza, o él mismo). */
+    static Map<Long, Long> teams(List<Empire> all, Relations relations) {
+        Map<Long, Long> byAlliance = new HashMap<>();
+        Map<Long, Long> out = new HashMap<>();
+        for (Empire e : all) {
+            Long alliance = relations.allianceOf(e.getPlayer().getId());
+            out.put(e.getId(), alliance == null ? e.getId() : byAlliance.computeIfAbsent(alliance, k -> e.getId()));
+        }
+        return out;
     }
 
     /** Clasificación por puntos, para el aviso final. */

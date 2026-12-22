@@ -8,7 +8,7 @@ record PlannedBattleResolver(String code, String name, String description, Strin
         implements BattleResolver {
 
     @Override
-    public void resolveRound(List<CombatStack> stacks, Random rng) {
+    public void resolveRound(List<CombatStack> stacks, Random rng, Hostility hostility) {
         throw new UnsupportedOperationException(name + ": llega con el paso " + pendingStep);
     }
 }

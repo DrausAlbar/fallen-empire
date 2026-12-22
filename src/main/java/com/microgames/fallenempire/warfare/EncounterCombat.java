@@ -30,6 +30,7 @@ import com.microgames.fallenempire.warfare.rules.BattleResolver;
 import com.microgames.fallenempire.warfare.rules.BattleResolvers;
 import com.microgames.fallenempire.warfare.rules.CombatShip;
 import com.microgames.fallenempire.warfare.rules.CombatStack;
+import com.microgames.fallenempire.warfare.rules.Hostility;
 import com.microgames.fallenempire.warfare.rules.RetreatRules;
 
 /**
@@ -81,6 +82,12 @@ public class EncounterCombat {
      */
     public boolean round(PulseContext context, Encounter encounter, List<MapFleet> present,
                          List<ColonyDefenses.Defense> guards, Map<String, CombatShip> catalog) {
+        return round(context, encounter, present, guards, catalog, Hostility.ALL);
+    }
+
+    /** Igual, con la diplomacia de la partida: solo combaten entre sí los hostiles. */
+    public boolean round(PulseContext context, Encounter encounter, List<MapFleet> present,
+                         List<ColonyDefenses.Defense> guards, Map<String, CombatShip> catalog, Hostility hostility) {
         List<MapFleet> order = present.stream().sorted((a, b) -> a.getId().compareTo(b.getId())).toList();
         List<CombatStack> stacks = new ArrayList<>();
         List<MapFleetShip> rows = new ArrayList<>();
@@ -105,7 +112,7 @@ public class EncounterCombat {
                 defenses.add(d);
             }
         }
-        if (!AutoCombat.canFight(stacks)) {
+        if (!AutoCombat.canFight(stacks, hostility)) {
             for (MapFleet f : order) {
                 if (f.getRetreatSystemId() != null) {
                     fleetOrders.retreatNow(context.game(), f, context.atGameSeconds());
@@ -130,13 +137,14 @@ public class EncounterCombat {
                 }
             }
             if (f.getRetreatSystemId() != null
-                    || RetreatRules.beforeRound(f.getStance(), own.getOrDefault(owner, 0.0), hostile(armed, owner))) {
+                    || RetreatRules.beforeRound(f.getStance(), own.getOrDefault(owner, 0.0),
+                            hostile(armed, owner, hostility))) {
                 retreating.add(f.getId());
                 stacks.stream().filter(s -> s.fleetId() == f.getId()).forEach(s -> s.setHoldFire(true));
             }
         }
 
-        resolver().resolveRound(stacks, context.random());
+        resolver().resolveRound(stacks, context.random(), hostility);
         encounter.addRound();
 
         for (int i = 0; i < stacks.size(); i++) {
@@ -145,7 +153,7 @@ public class EncounterCombat {
             if (s.lost() > 0) {
                 outcomes.get(s.ownerId()).lost.merge(s.ship().name(), s.lost(), Integer::sum);
                 outcomes.forEach((owner, o) -> {
-                    if (owner != s.ownerId()) {
+                    if (hostility.hostile(owner, s.ownerId())) {
                         o.killed.merge(s.ship().name(), s.lost(), Integer::sum);
                     }
                 });
@@ -177,7 +185,7 @@ public class EncounterCombat {
             }
             long owner = f.getOwner().getId();
             if (!retreating.contains(f.getId()) && RetreatRules.afterRound(f.getStance(), f.getCombatStartValue(),
-                    value, own.getOrDefault(owner, 0.0), hostile(armed, owner))) {
+                    value, own.getOrDefault(owner, 0.0), hostile(armed, owner, hostility))) {
                 retreating.add(f.getId());
             }
             if (f.getRetreatSystemId() != null) {
@@ -249,9 +257,10 @@ public class EncounterCombat {
         return out;
     }
 
-    /** Valor armado hostil a un imperio: el de todos los demás. */
-    static double hostile(Map<Long, Double> armed, long owner) {
-        return armed.entrySet().stream().filter(e -> e.getKey() != owner).mapToDouble(Map.Entry::getValue).sum();
+    /** Valor armado hostil a un imperio: el de los que se combaten con él. */
+    static double hostile(Map<Long, Double> armed, long owner, Hostility hostility) {
+        return armed.entrySet().stream().filter(e -> hostility.hostile(e.getKey(), owner))
+                .mapToDouble(Map.Entry::getValue).sum();
     }
 
     private static double fleetValue(List<CombatStack> stacks, long fleetId) {

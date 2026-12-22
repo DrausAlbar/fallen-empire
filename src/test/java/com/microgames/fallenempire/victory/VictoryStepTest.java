@@ -4,11 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+import java.util.List;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyFixture;
 import com.microgames.fallenempire.colony.Empire;
@@ -79,6 +82,23 @@ class VictoryStepTest {
                 && l.getText().contains("Clasificación: 1. Jugador 100 (10)")));
         assertEquals(1, stat(a).getGamesWon(), "el ganador suma una partida ganada a su historial");
         assertEquals(1, stat(b).getGamesLost());
+    }
+
+    @Test
+    void anAllianceSumsItsPointsAndWinsTogether() {
+        Relations allied = new Relations(List.of(), Map.of(a.getOwner().getId(), 9L, b.getOwner().getId(), 9L),
+                Map.of());
+        VictoryStep together = new VictoryStep(f.empires.repository(EmpireRepository.class), f.log,
+                accounts.repository(PlayerAccountRepository.class),
+                new PlayerStatsService(stats.repository(PlayerStatsRepository.class)), (game, now) -> allied);
+        ReflectionTestUtils.setField(f.game.getColony(), "pointsGoal", 10);
+        empire(a).setPoints(6);
+        empire(b).setPoints(5);
+        together.run(pulse(600));
+        assertEquals(GameStatus.FINISHED, f.game.getStatus(), "6 + 5 llega a la meta");
+        assertEquals(2, f.logs.rows().stream().filter(l -> l.getTitle().equals("Victoria de la alianza")).count());
+        assertEquals(1, stat(a).getGamesWon());
+        assertEquals(1, stat(b).getGamesWon());
     }
 
     private PlayerStats stat(Colony c) {

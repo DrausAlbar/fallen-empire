@@ -68,6 +68,10 @@ public class GameDeletionService {
      * apuntan; las subcolonias primero).
      */
     private void deleteEmpires(long gameId) {
+        jdbc.update("DELETE m FROM fe_alliance_member m JOIN fe_alliance a ON a.id = m.alliance_id WHERE a.game_id = ?",
+                gameId);
+        jdbc.update("DELETE FROM fe_alliance WHERE game_id = ?", gameId);
+        jdbc.update("DELETE FROM fe_treaty WHERE game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_encounter WHERE game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_logistics_order WHERE game_id = ?", gameId);
         jdbc.update("DELETE s FROM fe_map_fleet_ship s JOIN fe_map_fleet f ON f.id = s.fleet_id WHERE f.game_id = ?",

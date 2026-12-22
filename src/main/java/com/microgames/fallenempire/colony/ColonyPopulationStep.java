@@ -1,8 +1,10 @@
 package com.microgames.fallenempire.colony;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.colony.rules.PopulationRules;
@@ -18,6 +20,7 @@ import com.microgames.fallenempire.game.engine.PulseStep;
 @Component
 public class ColonyPopulationStep implements PulseStep {
 
+    private final List<TaxShares> shares;
     private final ColonyRepository colonies;
     private final EmpireRepository empires;
     private final ColonyStocks stocks;
@@ -25,6 +28,13 @@ public class ColonyPopulationStep implements PulseStep {
 
     public ColonyPopulationStep(ColonyRepository colonies, EmpireRepository empires, ColonyStocks stocks,
                                 ColonyEconomy economy) {
+        this(colonies, empires, stocks, economy, List.of());
+    }
+
+    @Autowired
+    public ColonyPopulationStep(ColonyRepository colonies, EmpireRepository empires, ColonyStocks stocks,
+                                ColonyEconomy economy, List<TaxShares> shares) {
+        this.shares = List.copyOf(shares);
         this.colonies = colonies;
         this.empires = empires;
         this.stocks = stocks;
@@ -49,6 +59,7 @@ public class ColonyPopulationStep implements PulseStep {
             double t = live(colony, catalog);
             taxes.merge(colony.getOwner().getId(), t, Double::sum);
         }
+        shares.forEach(s -> s.share(context, taxes));
         taxes.forEach((playerId, amount) -> empires.findByPlayerId(playerId)
                 .ifPresent(e -> e.addCredits(amount)));
     }

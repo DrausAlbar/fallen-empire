@@ -8,12 +8,15 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.diplomacy.Diplomacy;
 import com.microgames.fallenempire.fleet.rules.FleetStance;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.entities.GameStatus;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
+import com.microgames.fallenempire.map.StarSystem;
+import com.microgames.fallenempire.map.StarSystemRepository;
 
 /**
  * Órdenes de flota desde la pantalla de flotas, con la partida bloqueada (el tic no puede mover la flota a la vez).
@@ -27,9 +30,17 @@ public class FleetService {
     private final MapFleetRepository fleets;
     private final FleetOrders orders;
     private final Colonization colonization;
+    private final StarSystemRepository systems;
+    private final Diplomacy diplomacy;
+
+    /** Sin derecho de paso solo se atraviesan los sistemas que controla otro jugador (paso 11). */
+    static final String NO_PASSAGE = "Sin derecho de paso no puedes detenerte en un sistema que controla otro jugador.";
 
     public FleetService(GameRepository games, GamePlayerRepository players, MapFleetRepository fleets,
-                        FleetOrders orders, Colonization colonization) {
+                        FleetOrders orders, Colonization colonization, StarSystemRepository systems,
+                        Diplomacy diplomacy) {
+        this.systems = systems;
+        this.diplomacy = diplomacy;
         this.colonization = colonization;
         this.games = games;
         this.players = players;
@@ -39,9 +50,18 @@ public class FleetService {
 
     @Transactional
     public List<String> move(long gameId, long userId, long fleetId, long targetId) {
-        return act(gameId, userId, fleetId, true, free((game, player, fleet) -> fleet.isEngaged()
-                ? orders.orderRetreat(game, player, fleet, targetId)
-                : orders.move(game, player, fleet, targetId, game.currentGameSeconds(Instant.now()))));
+        return act(gameId, userId, fleetId, true, free((game, player, fleet) -> {
+            if (fleet.isEngaged()) {
+                return orders.orderRetreat(game, player, fleet, targetId);
+            }
+            long now = game.currentGameSeconds(Instant.now());
+            Optional<StarSystem> target = systems.findById(targetId);
+            if (target.isPresent() && !diplomacy.relations(gameId, now).mayStop(player.getId(),
+                    target.get().getControllerId())) {
+                return List.of(NO_PASSAGE);
+            }
+            return orders.move(game, player, fleet, targetId, now);
+        }));
     }
 
     @Transactional

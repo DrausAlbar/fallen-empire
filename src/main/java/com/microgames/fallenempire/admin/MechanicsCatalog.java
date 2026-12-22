@@ -25,6 +25,7 @@ import com.microgames.fallenempire.battle.turn.TurnDoc;
 import com.microgames.fallenempire.factions.FactionsDoc;
 import com.microgames.fallenempire.factions.MarketDoc;
 import com.microgames.fallenempire.colony.ColonyDoc;
+import com.microgames.fallenempire.diplomacy.DiplomacyDoc;
 import com.microgames.fallenempire.fleet.ColonizationDoc;
 import com.microgames.fallenempire.fleet.FleetDoc;
 import com.microgames.fallenempire.fleet.InactivityDoc;
@@ -73,6 +74,7 @@ final class MechanicsCatalog {
             ColonizationDoc::doc,
             FleetDoc::doc,
             LogisticsDoc::doc,
+            DiplomacyDoc::doc,
             EncounterDoc::doc,
             AutoCombatDoc::doc,
             DefenseDoc::doc,

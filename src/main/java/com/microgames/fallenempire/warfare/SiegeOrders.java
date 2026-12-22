@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,6 +13,8 @@ import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyRepository;
 import com.microgames.fallenempire.colony.Empire;
 import com.microgames.fallenempire.colony.EmpireRepository;
+import com.microgames.fallenempire.diplomacy.Diplomacy;
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.fleet.MapFleet;
 import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.fleet.MapFleetShipRepository;
@@ -47,9 +50,20 @@ public class SiegeOrders {
     private final Shields shields;
     private final EmpireLog log;
 
+    private final Diplomacy diplomacy;
+
+    /** Sin diplomacia: todos contra todos. */
     public SiegeOrders(GameRepository games, GamePlayerRepository players, MapFleetRepository fleets,
                        MapFleetShipRepository ships, ColonyRepository colonies, CombatCatalog catalog,
                        EmpireRepository empires, Shields shields, EmpireLog log) {
+        this(games, players, fleets, ships, colonies, catalog, empires, shields, log, (game, now) -> Relations.freeForAll());
+    }
+
+    @Autowired
+    public SiegeOrders(GameRepository games, GamePlayerRepository players, MapFleetRepository fleets,
+                       MapFleetShipRepository ships, ColonyRepository colonies, CombatCatalog catalog,
+                       EmpireRepository empires, Shields shields, EmpireLog log, Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
         this.empires = empires;
         this.shields = shields;
         this.log = log;
@@ -87,12 +101,12 @@ public class SiegeOrders {
         }
         MapFleet f = fleet.get();
         Colony c = colony.get();
-        boolean hostileHere = !c.getOwner().getId().equals(player.get().getId())
+        long now = game.get().currentGameSeconds(Instant.now());
+        boolean hostileHere = diplomacy.relations(gameId, now).hostile(player.get().getId(), c.getOwner().getId())
                 && c.getPlanet().getSystem().getId().equals(f.getSystem().getId());
         boolean armed = CombatCatalog.armed(ships.findByFleetIdOrderByClassCode(f.getId()), catalog.load());
         List<String> errors = new ArrayList<>(SiegeRules.declare(!f.moving(), armed, hostileHere, objective.get(),
                 protection(game.get())));
-        long now = game.get().currentGameSeconds(Instant.now());
         if (Shields.peace(game.get(), now)) {
             errors.add(ShieldRules.PEACE);
         } else if (shields.shielded(game.get(), now).contains(c.getOwner().getId())) {

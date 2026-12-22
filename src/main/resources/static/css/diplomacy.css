@@ -1,0 +1,19 @@
+/* Pantalla de diplomacia (diplomacy.html) */
+.dp-block { margin-bottom: 1.5rem; }
+.dp-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.dp-actions form { margin: 0; }
+.dp-propose { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin-top: .8rem; }
+.dp-propose h5 { flex-basis: 100%; margin: 0; }
+.dp-propose label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; }
+.dp-propose .dp-check { flex-direction: row; align-items: center; }
+.dp-propose .co-small { flex-basis: 100%; }
+.dp-types { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem;
+    margin: .4rem 0 0; font-size: .8rem; opacity: .85; }
+.dp-types dt { font-weight: 600; }
+.dp-types dd { margin: 0; }
+.dp-rel { display: inline-block; padding: 0 .45rem; border-radius: .6rem; border: 1px solid currentColor;
+    font-size: .8rem; }
+.dp-rel-ally { color: #22C55E; }
+.dp-rel-war { color: #EF4444; }
+.dp-rel-soon { color: #F59E0B; }
+.dp-rel-neutral { opacity: .75; }

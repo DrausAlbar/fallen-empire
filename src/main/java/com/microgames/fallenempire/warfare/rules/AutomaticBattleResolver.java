@@ -23,7 +23,7 @@ public final class AutomaticBattleResolver implements BattleResolver {
     }
 
     @Override
-    public void resolveRound(List<CombatStack> stacks, Random rng) {
-        AutoCombat.round(stacks, rng);
+    public void resolveRound(List<CombatStack> stacks, Random rng, Hostility hostility) {
+        AutoCombat.round(stacks, rng, hostility);
     }
 }

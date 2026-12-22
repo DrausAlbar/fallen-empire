@@ -7,10 +7,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.diplomacy.Diplomacy;
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.fleet.MapFleet;
 import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.fleet.MapFleetShipRepository;
@@ -42,8 +45,18 @@ public class SiegeStep implements PulseStep {
     private final EmpireLog log;
     private final Shields shields;
 
+    private final Diplomacy diplomacy;
+
+    /** Sin diplomacia: todos contra todos. */
     public SiegeStep(MapFleetRepository fleets, MapFleetShipRepository ships, ColonyRepository colonies,
                      ColonyDefenses defenses, CombatCatalog catalog, EmpireLog log, Shields shields) {
+        this(fleets, ships, colonies, defenses, catalog, log, shields, (game, now) -> Relations.freeForAll());
+    }
+
+    @Autowired
+    public SiegeStep(MapFleetRepository fleets, MapFleetShipRepository ships, ColonyRepository colonies,
+                     ColonyDefenses defenses, CombatCatalog catalog, EmpireLog log, Shields shields, Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
         this.shields = shields;
         this.fleets = fleets;
         this.ships = ships;
@@ -70,6 +83,7 @@ public class SiegeStep implements PulseStep {
         Map<String, CombatShip> classes = catalog.load();
         ProtectionPolicy protection = SiegeOrders.protection(context.game());
         java.util.Set<Long> shielded = shields.shielded(context.game(), context.atGameSeconds());
+        Relations relations = diplomacy.relations(gameId, context.atGameSeconds());
         Map<Long, Colony> byId = new TreeMap<>();
         colonies.findByGameIdOrderById(gameId).forEach(c -> byId.put(c.getId(), c));
         // Flotas armadas paradas, por sistema y dueño; y las que bloquean, por colonia.
@@ -90,7 +104,7 @@ public class SiegeStep implements PulseStep {
             Optional<SiegeObjective> objective = SiegeObjectives.REGISTRY.find(f.getSiegeObjective());
             boolean valid = target != null && objective.isPresent() && objective.get().ready() && armed
                     && protection.allows(objective.get()) && !shielded.contains(target.getOwner().getId())
-                    && !target.getOwner().getId().equals(f.getOwner().getId())
+                    && relations.hostile(f.getOwner().getId(), target.getOwner().getId())
                     && target.getPlanet().getSystem().getId().equals(f.getSystem().getId());
             if (!valid) {
                 f.clearSiege();

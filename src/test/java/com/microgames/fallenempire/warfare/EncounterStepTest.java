@@ -12,6 +12,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.microgames.fallenempire.diplomacy.rules.TreatyType;
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.ShipSize;
@@ -214,6 +216,32 @@ class EncounterStepTest {
         step.run(pulse(1800));
         assertFalse(e.open());
         assertEquals(2, logs("Fin del encuentro"));
+    }
+
+    /** El mismo paso de encuentros con las relaciones que se le den (diplomacia, paso 11). */
+    private EncounterStep stepWith(Relations relations) {
+        return new EncounterStep(fleets.repository(MapFleetRepository.class),
+                encounterTable.repository(EncounterRepository.class), f.log,
+                f.players.repository(GamePlayerRepository.class),
+                new EncounterCombat(fleets.repository(MapFleetRepository.class),
+                        ships.repository(MapFleetShipRepository.class), fleetOrders,
+                        f.colonies.repository(ColonyRepository.class),
+                        logisticsTable.repository(LogisticsOrderRepository.class), f.log),
+                catalog(), fleetOrders, new ColonyDefenses(f.colonies.repository(ColonyRepository.class),
+                        f.buildings.repository(ColonyBuildingRepository.class),
+                        f.types.repository(ConstructionTypeRepository.class)), shields(), (game, now) -> relations);
+    }
+
+    @Test
+    void neutralEmpiresCrossWithoutEncounterUntilWar() {
+        fleet(a, a);
+        fleet(b, a);
+        stepWith(Relations.none()).run(pulse(600));
+        assertTrue(encounterTable.rows().isEmpty(), "sin tratados son neutrales: no hay encuentro");
+        Relations war = new Relations(List.of(new Relations.Link(a.getOwner().getId(), b.getOwner().getId(),
+                TreatyType.WAR)), Map.of(), Map.of());
+        stepWith(war).run(pulse(1200));
+        assertEquals(1, encounterTable.rows().size(), "en guerra sí");
     }
 
     @Test

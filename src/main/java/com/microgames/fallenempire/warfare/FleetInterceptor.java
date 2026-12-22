@@ -5,9 +5,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.fleet.FleetInterception;
+import com.microgames.fallenempire.diplomacy.Diplomacy;
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.fleet.MapFleet;
 import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.fleet.MapFleetShipRepository;
@@ -31,8 +34,18 @@ public class FleetInterceptor implements FleetInterception {
     private final EmpireLog log;
     private final Shields shields;
 
+    private final Diplomacy diplomacy;
+
+    /** Sin diplomacia: todos contra todos. */
     public FleetInterceptor(MapFleetRepository fleets, MapFleetShipRepository ships, CombatCatalog catalog,
                             EmpireLog log, Shields shields) {
+        this(fleets, ships, catalog, log, shields, (game, now) -> Relations.freeForAll());
+    }
+
+    @Autowired
+    public FleetInterceptor(MapFleetRepository fleets, MapFleetShipRepository ships, CombatCatalog catalog,
+                            EmpireLog log, Shields shields, Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
         this.shields = shields;
         this.fleets = fleets;
         this.ships = ships;
@@ -55,10 +68,11 @@ public class FleetInterceptor implements FleetInterception {
             return false;
         }
         Map<String, CombatShip> classes = catalog.load();
+        Relations relations = diplomacy.relations(game.getId(), atGameSeconds);
         Optional<MapFleet> interceptor = here.stream()
                 .filter(f -> !shielded.contains(f.getOwner().getId()))
                 .filter(f -> InterceptionRules.intercepts(f.getOwner().getId(), f.getStance(), armed(f, classes),
-                        arriving.getOwner().getId()))
+                        arriving.getOwner().getId(), relations::hostile))
                 .findFirst();
         if (interceptor.isEmpty()) {
             return false;

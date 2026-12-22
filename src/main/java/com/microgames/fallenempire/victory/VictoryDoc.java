@@ -18,7 +18,8 @@ public final class VictoryDoc {
         return ModuleRegistryDoc.section("col-victoria", "fa-trophy", "Victoria",
                 "La partida elige su tipo de victoria al crearse. Tras el control, cada sector dominado da "
                         + PointsRules.SECTOR_POINTS_PER_PULSE + " punto por pulso a su dueño; al final de cada pulso, "
-                        + "la condición mira los puntos de cada imperio, la meta y si se acabó el tiempo. Si alguien "
+                        + "la condición mira los puntos de cada imperio (los de una alianza se suman y ganan juntos), la meta y si "
+                        + "se acabó el tiempo. Si alguien "
                         + "gana, la partida termina y todos reciben la clasificación final en su registro.",
                 VictoryConditions.REGISTRY);
     }

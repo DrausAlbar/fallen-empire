@@ -18,8 +18,9 @@ public final class EncounterDoc {
                 "Hay un encuentro en un sistema cuando están paradas en él flotas de imperios hostiles. Lo abre y lo "
                         + "cierra la etapa de encuentros del pulso, que avisa a cada imperio en su registro.",
                 List.of(
-                        rule("Hostiles", "todos los imperios distintos", "Hasta la diplomacia (fase 11). La "
-                                + "protección imperial no impide combatir."),
+                        rule("Hostiles", "solo los imperios en guerra", "Sin tratados los imperios son neutrales y "
+                                + "sus flotas se cruzan sin combatir (ficha Diplomacia). Los neutrales presentes no "
+                                + "entran en el combate. La protección imperial no impide combatir."),
                         rule("Flotas que pasan", "interceptadas o no", "Una flota de paso queda detenida si en el "
                                 + "sistema hay una flota hostil armada que intercepta (Combatir con prudencia, Luchar a "
                                 + "muerte); si no, sigue su viaje."),

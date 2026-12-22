@@ -22,30 +22,37 @@ public final class EncounterRules {
     public record Presence(long systemId, long ownerId) {
     }
 
-    /** Si dos imperios son hostiles (hasta la fase 11, todos los distintos). */
+    /** Si dos imperios son hostiles sin diplomacia (todos los distintos). */
     public static boolean hostile(long ownerA, long ownerB) {
-        return ownerA != ownerB;
+        return Hostility.ALL.hostile(ownerA, ownerB);
     }
 
     /** Sistemas con encuentro y los dueños presentes en cada uno, en orden. */
     public static Map<Long, Set<Long>> encounters(Collection<Presence> presences) {
+        return encounters(presences, Hostility.ALL);
+    }
+
+    /** Sistemas con encuentro y, en cada uno, los dueños que tienen allí algún hostil (sin los neutrales). */
+    public static Map<Long, Set<Long>> encounters(Collection<Presence> presences, Hostility hostility) {
         Map<Long, Set<Long>> owners = new TreeMap<>();
         for (Presence p : presences) {
             owners.computeIfAbsent(p.systemId(), k -> new TreeSet<>()).add(p.ownerId());
         }
-        return owners.entrySet().stream().filter(e -> anyHostile(e.getValue()))
-                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, TreeMap::new));
-    }
-
-    private static boolean anyHostile(Set<Long> owners) {
-        for (long a : owners) {
-            for (long b : owners) {
-                if (hostile(a, b)) {
-                    return true;
+        Map<Long, Set<Long>> out = new TreeMap<>();
+        owners.forEach((system, present) -> {
+            Set<Long> fighting = new TreeSet<>();
+            for (long a : present) {
+                for (long b : present) {
+                    if (hostility.hostile(a, b)) {
+                        fighting.add(a);
+                    }
                 }
             }
-        }
-        return false;
+            if (!fighting.isEmpty()) {
+                out.put(system, fighting);
+            }
+        });
+        return out;
     }
 
     /** Los dueños como texto guardable: "3,7". */

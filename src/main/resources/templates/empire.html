@@ -39,20 +39,21 @@
     <h5 class="co-subtitle">Clasificación</h5>
     <table class="co-table">
         <thead>
-        <tr><th>#</th><th>Jugador</th><th class="text-end">Puntos</th><th class="text-end">Sectores</th></tr>
+        <tr><th>#</th><th>Jugador</th><th>Alianza</th><th class="text-end">Puntos</th><th class="text-end">Sectores</th></tr>
         </thead>
         <tbody>
         <tr th:each="s : ${standings}" th:classappend="${s.me() ? 'co-me' : ''}">
             <td th:text="${s.rank()}"></td>
             <td><span th:text="${s.player()}"></span>
                 <span class="co-tag" th:if="${s.inactive()}">Inactivo</span></td>
+            <td th:text="${s.alliance()}"></td>
             <td class="text-end" th:text="${s.points()}"></td>
             <td class="text-end" th:text="${s.sectors()}"></td>
         </tr>
         </tbody>
     </table>
     <p class="co-small">Cada sector dominado da puntos en cada pulso. Gana quien llegue a la meta o tenga más puntos
-        al acabar la partida.</p>
+        al acabar la partida; los puntos de los miembros de una alianza se suman y ganan juntos.</p>
 </main>
 
 <footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>

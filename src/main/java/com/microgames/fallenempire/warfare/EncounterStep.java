@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.fleet.FleetOrders;
@@ -21,7 +22,10 @@ import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.map.StarSystem;
 import com.microgames.fallenempire.warfare.rules.CombatShip;
+import com.microgames.fallenempire.diplomacy.Diplomacy;
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.warfare.rules.EncounterRules;
+import com.microgames.fallenempire.warfare.rules.Hostility;
 
 /**
  * Etapa de encuentros y combate del pulso (docs/plan-colonias.md 7.1 y 7.2): abre un encuentro donde haya flotas
@@ -44,10 +48,21 @@ public class EncounterStep implements PulseStep {
     private final FleetOrders fleetOrders;
     private final ColonyDefenses defenses;
     private final Shields shields;
+    private final Diplomacy diplomacy;
 
+    /** Sin diplomacia: todos contra todos. */
     public EncounterStep(MapFleetRepository fleets, EncounterRepository encounters, EmpireLog log,
                          GamePlayerRepository gamePlayers, EncounterCombat combat, CombatCatalog catalog,
                          FleetOrders fleetOrders, ColonyDefenses defenses, Shields shields) {
+        this(fleets, encounters, log, gamePlayers, combat, catalog, fleetOrders, defenses, shields,
+                (game, now) -> Relations.freeForAll());
+    }
+
+    @Autowired
+    public EncounterStep(MapFleetRepository fleets, EncounterRepository encounters, EmpireLog log,
+                         GamePlayerRepository gamePlayers, EncounterCombat combat, CombatCatalog catalog,
+                         FleetOrders fleetOrders, ColonyDefenses defenses, Shields shields, Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
         this.shields = shields;
         this.defenses = defenses;
         this.fleetOrders = fleetOrders;
@@ -73,7 +88,9 @@ public class EncounterStep implements PulseStep {
     public void run(PulseContext context) {
         Map<String, CombatShip> ships = catalog.load();
         Set<Long> shielded = shields.shielded(context.game(), context.atGameSeconds());
-        List<Encounter> open = sync(context, ships, shielded);
+        Relations relations = diplomacy.relations(context.game().getId(), context.atGameSeconds());
+        Hostility hostility = relations::hostile;
+        List<Encounter> open = sync(context, ships, shielded, hostility);
         // Donde se ha combatido en este pulso no se repara hasta el siguiente.
         Set<Long> fighting = new java.util.TreeSet<>();
         open.forEach(e -> fighting.add(e.getSystem().getId()));
@@ -82,11 +99,14 @@ public class EncounterStep implements PulseStep {
             Map<Long, List<ColonyDefenses.Defense>> guards = defenses.bySystem(context.game().getId());
             for (Encounter e : open) {
                 long system = e.getSystem().getId();
-                combat.round(context, e, bySystem.getOrDefault(system, List.of()),
+                Set<Long> sides = e.ownerIds();
+                combat.round(context, e, bySystem.getOrDefault(system, List.of()).stream()
+                                .filter(f -> sides.contains(f.getOwner().getId())).toList(),
                         guards.getOrDefault(system, List.of()).stream()
-                                .filter(d -> !shielded.contains(d.colony().getOwner().getId())).toList(), ships);
+                                .filter(d -> !shielded.contains(d.colony().getOwner().getId())
+                                        && sides.contains(d.colony().getOwner().getId())).toList(), ships, hostility);
             }
-            open = sync(context, ships, shielded);
+            open = sync(context, ships, shielded, hostility);
         }
         open.forEach(e -> fighting.add(e.getSystem().getId()));
         defenses.repair(defenses.bySystem(context.game().getId()), fighting);
@@ -108,7 +128,8 @@ public class EncounterStep implements PulseStep {
     }
 
     /** Abre y cierra los encuentros según las flotas paradas; devuelve los abiertos, en orden de id. */
-    private List<Encounter> sync(PulseContext context, Map<String, CombatShip> ships, Set<Long> shielded) {
+    private List<Encounter> sync(PulseContext context, Map<String, CombatShip> ships, Set<Long> shielded,
+                                 Hostility hostility) {
         List<EncounterRules.Presence> presences = new ArrayList<>();
         Map<Long, StarSystem> systems = new HashMap<>();
         Map<Long, GamePlayer> players = new HashMap<>();
@@ -131,7 +152,7 @@ public class EncounterStep implements PulseStep {
                 }
             }
         }
-        Map<Long, Set<Long>> now = EncounterRules.encounters(presences);
+        Map<Long, Set<Long>> now = EncounterRules.encounters(presences, hostility);
         Map<Long, Encounter> open = new HashMap<>();
         for (Encounter e : encounters.findByGameIdOrderById(context.game().getId())) {
             if (e.open()) {
@@ -169,7 +190,7 @@ public class EncounterStep implements PulseStep {
             }
         }
         for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
-            f.setEngaged(!f.moving() && now.containsKey(f.getSystem().getId())
+            f.setEngaged(!f.moving() && now.getOrDefault(f.getSystem().getId(), Set.of()).contains(f.getOwner().getId())
                     && !shielded.contains(f.getOwner().getId()));
         }
         result.sort((a, b) -> Long.compare(a.getId() == null ? 0 : a.getId(), b.getId() == null ? 0 : b.getId()));

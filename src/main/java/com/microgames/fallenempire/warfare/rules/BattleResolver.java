@@ -12,5 +12,5 @@ import com.microgames.fallenempire.game.rules.ColonyModule;
 public interface BattleResolver extends ColonyModule {
 
     /** Resuelve una ronda: cambia las naves y el daño de cada grupo. */
-    void resolveRound(List<CombatStack> stacks, Random rng);
+    void resolveRound(List<CombatStack> stacks, Random rng, Hostility hostility);
 }

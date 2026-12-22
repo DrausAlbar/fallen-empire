@@ -46,7 +46,8 @@ public final class FleetDoc {
                                 "Se paga en cada pulso. Con créditos en negativo no se puede encargar nada."),
                         rule("Dividir y unir", "solo paradas", "Al dividir queda al menos una nave; se unen flotas "
                                 + "propias paradas en el mismo sistema."),
-                        rule("Visión", "donde están sus flotas", "Si viaja, el último sistema que dejó.")),
+                        rule("Visión", "donde están sus flotas", "Si viaja, el último sistema que dejó. También "
+                                + "se ve lo que ven los aliados y quien comparte visión por tratado.")),
                 Arrays.stream(FleetStance.values()).map(s -> "Postura: " + s.getLabel() + ". " + s.getDescription())
                         .toList());
     }

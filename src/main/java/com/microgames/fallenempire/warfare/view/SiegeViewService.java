@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.diplomacy.Diplomacy;
+import com.microgames.fallenempire.diplomacy.rules.Relations;
 import com.microgames.fallenempire.fleet.MapFleet;
 import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.game.entities.Game;
@@ -38,8 +40,11 @@ public class SiegeViewService {
     private final ColonyRepository colonies;
     private final EmpireRepository empires;
 
+    private final Diplomacy diplomacy;
+
     public SiegeViewService(GameRepository games, GamePlayerRepository players, MapFleetRepository fleets,
-                            ColonyRepository colonies, EmpireRepository empires) {
+                            ColonyRepository colonies, EmpireRepository empires, Diplomacy diplomacy) {
+        this.diplomacy = diplomacy;
         this.empires = empires;
         this.games = games;
         this.players = players;
@@ -89,6 +94,7 @@ public class SiegeViewService {
             return out;
         }
         Long me = player.get().getId();
+        Relations relations = diplomacy.relations(gameId, game.get().currentGameSeconds(java.time.Instant.now()));
         ProtectionPolicy protection = SiegeOrders.protection(game.get());
         List<SiegeObjective> usable = new ArrayList<>();
         List<String> forbidden = new ArrayList<>();
@@ -109,7 +115,7 @@ public class SiegeViewService {
             Long system = f.getSystem().getId();
             List<SiegeOption> options = new ArrayList<>();
             for (Colony c : all) {
-                if (!c.getOwner().getId().equals(me) && c.getPlanet().getSystem().getId().equals(system)) {
+                if (relations.hostile(me, c.getOwner().getId()) && c.getPlanet().getSystem().getId().equals(system)) {
                     for (SiegeObjective o : usable) {
                         options.add(new SiegeOption(c.getId(), o.code(), o.name() + " " + c.getName()));
                     }

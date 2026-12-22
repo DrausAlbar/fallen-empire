@@ -16,7 +16,13 @@ public final class InterceptionRules {
     /** Si una flota parada detiene a otra que pasa. */
     public static boolean intercepts(long interceptorOwner, FleetStance interceptorStance, boolean interceptorArmed,
                                      long passingOwner) {
+        return intercepts(interceptorOwner, interceptorStance, interceptorArmed, passingOwner, Hostility.ALL);
+    }
+
+    /** Igual, con la diplomacia de la partida. */
+    public static boolean intercepts(long interceptorOwner, FleetStance interceptorStance, boolean interceptorArmed,
+                                     long passingOwner, Hostility hostility) {
         return interceptorArmed && interceptorStance != null && interceptorStance.intercepts()
-                && EncounterRules.hostile(interceptorOwner, passingOwner);
+                && hostility.hostile(interceptorOwner, passingOwner);
     }
 }
