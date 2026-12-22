@@ -30,6 +30,10 @@ public class MapFleetShip {
     @Column(nullable = false)
     private int count;
 
+    /** Daño al casco de combate que aún no ha destruido otra nave (paso 7.2). */
+    @Column(name = "hull_damage", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double hullDamage;
+
     protected MapFleetShip() {
     }
 
@@ -45,4 +49,6 @@ public class MapFleetShip {
     public String getClassCode() { return classCode; }
     public int getCount() { return count; }
     public void setCount(int count) { this.count = count; }
+    public double getHullDamage() { return hullDamage; }
+    public void setHullDamage(double hullDamage) { this.hullDamage = Math.max(0, hullDamage); }
 }

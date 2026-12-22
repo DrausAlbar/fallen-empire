@@ -1,8 +1,8 @@
 package com.microgames.fallenempire.fleet.rules;
 
 /**
- * Postura de una flota (docs/plan-colonias.md 2.2, P13): cómo combate sin su jugador. Las reglas de cada una llegan con
- * el combate automático (pasos 7.2 y 7.3); por ahora solo se elige y se guarda.
+ * Postura de una flota (docs/plan-colonias.md 2.2, P13): cómo combate sin su jugador. Cuándo se retira cada una del
+ * combate automático, en warfare/rules/RetreatRules (paso 7.2); las intercepciones y los refuerzos, con el 7.3.
  */
 public enum FleetStance {
 

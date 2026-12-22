@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Pestaña Flotas → Combate automático (AdminAutoCombatController): calibración contra el duelo táctico. -->
+<div th:fragment="autoCombat" th:with="p=${acPage}">
+    <p class="adm-note mb-3">El mismo enfrentamiento en el combate automático del modo colonias (media de
+        <span th:text="${p.runs()}"></span> combates con semillas distintas, a muerte) y en el duelo táctico de la
+        herramienta. Una ronda automática vale <span th:text="${p.roundTicks()}"></span> ticks tácticos: el duelo se
+        traduce a rondas equivalentes para comparar.</p>
+
+    <form method="get" th:action="@{/admin/auto-combat}" class="adm-card ac-form">
+        <label>Bando A
+            <select class="form-select form-select-sm" name="a">
+                <option th:each="o : ${p.classes()}" th:value="${o.value()}" th:text="${o.label()}"
+                        th:selected="${o.value() == p.form().classA()}"></option>
+            </select>
+        </label>
+        <label>Naves A <input class="form-control form-control-sm" type="number" name="na" min="1"
+                              th:max="${p.maxShips()}" th:value="${p.form().shipsA()}"></label>
+        <label>Bando B
+            <select class="form-select form-select-sm" name="b">
+                <option th:each="o : ${p.classes()}" th:value="${o.value()}" th:text="${o.label()}"
+                        th:selected="${o.value() == p.form().classB()}"></option>
+            </select>
+        </label>
+        <label>Naves B <input class="form-control form-control-sm" type="number" name="nb" min="1"
+                              th:max="${p.maxShips()}" th:value="${p.form().shipsB()}"></label>
+        <label>Distancia del duelo <input class="form-control form-control-sm" type="number" name="distance" min="0"
+                                          th:max="${p.duelRange()}" th:value="${p.form().distance()}"></label>
+        <button class="btn btn-sm btn-primary align-self-end" type="submit">Comparar</button>
+    </form>
+
+    <div class="alert alert-warning mt-3" th:if="${p.error() != null}" th:text="${p.error()}"></div>
+
+    <div class="ac-grid mt-3" th:if="${p.auto() != null}">
+        <div class="adm-card">
+            <div class="adm-card-title">Combate automático</div>
+            <table class="table table-sm adm-table">
+                <tbody>
+                <tr><th>Rondas (media)</th><td th:text="${p.auto().rounds()}"></td></tr>
+                <tr><th>Naves que quedan A</th><td th:text="${p.auto().shipsLeftA()}"></td></tr>
+                <tr><th>Naves que quedan B</th><td th:text="${p.auto().shipsLeftB()}"></td></tr>
+                <tr><th>Victorias A / B / empates</th>
+                    <td th:text="${p.auto().winsA() + ' / ' + p.auto().winsB() + ' / ' + p.auto().draws()}"></td></tr>
+                <tr><th>Mejor impacto A → B</th><td th:text="${p.auto().hitA() + ' %'}"></td></tr>
+                <tr><th>Mejor impacto B → A</th><td th:text="${p.auto().hitB() + ' %'}"></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="adm-card" th:if="${p.tactical() != null}">
+            <div class="adm-card-title">Duelo táctico</div>
+            <table class="table table-sm adm-table">
+                <tbody>
+                <tr><th>Ticks</th><td th:text="${p.tactical().ticks() + (p.tactical().timeLimit() ? ' (tope)' : '')}"></td></tr>
+                <tr><th>Rondas automáticas equivalentes</th><td th:text="${p.tactical().equivalentRounds()}"></td></tr>
+                <tr><th>Naves que quedan A</th><td th:text="${p.tactical().shipsLeftA()}"></td></tr>
+                <tr><th>Naves que quedan B</th><td th:text="${p.tactical().shipsLeftB()}"></td></tr>
+                <tr><th>Resultado</th><td th:text="${p.tactical().outcome()}"></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -20,10 +20,11 @@
         <ul>
             <li th:each="e : ${encounters}">
                 <b th:text="${e.system()}"></b>
-                <span class="co-small" th:text="${'desde hace ' + e.since() + ' · tuyas: ' + #strings.listJoin(e.ownFleets(), ', ') + ' · ajenas: ' + e.foreignFleets()}"></span>
+                <span class="co-small" th:text="${'desde hace ' + e.since() + ' · tuyas: ' + #strings.listJoin(e.ownFleets(), ', ') + ' · ajenas: ' + e.foreignFleets() + ' · rondas: ' + e.rounds()}"></span>
             </li>
         </ul>
-        <div class="co-small">El combate automático de los encuentros llega en una próxima versión.</div>
+        <div class="co-small">Se combate una ronda en cada pulso según la postura de cada flota; el informe de cada
+            ronda llega a tu registro.</div>
     </section>
     <p class="co-note" th:if="${#lists.isEmpty(page.fleets())}">No tienes flotas.</p>
 

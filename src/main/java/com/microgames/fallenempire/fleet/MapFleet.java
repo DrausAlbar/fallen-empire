@@ -80,6 +80,10 @@ public class MapFleet {
     @Column(name = "cargo_amount", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double cargoAmount;
 
+    /** Valor de sus naves al entrar en el combate en curso (paso 7.2); 0 = no combate. */
+    @Column(name = "combat_start_value", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double combatStartValue;
+
     protected MapFleet() {
     }
 
@@ -111,6 +115,8 @@ public class MapFleet {
         }
     }
 
+    public double getCombatStartValue() { return combatStartValue; }
+    public void setCombatStartValue(double value) { this.combatStartValue = Math.max(0, value); }
     public String getTask() { return task; }
     public void setTask(String task) { this.task = task; }
     public String getCargoResource() { return cargoResource; }

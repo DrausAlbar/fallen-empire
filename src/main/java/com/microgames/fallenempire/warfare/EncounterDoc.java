@@ -22,8 +22,9 @@ public final class EncounterDoc {
                                 + "protección imperial no impide combatir."),
                         rule("Flotas que pasan", "no se encuentran", "Solo cuentan las paradas en el sistema al llegar "
                                 + "el pulso; las intercepciones llegan con las posturas (7.3)."),
-                        rule("Combate", "pendiente (7.2)", "Cada encuentro se resolverá por rondas repartidas en el "
-                                + "tiempo.")),
+                        rule("Combate", "una ronda por pulso", "Combate automático (ficha propia) mientras siga "
+                                + "abierto; se cierra cuando ya no hay flotas hostiles paradas frente a frente, con el "
+                                + "número de rondas en el aviso.")),
                 List.of());
     }
 }

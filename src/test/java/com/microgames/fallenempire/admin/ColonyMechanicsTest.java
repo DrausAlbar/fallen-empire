@@ -40,9 +40,12 @@ class ColonyMechanicsTest {
     void pendingModulesSayTheirStep() {
         AdminView.Section battles = catalog.colonyMechanics().stream()
                 .filter(s -> s.id().equals("col-combate")).findFirst().orElseThrow();
+        AdminView.Rule tactical = battles.rules().stream()
+                .filter(r -> r.value().equals(BattleResolvers.TACTICAL)).findFirst().orElseThrow();
+        assertTrue(tactical.note().endsWith("Llega en el paso 17 del plan."), tactical.note());
         AdminView.Rule automatic = battles.rules().stream()
                 .filter(r -> r.value().equals(BattleResolvers.AUTOMATIC)).findFirst().orElseThrow();
-        assertTrue(automatic.note().endsWith("Llega en el paso 7.2 del plan."), automatic.note());
+        assertTrue(automatic.note().endsWith("Funciona."), automatic.note());
     }
 
     @Test

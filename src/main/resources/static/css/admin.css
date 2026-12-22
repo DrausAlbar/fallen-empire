@@ -186,3 +186,6 @@
 .sc-inputs { display: grid; grid-template-columns: 1fr 7rem; gap: .25rem .5rem; margin-top: .25rem; }
 .sc-tag { font-size: .75rem; padding: 0 .4rem; border: 1px solid var(--fe-border, #3a4660); border-radius: .5rem; margin-left: .25rem; }
 .sc-draft { border-color: #c9a227; color: #e6c35c; }
+.ac-form { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-end; }
+.ac-form label { display: flex; flex-direction: column; font-size: .85rem; min-width: 9rem; }
+.ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }

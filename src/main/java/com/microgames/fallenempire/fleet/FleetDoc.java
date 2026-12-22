@@ -48,6 +48,6 @@ public final class FleetDoc {
                                 + "propias paradas en el mismo sistema."),
                         rule("Visión", "donde están sus flotas", "Si viaja, el último sistema que dejó.")),
                 Arrays.stream(FleetStance.values()).map(s -> "Postura: " + s.getLabel()
-                        + " (sus reglas llegan con el combate automático)").toList());
+                        + " (sus reglas de retirada, en la ficha Combate automático)").toList());
     }
 }

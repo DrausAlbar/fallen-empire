@@ -10,26 +10,92 @@ import java.util.Random;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
+import com.microgames.fallenempire.battle.entities.ShipSize;
+import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyFixture;
+import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.fleet.FleetOrders;
+import com.microgames.fallenempire.fleet.FleetShipClassRepository;
 import com.microgames.fallenempire.fleet.MapFleet;
 import com.microgames.fallenempire.fleet.MapFleetRepository;
+import com.microgames.fallenempire.fleet.MapFleetShip;
+import com.microgames.fallenempire.fleet.MapFleetShipRepository;
+import com.microgames.fallenempire.fleet.rules.FleetStance;
 import com.microgames.fallenempire.game.engine.PulseContext;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
+import com.microgames.fallenempire.logistics.LogisticsOrder;
+import com.microgames.fallenempire.logistics.LogisticsOrderRepository;
+import com.microgames.fallenempire.map.GalaxyRepository;
+import com.microgames.fallenempire.map.HyperlaneRepository;
+import com.microgames.fallenempire.map.StarSystemRepository;
 import com.microgames.fallenempire.testsupport.MemoryTable;
 import com.microgames.fallenempire.warfare.rules.EncounterRules;
 
-/** Encuentros: se abren con flotas hostiles paradas en el mismo sistema, se cierran al irse y avisan. */
+/**
+ * Encuentros: se abren con flotas hostiles paradas en el mismo sistema, combaten una ronda por pulso, se cierran al
+ * irse o caer un bando y avisan.
+ */
 class EncounterStepTest {
 
     private final ColonyFixture f = new ColonyFixture(2);
     private final MemoryTable<MapFleet> fleets = new MemoryTable<>("fe_map_fleet", 1);
+    private final MemoryTable<MapFleetShip> ships = new MemoryTable<>("fe_map_fleet_ship", 1);
+    private final MemoryTable<ShipClass> classes = new MemoryTable<>("fe_ship_class", 1);
+    private final MemoryTable<ShipClassWeapon> loadouts = new MemoryTable<>("fe_ship_class_weapon", 1);
+    private final MemoryTable<LogisticsOrder> logisticsTable = new MemoryTable<>("fe_logistics_order", 1);
     private final MemoryTable<Encounter> encounterTable = new MemoryTable<>("fe_encounter", 1);
+    private final FleetOrders fleetOrders = new FleetOrders(fleets.repository(MapFleetRepository.class),
+            ships.repository(MapFleetShipRepository.class), classes.repository(FleetShipClassRepository.class),
+            f.galaxies.repository(GalaxyRepository.class), f.systems.repository(StarSystemRepository.class),
+            f.lanes.repository(HyperlaneRepository.class), f.queue, f.log);
     private final EncounterStep step = new EncounterStep(fleets.repository(MapFleetRepository.class),
-            encounterTable.repository(EncounterRepository.class), f.log, f.players.repository(GamePlayerRepository.class));
+            encounterTable.repository(EncounterRepository.class), f.log, f.players.repository(GamePlayerRepository.class),
+            new EncounterCombat(fleets.repository(MapFleetRepository.class),
+                    ships.repository(MapFleetShipRepository.class), fleetOrders,
+                    f.colonies.repository(ColonyRepository.class),
+                    logisticsTable.repository(LogisticsOrderRepository.class), f.log),
+            new CombatCatalog(classes.repository(FleetShipClassRepository.class),
+                    loadouts.repository(CombatLoadoutRepository.class)));
     private final Colony a = f.homeColony(100);
     private final Colony b = f.homeColony(200);
+
+    EncounterStepTest() {
+        Weapon cannon = new Weapon();
+        ReflectionTestUtils.setField(cannon, "id", 1L);
+        cannon.setCode("CANNON");
+        cannon.setName("Cañón");
+        cannon.setDamage(50);
+        cannon.setPenetration(10);
+        cannon.setCadence(1);
+        cannon.setMagazineSize(1);
+        ShipClass warship = shipClass(1, "WARSHIP", 100);
+        shipClass(2, "FORT", 1_000_000);
+        ShipClassWeapon mount = new ShipClassWeapon();
+        ReflectionTestUtils.setField(mount, "id", 1L);
+        mount.setShipClass(warship);
+        mount.setSlot(1);
+        mount.setWeapon(cannon);
+        mount.setMounts(1);
+        loadouts.repository(CombatLoadoutRepository.class).save(mount);
+    }
+
+    private ShipClass shipClass(long id, String code, int hull) {
+        ShipClass c = new ShipClass();
+        ReflectionTestUtils.setField(c, "id", id);
+        c.setCode(code);
+        c.setName(code);
+        c.setHull(hull);
+        c.setSignature(100);
+        c.setSpeed(100);
+        c.setSize(ShipSize.MEDIUM);
+        c.setValue(100);
+        return classes.repository(FleetShipClassRepository.class).save(c);
+    }
 
     private PulseContext pulse(long at) {
         return new PulseContext(f.game, at / 600, at, new Random(1));
@@ -38,6 +104,17 @@ class EncounterStepTest {
     private MapFleet fleet(Colony owner, Colony where) {
         return fleets.repository(MapFleetRepository.class)
                 .save(new MapFleet(f.game, owner.getOwner(), where.getPlanet().getSystem(), "F"));
+    }
+
+    private MapFleet armed(Colony owner, Colony where, String code, int n, FleetStance stance) {
+        MapFleet fleet = fleetOrders.create(f.game, owner.getOwner(), where.getPlanet().getSystem(), "F" + owner.getId(),
+                Map.of(code, n));
+        fleet.setStance(stance);
+        return fleet;
+    }
+
+    private long logs(String prefix) {
+        return f.logs.rows().stream().filter(l -> l.getTitle().startsWith(prefix)).count();
     }
 
     @Test
@@ -50,8 +127,8 @@ class EncounterStepTest {
         Encounter e = encounterTable.rows().get(0);
         assertTrue(e.open());
         assertEquals(Set.of(a.getOwner().getId(), b.getOwner().getId()), e.ownerIds());
-        long alerts = f.logs.rows().stream().filter(l -> l.getTitle().startsWith("Flotas hostiles")).count();
-        assertEquals(2, alerts, "un aviso a cada imperio");
+        assertEquals(2, logs("Flotas hostiles"), "un aviso a cada imperio");
+        assertEquals(0, e.getRounds(), "sin naves armadas no hay ronda");
 
         step.run(pulse(1200));
         assertEquals(1, encounterTable.rows().size(), "el mismo encuentro sigue abierto");
@@ -59,7 +136,7 @@ class EncounterStepTest {
         fleets.repository(MapFleetRepository.class).delete(intruder);
         step.run(pulse(1800));
         assertFalse(e.open());
-        assertEquals(2, f.logs.rows().stream().filter(l -> l.getTitle().startsWith("Fin del encuentro")).count());
+        assertEquals(2, logs("Fin del encuentro"));
     }
 
     @Test
@@ -68,6 +145,33 @@ class EncounterStepTest {
         fleet(a, a);
         step.run(pulse(600));
         assertTrue(encounterTable.rows().isEmpty());
+    }
+
+    @Test
+    void aRoundDestroysTheWeakerFleetAndClosesTheEncounter() {
+        MapFleet defender = armed(a, a, "WARSHIP", 10, FleetStance.TO_THE_DEATH);
+        MapFleet intruder = armed(b, a, "WARSHIP", 1, FleetStance.TO_THE_DEATH);
+        step.run(pulse(600));
+        Encounter e = encounterTable.rows().get(0);
+        assertEquals(1, e.getRounds());
+        assertFalse(e.open(), "sin flotas hostiles frente a frente se cierra en el mismo pulso");
+        assertTrue(fleets.rows().stream().noneMatch(x -> x.getId().equals(intruder.getId())), "la flota cae");
+        assertTrue(fleets.rows().contains(defender));
+        assertEquals(2, logs("Combate en"), "un informe de la ronda a cada imperio");
+        assertTrue(f.logs.rows().stream().anyMatch(l -> l.getText().contains("ha sido destruida")));
+        assertTrue(f.logs.rows().stream().anyMatch(l -> l.getText().contains("(1 ronda de combate)")));
+    }
+
+    @Test
+    void aFleetRetreatsWhenItsStanceSaysSo() {
+        armed(a, a, "WARSHIP", 10, FleetStance.TO_THE_DEATH);
+        MapFleet intruder = armed(b, a, "FORT", 1, FleetStance.RETREAT);
+        step.run(pulse(600));
+        assertTrue(intruder.moving(), "se retira hacia su sistema");
+        assertEquals(0, intruder.getCombatStartValue(), 1e-9);
+        assertFalse(encounterTable.rows().get(0).open());
+        MapFleetShip fort = ships.rows().stream().filter(s -> s.getFleet() == intruder).findFirst().orElseThrow();
+        assertTrue(fort.getHullDamage() > 0, "el daño al casco se guarda");
     }
 
     @Test

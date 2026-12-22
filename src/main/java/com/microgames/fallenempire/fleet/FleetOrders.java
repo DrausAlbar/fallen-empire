@@ -261,6 +261,7 @@ public class FleetOrders {
             Optional<MapFleetShip> mine = ships.findByFleetIdAndClassCode(fleet.getId(), s.getClassCode());
             if (mine.isPresent()) {
                 mine.get().setCount(mine.get().getCount() + s.getCount());
+                mine.get().setHullDamage(Math.max(mine.get().getHullDamage(), s.getHullDamage()));
                 ships.delete(s);
             } else {
                 s.setFleet(fleet);

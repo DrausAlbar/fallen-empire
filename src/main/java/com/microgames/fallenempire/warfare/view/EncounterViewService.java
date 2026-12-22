@@ -35,8 +35,8 @@ public class EncounterViewService {
         this.fleets = fleets;
     }
 
-    /** Un encuentro: el sistema, desde cuándo, tus flotas allí y cuántas flotas ajenas hay. */
-    public record EncounterRow(String system, String since, List<String> ownFleets, int foreignFleets) {
+    /** Un encuentro: el sistema, desde cuándo, tus flotas allí, cuántas flotas ajenas hay y las rondas combatidas. */
+    public record EncounterRow(String system, String since, List<String> ownFleets, int foreignFleets, int rounds) {
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +61,8 @@ public class EncounterViewService {
                     .toList();
             int foreign = (int) here.stream().filter(f -> !f.getOwner().getId().equals(me)).count();
             out.add(new EncounterRow(e.getSystem().getName(),
-                    ImperialCalendar.duration(Math.max(0, now - e.getStartedAtGameSeconds())), own, foreign));
+                    ImperialCalendar.duration(Math.max(0, now - e.getStartedAtGameSeconds())), own, foreign,
+                    e.getRounds()));
         }
         return out;
     }

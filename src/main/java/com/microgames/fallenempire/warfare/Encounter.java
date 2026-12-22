@@ -87,4 +87,5 @@ public class Encounter {
     public String getOwners() { return owners; }
     public void setOwners(String owners) { this.owners = owners; }
     public int getRounds() { return rounds; }
+    public void addRound() { this.rounds++; }
 }

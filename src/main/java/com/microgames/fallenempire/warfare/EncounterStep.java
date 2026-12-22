@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.springframework.stereotype.Component;
 
@@ -18,12 +19,14 @@ import com.microgames.fallenempire.game.engine.PulseStep;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.map.StarSystem;
+import com.microgames.fallenempire.warfare.rules.CombatShip;
 import com.microgames.fallenempire.warfare.rules.EncounterRules;
 
 /**
- * Etapa de encuentros del pulso (docs/plan-colonias.md 7.1): abre un encuentro donde haya flotas hostiles paradas en el
- * mismo sistema y lo cierra cuando ya no; avisa a cada imperio en su registro. El combate de cada encuentro llega con
- * 7.2. Sin azar.
+ * Etapa de encuentros y combate del pulso (docs/plan-colonias.md 7.1 y 7.2): abre un encuentro donde haya flotas
+ * hostiles paradas en el mismo sistema, resuelve una ronda de combate automático en cada encuentro abierto
+ * ({@link EncounterCombat}) y cierra los que ya no tienen flotas hostiles frente a frente; avisa a cada imperio en su
+ * registro. El azar es el del pulso, en orden de encuentro.
  */
 @Component
 public class EncounterStep implements PulseStep {
@@ -32,13 +35,17 @@ public class EncounterStep implements PulseStep {
     private final EncounterRepository encounters;
     private final EmpireLog log;
     private final GamePlayerRepository gamePlayers;
+    private final EncounterCombat combat;
+    private final CombatCatalog catalog;
 
     public EncounterStep(MapFleetRepository fleets, EncounterRepository encounters, EmpireLog log,
-                         GamePlayerRepository gamePlayers) {
+                         GamePlayerRepository gamePlayers, EncounterCombat combat, CombatCatalog catalog) {
         this.gamePlayers = gamePlayers;
         this.fleets = fleets;
         this.encounters = encounters;
         this.log = log;
+        this.combat = combat;
+        this.catalog = catalog;
     }
 
     @Override
@@ -53,11 +60,36 @@ public class EncounterStep implements PulseStep {
 
     @Override
     public void run(PulseContext context) {
+        List<Encounter> open = sync(context);
+        if (!open.isEmpty()) {
+            Map<String, CombatShip> ships = catalog.load();
+            Map<Long, List<MapFleet>> bySystem = stationaryBySystem(context);
+            for (Encounter e : open) {
+                combat.round(context, e, bySystem.getOrDefault(e.getSystem().getId(), List.of()), ships);
+            }
+            sync(context);
+        }
+    }
+
+    private Map<Long, List<MapFleet>> stationaryBySystem(PulseContext context) {
+        Map<Long, List<MapFleet>> out = new TreeMap<>();
+        for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
+            if (!f.moving()) {
+                out.computeIfAbsent(f.getSystem().getId(), k -> new ArrayList<>()).add(f);
+            }
+        }
+        return out;
+    }
+
+    /** Abre y cierra los encuentros según las flotas paradas; devuelve los abiertos, en orden de id. */
+    private List<Encounter> sync(PulseContext context) {
         List<EncounterRules.Presence> presences = new ArrayList<>();
         Map<Long, StarSystem> systems = new HashMap<>();
         Map<Long, GamePlayer> players = new HashMap<>();
+        Map<Long, List<MapFleet>> present = new HashMap<>();
         for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
             if (!f.moving()) {
+                present.computeIfAbsent(f.getSystem().getId(), k -> new ArrayList<>()).add(f);
                 presences.add(new EncounterRules.Presence(f.getSystem().getId(), f.getOwner().getId()));
                 systems.put(f.getSystem().getId(), f.getSystem());
                 players.put(f.getOwner().getId(), f.getOwner());
@@ -71,12 +103,13 @@ public class EncounterStep implements PulseStep {
             }
         }
         long at = context.atGameSeconds();
+        List<Encounter> result = new ArrayList<>();
         for (Map.Entry<Long, Set<Long>> e : now.entrySet()) {
             Encounter current = open.remove(e.getKey());
             String owners = EncounterRules.format(e.getValue());
             if (current == null) {
                 StarSystem system = systems.get(e.getKey());
-                encounters.save(new Encounter(context.game(), system, at, owners));
+                current = encounters.save(new Encounter(context.game(), system, at, owners));
                 for (long owner : e.getValue()) {
                     log.add(context.game(), players.get(owner), at, LogKind.ALERT, "Flotas hostiles en " + system.getName(),
                             "Tus flotas y flotas ajenas coinciden en " + system.getName() + ".");
@@ -84,17 +117,26 @@ public class EncounterStep implements PulseStep {
             } else {
                 current.setOwners(owners);
             }
+            result.add(current);
         }
         for (Encounter ended : open.values()) {
             ended.end(at);
+            present.getOrDefault(ended.getSystem().getId(), List.of()).forEach(f -> f.setCombatStartValue(0));
             for (long owner : ended.ownerIds()) {
                 GamePlayer p = players.containsKey(owner) ? players.get(owner)
                         : gamePlayers.findById(owner).orElse(null);
                 if (p != null) {
                     log.add(context.game(), p, at, LogKind.REPORT, "Fin del encuentro en " + ended.getSystem().getName(),
-                            "Ya no hay flotas hostiles frente a las tuyas en " + ended.getSystem().getName() + ".");
+                            "Ya no hay flotas hostiles frente a las tuyas en " + ended.getSystem().getName()
+                                    + rounds(ended.getRounds()) + ".");
                 }
             }
         }
+        result.sort((a, b) -> Long.compare(a.getId() == null ? 0 : a.getId(), b.getId() == null ? 0 : b.getId()));
+        return result;
+    }
+
+    private static String rounds(int n) {
+        return n == 0 ? "" : n == 1 ? " (1 ronda de combate)" : " (" + n + " rondas de combate)";
     }
 }
