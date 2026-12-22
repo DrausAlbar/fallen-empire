@@ -89,6 +89,34 @@ public class FleetOrders {
         return fleet;
     }
 
+    /** Carga que lleva la flota entera: naves × carga de su clase. */
+    public int cargoCapacity(MapFleet fleet) {
+        int total = 0;
+        for (MapFleetShip s : ships.findByFleetIdOrderByClassCode(fleet.getId())) {
+            total += s.getCount() * classes.findByCode(s.getClassCode()).map(ShipClass::getCargoCapacity).orElse(0);
+        }
+        return total;
+    }
+
+    /** Segundos de juego de un viaje de la flota entre dos sistemas por el camino más corto (-1 si no hay camino). */
+    public long tripSeconds(Map<Long, List<Routes.Edge>> graph, MapFleet fleet, long from, long to) {
+        if (from == to) {
+            return 0;
+        }
+        List<Long> path = Routes.shortestPath(graph, from, to);
+        if (path.isEmpty()) {
+            return -1;
+        }
+        int speed = speed(fleet);
+        long total = 0;
+        long at = from;
+        for (long next : path) {
+            total += TravelRules.legSeconds(Routes.length(graph, at, next), speed);
+            at = next;
+        }
+        return total;
+    }
+
     /** Naves por clase de una flota. */
     public Map<String, Integer> content(MapFleet fleet) {
         Map<String, Integer> out = new LinkedHashMap<>();

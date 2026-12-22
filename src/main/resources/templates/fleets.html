@@ -36,16 +36,22 @@
             <ul class="co-stock">
                 <li th:each="s : ${f.ships()}"><span th:text="${s.className()}"></span> <b th:text="${s.count()}"></b></li>
             </ul>
+            <div class="co-small" th:if="${f.cargoCapacity() > 0}">
+                <i class="fa-solid fa-box"></i>
+                <span th:text="${'Bodega ' + f.cargoCapacity() + (#strings.isEmpty(f.cargo()) ? ' · vacía' : ' · lleva ' + f.cargo())}"></span>
+            </div>
+            <p class="co-note fl-busy" th:if="${f.busy()}"><i class="fa-solid fa-truck-ramp-box"></i> Cumple una orden
+                logística: se gestiona en <a th:href="@{/games/{id}/logistics(id=${page.head().gameId()})}">Logística</a>.</p>
 
             <div class="fl-actions">
-                <form method="post" class="fl-row" th:if="${page.head().running()}"
+                <form method="post" class="fl-row" th:if="${page.head().running() and !f.busy()}"
                       th:action="@{/games/{id}/fleets/{f}/move(id=${page.head().gameId()},f=${f.id()})}">
                     <select name="target" class="form-select form-select-sm" aria-label="Destino">
                         <option th:each="d : ${page.destinations()}" th:value="${d.value()}" th:text="${d.label()}"></option>
                     </select>
                     <button type="submit" class="fe-btn">Ir</button>
                 </form>
-                <form method="post" th:if="${f.moving() and f.jumpsLeft() > 1}"
+                <form method="post" th:if="${f.moving() and f.jumpsLeft() > 1 and !f.busy()}"
                       th:action="@{/games/{id}/fleets/{f}/stop(id=${page.head().gameId()},f=${f.id()})}">
                     <button type="submit" class="fe-btn">Parar en el siguiente sistema</button>
                 </form>
@@ -64,7 +70,7 @@
                     </select>
                     <button type="submit" class="fe-btn">Unir aquí</button>
                 </form>
-                <details th:if="${!f.moving()}">
+                <details th:if="${!f.moving() and !f.busy()}">
                     <summary>Dividir</summary>
                     <form method="post" class="fl-split"
                           th:action="@{/games/{id}/fleets/{f}/split(id=${page.head().gameId()},f=${f.id()})}">

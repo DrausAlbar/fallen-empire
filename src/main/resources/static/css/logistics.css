@@ -1,0 +1,17 @@
+/* Pantalla de logística (logistics.html) */
+.lg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.lg-card { display: flex; flex-direction: column; gap: .35rem; }
+.lg-failing { border-color: #e57373; }
+.lg-head { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.lg-bar { width: 100%; height: .5rem; appearance: none; border: 0; border-radius: .25rem; overflow: hidden;
+    background: rgba(255, 255, 255, .08); accent-color: #5fb878; }
+.lg-bar::-webkit-progress-bar { background: rgba(255, 255, 255, .08); }
+.lg-bar::-webkit-progress-value { background: #5fb878; }
+.lg-bar::-moz-progress-bar { background: #5fb878; }
+.lg-failing .lg-bar::-webkit-progress-value { background: #e0a040; }
+.lg-failing .lg-bar::-moz-progress-bar { background: #e0a040; }
+.lg-status { font-size: .9rem; }
+.lg-edit, .lg-new { display: flex; gap: .5rem; flex-wrap: wrap; align-items: flex-end; }
+.lg-edit label, .lg-new label { display: flex; flex-direction: column; font-size: .8rem; }
+.lg-edit input { width: 6.5rem; }
+.lg-actions { display: flex; gap: .5rem; }

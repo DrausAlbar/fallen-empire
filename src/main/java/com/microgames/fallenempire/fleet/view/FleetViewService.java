@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.colony.Empire;
 import com.microgames.fallenempire.colony.EmpireRepository;
+import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.fleet.FleetOrders;
 import com.microgames.fallenempire.fleet.FleetShipClassRepository;
 import com.microgames.fallenempire.fleet.MapFleet;
@@ -43,10 +45,12 @@ public class FleetViewService {
     private final GalaxyRepository galaxies;
     private final StarSystemRepository systems;
     private final FleetOrders orders;
+    private final ResourceRepository resources;
 
     public FleetViewService(GameRepository games, GamePlayerRepository players, EmpireRepository empires,
                             MapFleetRepository fleets, FleetShipClassRepository classes, GalaxyRepository galaxies,
-                            StarSystemRepository systems, FleetOrders orders) {
+                            StarSystemRepository systems, FleetOrders orders, ResourceRepository resources) {
+        this.resources = resources;
         this.games = games;
         this.players = players;
         this.empires = empires;
@@ -109,11 +113,21 @@ public class FleetViewService {
         } else {
             where = "En " + f.getSystem().getName();
         }
-        List<FleetViews.Option> mergeWith = f.moving() ? List.of() : mine.stream()
-                .filter(o -> !o.getId().equals(f.getId()) && !o.moving()
+        List<FleetViews.Option> mergeWith = f.moving() || f.busy() ? List.of() : mine.stream()
+                .filter(o -> !o.getId().equals(f.getId()) && !o.moving() && !o.busy()
                         && o.getSystem().getId().equals(f.getSystem().getId()))
                 .map(o -> new FleetViews.Option(String.valueOf(o.getId()), o.getName())).toList();
         return new FleetViews.FleetRow(f.getId(), f.getName(), where, f.moving(), next, destination, jumps,
-                f.getStance().name(), f.getStance().getLabel(), orders.speed(f), ships, mergeWith);
+                f.getStance().name(), f.getStance().getLabel(), orders.speed(f), ships, mergeWith, f.busy(),
+                orders.cargoCapacity(f), cargo(f));
+    }
+
+    /** Lo que lleva a bordo: "Mena de hierro 1200", o vacío. */
+    private String cargo(MapFleet f) {
+        if (!f.loaded()) {
+            return "";
+        }
+        String name = resources.findByCode(f.getCargoResource()).map(Resource::getName).orElse(f.getCargoResource());
+        return name + " " + Math.round(f.getCargoAmount());
     }
 }

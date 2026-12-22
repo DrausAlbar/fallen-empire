@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
+
+<main class="co-page">
+<link rel="stylesheet" th:href="@{/css/colony.css}">
+<link rel="stylesheet" th:href="@{/css/logistics.css}">
+    <div th:replace="~{fragments/colony_fr.html :: coHead(${page.head()}, 'Logística')}"></div>
+    <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
+    <p class="co-note">Cada orden lleva una mercancía de una colonia tuya a otra con una flota de carga, hasta una
+        cantidad por ciclo y dejando un mínimo en el origen. La flota va y viene sola; mientras cumple la orden no se le
+        pueden dar otras órdenes y evita el combate. Este ciclo termina en <b th:text="${page.cycleLeft()}"></b>.</p>
+
+    <p class="co-note" th:if="${#lists.isEmpty(page.orders())}">No tienes órdenes logísticas.</p>
+    <div class="lg-list">
+        <section class="co-box lg-card" th:each="o : ${page.orders()}" th:id="${'order-' + o.id()}"
+                 th:classappend="${o.failing() ? 'lg-failing' : ''}">
+            <div class="lg-head">
+                <b th:text="${o.resource()}"></b>
+                <span th:text="${o.origin() + ' → ' + o.destination()}"></span>
+                <span class="co-small ms-auto" th:text="${'Prioridad ' + o.priority()}"></span>
+            </div>
+            <progress class="lg-bar" max="100" th:value="${o.percent()}"
+                      th:aria-label="${'Cumplimiento del ciclo de ' + o.resource()}"></progress>
+            <div class="co-small" th:text="${o.delivered() + ' de ' + o.perCycle() + ' este ciclo (' + o.percent() + ' %)'}"></div>
+            <div class="lg-status" th:classappend="${o.failing() ? 'co-missing' : ''}">
+                <i th:class="${o.failing() ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-circle-info'}"></i>
+                <span th:text="${o.status()}"></span></div>
+            <div class="co-small">
+                <span th:text="${'Flota: ' + o.fleet()}"></span>
+                <span th:unless="${#strings.isEmpty(o.fleetWhere())}" th:text="${' · ' + o.fleetWhere()}"></span>
+                <span th:unless="${#strings.isEmpty(o.cargo())}" th:text="${' · bodega ' + o.cargo()}"></span>
+                <span th:unless="${#strings.isEmpty(o.stance())}" th:text="${' · postura ' + o.stance()}"></span>
+            </div>
+            <div class="co-small" th:text="${'Puede mover unas ' + o.capacityPerCycle() + ' por ciclo (ida y vuelta)'}"></div>
+            <form method="post" class="lg-edit" th:action="@{/games/{id}/logistics/{o}(id=${page.head().gameId()},o=${o.id()})}">
+                <label>Por ciclo <input class="form-control form-control-sm" name="perCycle" th:value="${o.perCycle()}"></label>
+                <label>Dejar en origen <input class="form-control form-control-sm" name="keep" th:value="${o.keep()}"></label>
+                <label>Prioridad <input class="form-control form-control-sm" type="number" name="priority"
+                                        th:min="${page.minPriority()}" th:max="${page.maxPriority()}" th:value="${o.priority()}"></label>
+                <button type="submit" class="fe-btn">Cambiar</button>
+            </form>
+            <div class="lg-actions">
+                <form method="post" th:action="@{/games/{id}/logistics/{o}/pause(id=${page.head().gameId()},o=${o.id()})}">
+                    <input type="hidden" name="paused" th:value="${!o.paused()}">
+                    <button type="submit" class="fe-btn" th:text="${o.paused() ? 'Reanudar' : 'Pausar'}"></button>
+                </form>
+                <form method="post" th:action="@{/games/{id}/logistics/{o}/delete(id=${page.head().gameId()},o=${o.id()})}">
+                    <button type="submit" class="fe-btn" onclick="return confirm('¿Borrar esta orden? La flota queda libre.')">Borrar</button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <h4 class="co-section">Nueva orden</h4>
+    <p class="co-note" th:if="${#lists.isEmpty(page.fleets())}">No tienes flotas libres con naves de carga: encarga
+        cargueros en el astillero de una colonia.</p>
+    <p class="co-note" th:if="${#lists.size(page.colonies()) < 2}">Necesitas al menos dos colonias.</p>
+    <form method="post" class="co-box lg-new" th:action="@{/games/{id}/logistics(id=${page.head().gameId()})}"
+          th:if="${!#lists.isEmpty(page.fleets()) and #lists.size(page.colonies()) >= 2}">
+        <label>Mercancía
+            <select name="resource" class="form-select form-select-sm">
+                <option th:each="g : ${page.goods()}" th:value="${g.value()}" th:text="${g.label()}"></option>
+            </select></label>
+        <label>Origen
+            <select name="origin" class="form-select form-select-sm">
+                <option th:each="c : ${page.colonies()}" th:value="${c.value()}" th:text="${c.label()}"></option>
+            </select></label>
+        <label>Destino
+            <select name="destination" class="form-select form-select-sm">
+                <option th:each="c, st : ${page.colonies()}" th:value="${c.value()}" th:text="${c.label()}"
+                        th:selected="${st.index == 1}"></option>
+            </select></label>
+        <label>Por ciclo <input class="form-control form-control-sm" name="perCycle" value="100" required></label>
+        <label>Dejar en origen <input class="form-control form-control-sm" name="keep" value="0" required></label>
+        <label>Prioridad <input class="form-control form-control-sm" type="number" name="priority" value="3"
+                                th:min="${page.minPriority()}" th:max="${page.maxPriority()}"></label>
+        <label>Flota
+            <select name="fleet" class="form-select form-select-sm">
+                <option th:each="f : ${page.fleets()}" th:value="${f.value()}" th:text="${f.label()}"></option>
+            </select></label>
+        <button type="submit" class="fe-btn">Crear orden</button>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
+</body>
+</html>

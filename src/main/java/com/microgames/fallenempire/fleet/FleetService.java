@@ -37,20 +37,19 @@ public class FleetService {
 
     @Transactional
     public List<String> move(long gameId, long userId, long fleetId, long targetId) {
-        return act(gameId, userId, fleetId, true,
-                (game, player, fleet) -> orders.move(game, player, fleet, targetId,
-                        game.currentGameSeconds(Instant.now())));
+        return act(gameId, userId, fleetId, true, free((game, player, fleet) -> orders.move(game, player, fleet,
+                targetId, game.currentGameSeconds(Instant.now()))));
     }
 
     @Transactional
     public List<String> stop(long gameId, long userId, long fleetId) {
-        return act(gameId, userId, fleetId, false, (game, player, fleet) -> orders.stop(player, fleet));
+        return act(gameId, userId, fleetId, false, free((game, player, fleet) -> orders.stop(player, fleet)));
     }
 
     @Transactional
     public List<String> split(long gameId, long userId, long fleetId, Map<String, Integer> take, String name) {
         return act(gameId, userId, fleetId, false,
-                (game, player, fleet) -> orders.split(game, player, fleet, take, name));
+                free((game, player, fleet) -> orders.split(game, player, fleet, take, name)));
     }
 
     @Transactional
@@ -59,7 +58,11 @@ public class FleetService {
         if (other.isEmpty()) {
             return List.of("Esa flota no existe.");
         }
-        return act(gameId, userId, fleetId, false, (game, player, fleet) -> orders.merge(player, fleet, other.get()));
+        if (other.get().busy()) {
+            return List.of(BUSY);
+        }
+        return act(gameId, userId, fleetId, false,
+                free((game, player, fleet) -> orders.merge(player, fleet, other.get())));
     }
 
     @Transactional
@@ -85,6 +88,13 @@ public class FleetService {
 
     private interface Action {
         List<String> run(Game game, GamePlayer player, MapFleet fleet);
+    }
+
+    static final String BUSY = "Esa flota cumple una orden logística: quítala de la orden para darle órdenes.";
+
+    /** La acción solo con la flota libre (sin tarea). */
+    private static Action free(Action action) {
+        return (game, player, fleet) -> fleet.busy() ? List.of(BUSY) : action.run(game, player, fleet);
     }
 
     private List<String> act(long gameId, long userId, long fleetId, boolean needsClock, Action action) {

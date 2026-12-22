@@ -69,6 +69,17 @@ public class MapFleet {
     @Column(nullable = false, length = 20, columnDefinition = "VARCHAR(20) NOT NULL DEFAULT 'PRUDENT'")
     private FleetStance stance = FleetStance.DEFAULT;
 
+    /** Tarea que la tiene ocupada (p. ej. una orden logística): el jugador no la mueve, divide ni une. Null = libre. */
+    @Column(length = 20, columnDefinition = "VARCHAR(20) NULL")
+    private String task;
+
+    /** Mercancía que lleva a bordo (paso 6.2) y cuánta. */
+    @Column(name = "cargo_resource", length = 10, columnDefinition = "VARCHAR(10) NULL")
+    private String cargoResource;
+
+    @Column(name = "cargo_amount", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double cargoAmount;
+
     protected MapFleet() {
     }
 
@@ -78,6 +89,32 @@ public class MapFleet {
         this.system = system;
         setName(name);
     }
+
+    public boolean busy() {
+        return task != null;
+    }
+
+    public boolean loaded() {
+        return cargoResource != null && cargoAmount > 0;
+    }
+
+    public void load(String resourceCode, double amount) {
+        this.cargoResource = resourceCode;
+        this.cargoAmount = amount;
+    }
+
+    /** Lo que queda a bordo tras descargar; sin nada, vacía la bodega. */
+    public void keepCargo(double amount) {
+        this.cargoAmount = Math.max(0, amount);
+        if (cargoAmount <= 0) {
+            cargoResource = null;
+        }
+    }
+
+    public String getTask() { return task; }
+    public void setTask(String task) { this.task = task; }
+    public String getCargoResource() { return cargoResource; }
+    public double getCargoAmount() { return cargoAmount; }
 
     public boolean moving() {
         return nextSystem != null;
