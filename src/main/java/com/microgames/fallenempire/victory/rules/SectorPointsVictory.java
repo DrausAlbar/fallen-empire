@@ -28,11 +28,6 @@ public final class SectorPointsVictory implements VictoryCondition {
     }
 
     @Override
-    public String pendingStep() {
-        return "9.3";
-    }
-
-    @Override
     public VictoryResult evaluate(VictoryStandings s) {
         if (s.scores().isEmpty()) {
             return VictoryResult.none();

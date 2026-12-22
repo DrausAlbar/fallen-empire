@@ -3,6 +3,7 @@ package com.microgames.fallenempire.strategic;
 import org.springframework.stereotype.Service;
 
 import com.microgames.fallenempire.game.entities.Game;
+import com.microgames.fallenempire.game.entities.GameStatus;
 import com.microgames.fallenempire.strategic.rules.PulseSchedule;
 
 /**
@@ -41,6 +42,10 @@ public class StrategicEngine {
             doneEvents += events.dispatchDue(game, next, budget - doneEvents);
             pulses.runNext(game, clock);
             donePulses++;
+            if (game.getStatus() == GameStatus.FINISHED) {
+                // La victoria (paso 9.3) ha terminado la partida: no hay más pulsos ni eventos.
+                return new Pass(doneEvents, donePulses);
+            }
         }
         long until = donePulses == PulseSchedule.MAX_PULSES_PER_TICK
                 ? Math.min(gameSeconds, pulses.nextPulseAt(game, clock) - 1) : gameSeconds;
