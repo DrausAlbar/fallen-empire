@@ -18,6 +18,7 @@ import com.microgames.fallenempire.map.Galaxy;
 import com.microgames.fallenempire.map.GalaxyRepository;
 import com.microgames.fallenempire.map.Hyperlane;
 import com.microgames.fallenempire.map.HyperlaneRepository;
+import com.microgames.fallenempire.map.MapSight;
 import com.microgames.fallenempire.map.Planet;
 import com.microgames.fallenempire.map.PlanetDistrict;
 import com.microgames.fallenempire.map.PlanetDistrictRepository;
@@ -81,7 +82,7 @@ public class GalaxyViewService {
         }
         Galaxy g = found.get();
         PlaceCatalog c = catalogs.load();
-        Set<Long> seen = sight.visibleSystems(gameId, userId, staff);
+        Set<Long> seen = staff ? Set.of() : sight.visibleSystems(gameId, userId);
         List<GalaxyViews.SectorView> sectorViews = new ArrayList<>();
         for (Sector s : sectors.findByGalaxyIdOrderById(g.getId())) {
             sectorViews.add(new GalaxyViews.SectorView(s.getId(), s.getName(), s.getRole().name().toLowerCase(),
@@ -120,7 +121,7 @@ public class GalaxyViewService {
         }
         StarSystem s = found.get();
         PlaceCatalog c = catalogs.load();
-        boolean visible = staff || sight.visibleSystems(gameId, userId, false).contains(systemId);
+        boolean visible = staff || sight.visibleSystems(gameId, userId).contains(systemId);
         List<GalaxyViews.BodyView> bodies = visible ? bodies(c, s) : List.of();
         return Optional.of(new GalaxyViews.SystemDetail(s.getId(), s.getName(), s.getSector().getName(),
                 c.name(PlaceKind.STAR, s.getStarTypeCode()), color(c, s), s.getSolarEnergyPercent(), visible, bodies));

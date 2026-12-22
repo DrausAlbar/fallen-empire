@@ -19,6 +19,7 @@ import com.microgames.fallenempire.map.GalaxyRepository;
 import com.microgames.fallenempire.map.GalaxyService;
 import com.microgames.fallenempire.map.GalaxyStore;
 import com.microgames.fallenempire.map.Hyperlane;
+import com.microgames.fallenempire.map.MapSight;
 import com.microgames.fallenempire.map.HyperlaneRepository;
 import com.microgames.fallenempire.map.Planet;
 import com.microgames.fallenempire.map.PlanetDistrict;
@@ -82,12 +83,7 @@ class GalaxyViewServiceTest {
                 f.economy.families.repository(ResourceFamilyRepository.class),
                 f.economy.resources.repository(ResourceRepository.class),
                 f.weights.repository(PlaceWeightRepository.class));
-        MapSight sight = new MapSight() {
-            @Override
-            public Set<Long> visibleSystems(long gameId, long userId, boolean staff) {
-                return seen;
-            }
-        };
+        MapSight sight = (gameId, userId) -> seen;
         service = new GalaxyViewService(galaxies.repository(GalaxyRepository.class),
                 sectors.repository(SectorRepository.class), systems.repository(StarSystemRepository.class),
                 lanes.repository(HyperlaneRepository.class), planets.repository(PlanetRepository.class),
