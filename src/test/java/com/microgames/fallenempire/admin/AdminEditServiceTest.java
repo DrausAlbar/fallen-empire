@@ -218,6 +218,7 @@ class AdminEditServiceTest {
         form.put("acquisition", "0.4");
         form.put("commandRadius", "0");
         form.put("targetPriority", "1");
+        form.put("cargoCapacity", "0");
         form.put("morale", "100");
         form.put("resupplyAmmo", "0");
         form.put("slot1.weapon", "");

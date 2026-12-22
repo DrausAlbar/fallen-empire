@@ -23,7 +23,7 @@ public class FleetOptionsService {
 
     @Transactional(readOnly = true)
     public List<FleetOptions.Option> options() {
-        return FleetOptions.build(classes.findAll());
+        return FleetOptions.build(classes.findAll().stream().filter(c -> !c.isColoniesOnly()).toList());
     }
 
     /** Código de la flota del jugador en su última batalla de la partida (la de por defecto si no consta). */

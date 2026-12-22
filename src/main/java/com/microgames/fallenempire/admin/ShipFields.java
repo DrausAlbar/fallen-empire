@@ -4,6 +4,7 @@ import static com.microgames.fallenempire.admin.EditFields.integer;
 import static com.microgames.fallenempire.admin.EditFields.dec;
 import static com.microgames.fallenempire.admin.EditFields.choice;
 import static com.microgames.fallenempire.admin.EditFields.sizeChoices;
+import static com.microgames.fallenempire.admin.EditFields.bool;
 
 import java.util.List;
 
@@ -46,5 +47,9 @@ final class ShipFields {
                     ShipClass::getCommandRadius, ShipClass::setCommandRadius),
             dec("Otros", "targetPriority", "Prioridad como blanco", "multiplica su valor para las computadoras de tiro"
                     + " enemigas cuando saben su clase (1 = normal)", 0, 10,
-                    ShipClass::getTargetPriority, ShipClass::setTargetPriority));
+                    ShipClass::getTargetPriority, ShipClass::setTargetPriority),
+            integer("Modo colonias", "cargoCapacity", "Carga", "lo que lleva cada nave; > 0 = de carga (civil)", 0,
+                    1_000_000, ShipClass::getCargoCapacity, ShipClass::setCargoCapacity),
+            bool("Modo colonias", "coloniesOnly", "Solo modo colonias", "no sale en las partidas tácticas ni en el "
+                    + "equilibrio", ShipClass::isColoniesOnly, ShipClass::setColoniesOnly));
 }

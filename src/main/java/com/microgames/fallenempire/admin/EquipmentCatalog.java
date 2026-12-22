@@ -145,6 +145,7 @@ final class EquipmentCatalog {
     }
 
     private List<ShipClass> sortedClasses() {
-        return classes.findAll().stream().sorted(Comparator.comparing(ShipClass::getId)).toList();
+        return classes.findAll().stream().filter(c -> !c.isColoniesOnly())   // las del modo colonias no entran
+                .sorted(Comparator.comparing(ShipClass::getId)).toList();
     }
 }
