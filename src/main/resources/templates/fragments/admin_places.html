@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Pestaña Lugares de la herramienta: catálogo de lugares del modo colonias (AdminPlaceController). -->
+<div th:fragment="places">
+    <nav class="adm-types d-flex flex-wrap gap-1 mb-3">
+        <a th:href="@{/admin/places}" th:classappend="${plcView == 'summary' ? 'active' : ''}">
+            <i class="fa-solid fa-diagram-project"></i> Resumen y cascada</a>
+        <a th:each="n : ${plcNav}" th:href="@{/admin/places/{s}(s=${n.slug()})}"
+           th:classappend="${plcView == n.slug() ? 'active' : ''}">
+            <i th:class="${n.icon()}"></i> <span th:text="${n.label()}"></span>
+            <small class="plc-count" th:text="${n.count()}"></small></a>
+    </nav>
+    <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
+
+    <!-- ================= Resumen: avisos y cascada ================= -->
+    <div th:if="${plcView == 'summary'}">
+        <p class="adm-note mb-3">El mapa se genera en cascada: la <b>plantilla de galaxia</b> decide cuántos sectores
+            de cada clase; cada <b>tipo de sector</b>, sus estrellas, sistemas y riqueza; cada <b>tipo de estrella</b>,
+            sus planetas; cada <b>tipo de planeta</b>, su tamaño, sus distritos, los recursos de sus fuentes y sus
+            rasgos. Estas tablas cuentan lo que saldría en promedio con los números de cada página.</p>
+        <div class="adm-stats mb-3">
+            <div th:each="s : ${plcSummary.stats()}"><span th:text="${s.label()}"></span><b th:text="${s.value()}"></b></div>
+        </div>
+        <div th:if="${#lists.isEmpty(plcSummary.problems())}" class="adm-card mb-3 plc-ok">
+            <i class="fa-solid fa-circle-check"></i> El catálogo está completo: se puede generar un mapa con él.
+        </div>
+        <div th:unless="${#lists.isEmpty(plcSummary.problems())}" class="adm-card mb-3 plc-warnings">
+            <div class="adm-card-title"><i class="fa-solid fa-triangle-exclamation"></i> Avisos del catálogo</div>
+            <ul class="mb-0"><li th:each="p : ${plcSummary.problems()}" th:text="${p}"></li></ul>
+        </div>
+        <div th:each="t : ${plcSummary.tables()}" class="adm-card mb-3">
+            <div class="adm-card-title" th:text="${t.title()}"></div>
+            <p class="adm-note small mb-2" th:text="${t.help()}"></p>
+            <div class="table-responsive">
+                <table class="table table-dark table-sm table-hover adm-table plc-cascade mb-0">
+                    <thead><tr><th th:each="h : ${t.head()}" th:text="${h}"></th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${t.rows()}">
+                        <td th:each="cell, st : ${r.cells()}">
+                            <a th:if="${st.first}" th:href="@{'/admin/places/' + ${r.slug()} + '#' + ${r.code()}}"
+                               th:text="${cell}"></a>
+                            <span th:unless="${st.first}" th:text="${cell}"
+                                  th:classappend="${cell == '0 %' or cell == '0,0' ? 'plc-zero' : ''}"></span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= Página de un catálogo ================= -->
+    <div th:if="${plcPage != null}">
+        <p class="adm-note mb-3" th:text="${plcPage.help()}"></p>
+
+        <details id="nuevo" class="adm-card plc-entry mb-2">
+            <summary><i class="fa-solid fa-plus"></i> <b th:text="${plcPage.singular() + ' nuevo'}"></b>
+                <code th:text="${plcPage.blank().code()}"></code> <small>código que tendrá al guardarlo</small></summary>
+            <div th:replace="~{fragments/admin_places.html :: entryForm(${plcPage}, ${plcPage.blank()}, true)}"></div>
+        </details>
+
+        <details th:each="e : ${plcPage.entries()}" th:id="${e.code()}" class="adm-card plc-entry mb-2">
+            <summary>
+                <code th:text="${e.code()}"></code> <b th:text="${e.name()}"></b>
+                <small th:unless="${#strings.isEmpty(e.facts())}" class="plc-facts" th:text="${e.facts()}"></small>
+                <small th:unless="${#strings.isEmpty(e.notes())}" class="plc-notes" th:text="${e.notes()}"></small>
+            </summary>
+            <div th:replace="~{fragments/admin_places.html :: entryForm(${plcPage}, ${e}, false)}"></div>
+        </details>
+
+        <!-- tablas de porcentajes cuyas filas son este catálogo -->
+        <form th:each="m : ${plcPage.matrices()}" th:id="${m.table()}" method="post"
+              th:action="@{/admin/places/weights/{t}(t=${m.table()})}" class="adm-card adm-form plc-matrix mt-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <div class="adm-card-title mb-0" th:text="${m.label()}"></div>
+                <button type="submit" class="ms-auto btn btn-sm fe-btn"><i class="fa-solid fa-floppy-disk"></i>
+                    Guardar tabla</button>
+            </div>
+            <p class="adm-note small mb-1" th:text="${m.help()}"></p>
+            <p class="adm-note small mb-2" th:text="${m.modeHelp()}"></p>
+            <div class="table-responsive">
+                <table class="table table-dark table-sm adm-table plc-weights mb-0">
+                    <thead><tr><th></th>
+                        <th th:each="col : ${m.columns()}" th:title="${col.value()}" th:text="${col.label()}"></th>
+                        <th th:if="${m.rows().size() > 0 and m.rows()[0].total() != ''}">Total</th></tr></thead>
+                    <tbody>
+                    <tr th:each="row : ${m.rows()}">
+                        <th scope="row" th:title="${row.code()}" th:text="${row.name()}"></th>
+                        <td th:each="cell, st : ${row.cells()}">
+                            <input class="form-control form-control-sm" th:name="${cell.key()}" th:value="${cell.value()}"
+                                   inputmode="decimal" autocomplete="off"
+                                   th:aria-label="${row.name() + ' / ' + m.columns()[st.index].label()}">
+                            <small th:unless="${#strings.isEmpty(cell.share())}" th:text="${cell.share()}"></small>
+                        </td>
+                        <td th:unless="${row.total() == ''}" class="plc-total" th:text="${row.total()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Formulario de una ficha (nueva o existente): nombre, sus campos y notas -->
+<form th:fragment="entryForm(p, e, isNew)" method="post" class="adm-form plc-form mt-2"
+      th:action="${isNew} ? @{/admin/places/{s}/new(s=${p.slug()})} : @{/admin/places/{s}/{c}(s=${p.slug()},c=${e.code()})}">
+    <div class="row g-2">
+        <div class="col-md-6 col-xl-4">
+            <label th:for="${'n-' + e.code()}">Nombre</label>
+            <input th:id="${'n-' + e.code()}" name="name" class="form-control form-control-sm" maxlength="60" required
+                   th:value="${e.name()}">
+        </div>
+        <div th:each="f : ${e.fields()}" class="col-md-6 col-xl-4"
+             th:classappend="${f.type() == 'CODES' ? 'col-xl-8' : ''}">
+            <th:block th:switch="${f.type()}">
+                <th:block th:case="'NUMBER'">
+                    <label th:for="${f.key() + '-' + e.code()}" th:text="${f.label()}"></label>
+                    <input th:id="${f.key() + '-' + e.code()}" type="number" th:name="${f.key()}" th:value="${f.value()}"
+                           th:min="${f.min()}" th:max="${f.max()}" step="1" required class="form-control form-control-sm">
+                </th:block>
+                <th:block th:case="'BOOL'">
+                    <div class="form-check mt-4">
+                        <input class="form-check-input" type="checkbox" th:id="${f.key() + '-' + e.code()}"
+                               th:name="${f.key()}" value="true" th:checked="${f.value() == 'true'}">
+                        <label class="form-check-label" th:for="${f.key() + '-' + e.code()}" th:text="${f.label()}"></label>
+                    </div>
+                </th:block>
+                <th:block th:case="'COLOR'">
+                    <label th:for="${f.key() + '-' + e.code()}" th:text="${f.label()}"></label>
+                    <input th:id="${f.key() + '-' + e.code()}" type="color" th:name="${f.key()}" th:value="${f.value()}"
+                           class="form-control form-control-sm form-control-color">
+                </th:block>
+                <th:block th:case="'SELECT'">
+                    <label th:for="${f.key() + '-' + e.code()}" th:text="${f.label()}"></label>
+                    <select th:id="${f.key() + '-' + e.code()}" th:name="${f.key()}" class="form-select form-select-sm">
+                        <option th:if="${f.optional() or #strings.isEmpty(f.value())}" value=""
+                                th:text="${f.optional() ? '— Ninguno —' : '— Elige —'}"></option>
+                        <option th:each="o : ${f.options()}" th:value="${o.value()}" th:text="${o.label()}"
+                                th:selected="${o.value() == f.value()}"></option>
+                    </select>
+                </th:block>
+                <th:block th:case="'CODES'">
+                    <span class="plc-label" th:text="${f.label()}"></span>
+                    <div class="plc-codes">
+                        <label th:each="o : ${f.options()}" class="plc-code">
+                            <input type="checkbox" th:name="${f.key() + '|' + o.value()}" value="true"
+                                   th:checked="${#lists.contains(f.selected(), o.value())}">
+                            <span th:text="${o.label()}"></span></label>
+                        <small th:if="${#lists.isEmpty(f.options())}" class="adm-note">No hay opciones.</small>
+                    </div>
+                </th:block>
+            </th:block>
+            <small th:unless="${#strings.isEmpty(f.help())}" class="d-block plc-help" th:text="${f.help()}"></small>
+        </div>
+        <div class="col-12">
+            <label th:for="${'notes-' + e.code()}">Notas</label>
+            <textarea th:id="${'notes-' + e.code()}" name="notes" class="form-control form-control-sm" rows="2"
+                      maxlength="300" th:text="${e.notes()}"></textarea>
+        </div>
+    </div>
+    <p th:unless="${isNew or #lists.isEmpty(e.usages())}" class="adm-note small mt-2 mb-0"
+       th:text="${'No se puede borrar: lo usa ' + #strings.listJoin(e.usages(), ', ') + '.'}"></p>
+    <div class="mt-2 d-flex flex-wrap gap-2 justify-content-end">
+        <button th:if="${!isNew and #lists.isEmpty(e.usages())}" type="submit"
+                class="btn btn-sm btn-outline-danger me-auto" formnovalidate
+                th:formaction="@{/admin/places/{s}/{c}/delete(s=${p.slug()},c=${e.code()})}"
+                onclick="return confirm('¿Borrar esta ficha y sus porcentajes?');">
+            <i class="fa-solid fa-trash"></i> Borrar</button>
+        <button type="submit" class="btn btn-sm fe-btn"><i class="fa-solid fa-floppy-disk"></i>
+            <span th:text="${isNew ? 'Crear' : 'Guardar'}"></span></button>
+    </div>
+</form>
+</body>
+</html>

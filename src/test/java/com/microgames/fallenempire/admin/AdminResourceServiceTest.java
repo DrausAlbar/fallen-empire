@@ -22,6 +22,8 @@ import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.economy.catalog.ResourceFamily;
+import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceGroup;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
@@ -40,9 +42,11 @@ class AdminResourceServiceTest {
     private final MemoryTable<Resource> resources = new MemoryTable<>("fe_resource", 1);
     private final MemoryTable<Recipe> recipes = new MemoryTable<>("fe_recipe", 1);
     private final MemoryTable<RecipeInput> inputs = new MemoryTable<>("fe_recipe_input", 1);
+    private final MemoryTable<ResourceFamily> families = new MemoryTable<>("fe_resource_family", 1);
     private final AdminResourceService service = new AdminResourceService(resources.repository(ResourceRepository.class),
             recipes.repository(RecipeRepository.class), inputs.repository(RecipeInputRepository.class),
-            buildings.repository(ProductionBuildingRepository.class), groups.repository(MarketGroupRepository.class));
+            buildings.repository(ProductionBuildingRepository.class), groups.repository(MarketGroupRepository.class),
+            families.repository(ResourceFamilyRepository.class));
 
     private ProductionBuilding mine;
     private ProductionBuilding foundry;
@@ -197,6 +201,23 @@ class AdminResourceServiceTest {
         Resource energy = find(result.code());
         assertNull(energy.getMarketGroup());
         assertNull(energy.getVolatility());
+    }
+
+    @Test
+    void laFamiliaSeEligeYSeValida() {
+        families.save(new ResourceFamily("FAM01", "Menas metálicas"));
+        Map<String, String> form = goodForm("Mena");
+        form.put("extractionBuilding", "BLD001");
+        form.put("family", "FAM01");
+        assertTrue(service.save("RES001", form).errors().isEmpty());
+        assertEquals("FAM01", find("RES001").getFamily().getCode());
+        assertEquals("FAM01", service.form("RES001").family());
+
+        form.put("family", "FAM99");
+        assertEquals(List.of("Esa familia de recursos no existe."), service.save("RES001", form).errors());
+        form.put("family", "");
+        assertTrue(service.save("RES001", form).errors().isEmpty());
+        assertNull(find("RES001").getFamily());
     }
 
     // ---------- Borrar ----------

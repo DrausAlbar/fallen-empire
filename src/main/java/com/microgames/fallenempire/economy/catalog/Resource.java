@@ -77,6 +77,11 @@ public class Resource {
     @JoinColumn(name = "extraction_building_id")
     private ProductionBuilding extractionBuilding;
 
+    /** Familia, solo en los extraíbles (salen en las fuentes de los planetas); null en los demás. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "family_id")
+    private ResourceFamily family;
+
     @Column(nullable = false, length = MAX_NOTES)
     private String notes = "";
 
@@ -109,6 +114,8 @@ public class Resource {
     public void setStrategicValue(Rating strategicValue) { this.strategicValue = strategicValue; }
     public ProductionBuilding getExtractionBuilding() { return extractionBuilding; }
     public void setExtractionBuilding(ProductionBuilding extractionBuilding) { this.extractionBuilding = extractionBuilding; }
+    public ResourceFamily getFamily() { return family; }
+    public void setFamily(ResourceFamily family) { this.family = family; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
 }

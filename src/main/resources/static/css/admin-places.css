@@ -1,0 +1,41 @@
+/* Herramienta de administración: pestaña Lugares (fragments/admin_places.html). */
+
+.adm-types .plc-count { color: #64748B; font-size: .7rem; margin-left: .15rem; }
+
+/* ---- Resumen ---- */
+.plc-ok { color: #86EFAC; }
+.plc-warnings ul { font-size: .85rem; padding-left: 1.1rem; color: #FBBF24; }
+.plc-cascade { font-size: .8rem; }
+.plc-cascade th { white-space: nowrap; color: #94A3B8; font-weight: normal; }
+.plc-cascade td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plc-cascade td:not(:first-child) { text-align: right; }
+.plc-cascade td a { color: #F1F5F9; text-decoration: none; }
+.plc-cascade td a:hover { color: var(--mg-accent); text-decoration: underline; }
+.plc-zero { color: #475569; }
+
+/* ---- Fichas ---- */
+.plc-entry > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline;
+    gap: .5rem; }
+.plc-entry > summary::-webkit-details-marker { display: none; }
+.plc-entry > summary::before { content: "\25B8"; color: #64748B; }
+.plc-entry[open] > summary::before { content: "\25BE"; }
+.plc-entry > summary:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 2px; }
+.plc-entry:target { border-color: var(--mg-accent); }
+.plc-facts { color: #CBD5E1; }
+.plc-notes { color: #64748B; flex-basis: 100%; padding-left: 1.1rem; }
+.plc-help { color: #64748B; font-size: .72rem; }
+.plc-label { display: block; }
+.plc-codes { display: flex; flex-wrap: wrap; gap: .3rem .9rem; padding-top: .2rem; }
+.plc-code { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; }
+
+/* ---- Tablas de porcentajes ---- */
+.plc-matrix:target { border-color: var(--mg-accent); }
+.plc-weights { font-size: .78rem; }
+.plc-weights thead th { color: #94A3B8; font-weight: normal; text-align: center; vertical-align: bottom;
+    min-width: 4.2rem; }
+.plc-weights tbody th { white-space: nowrap; font-weight: normal; vertical-align: middle; }
+.plc-weights td { text-align: center; vertical-align: top; padding: .15rem; }
+.plc-weights input { width: 4rem; margin: 0 auto; text-align: right; padding: .1rem .3rem;
+    font-variant-numeric: tabular-nums; }
+.plc-weights td small { display: block; color: #64748B; font-size: .68rem; }
+.plc-total { color: #94A3B8; vertical-align: middle !important; font-variant-numeric: tabular-nums; }

@@ -22,6 +22,8 @@ import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.economy.catalog.ResourceFamily;
+import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceGraph;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
@@ -35,6 +37,7 @@ class ResourceCatalogBaselineTest {
     private final MemoryTable<Resource> resources = new MemoryTable<>("fe_resource", 1);
     private final MemoryTable<Recipe> recipes = new MemoryTable<>("fe_recipe", 1);
     private final MemoryTable<RecipeInput> inputs = new MemoryTable<>("fe_recipe_input", 1);
+    private final MemoryTable<ResourceFamily> families = new MemoryTable<>("fe_resource_family", 1);
 
     private ResourceGraph g;
 
@@ -138,12 +141,36 @@ class ResourceCatalogBaselineTest {
         groups.rows().forEach(m -> assertTrue(usedGroups.contains(m.getCode()), m.getName() + " no tiene recursos"));
     }
 
+    @Test
+    void familiasDeLosRecursosExtraibles() {
+        assertEquals(5, families.rows().size(), "FAM01-FAM05");
+        assertEquals("FAM01", find("RES002").getFamily().getCode(), "hematita: menas metálicas");
+        assertEquals("FAM04", find("RES000").getFamily().getCode(), "agua");
+        assertEquals("FAM05", find("RES015").getFamily().getCode(), "productos agrícolas");
+        assertNull(find("RES001").getFamily(), "la energía no se extrae de una fuente");
+        assertNull(find("RES012").getFamily(), "el carbono se refina");
+        long extractable = resources.rows().stream().filter(r -> r.getFamily() != null).count();
+        assertEquals(14, extractable);
+    }
+
+    @Test
+    void laFamiliaSeAsignaSoloSiFalta() {
+        Resource water = resources.rows().stream().filter(r -> r.getCode().equals("RES000")).findFirst().orElseThrow();
+        ResourceFamily gases = families.rows().stream().filter(f -> f.getCode().equals("FAM03")).findFirst()
+                .orElseThrow();
+        water.setFamily(gases);
+        seed();
+        assertEquals("FAM03", water.getFamily().getCode(), "lo cambiado en la herramienta se respeta");
+        assertEquals(5, families.rows().size());
+    }
+
     // ---------- Piezas ----------
 
     private void seed() {
         ResourceCatalogBaseline.seed(buildings.repository(ProductionBuildingRepository.class),
                 groups.repository(MarketGroupRepository.class), resources.repository(ResourceRepository.class),
-                recipes.repository(RecipeRepository.class), inputs.repository(RecipeInputRepository.class));
+                recipes.repository(RecipeRepository.class), inputs.repository(RecipeInputRepository.class),
+                families.repository(ResourceFamilyRepository.class));
     }
 
     private Resource find(String code) {

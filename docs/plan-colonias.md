@@ -12,7 +12,8 @@ en la [sección 8](#8-preguntas-abiertas), con la fase antes de la que hay que r
 ## 1. Visión
 
 Partidas de 2–6 jugadores de unas 2 semanas reales (más adelante, un par de opciones más grandes). Cada jugador elige un
-sector, recibe un planeta natal y crece: funda bases estelares y coloniza planetas, los desarrolla según sus distritos
+sector, recibe un planeta natal y crece: coloniza planetas y sus lunas, levanta bases estelares que controlan sistemas,
+desarrolla cada colonia según sus distritos
 naturales, produce mercancías y las mueve con cargueros, comercia en el núcleo del Imperio Caído, con las tres facciones
 que se lo disputan y con otros jugadores, construye flotas con las clases de nave que ya tiene el juego y pelea por el
 control de los sectores. En el primer modo gana quien sume más **puntos de sector**.
@@ -29,7 +30,7 @@ control de los sectores. En el primer modo gana quien sume más **puntos de sect
 
 | Tema | Decisión |
 |---|---|
-| Mapa | Galaxia > sectores > sistemas > planetas. Los sistemas se unen por **rutas de salto** (grafo). |
+| Mapa | Galaxia > sectores > sistemas > planetas > lunas (detalle en 2.3). Los sistemas se unen por **rutas de salto** (grafo). |
 | Escala | Empezar con 2–6 jugadores y 2 semanas; añadir un par de opciones más grandes y escalar según crezcan los jugadores. |
 | Combate | **Automático** en el modo colonias. La batalla táctica actual se conserva como secundaria, para un tipo de partida especial. |
 | Victoria | Varias formas; la principal, **puntos por sectores**. Se crea una y se añaden otras (conquista, economía/prestigio) como **módulos y opciones**. |
@@ -60,12 +61,33 @@ control de los sectores. En el primer modo gana quien sume más **puntos de sect
 | P7 | Niebla de guerra | Del mapa se conocen **solo las estrellas y los sectores**. Los planetas, las naves y lo demás dependen de la **visión**. |
 | P8 | Tiempo | **Calendario imperial**: jornada (unidad base) y ciclo (24 jornadas), p. ej. "Ciclo 3 · Jornada 12". A velocidad estándar, 1 jornada ≈ 1 hora real y una partida ≈ 14 ciclos. Por dentro todo sigue en segundos de juego; la UI nunca muestra horas reales ni "pulso" ("UT" queda para la batalla). |
 | P9 | Facciones | **Los Legitimistas** (la continuidad imperial), **los Constitucionalistas** (la reforma del Imperio) y **los Autonomistas Económicos** (la libertad institucional). El Imperio Caído es un **núcleo neutral de comercio**: zona central sin guardianes, con el mercado principal de la galaxia. |
-| P10 | Colonización | La **nave colonia se establece como primera base estelar** del sistema, y desde la base se coloniza el planeta. |
+| P10 | Colonización | La **nave colonia llega al planeta y crea su distrito orbital**, que es la base de ese planeta: así se coloniza. Aparte, cada sistema tiene una **base estelar de sistema**, mayor, cerca de la estrella, que controla todo el sistema (ver 2.3 y P10b). *Cambiado el 22-12-2026: antes la nave colonia fundaba la base estelar del sistema.* |
 | P11 | Suministro | **No en el MVP**: las flotas solo pagan mantenimiento. El suministro queda como posible opción de modo. |
 | P12 | Cargueros | **Clases de carga nuevas** en el catálogo (sin armas o con armas mínimas, de varios tamaños). |
 | P13 | Jugador inactivo | Primero su imperio **pasa a postura defensiva**; si no vuelve, **pasa a ser pirata**. |
 | P14 | Tratados y alianzas | Tratados: guerra, paz, alianza, derecho de paso, comercio (con depósitos en un distrito o edificio diplomático), **intercambio de visión, no agresión con plazo, protectorado/vasallaje y defensa mutua**. Tipos de alianza: **Coalición** (cada miembro firma tratados libres), **Federación** (la alianza vota los tratados con terceros), **Hegemonía** (un líder decide la diplomacia) y **Pacto de comercio** (solo comercio y paso entre miembros, sin obligaciones militares). |
+| P10b | Base estelar de sistema | **Una por sistema**, cerca de la estrella. Da **poder político** y el control del sistema; ese control se va sumando para **dominar el sector** (puntos de sector). La construye un jugador con colonia en el sistema. Defensa y cómo se disputa: fases 7 y 9. |
+| P10c | Colonia en una luna | Se muestra como una **sección extra del planeta** y **funciona como un edificio**: se construye desde la colonia del planeta, sin nave colonia, y usa su distrito orbital. Coste y tiempo, en el borrador de números. |
 | P15 | Alianzas fuera de partida | Serán **grupos de la web**. Comprobado el 22-12-2026: la web aún no tiene grupos ni clanes (solo `social_friendship` y `social_message`), así que primero hay que crearlos en el proyecto de la web. El juego los leerá **solo con SQL directo de lectura**, como el avatar y el tema, lo que exige ampliar la regla de la base de datos compartida en CLAUDE.md cuando se haga la fase 11. |
+
+### 2.3 Lugares, planetas y recursos (22-12-2026)
+
+Jerarquía: **Galaxia → Sector → Sistema → Planeta → Luna**. Sobre cada planeta colonizado: **Colonia → Distritos →
+Edificios**. Cada nivel decide los porcentajes del siguiente.
+
+| Tema | Decisión |
+|---|---|
+| Galaxia | **Plantilla de galaxia**, un catálogo editable: forma, número de sectores, mezcla de tipos de sector, densidad de rutas y sitio de los sectores especiales (iniciales de jugador, núcleo imperial en el centro, 3 zonas de facción). La **semilla** se sortea al crear la partida y se guarda por dentro, para que el mapa sea reproducible en los tests y al investigar errores, pero **nunca se muestra ni se elige**. |
+| Sector | Su **tipo** fija los % de cada tipo de estrella, **cuántos sistemas** tiene y la **riqueza por familia de recursos**, con una **variación al azar** en cada sector concreto. En todos los sectores hay de todo; cambia cuánto. Efectos especiales (nebulosas que reducen la visión, peligros), más adelante. |
+| Sistema | Su **tipo de estrella** fija los % de cada tipo de planeta, **cuántos planetas** tiene y un **factor de energía solar** (las plantas eléctricas rinden según la estrella). **Cada sistema tiene todos los recursos extraíbles**, repartidos entre sus planetas y lunas: el generador lo garantiza. Una **base estelar de sistema**, mayor y cerca de la estrella, controla todo el sistema: da **poder político** y el control del sistema, que se va sumando para dominar el sector (P10b). |
+| Planeta | Los 9 tipos de P6 y **5 tamaños**: diminuto, pequeño, mediano, grande y enorme. El tipo da la probabilidad de cada tamaño. El tamaño fija cuántos distritos naturales genera (borrador: 3, 5, 8, 11 y 14). El tipo fija la habitabilidad, los % de cada tipo de distrito y qué recursos pueden salir en sus fuentes. Un planeta **no tiene de todo**: solo algunas fuentes. |
+| Luna | **Satélite de un planeta** (su tipo es "luna"). Es una **subcolonia propia**: tiene sus distritos, sus edificios y su población, y comparte almacén y recursos con la colonia de su planeta. Siempre tiene el mismo dueño que el planeta. En la pantalla aparece como una **sección extra de su planeta**, y se funda **como un edificio**: se construye desde la colonia del planeta (P10c). |
+| Planeta natal | **Plantilla fija**, igual para todos: continental grande, con una fuente de cada recurso extraíble de riqueza normal y sin rasgos negativos. Es el único planeta que lo tiene todo. |
+| Fuentes | Cada distrito **Yacimiento** o **Fértil** lleva una **fuente**: un recurso con su **nivel de riqueza**. El recurso sale de los pesos del tipo de planeta y la riqueza, del sector (con su variación). El jugador ve **niveles**: Escaso, Pobre, Normal, Rico y Muy rico, con estrellas. Por dentro, cada nivel es un **% de rendimiento** editable en la herramienta; nunca es 0. |
+| Familias | Campo nuevo **familia** en la ficha de cada recurso, editable. Para empezar, cinco: **menas metálicas** (hematita, bauxita, calcopirita), **minerales** (cuarzo, azufre, grafito), **gases** (hidrógeno, nitrógeno, helio, oxígeno), **agua** y **agrícolas** (vegetal, animal, productos agrícolas). La riqueza de los sectores va por familia. |
+| Colonia | **Un dueño por planeta**, con sus lunas. En un mismo sistema puede haber varios jugadores. La nave colonia crea el **distrito orbital** del planeta, que es su base: admite población y algunos edificios. En los gigantes gaseosos y los cinturones, que no tienen habitabilidad, la población vive sobre todo en el distrito orbital, y el planeta suma un poco más con **edificios de hábitat**. |
+| Distritos y edificios | Cada distrito tiene **ranuras** (borrador: 3) y cada edificio **sube de nivel**. Los tipos del distrito deciden qué se construye: minas, canteras, gasíferas y pozos en Yacimiento; granjas en Fértil; viviendas en Habitable; industria y plantas eléctricas en Yermo o Habitable; hábitats en cualquiera. Un **edificio de extracción saca solo la fuente de su distrito**; las fábricas y refinerías reparten su producción entre sus recetas. |
+| Primeros números | **Borrador de Claude**, que el usuario edita en la herramienta: tipos de estrella, tipos de sector, tipos y tamaños de planeta, tipos de distrito y sus exclusiones (Yermo excluye Habitable y Fértil), 12–15 rasgos con sus efectos, niveles de riqueza y la plantilla "Galaxia pequeña (2–6 jugadores)". Resuelve P6b y P6c. |
 
 ## 3. Punto de partida (lo que ya existe)
 
@@ -84,9 +106,8 @@ control de los sectores. En el primer modo gana quien sume más **puntos de sect
 - `CombatEngine.resolve` es puro (sin repositorios): referencia para calibrar el combate automático.
 - Herramientas: `ArchitectureTest` (dependencias entre paquetes), `MechanicsCatalog` + `*Doc` (pestaña Mecánicas),
   seeders con `ensure*` y huella `SeederGoldenTest`, `GameDeletionService`, `BattleSchemaCleanup`.
-- `docs/catalogo_economia_espacial_reparado.ods` (del usuario): hojas Recursos, Recetas, Ingredientes (cantidades
-  POR DEFINIR), Edificios, GruposMercado, EventosMercado y Notas. Es el diseño del árbol de recursos; al implementarlo,
-  el seeder pasa a ser la referencia.
+- `docs/catalogo_economia_espacial_reparado.ods` (del usuario): el diseño original del árbol de recursos. Ya está en
+  la base de datos (paso 4.1) y se edita en la herramienta, que es la referencia; la hoja solo queda como diseño.
 - Tablas de la web (22-12-2026): `authority`, `login_token`, `persistent_logins`, `security_audit_log`,
   `social_friendship`, `social_message`, `user_authority`, `user_data`, `user_profile`, `user_security`,
   `web_dashboard`. No hay grupos.
@@ -124,7 +145,7 @@ com.microgames.fallenempire
 ├── map/          galaxia estática: generador, sectores, sistemas, planetas, distritos naturales, rutas
 ├── strategic/    motor estratégico: cola de eventos, pulso y sus etapas, azar del pulso, calendario imperial
 ├── vision/       qué ve cada jugador del mapa (planetas, naves, bases)
-├── colony/       bases estelares, colonias, construcciones en distritos, población
+├── colony/       colonias y subcolonias, distrito orbital, bases estelares de sistema, edificios en distritos, población
 ├── economy/      mercancías, recetas, edificios de producción, almacenes, energía, precios (fórmulas puras)
 ├── fleet/        flotas en el mapa, astilleros, movimiento, posturas   (no confundir con battle/fleet)
 ├── logistics/    órdenes logísticas y cargueros
@@ -161,40 +182,65 @@ Dos mecanismos, ambos dentro de `GameTickProcessor` (una transacción por partid
 
 ## 6. Modelo de juego (borrador por sistema)
 
-### 6.1 Galaxia
-Sectores con 5–8 sistemas; cada sistema con una estrella y varios planetas, lunas o cinturones. Rutas de salto dentro
-del sector y pocas entre sectores (cuellos de botella que se pueden bloquear). Tipos de sector: inicial de jugador,
-neutral, zona de facción (3) y el núcleo neutral de comercio del Imperio Caído, en el centro. Para 6 jugadores, del orden
-de 10–12 sectores y 60–90 sistemas. Entidades: `Sector`, `StarSystem`, `Planet`, `Hyperlane`; catálogos `PlanetType`,
-`StarType`.
+### 6.1 Galaxia, sectores y sistemas
+Decisiones en 2.3. El mapa se genera **en cascada**, y cada nivel tiene su catálogo editable en la herramienta:
+
+1. **Plantilla de galaxia**: forma, número de sectores (la pequeña, 10–12 para 2–6 jugadores), sectores especiales y
+   su sitio, mezcla de tipos de sector y rutas: muchas dentro del sector y pocas entre sectores, cuellos de botella que
+   se pueden bloquear.
+2. **Tipo de sector**: cuántos sistemas tiene, los % de cada tipo de estrella y la riqueza base por familia de
+   recursos. Cada sector concreto varía esa riqueza un poco al azar.
+3. **Tipo de estrella**: cuántos planetas tiene el sistema, los % de cada tipo de planeta y el factor de energía solar.
+4. **Tipo de planeta**: los % de cada tamaño, la habitabilidad, cuántas lunas, los % de cada tipo de distrito, los pesos
+   de cada recurso en sus fuentes y los % de cada rasgo.
+5. **Garantías**: cada sistema tiene todos los recursos extraíbles (si falta uno, se añade una fuente en el planeta o la
+   luna más afín); los sectores iniciales son equivalentes y tienen el planeta natal de plantilla; el grafo de rutas es
+   conexo.
+
+Borrador de catálogos (los números, en la herramienta):
+- **Tipos de estrella**: enana roja, naranja, amarilla, blanca, gigante azul, gigante roja, enana blanca y púlsar.
+- **Tipos de sector**: brazo espiral, núcleo denso, nebulosa, marca minera y periferia. Especiales, que coloca la
+  plantilla: inicial de jugador, núcleo imperial (centro, comercio) y zona de facción (×3).
+
+Entidades: `Galaxy` (ya existe: plantilla + semilla oculta), `Sector`, `StarSystem`, `SystemBase` (base estelar del
+sistema), `Planet` (las lunas apuntan a su planeta), `PlanetDistrict`, `PlanetTrait`, `Hyperlane`. Catálogos:
+`GalaxyTemplate`, `SectorType` (con su riqueza por familia), `StarType`, `PlanetType`, `PlanetSize`, `DistrictKind`,
+`TraitType`, `RichnessLevel` y `ResourceFamily` (familia de cada recurso).
 
 ### 6.2 Planetas, distritos naturales y colonias
-El tipo de planeta (continental, oceánico, desértico, helado, volcánico, rocoso, gaseoso, cinturón, luna) fija la
-habitabilidad y las probabilidades de cada tipo de distrito. Cada planeta genera N distritos naturales según tipo y
-tamaño; cada distrito tiene uno o varios tipos (Habitable, Fértil, Yacimiento, Yermo), con exclusiones entre algunos.
-Los rasgos modifican el planeta o sus distritos. El jugador construye en cada distrito lo que sus tipos permitan
-(viviendas en Habitable, granjas en Fértil, minas en Yacimiento…), más edificios especiales como el diplomático. La
-población crece en los distritos habitables, aporta mano de obra y consume. Entidades: `PlanetDistrict` (distrito
-natural y sus tipos), `PlanetTrait`, `StarBase`, `Colony`, `DistrictConstruction`; catálogos `DistrictKind`, `TraitType`,
+El tipo de planeta (continental, oceánico, desértico, helado, volcánico, rocoso, gaseoso, cinturón, luna) y su tamaño
+fijan cuántos distritos naturales genera y de qué tipos (Habitable, Fértil, Yacimiento, Yermo; Yermo excluye Habitable y
+Fértil). Cada distrito Yacimiento o Fértil lleva una **fuente**: un recurso y su nivel de riqueza. Los rasgos modifican
+el planeta, sus distritos o sus fuentes. Las lunas cuelgan de su planeta y son subcolonias propias del mismo dueño.
+
+Una **colonia** es un planeta con dueño. Empieza cuando la nave colonia crea su **distrito orbital**, la base del
+planeta, que admite población y algunos edificios. Cada distrito tiene **ranuras** y cada edificio sube de nivel. Los
+tipos del distrito deciden qué se construye (lista en 2.3), más edificios especiales como el diplomático. Los edificios
+de extracción sacan la fuente de su distrito. La población crece en los distritos habitables, en el distrito orbital y
+en los hábitats, aporta mano de obra y consume. Entidades: `Colony` (también las subcolonias de las lunas),
+`OrbitalDistrict`, `DistrictBuilding` (edificio en una ranura, con nivel) y `DistrictConstruction` (cola); catálogo
 `ConstructionType`.
 
 ### 6.3 Mercancías y producción
-Fuente: `docs/catalogo_economia_espacial_reparado.ods`. Niveles: T0 infraestructura (agua, energía), T1 materias primas
-(menas, minerales, gases, agricultura y ganadería), T2 materiales refinados, T3 componentes industriales, T4 productos
-manufacturados; aparte, tres recursos de progreso que no se comercian (puntos de investigación, control político,
-influencia diplomática). Recetas de 2–5 ingredientes, sin ciclos.
+Catálogo en la base de datos (`economy/catalog`, paso 4.1), editable en la herramienta (Economía → Recursos y recetas);
+el diseño original es `docs/catalogo_economia_espacial_reparado.ods`. Niveles: T0 infraestructura (agua, energía), T1
+materias primas (menas, minerales, gases, agricultura y ganadería), T2 materiales refinados, T3 componentes
+industriales, T4 productos manufacturados; aparte, tres recursos de progreso que no se comercian (puntos de
+investigación, control político, influencia diplomática). Recetas de 2–5 ingredientes, sin ciclos. Cada recurso
+extraíble tendrá su **familia** (2.3).
 
-- **Edificios de producción** (16): cada uno produce todas sus recetas según el reparto que configure el jugador (una
-  barra, o la población asignada a cada receta).
+- **Edificios de producción** (17, con la Fábrica civil): las fábricas y refinerías producen todas sus recetas según el
+  reparto que configure el jugador (una barra, o la población asignada a cada receta); los de extracción sacan la fuente
+  de su distrito.
 - **Energía**: balance de la colonia; las plantas eléctricas la generan y los edificios la consumen. Ni se comercia ni
   se transporta. Todo lo demás (agua incluida) se guarda en el almacén de la colonia y se mueve con cargueros.
 - **Precios**: un precio global de referencia por recurso, que mueven los eventos de mercado (guerra, plaga, crisis
   energética…), y en cada mercado un factor local por su oferta y demanda, su facción y su zona. Los NPC aportan oferta y
   demanda para que no haya mercados vacíos.
-- **Profundidad**: la herramienta calcula la profundidad real de cada recurso (sensores 6 pasos, armas y escudos 7,
-  misiles 8); el nivel T es una etiqueta.
+- **Profundidad**: la herramienta calcula la profundidad real de cada recurso (sensores 7, armas de naves y emisores
+  de escudo 8, misiles 9); el nivel T es una etiqueta.
 
-Entidades previstas: catálogos `Commodity`, `Recipe` (con sus ingredientes), `ProductionBuildingType`; estado
+Catálogos hechos: `Resource`, `Recipe` + `RecipeInput`, `ProductionBuilding`, `MarketGroup`. Estado previsto:
 `Stockpile`, `ProductionAllocation`.
 
 ### 6.4 Flotas y movimiento
@@ -272,18 +318,27 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 - [ ] 0.4 Interfaces de la sección 5.3 con su registro, y sección "Colonias" en la pestaña Mecánicas. (S)
 
 ### Fase 1 — Galaxia · hito A
-- [ ] 1.1 Catálogos: 9 tipos de planeta (habitabilidad y probabilidades de distrito), tipos de distrito natural con sus
-  exclusiones, rasgos y tipos de estrella (seeder `ensure*`, huella). Bloquea: P6b. (M)
-- [ ] 1.2 Entidades `Sector`, `StarSystem`, `Planet`, `PlanetDistrict`, `PlanetTrait`, `Hyperlane`; añadirlas a
+- [x] 1.1 Catálogo de lugares (2.3 y 6.1), con el borrador de Claude en un seeder: plantillas de galaxia, tipos de
+  sector (con riqueza por familia), tipos de estrella, tipos y tamaños de planeta, tipos de distrito y sus exclusiones,
+  rasgos (12–15) y niveles de riqueza; familias de recursos y el campo familia en cada recurso (paso `ensure*` para el
+  catálogo ya cargado). Tests puros: los % de cada tabla suman 100 y ningún recurso extraíble se queda sin sitio donde
+  salir. (M)
+- [x] 1.2 Herramienta, pestaña **Lugares**: crear, editar y borrar todo lo de 1.1, validado, y la cascada a la vista
+  (galaxia → sector → estrella → planeta → distritos y fuentes) con las probabilidades que resultan (p. ej. "% de
+  planetas continentales en un brazo espiral", "riqueza media de gases por tipo de sector"). (M)
+- [ ] 1.3 Entidades `Sector`, `StarSystem`, `SystemBase`, `Planet` (las lunas apuntan a su planeta), `PlanetDistrict`
+  (con su fuente), `PlanetTrait` y `Hyperlane`; `Galaxy` con plantilla y semilla oculta; todas a
   `GameDeletionService`. (M)
-- [ ] 1.3 `GalaxyGenerator` puro y determinista: sectores, sistemas, rutas (grafo conexo, cuellos de botella entre
-  sectores), planetas con sus distritos y rasgos; sectores iniciales equivalentes; zonas de las 3 facciones y núcleo del
-  Imperio en el centro; cada yacimiento con su recurso según el tipo de planeta. Tests: misma semilla = mismo mapa
-  (huella), grafo conexo, equidad de inicios. Bloquea: P6c. (L)
-- [ ] 1.4 Generar el mapa al crear la partida (marca "Fase 2" de `GameService.create`); ampliar `PlaceNames`. (S)
-- [ ] 1.5 Pantalla del mapa: galaxia → sector → sistema → planeta (SVG; `galaxy.html`, `static/css`, `static/js`). El
-  jugador solo ve estrellas, sectores y rutas hasta que haya visión (2.4). (L)
-- [ ] 1.6 Herramienta: vista previa completa de mapas por semilla y tamaño, con métricas de equidad. (M)
+- [ ] 1.4 `GalaxyGenerator` puro y determinista, en cascada: sectores y su sitio, sistemas, rutas (grafo conexo, cuellos
+  de botella entre sectores), estrellas, planetas y lunas, distritos con sus fuentes, rasgos; garantías de 6.1 (cada
+  sistema con todos los recursos, sectores iniciales equivalentes con el planeta natal de plantilla). Tests: la misma
+  semilla da el mismo mapa (huella), el grafo es conexo, cada sistema tiene todo y los inicios son equivalentes. (L)
+- [ ] 1.5 Generar el mapa al crear la partida, con semilla al azar que no se muestra (marca "Fase 2" de
+  `GameService.create`); ampliar `PlaceNames`. (S)
+- [ ] 1.6 Herramienta: vista previa de mapas de muestra (al azar, por plantilla), con métricas de equidad y de reparto
+  de recursos. (M)
+- [ ] 1.7 Pantalla del mapa: galaxia → sector → sistema → planeta y sus lunas (SVG; `galaxy.html`, `static/css`,
+  `static/js`). El jugador solo ve estrellas, sectores y rutas hasta que haya visión (2.4). (L)
 
 ### Fase 2 — Jugadores en el mapa · hito A
 - [ ] 2.1 `Empire`: estado del jugador en la partida (créditos, puntos; luego reputación y tecnología). (S)
@@ -309,10 +364,13 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   (después manda la herramienta; un cambio futuro a datos ya cargados iría en un paso `ensure*`). Tests puros
   (`ResourceGraphTest`, `ResourceCatalogBaselineTest`): sin ciclos, todo con origen, toda receta con edificio, las
   correcciones y la profundidad. Sin huella dorada todavía. (M)
-- [ ] 4.2 Almacenes por colonia y balance de energía. (M)
-- [ ] 4.3 Qué edificio va en cada tipo de distrito natural (más viviendas y edificios especiales); construir con coste,
-  cola y evento de fin. Bloquea: P6c. (M)
-- [ ] 4.4 Población: crecimiento en distritos habitables, necesidades y mano de obra. Bloquea: P5f. (L)
+- [ ] 4.2 Almacenes por colonia (compartidos con sus subcolonias) y balance de energía (factor solar de la estrella).
+  (M)
+- [ ] 4.3 Edificios en las ranuras de los distritos y del distrito orbital, según los tipos del distrito (lista en
+  2.3; más viviendas, hábitats y edificios especiales), con niveles; construir con coste, cola y evento de fin; la
+  extracción saca la fuente de su distrito. (M)
+- [ ] 4.4 Población: crecimiento en distritos habitables, distrito orbital y hábitats; necesidades y mano de obra.
+  Bloquea: P5f. (L)
 - [ ] 4.5 Producción en el pulso: reparto de cada edificio entre sus recetas (barra o población asignada), consumo de
   ingredientes y de energía; fórmulas puras con tests. Bloquea: P5c, P5d. (L)
 - [x] 4.6a Herramienta, pestaña Economía → **Recursos y recetas** (`/admin/resources`: `AdminResourceController`,
@@ -360,7 +418,8 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 - [ ] 8.4 Encargos de facción (entregas, escoltas). (M)
 
 ### Fase 9 — Colonización, control y victoria · hito D (MVP)
-- [ ] 9.1 Nave colonia → base estelar en el sistema → colonización del planeta desde la base. Bloquea: P10b. (M)
+- [ ] 9.1 Colonización: la nave colonia crea el distrito orbital del planeta; subcolonias en las lunas; base estelar de
+  sistema cerca de la estrella (P10b, P10c). (M)
 - [ ] 9.2 Poder político por sistema y control de sector. (M)
 - [ ] 9.3 Puntos de sector en el pulso: primera `VictoryCondition`. (M)
 - [ ] 9.4 Fin de partida, clasificación e historial; jugador inactivo a postura defensiva; abrir el tipo `COLONIES` a
@@ -391,10 +450,7 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 | P5d | Fertilizantes: ¿los nitratos (o un fertilizante aparte) aumentan la producción de las granjas? | 4.5 | Insumo opcional de la granja que multiplica su producción. |
 | P5e | ¿Qué cuesta cada clase de nave en mercancías? ¿Reponer munición tras un combate consume municiones y misiles? | 5.1 | Militares: placas de naves, blindajes, armas de naves, sistemas de láser, emisores de escudo, propulsores, sensores, computadoras. Civiles (cargueros, nave colonia): placas de naves, piezas mecánicas, componentes, propulsores. Reponer munición, como opción de modo (P11: sin suministro en el MVP). |
 | P5f | ¿Qué consume la población y en qué niveles de necesidad? | 4.4 | Básicas: agua, alimentos procesados. Confort: bienes de consumo, medicamentos, raciones. Lujo: alimentos enriquecidos, naves y vehículos civiles, drogas recreativas. |
-| P6c | ¿Qué edificio se construye en cada tipo de distrito natural? ¿Qué yacimientos (recurso) puede tener cada tipo de planeta? | 1.3 / 4.3 | Mina, cantera y gasífera en Yacimiento de su recurso; granja en Fértil; viviendas en Habitable; planta eléctrica e industria en Yermo o Habitable. Gaseosos: gases; helados: agua, nitrógeno; volcánicos: azufre, hematita; rocosos y cinturones: menas y cuarzo. |
-| P6b | Lista de rasgos de planeta y exclusiones entre tipos de distrito; cuántos distritos genera cada tipo y tamaño. | 1.1 | Exclusiones: Yermo excluye Habitable y Fértil. Rasgos de ejemplo: fértil, rico en minerales, radiactivo, gravedad alta, ruinas imperiales, tormentas. |
 | P9c | Qué compra y vende cada facción, y qué beneficios y puntos da. | 8.1 | Por afinidad: Legitimistas → prestigio y protección imperial; Constitucionalistas → políticas y estabilidad; Autonomistas Económicos → precios, contratos y logística. |
-| P10b | Colonizar desde la base estelar: pasos, coste y tiempo. ¿Una base permite colonizar todos los planetas de su sistema? | 9.1 | La base coloniza un planeta cada vez, con coste en mercancías y tiempo; más planetas del sistema con ampliaciones de la base. |
 | P15b | Grupos de la web: qué necesita la web (crear, unirse, roles) y cuánto dura una reserva de cupos. | 11 | Reserva de 24 h reales. |
 
 Las correcciones del catálogo (P5b) están hechas: ver la sección 2.2. Quedan dos para el paso 8.2, al pasar los
@@ -419,4 +475,7 @@ pendiente."*
 | 2026-12-22 | Plan | Redactado | — | Decisiones de la sección 2.1 tomadas con el usuario. |
 | 2026-12-22 | Preguntas | Resueltas P1–P4, P6–P15 | — | P5 en pausa (árbol de recursos); quedan P6b, P9c, P10b, P15b (sección 8). |
 | 2026-12-22 | P5 | Resuelta | — | Árbol de recursos: catálogo del usuario (`docs/catalogo_economia_espacial_reparado.ods`) + decisiones de mercado, energía, producción y carbono. Abre P5b–P5f y P6c. "Influencia" de control pasa a llamarse "poder político". |
-| 2026-12-22 | 4.1, 4.6a, P5b | Hechos | — | Catálogo de economía en la base de datos con las correcciones de P5b (63 recursos, 45 recetas, 17 edificios, 18 grupos de mercado) y herramienta para consultarlo y editarlo (Economía → Recursos y recetas). 461 tests en verde. 4.6b (equilibrio) espera a P5c. |
+| 2026-12-22 | 4.1, 4.6a, P5b | Hechos | `89ef194` (0.0.5a) | Catálogo de economía en la base de datos con las correcciones de P5b (63 recursos, 45 recetas, 17 edificios, 18 grupos de mercado) y herramienta para consultarlo y editarlo (Economía → Recursos y recetas). 461 tests en verde. 4.6b (equilibrio) espera a P5c. |
+| 2026-12-22 | Lugares | Decididos (sección 2.3) | — | Jerarquía galaxia → sector → sistema → planeta → luna y colonia → distritos → edificios; recursos garantizados por sistema, cantidad por sector, fuentes por distrito; luna como subcolonia; distrito orbital al colonizar y base estelar de sistema (cambia P10). Resuelve P6b y P6c (borrador de Claude, editable); abre P10c. Fase 1 rehecha (1.1–1.7). |
+| 2026-12-22 | P10b, P10c | Resueltas | — | Base estelar: una por sistema, da poder político y control que suma para dominar el sector. Luna: sección extra del planeta, se funda como un edificio. |
+| 2026-12-22 | 1.1, 1.2 | Hechos | — | Catálogo de lugares (`map/catalog`: 9 tablas `fe_*` y `fe_place_weight` para todos los %) con el borrador de 2.3 en `PlaceCatalogSeeder`; familias de recursos (`fe_resource_family`, FAM01–FAM05) con paso `ensure` y campo familia en la ficha del recurso. Pestaña Mapa → Lugares: resumen con avisos y cascada, una página por catálogo (fichas y tablas de %). Exclusiones: gana el tipo de código menor. 482 tests en verde. |

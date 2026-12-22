@@ -20,7 +20,7 @@ import com.microgames.fallenempire.economy.catalog.ResourceUnit;
  * borrador listo para guardar o la lista de errores (si hay alguno no se guarda nada). Sin base de datos.
  *
  * Campos: name, tier, group, subcategory, unit, scope, marketGroup, volatility, strategicValue, extractionBuilding,
- * notes, hasRecipe, building, recipeNotes y, por cada fila de ingrediente i (1..MAX_INGREDIENTS), ing{i} (código del
+ * family (familia de los extraíbles, vacía si no sale de las fuentes de los planetas), notes, hasRecipe, building, recipeNotes y, por cada fila de ingrediente i (1..MAX_INGREDIENTS), ing{i} (código del
  * recurso) y qty{i} (cantidad por lote, vacía = por definir).
  */
 final class ResourceForms {
@@ -38,7 +38,7 @@ final class ResourceForms {
     /** Recurso leído y válido; los grupos de mercado y edificios van por código. */
     record Draft(String name, ResourceTier tier, ResourceGroup group, String subcategory, ResourceUnit unit,
                  ResourceScope scope, String marketGroup, Rating volatility, Rating strategicValue,
-                 String extractionBuilding, String notes, boolean hasRecipe, String building, String recipeNotes,
+                 String extractionBuilding, String family, String notes, boolean hasRecipe, String building, String recipeNotes,
                  List<DraftInput> inputs) {
     }
 
@@ -46,7 +46,8 @@ final class ResourceForms {
     }
 
     /** Lo que hace falta saber del catálogo para validar. */
-    record Catalog(ResourceGraph graph, Set<String> buildingCodes, Set<String> marketGroupCodes) {
+    record Catalog(ResourceGraph graph, Set<String> buildingCodes, Set<String> marketGroupCodes,
+                   Set<String> familyCodes) {
     }
 
     /** Lee y valida el formulario del recurso {@code code} (el propuesto, si es nuevo). */
@@ -88,6 +89,10 @@ final class ResourceForms {
         if (!extraction.isEmpty() && !catalog.buildingCodes().contains(extraction)) {
             errors.add("El edificio de extracción no existe.");
         }
+        String family = text(form, "family");
+        if (!family.isEmpty() && !catalog.familyCodes().contains(family)) {
+            errors.add("Esa familia de recursos no existe.");
+        }
 
         boolean hasRecipe = "true".equals(form.get("hasRecipe"));
         String building = null;
@@ -106,7 +111,7 @@ final class ResourceForms {
 
         Draft draft = errors.isEmpty()
                 ? new Draft(name, tier, group, subcategory, unit, scope, market, volatility, strategic,
-                        extraction.isEmpty() ? null : extraction, notes, hasRecipe, building, recipeNotes, inputs)
+                        extraction.isEmpty() ? null : extraction, family.isEmpty() ? null : family, notes, hasRecipe, building, recipeNotes, inputs)
                 : null;
         return new Result(draft, List.copyOf(errors));
     }
@@ -120,7 +125,7 @@ final class ResourceForms {
         return new ResourceViews.Form(code, isNew, text(form, "name"), text(form, "tier"), text(form, "group"),
                 text(form, "subcategory"), text(form, "unit"), text(form, "scope"), text(form, "marketGroup"),
                 text(form, "volatility"), text(form, "strategicValue"), text(form, "extractionBuilding"),
-                "true".equals(form.get("hasRecipe")), recipeCode, text(form, "building"), text(form, "recipeNotes"),
+                text(form, "family"), "true".equals(form.get("hasRecipe")), recipeCode, text(form, "building"), text(form, "recipeNotes"),
                 text(form, "notes"), rows);
     }
 

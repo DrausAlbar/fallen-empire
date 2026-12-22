@@ -49,7 +49,7 @@ public final class ResourceViews {
     /** Formulario de un recurso (nuevo o existente), con los valores como texto. */
     public record Form(String code, boolean isNew, String name, String tier, String group, String subcategory,
                        String unit, String scope, String marketGroup, String volatility, String strategicValue,
-                       String extractionBuilding, boolean hasRecipe, String recipeCode, String building,
+                       String extractionBuilding, String family, boolean hasRecipe, String recipeCode, String building,
                        String recipeNotes, String notes, List<IngredientRow> ingredients) {
     }
 
@@ -64,7 +64,8 @@ public final class ResourceViews {
     /** Listas de opciones del formulario. */
     public record Choices(List<Choice> tiers, List<Choice> groups, List<Choice> units, List<Choice> scopes,
                           List<Choice> marketGroups, List<Choice> volatilities, List<Choice> strategicValues,
-                          List<Choice> buildings, List<ChoiceGroup> resources, int maxIngredients) {
+                          List<Choice> buildings, List<Choice> families, List<ChoiceGroup> resources,
+                          int maxIngredients) {
     }
 
     /** Edificio de producción con lo que extrae o genera y lo que fabrica (sale de recursos y recetas). */

@@ -12,6 +12,7 @@
 <link rel="stylesheet" th:href="@{/css/group-panel.css}">
 <link rel="stylesheet" th:href="@{/css/admin.css}">
 <link rel="stylesheet" th:href="@{/css/admin-resources.css}">
+<link rel="stylesheet" th:href="@{/css/admin-places.css}">
 
 <main>
 <div class="adm-layout">
@@ -28,6 +29,8 @@
             <a th:href="@{/admin/equipment}" th:classappend="${tab == 'equipment' ? 'active' : ''}"><i class="fa-solid fa-satellite-dish"></i> Equipamiento</a>
             <div class="adm-nav-group">Economía</div>
             <a th:href="@{/admin/resources}" th:classappend="${tab == 'resources' ? 'active' : ''}"><i class="fa-solid fa-cubes"></i> Recursos y recetas</a>
+            <div class="adm-nav-group">Mapa</div>
+            <a th:href="@{/admin/places}" th:classappend="${tab == 'places' ? 'active' : ''}"><i class="fa-solid fa-earth-americas"></i> Lugares</a>
             <div class="adm-nav-group">Contenido</div>
             <a th:href="@{/admin/cards}" th:classappend="${tab == 'cards' ? 'active' : ''}"><i class="fa-solid fa-id-card"></i> Tarjetas</a>
             <a th:href="@{/admin/broadcast}" th:classappend="${tab == 'broadcast' ? 'active' : ''}"><i class="fa-solid fa-tower-broadcast"></i> Emisiones</a>
@@ -60,6 +63,9 @@
         <th:block th:case="'resources'"><h3>Recursos y recetas</h3>
             <p>Catálogo de economía del modo colonias: cada recurso con su receta, el edificio que lo produce y su
                 cadena completa. Abre un recurso para ver de qué se hace y en qué se usa.</p></th:block>
+        <th:block th:case="'places'"><h3>Lugares</h3>
+            <p>Catálogo del mapa del modo colonias: galaxia, sectores, estrellas, planetas, distritos, rasgos y
+                riqueza, con los porcentajes de cada nivel de la cascada.</p></th:block>
     </header>
 
     <div class="adm-box mb-4">
@@ -581,6 +587,9 @@
 
         <!-- ================= Recursos y recetas (economía) ================= -->
         <div th:if="${tab == 'resources'}" th:insert="~{fragments/admin_resources.html :: resources}"></div>
+
+        <!-- ================= Lugares (mapa) ================= -->
+        <div th:if="${tab == 'places'}" th:insert="~{fragments/admin_places.html :: places}"></div>
 
         <div th:if="${tab == 'cards'}">
             <p class="adm-note">Las tarjetas del mapa de la batalla, con las clases y las armas actuales y datos de

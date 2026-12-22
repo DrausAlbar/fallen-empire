@@ -13,6 +13,7 @@ import com.microgames.fallenempire.economy.catalog.Rating;
 import com.microgames.fallenempire.economy.catalog.Recipe;
 import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.economy.catalog.ResourceFamily;
 import com.microgames.fallenempire.economy.catalog.ResourceGraph;
 import com.microgames.fallenempire.economy.catalog.ResourceGroup;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
@@ -31,13 +32,15 @@ final class ResourceCatalogViews {
 
     /** El catálogo entero, leído de una vez. */
     record Snapshot(List<Resource> resources, List<Recipe> recipes, List<RecipeInput> inputs,
-                    List<ProductionBuilding> buildings, List<MarketGroup> marketGroups, ResourceGraph graph) {
+                    List<ProductionBuilding> buildings, List<MarketGroup> marketGroups, List<ResourceFamily> families,
+                    ResourceGraph graph) {
 
         static Snapshot of(List<Resource> resources, List<Recipe> recipes, List<RecipeInput> inputs,
-                           List<ProductionBuilding> buildings, List<MarketGroup> marketGroups) {
+                           List<ProductionBuilding> buildings, List<MarketGroup> marketGroups,
+                           List<ResourceFamily> families) {
             return new Snapshot(sorted(resources, Resource::getCode), recipes, inputs,
                     sorted(buildings, ProductionBuilding::getCode), sorted(marketGroups, MarketGroup::getCode),
-                    ResourceGraph.of(resources, recipes, inputs));
+                    sorted(families, ResourceFamily::getCode), ResourceGraph.of(resources, recipes, inputs));
         }
 
         private static <T> List<T> sorted(List<T> list, java.util.function.Function<T, String> code) {
@@ -140,6 +143,7 @@ final class ResourceCatalogViews {
                 new AdminView.Stat("Grupo de mercado", r.getMarketGroup() == null ? "—" : r.getMarketGroup().getName()),
                 new AdminView.Stat("Volatilidad", r.getVolatility() == null ? "—" : r.getVolatility().getLabel()),
                 new AdminView.Stat("Valor estratégico", r.getStrategicValue().getLabel()),
+                new AdminView.Stat("Familia", r.getFamily() == null ? "No se extrae de fuentes" : r.getFamily().getName()),
                 new AdminView.Stat("Profundidad", String.valueOf(depth)));
 
         Recipe recipe = g.recipeOf(code).orElse(null);
@@ -192,7 +196,7 @@ final class ResourceCatalogViews {
                 r.getMarketGroup() == null ? "" : r.getMarketGroup().getCode(),
                 r.getVolatility() == null ? "" : r.getVolatility().name(), r.getStrategicValue().name(),
                 r.getExtractionBuilding() == null ? "" : r.getExtractionBuilding().getCode(),
-                recipe != null, recipe == null ? null : recipe.getCode(),
+                r.getFamily() == null ? "" : r.getFamily().getCode(), recipe != null, recipe == null ? null : recipe.getCode(),
                 recipe == null ? "" : recipe.getBuilding().getCode(), recipe == null ? "" : recipe.getNotes(),
                 r.getNotes(), rows);
     }
@@ -203,7 +207,7 @@ final class ResourceCatalogViews {
         pad(rows);
         return new ResourceViews.Form(nextResourceCode(s), true, "", ResourceTier.T1.name(),
                 ResourceGroup.RAW_MATERIAL.name(), "", ResourceUnit.UNIT.name(), ResourceScope.GOOD.name(), "",
-                Rating.MEDIUM.name(), Rating.MEDIUM.name(), "", false, null, "", "", "", rows);
+                Rating.MEDIUM.name(), Rating.MEDIUM.name(), "", "", false, null, "", "", "", rows);
     }
 
     static String nextResourceCode(Snapshot s) {
@@ -264,6 +268,8 @@ final class ResourceCatalogViews {
                 .map(m -> new ResourceViews.Choice(m.getCode(), m.getName())).toList();
         List<ResourceViews.Choice> buildings = s.buildings().stream()
                 .map(b -> new ResourceViews.Choice(b.getCode(), b.getName() + " (" + b.getCode() + ")")).toList();
+        List<ResourceViews.Choice> families = s.families().stream()
+                .map(f -> new ResourceViews.Choice(f.getCode(), f.getName())).toList();
         List<ResourceViews.ChoiceGroup> resources = new ArrayList<>();
         for (ResourceTier t : ResourceTier.values()) {
             List<ResourceViews.Choice> list = s.resources().stream().filter(r -> r.getTier() == t)
@@ -273,7 +279,7 @@ final class ResourceCatalogViews {
             }
         }
         return new ResourceViews.Choices(tiers, groups, units, scopes, markets, volatilities, strategic, buildings,
-                resources, ResourceForms.MAX_INGREDIENTS);
+                families, resources, ResourceForms.MAX_INGREDIENTS);
     }
 
     // ---------- Edificios y grupos de mercado ----------

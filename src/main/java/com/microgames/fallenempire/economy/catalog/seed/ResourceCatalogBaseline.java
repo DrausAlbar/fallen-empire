@@ -35,6 +35,8 @@ import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.economy.catalog.ResourceFamily;
+import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceGroup;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
@@ -48,7 +50,8 @@ import com.microgames.fallenempire.economy.catalog.ResourceUnit;
  * edificios de la hoja Edificios (más la Fábrica civil, BLD017); energía de consumo de la colonia; el grupo de mercado
  * de cada recurso, el de su fila (la hoja GruposMercado solo da la demanda y la volatilidad de diez de ellos). Las
  * cantidades por lote quedan por definir (null). Después se edita en la herramienta: este seeder solo carga si la tabla
- * de recursos está vacía.
+ * de recursos está vacía. Las familias de los recursos extraíbles (2.3) se cargan aparte y se asignan solo a los
+ * recursos que aún no tienen.
  */
 final class ResourceCatalogBaseline {
 
@@ -56,20 +59,60 @@ final class ResourceCatalogBaseline {
     }
 
     static void seed(ProductionBuildingRepository buildings, MarketGroupRepository groups, ResourceRepository resources,
-                     RecipeRepository recipes, RecipeInputRepository inputs) {
-        if (resources.count() > 0) {
-            return;
+                     RecipeRepository recipes, RecipeInputRepository inputs, ResourceFamilyRepository families) {
+        if (resources.count() == 0) {
+            if (buildings.count() == 0) {
+                seedBuildings(buildings);
+            }
+            if (groups.count() == 0) {
+                seedMarketGroups(groups);
+            }
+            Loader l = new Loader(buildings, groups, resources, recipes, inputs);
+            seedResources(l);
+            if (recipes.count() == 0) {
+                seedRecipes(l);
+            }
         }
-        if (buildings.count() == 0) {
-            seedBuildings(buildings);
+        if (families.count() == 0) {
+            seedFamilies(families);
         }
-        if (groups.count() == 0) {
-            seedMarketGroups(groups);
-        }
-        Loader l = new Loader(buildings, groups, resources, recipes, inputs);
-        seedResources(l);
-        if (recipes.count() == 0) {
-            seedRecipes(l);
+        ensureResourceFamilies(resources, families);
+    }
+
+    static void seedFamilies(ResourceFamilyRepository repo) {
+        // código, nombre, notas (de qué tipo de distrito salen: lo dice cada tipo de distrito del catálogo de lugares)
+        family(repo, "FAM01", "Menas metálicas", "Hierro, aluminio y cobre: salen en los yacimientos.");
+        family(repo, "FAM02", "Minerales", "Cuarzo, azufre y grafito: salen en los yacimientos.");
+        family(repo, "FAM03", "Gases", "Salen en los yacimientos; abundan en los gigantes gaseosos.");
+        family(repo, "FAM04", "Agua", "Hielo y acuíferos: sale en los yacimientos.");
+        family(repo, "FAM05", "Agrícolas", "Cultivos y ganado: salen en los distritos fértiles.");
+    }
+
+    private static void family(ResourceFamilyRepository repo, String code, String name, String notes) {
+        ResourceFamily f = new ResourceFamily(code, name);
+        f.setNotes(notes);
+        repo.save(f);
+    }
+
+    /** Recursos extraíbles y su familia (decidido el 22-12-2026, docs/plan-colonias.md 2.3). */
+    static final Map<String, String> RESOURCE_FAMILIES = Map.ofEntries(
+            Map.entry("RES002", "FAM01"), Map.entry("RES003", "FAM01"), Map.entry("RES004", "FAM01"),
+            Map.entry("RES005", "FAM02"), Map.entry("RES006", "FAM02"), Map.entry("RES007", "FAM02"),
+            Map.entry("RES008", "FAM03"), Map.entry("RES009", "FAM03"), Map.entry("RES010", "FAM03"),
+            Map.entry("RES011", "FAM03"),
+            Map.entry("RES000", "FAM04"),
+            Map.entry("RES013", "FAM05"), Map.entry("RES014", "FAM05"), Map.entry("RES015", "FAM05"));
+
+    /** Da su familia a los recursos extraíbles que aún no tienen (no toca los que ya tienen una). */
+    static void ensureResourceFamilies(ResourceRepository resources, ResourceFamilyRepository families) {
+        Map<String, ResourceFamily> byCode = new HashMap<>();
+        families.findAll().forEach(f -> byCode.put(f.getCode(), f));
+        for (Resource r : resources.findAll()) {
+            ResourceFamily f = byCode.get(RESOURCE_FAMILIES.get(r.getCode()));
+            if (r.getFamily() == null && f != null) {
+                r.setFamily(f);
+                resources.save(r);
+            }
         }
     }
 

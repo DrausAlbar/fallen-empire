@@ -21,6 +21,8 @@ import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.economy.catalog.ResourceFamily;
+import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 
 /**
@@ -41,14 +43,17 @@ public class AdminResourceService {
     private final RecipeInputRepository inputs;
     private final ProductionBuildingRepository buildings;
     private final MarketGroupRepository marketGroups;
+    private final ResourceFamilyRepository families;
 
     public AdminResourceService(ResourceRepository resources, RecipeRepository recipes, RecipeInputRepository inputs,
-                                ProductionBuildingRepository buildings, MarketGroupRepository marketGroups) {
+                                ProductionBuildingRepository buildings, MarketGroupRepository marketGroups,
+                                ResourceFamilyRepository families) {
         this.resources = resources;
         this.recipes = recipes;
         this.inputs = inputs;
         this.buildings = buildings;
         this.marketGroups = marketGroups;
+        this.families = families;
     }
 
     // ---------- Consulta ----------
@@ -111,7 +116,8 @@ public class AdminResourceService {
         String effectiveCode = isNew ? ResourceCatalogViews.nextResourceCode(s) : code;
         ResourceForms.Catalog catalog = new ResourceForms.Catalog(s.graph(),
                 s.buildings().stream().map(ProductionBuilding::getCode).collect(Collectors.toSet()),
-                s.marketGroups().stream().map(MarketGroup::getCode).collect(Collectors.toSet()));
+                s.marketGroups().stream().map(MarketGroup::getCode).collect(Collectors.toSet()),
+                s.families().stream().map(ResourceFamily::getCode).collect(Collectors.toSet()));
         ResourceForms.Result read = ResourceForms.read(form, effectiveCode, catalog);
         if (!read.errors().isEmpty()) {
             return new SaveResult(effectiveCode, read.errors());
@@ -131,6 +137,7 @@ public class AdminResourceService {
         r.setVolatility(d.volatility());
         r.setStrategicValue(d.strategicValue());
         r.setExtractionBuilding(d.extractionBuilding() == null ? null : buildingsByCode.get(d.extractionBuilding()));
+        r.setFamily(d.family() == null ? null : byCode(s.families(), ResourceFamily::getCode).get(d.family()));
         r.setNotes(d.notes());
         r = resources.save(r);
 
@@ -273,7 +280,7 @@ public class AdminResourceService {
 
     private ResourceCatalogViews.Snapshot snapshot() {
         return ResourceCatalogViews.Snapshot.of(resources.findAll(), recipes.findAll(), inputs.findAll(),
-                buildings.findAll(), marketGroups.findAll());
+                buildings.findAll(), marketGroups.findAll(), families.findAll());
     }
 
     private void replaceInputs(Recipe recipe, List<ResourceForms.DraftInput> draft, Map<String, Resource> byCode) {

@@ -343,6 +343,14 @@
                     <option th:each="o : ${c.buildings()}" th:value="${o.value()}" th:text="${o.label()}"
                             th:selected="${o.value() == f.extractionBuilding()}"></option>
                 </select>
+                <label for="r-family">Familia (si sale de las fuentes de los planetas)</label>
+                <select id="r-family" name="family" class="form-select mb-2">
+                    <option value="">— No se extrae de fuentes —</option>
+                    <option th:each="o : ${c.families()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.family()}"></option>
+                </select>
+                <small class="d-block mb-2">La familia decide en qué distritos sale y con qué riqueza de sector
+                    (pestaña Lugares).</small>
                 <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="r-has-recipe" name="hasRecipe" value="true"
                            th:checked="${f.hasRecipe()}">
