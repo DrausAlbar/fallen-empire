@@ -16,12 +16,12 @@ public final class ImperialProtection implements ProtectionPolicy {
     @Override
     public String description() {
         return "Las flotas y defensas combaten con normalidad y se puede bloquear una colonia, pero no saquearla ni "
-                + "conquistarla.";
+                + "conquistarla. Además: unos ciclos de paz al empezar y protección de novato para quien entra tarde.";
     }
 
     @Override
-    public String pendingStep() {
-        return "7.6";
+    public boolean shields() {
+        return true;
     }
 
     @Override

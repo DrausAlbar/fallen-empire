@@ -21,6 +21,7 @@ import com.microgames.fallenempire.colony.ColonyFixture;
 import com.microgames.fallenempire.colony.ColonyBuilding;
 import com.microgames.fallenempire.colony.ColonyBuildingRepository;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.colony.EmpireRepository;
 import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
 import com.microgames.fallenempire.colony.catalog.seed.ConstructionCatalogBaseline;
 import com.microgames.fallenempire.fleet.FleetArrivalHandler;
@@ -70,9 +71,13 @@ class EncounterStepTest {
                     logisticsTable.repository(LogisticsOrderRepository.class), f.log),
             catalog(), fleetOrders, new ColonyDefenses(f.colonies.repository(ColonyRepository.class),
                     f.buildings.repository(ColonyBuildingRepository.class),
-                    f.types.repository(ConstructionTypeRepository.class)));
+                    f.types.repository(ConstructionTypeRepository.class)), shields());
     private final Colony a = f.homeColony(100);
     private final Colony b = f.homeColony(200);
+
+    private Shields shields() {
+        return new Shields(f.empires.repository(EmpireRepository.class));
+    }
 
     private CombatCatalog catalog() {
         return new CombatCatalog(classes.repository(FleetShipClassRepository.class),
@@ -80,6 +85,7 @@ class EncounterStepTest {
     }
 
     EncounterStepTest() {
+        ReflectionTestUtils.setField(f.game.getColony(), "peaceCycles", 0);
         Weapon cannon = new Weapon();
         ReflectionTestUtils.setField(cannon, "id", 1L);
         cannon.setCode("CANNON");
@@ -112,6 +118,22 @@ class EncounterStepTest {
     private ColonyBuilding battery(Colony colony, int level) {
         return f.buildings.repository(ColonyBuildingRepository.class)
                 .save(new ColonyBuilding(colony, 99, 0, "CON23", level));
+    }
+
+    @Test
+    void shieldedEmpiresNeitherOpenEncountersNorFight() {
+        f.empires.repository(EmpireRepository.class).findByPlayerId(b.getOwner().getId()).orElseThrow()
+                .setProtectedUntilGameSeconds(Long.MAX_VALUE / 2);
+        armed(a, a, "WARSHIP", 1, FleetStance.TO_THE_DEATH);
+        MapFleet newcomer = armed(b, a, "WARSHIP", 1, FleetStance.TO_THE_DEATH);
+        step.run(pulse(600));
+        assertTrue(encounterTable.rows().isEmpty());
+        assertFalse(newcomer.isEngaged());
+        ReflectionTestUtils.setField(f.game.getColony(), "peaceCycles", 1000);
+        f.empires.repository(EmpireRepository.class).findByPlayerId(b.getOwner().getId()).orElseThrow()
+                .setProtectedUntilGameSeconds(0);
+        step.run(pulse(1200));
+        assertTrue(encounterTable.rows().isEmpty(), "durante la paz nadie combate");
     }
 
     @Test
@@ -288,7 +310,7 @@ class EncounterStepTest {
     private FleetArrivalHandler handler() {
         return new FleetArrivalHandler(fleets.repository(MapFleetRepository.class), fleetOrders,
                 List.of(new FleetInterceptor(fleets.repository(MapFleetRepository.class),
-                        ships.repository(MapFleetShipRepository.class), catalog(), f.log)));
+                        ships.repository(MapFleetShipRepository.class), catalog(), f.log, shields())));
     }
 
     /** Una flota de b que llega al sistema de a desde un vecino y aún tiene que seguir. */

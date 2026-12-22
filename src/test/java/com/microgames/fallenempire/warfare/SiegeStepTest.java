@@ -20,6 +20,8 @@ import com.microgames.fallenempire.colony.ColonyBuilding;
 import com.microgames.fallenempire.colony.ColonyBuildingRepository;
 import com.microgames.fallenempire.colony.ColonyFixture;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.colony.Empire;
+import com.microgames.fallenempire.colony.EmpireRepository;
 import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
 import com.microgames.fallenempire.fleet.FleetOrders;
 import com.microgames.fallenempire.fleet.FleetShipClassRepository;
@@ -37,6 +39,7 @@ import com.microgames.fallenempire.map.StarSystemRepository;
 import com.microgames.fallenempire.testsupport.MemoryTable;
 import com.microgames.fallenempire.warfare.rules.ImperialProtection;
 import com.microgames.fallenempire.warfare.rules.NoProtection;
+import com.microgames.fallenempire.warfare.rules.ShieldRules;
 import com.microgames.fallenempire.warfare.rules.SiegeEffects;
 import com.microgames.fallenempire.warfare.rules.SiegeObjective;
 import com.microgames.fallenempire.warfare.rules.SiegeObjectives;
@@ -59,12 +62,13 @@ class SiegeStepTest {
             f.buildings.repository(ColonyBuildingRepository.class), f.types.repository(ConstructionTypeRepository.class));
     private final SiegeStep step = new SiegeStep(fleets.repository(MapFleetRepository.class),
             ships.repository(MapFleetShipRepository.class), f.colonies.repository(ColonyRepository.class), defenses,
-            catalog(), f.log);
+            catalog(), f.log, shields());
     private final SiegeOrders orders;
     private final Colony a = f.homeColony(100);
     private final Colony b = f.homeColony(200);
 
     SiegeStepTest() {
+        ReflectionTestUtils.setField(f.game.getColony(), "peaceCycles", 0);
         Weapon cannon = new Weapon();
         ReflectionTestUtils.setField(cannon, "id", 1L);
         cannon.setCode("CANNON");
@@ -81,7 +85,12 @@ class SiegeStepTest {
         gameTable.repository(GameRepository.class).save(f.game);
         orders = new SiegeOrders(gameTable.repository(GameRepository.class),
                 f.players.repository(GamePlayerRepository.class), fleets.repository(MapFleetRepository.class),
-                ships.repository(MapFleetShipRepository.class), f.colonies.repository(ColonyRepository.class), catalog());
+                ships.repository(MapFleetShipRepository.class), f.colonies.repository(ColonyRepository.class), catalog(),
+                f.empires.repository(EmpireRepository.class), shields(), f.log);
+    }
+
+    private Shields shields() {
+        return new Shields(f.empires.repository(EmpireRepository.class));
     }
 
     private CombatCatalog catalog() {
@@ -188,6 +197,39 @@ class SiegeStepTest {
         step.run(pulse(600));
         assertFalse(raider.besieging());
         assertEquals(1, logs(raider.getName() + " levanta el asedio"));
+    }
+
+    private Empire empire(Colony c) {
+        return f.empires.repository(EmpireRepository.class).findByPlayerId(c.getOwner().getId()).orElseThrow();
+    }
+
+    @Test
+    void noSiegeDuringThePeaceAtTheStart() {
+        ReflectionTestUtils.setField(f.game.getColony(), "peaceCycles", 1000);
+        MapFleet raider = fleet(b, a, "WARSHIP");
+        assertEquals(List.of(ShieldRules.PEACE), declare(raider, a, SiegeObjectives.BLOCKADE));
+    }
+
+    @Test
+    void newcomersCannotBeBesiegedAndLoseTheirShieldWhenTheyBesiege() {
+        empire(a).setProtectedUntilGameSeconds(Long.MAX_VALUE / 2);
+        MapFleet raider = fleet(b, a, "WARSHIP");
+        assertEquals(List.of(ShieldRules.TARGET_SHIELDED), declare(raider, a, SiegeObjectives.BLOCKADE));
+        MapFleet newcomer = fleet(a, b, "WARSHIP");
+        assertEquals(List.of(), declare(newcomer, b, SiegeObjectives.BLOCKADE));
+        assertTrue(empire(a).getProtectedUntilGameSeconds() < Long.MAX_VALUE / 2);
+        assertEquals(1, logs("Pierdes la protección de novato"));
+        assertEquals(List.of(), declare(raider, a, SiegeObjectives.BLOCKADE), "ya no está protegido");
+    }
+
+    @Test
+    void theRulesShieldOnlyUnderImperialProtection() {
+        assertTrue(ShieldRules.peace(new ImperialProtection(), 10, 1));
+        assertFalse(ShieldRules.peace(new ImperialProtection(), ShieldRules.peaceEnds(1), 1));
+        assertFalse(ShieldRules.peace(new NoProtection(), 10, 1));
+        assertTrue(ShieldRules.shielded(new ImperialProtection(), 5000, 0, 6000));
+        assertFalse(ShieldRules.shielded(new ImperialProtection(), 7000, 0, 6000));
+        assertFalse(ShieldRules.shielded(new NoProtection(), 5000, 0, 6000));
     }
 
     @Test

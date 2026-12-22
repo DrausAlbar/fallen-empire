@@ -29,7 +29,8 @@ import com.microgames.fallenempire.warfare.rules.EncounterRules;
  * ({@link EncounterCombat}) y cierra los que ya no tienen flotas hostiles frente a frente; avisa a cada imperio en su
  * registro. Las defensas armadas de las colonias cuentan como presencia de su dueño (paso 7.4) y se reparan cuando
  * en su sistema no hay combate. Marca trabadas las flotas paradas frente a flotas hostiles y cumple las retiradas pendientes de las que ya
- * no lo están (paso 7.3). El azar es el del pulso, en orden de encuentro.
+ * no lo están (paso 7.3). Los imperios protegidos (paz al empezar, novatos: {@link Shields}, paso 7.6) no cuentan:
+ * ni abren encuentros ni combaten. El azar es el del pulso, en orden de encuentro.
  */
 @Component
 public class EncounterStep implements PulseStep {
@@ -42,10 +43,12 @@ public class EncounterStep implements PulseStep {
     private final CombatCatalog catalog;
     private final FleetOrders fleetOrders;
     private final ColonyDefenses defenses;
+    private final Shields shields;
 
     public EncounterStep(MapFleetRepository fleets, EncounterRepository encounters, EmpireLog log,
                          GamePlayerRepository gamePlayers, EncounterCombat combat, CombatCatalog catalog,
-                         FleetOrders fleetOrders, ColonyDefenses defenses) {
+                         FleetOrders fleetOrders, ColonyDefenses defenses, Shields shields) {
+        this.shields = shields;
         this.defenses = defenses;
         this.fleetOrders = fleetOrders;
         this.gamePlayers = gamePlayers;
@@ -69,19 +72,21 @@ public class EncounterStep implements PulseStep {
     @Override
     public void run(PulseContext context) {
         Map<String, CombatShip> ships = catalog.load();
-        List<Encounter> open = sync(context, ships);
+        Set<Long> shielded = shields.shielded(context.game(), context.atGameSeconds());
+        List<Encounter> open = sync(context, ships, shielded);
         // Donde se ha combatido en este pulso no se repara hasta el siguiente.
         Set<Long> fighting = new java.util.TreeSet<>();
         open.forEach(e -> fighting.add(e.getSystem().getId()));
         if (!open.isEmpty()) {
-            Map<Long, List<MapFleet>> bySystem = stationaryBySystem(context);
+            Map<Long, List<MapFleet>> bySystem = stationaryBySystem(context, shielded);
             Map<Long, List<ColonyDefenses.Defense>> guards = defenses.bySystem(context.game().getId());
             for (Encounter e : open) {
                 long system = e.getSystem().getId();
                 combat.round(context, e, bySystem.getOrDefault(system, List.of()),
-                        guards.getOrDefault(system, List.of()), ships);
+                        guards.getOrDefault(system, List.of()).stream()
+                                .filter(d -> !shielded.contains(d.colony().getOwner().getId())).toList(), ships);
             }
-            open = sync(context, ships);
+            open = sync(context, ships, shielded);
         }
         open.forEach(e -> fighting.add(e.getSystem().getId()));
         defenses.repair(defenses.bySystem(context.game().getId()), fighting);
@@ -92,10 +97,10 @@ public class EncounterStep implements PulseStep {
         }
     }
 
-    private Map<Long, List<MapFleet>> stationaryBySystem(PulseContext context) {
+    private Map<Long, List<MapFleet>> stationaryBySystem(PulseContext context, Set<Long> shielded) {
         Map<Long, List<MapFleet>> out = new TreeMap<>();
         for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
-            if (!f.moving()) {
+            if (!f.moving() && !shielded.contains(f.getOwner().getId())) {
                 out.computeIfAbsent(f.getSystem().getId(), k -> new ArrayList<>()).add(f);
             }
         }
@@ -103,13 +108,13 @@ public class EncounterStep implements PulseStep {
     }
 
     /** Abre y cierra los encuentros según las flotas paradas; devuelve los abiertos, en orden de id. */
-    private List<Encounter> sync(PulseContext context, Map<String, CombatShip> ships) {
+    private List<Encounter> sync(PulseContext context, Map<String, CombatShip> ships, Set<Long> shielded) {
         List<EncounterRules.Presence> presences = new ArrayList<>();
         Map<Long, StarSystem> systems = new HashMap<>();
         Map<Long, GamePlayer> players = new HashMap<>();
         Map<Long, List<MapFleet>> present = new HashMap<>();
         for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
-            if (!f.moving()) {
+            if (!f.moving() && !shielded.contains(f.getOwner().getId())) {
                 present.computeIfAbsent(f.getSystem().getId(), k -> new ArrayList<>()).add(f);
                 presences.add(new EncounterRules.Presence(f.getSystem().getId(), f.getOwner().getId()));
                 systems.put(f.getSystem().getId(), f.getSystem());
@@ -119,7 +124,7 @@ public class EncounterStep implements PulseStep {
         for (List<ColonyDefenses.Defense> list : defenses.bySystem(context.game().getId()).values()) {
             for (ColonyDefenses.Defense d : list) {
                 CombatShip ship = ships.get(d.classCode());
-                if (d.units() > 0 && ship != null && ship.armed()) {
+                if (d.units() > 0 && ship != null && ship.armed() && !shielded.contains(d.colony().getOwner().getId())) {
                     presences.add(new EncounterRules.Presence(d.systemId(), d.colony().getOwner().getId()));
                     systems.put(d.systemId(), d.colony().getPlanet().getSystem());
                     players.put(d.colony().getOwner().getId(), d.colony().getOwner());
@@ -164,7 +169,8 @@ public class EncounterStep implements PulseStep {
             }
         }
         for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
-            f.setEngaged(!f.moving() && now.containsKey(f.getSystem().getId()));
+            f.setEngaged(!f.moving() && now.containsKey(f.getSystem().getId())
+                    && !shielded.contains(f.getOwner().getId()));
         }
         result.sort((a, b) -> Long.compare(a.getId() == null ? 0 : a.getId(), b.getId() == null ? 0 : b.getId()));
         return result;

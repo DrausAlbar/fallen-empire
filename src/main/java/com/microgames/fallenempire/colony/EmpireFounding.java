@@ -14,6 +14,7 @@ import com.microgames.fallenempire.game.engine.EmpireLog;
 import com.microgames.fallenempire.game.engine.LogKind;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
+import com.microgames.fallenempire.game.rules.ImperialCalendar;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.map.Galaxy;
 import com.microgames.fallenempire.map.GalaxyRepository;
@@ -114,6 +115,10 @@ public class EmpireFounding {
         long at = game.currentGameSeconds(now);
         Empire empire = empires.save(new Empire(game, player, sector, home.get(),
                 game.getColony().getStartingCredits(), at));
+        if (at > 0) {
+            // Nace con la partida empezada: protección de novato (la protección de la partida decide si vale).
+            empire.setProtectedUntilGameSeconds(at + game.getColony().getNewcomerCycles() * ImperialCalendar.CYCLE_SECONDS);
+        }
         colonies.save(new Colony(game, player, home.get(), null, home.get().getName(), at));
         log.add(game, player, at, LogKind.REPORT, "Nace tu imperio", "Tu imperio empieza en el sector "
                 + sector.getName() + ". El planeta natal, " + home.get().getName() + ", es tu primera colonia.");

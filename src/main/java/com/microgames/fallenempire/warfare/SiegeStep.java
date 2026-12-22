@@ -40,9 +40,11 @@ public class SiegeStep implements PulseStep {
     private final ColonyDefenses defenses;
     private final CombatCatalog catalog;
     private final EmpireLog log;
+    private final Shields shields;
 
     public SiegeStep(MapFleetRepository fleets, MapFleetShipRepository ships, ColonyRepository colonies,
-                     ColonyDefenses defenses, CombatCatalog catalog, EmpireLog log) {
+                     ColonyDefenses defenses, CombatCatalog catalog, EmpireLog log, Shields shields) {
+        this.shields = shields;
         this.fleets = fleets;
         this.ships = ships;
         this.colonies = colonies;
@@ -67,6 +69,7 @@ public class SiegeStep implements PulseStep {
         long gameId = context.game().getId();
         Map<String, CombatShip> classes = catalog.load();
         ProtectionPolicy protection = SiegeOrders.protection(context.game());
+        java.util.Set<Long> shielded = shields.shielded(context.game(), context.atGameSeconds());
         Map<Long, Colony> byId = new TreeMap<>();
         colonies.findByGameIdOrderById(gameId).forEach(c -> byId.put(c.getId(), c));
         // Flotas armadas paradas, por sistema y dueño; y las que bloquean, por colonia.
@@ -86,7 +89,7 @@ public class SiegeStep implements PulseStep {
             Colony target = byId.get(f.getSiegeColonyId());
             Optional<SiegeObjective> objective = SiegeObjectives.REGISTRY.find(f.getSiegeObjective());
             boolean valid = target != null && objective.isPresent() && objective.get().ready() && armed
-                    && protection.allows(objective.get())
+                    && protection.allows(objective.get()) && !shielded.contains(target.getOwner().getId())
                     && !target.getOwner().getId().equals(f.getOwner().getId())
                     && target.getPlanet().getSystem().getId().equals(f.getSystem().getId());
             if (!valid) {

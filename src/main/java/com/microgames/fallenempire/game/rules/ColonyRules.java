@@ -26,6 +26,10 @@ public class ColonyRules {
     public static final int STANDARD_POINTS_GOAL = 0;
     /** Provisional hasta fijar los precios (P5c, paso 4.6b). */
     public static final int STANDARD_STARTING_CREDITS = 1000;
+    /** Ciclos de paz al empezar la partida: nadie combate ni asedia (si la protección lo da). */
+    public static final int STANDARD_PEACE_CYCLES = 1;
+    /** Ciclos de protección de novato de quien entra con la partida empezada (si la protección lo da). */
+    public static final int STANDARD_NEWCOMER_CYCLES = 2;
 
     @Column(name = "galaxy_template_code", nullable = false, length = 10,
             columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
@@ -47,6 +51,12 @@ public class ColonyRules {
 
     @Column(name = "colony_starting_credits", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 1000")
     private int startingCredits = STANDARD_STARTING_CREDITS;
+
+    @Column(name = "colony_peace_cycles", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 1")
+    private int peaceCycles = STANDARD_PEACE_CYCLES;
+
+    @Column(name = "colony_newcomer_cycles", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 2")
+    private int newcomerCycles = STANDARD_NEWCOMER_CYCLES;
 
     public ColonyRules() {
     }
@@ -72,6 +82,8 @@ public class ColonyRules {
         r.protection = protection;
         r.pointsGoal = pointsGoal;
         r.startingCredits = startingCredits;
+        r.peaceCycles = peaceCycles;
+        r.newcomerCycles = newcomerCycles;
         return r;
     }
 
@@ -93,7 +105,9 @@ public class ColonyRules {
     /** Las reglas en una frase, para el formulario de nueva partida; mapName: el nombre de la plantilla. */
     public String describe(String mapName) {
         return "Mapa: " + mapName + ". Dura " + durationCycles + " ciclos (se puede elegir). "
-                + protection.getLabel() + ". Gana quien tenga más puntos de sector"
+                + protection.getLabel() + (protection == ProtectionMode.IMPERIAL && peaceCycles > 0
+                ? " (" + peaceCycles + " ciclo" + (peaceCycles == 1 ? "" : "s") + " de paz al empezar)" : "")
+                + ". Gana quien tenga más puntos de sector"
                 + (pointsGoal > 0 ? " o llegue antes a " + pointsGoal : "") + " al acabar.";
     }
 
@@ -104,4 +118,6 @@ public class ColonyRules {
     public ProtectionMode getProtection() { return protection; }
     public int getPointsGoal() { return pointsGoal; }
     public int getStartingCredits() { return startingCredits; }
+    public int getPeaceCycles() { return peaceCycles; }
+    public int getNewcomerCycles() { return newcomerCycles; }
 }

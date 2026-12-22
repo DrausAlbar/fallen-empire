@@ -56,6 +56,7 @@ public class FleetController {
         model.addAttribute("page", page.get());
         model.addAttribute("encounters", encounters.open(id, principal.getUserId()));
         model.addAttribute("sieges", sieges.byFleet(id, principal.getUserId()));
+        model.addAttribute("shieldNote", sieges.shieldNote(id, principal.getUserId()));
         return "fleets";
     }
 

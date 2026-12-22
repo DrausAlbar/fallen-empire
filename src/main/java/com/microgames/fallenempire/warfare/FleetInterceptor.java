@@ -3,6 +3,7 @@ package com.microgames.fallenempire.warfare;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -28,9 +29,11 @@ public class FleetInterceptor implements FleetInterception {
     private final MapFleetShipRepository ships;
     private final CombatCatalog catalog;
     private final EmpireLog log;
+    private final Shields shields;
 
     public FleetInterceptor(MapFleetRepository fleets, MapFleetShipRepository ships, CombatCatalog catalog,
-                            EmpireLog log) {
+                            EmpireLog log, Shields shields) {
+        this.shields = shields;
         this.fleets = fleets;
         this.ships = ships;
         this.catalog = catalog;
@@ -46,8 +49,14 @@ public class FleetInterceptor implements FleetInterception {
         if (here.isEmpty()) {
             return false;
         }
+        // Los imperios protegidos (paso 7.6) ni interceptan ni son interceptados.
+        Set<Long> shielded = shields.shielded(game, atGameSeconds);
+        if (shielded.contains(arriving.getOwner().getId())) {
+            return false;
+        }
         Map<String, CombatShip> classes = catalog.load();
         Optional<MapFleet> interceptor = here.stream()
+                .filter(f -> !shielded.contains(f.getOwner().getId()))
                 .filter(f -> InterceptionRules.intercepts(f.getOwner().getId(), f.getStance(), armed(f, classes),
                         arriving.getOwner().getId()))
                 .findFirst();

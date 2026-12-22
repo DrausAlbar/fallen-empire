@@ -24,4 +24,7 @@ public interface ProtectionPolicy extends ColonyModule {
 
     /** Si una flota puede asediar una colonia con ese objetivo. */
     boolean allows(SiegeObjective objective);
+
+    /** Si da el periodo de paz al empezar y la protección de novato ({@link ShieldRules}). */
+    boolean shields();
 }

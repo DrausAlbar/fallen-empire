@@ -12,12 +12,12 @@ public final class NoProtection implements ProtectionPolicy {
 
     @Override
     public String description() {
-        return "Las colonias se pueden bloquear, saquear y conquistar.";
+        return "Las colonias se pueden bloquear, saquear y conquistar. Sin paz al empezar ni protección de novato.";
     }
 
     @Override
-    public String pendingStep() {
-        return "7.6";
+    public boolean shields() {
+        return false;
     }
 
     @Override

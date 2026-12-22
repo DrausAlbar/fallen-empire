@@ -113,6 +113,7 @@ class EmpireFoundingTest {
         assertSame(sector, e.getHomePlanet().getSystem().getSector());
         assertEquals(ColonyRules.STANDARD_STARTING_CREDITS, e.getCredits());
         assertEquals(0, e.getPoints());
+        assertEquals(0, e.getProtectedUntilGameSeconds(), "antes de empezar no hay novatos: cubre la paz");
 
         Colony c = colonies.rows().get(0);
         assertSame(e.getHomePlanet(), c.getPlanet());

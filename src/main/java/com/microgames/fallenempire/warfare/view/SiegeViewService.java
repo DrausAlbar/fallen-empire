@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.warfare.view;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,12 @@ import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
+import com.microgames.fallenempire.colony.Empire;
+import com.microgames.fallenempire.colony.EmpireRepository;
+import com.microgames.fallenempire.game.rules.ImperialCalendar;
+import com.microgames.fallenempire.warfare.Shields;
 import com.microgames.fallenempire.warfare.SiegeOrders;
+import com.microgames.fallenempire.warfare.rules.ShieldRules;
 import com.microgames.fallenempire.warfare.rules.ProtectionPolicy;
 import com.microgames.fallenempire.warfare.rules.SiegeObjective;
 import com.microgames.fallenempire.warfare.rules.SiegeObjectives;
@@ -30,9 +36,11 @@ public class SiegeViewService {
     private final GamePlayerRepository players;
     private final MapFleetRepository fleets;
     private final ColonyRepository colonies;
+    private final EmpireRepository empires;
 
     public SiegeViewService(GameRepository games, GamePlayerRepository players, MapFleetRepository fleets,
-                            ColonyRepository colonies) {
+                            ColonyRepository colonies, EmpireRepository empires) {
+        this.empires = empires;
         this.games = games;
         this.players = players;
         this.fleets = fleets;
@@ -48,6 +56,28 @@ public class SiegeViewService {
      * puede declarar y los objetivos que la protección de la partida no permite.
      */
     public record SiegeRow(String current, boolean effective, List<SiegeOption> options, String forbidden) {
+    }
+
+    /** Aviso de paz o de protección de novato del jugador; vacío si no hay. */
+    @Transactional(readOnly = true)
+    public String shieldNote(long gameId, long userId) {
+        Optional<Game> game = games.findById(gameId);
+        Optional<GamePlayer> player = players.findByGameIdAndUserId(gameId, userId);
+        if (game.isEmpty() || player.isEmpty()) {
+            return "";
+        }
+        long now = game.get().currentGameSeconds(Instant.now());
+        if (Shields.peace(game.get(), now)) {
+            return "Periodo de paz: nadie combate ni asedia durante "
+                    + ImperialCalendar.duration(ShieldRules.peaceEnds(game.get().getColony().getPeaceCycles()) - now) + ".";
+        }
+        Optional<Empire> empire = empires.findByPlayerId(player.get().getId());
+        if (SiegeOrders.protection(game.get()).shields() && empire.isPresent()
+                && empire.get().getProtectedUntilGameSeconds() > now) {
+            return "Protección de novato durante " + ImperialCalendar.duration(empire.get().getProtectedUntilGameSeconds()
+                    - now) + ": nadie te ataca ni te asedia. La pierdes si declaras un asedio.";
+        }
+        return "";
     }
 
     @Transactional(readOnly = true)

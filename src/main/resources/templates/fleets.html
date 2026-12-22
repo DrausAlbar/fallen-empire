@@ -26,6 +26,8 @@
         <div class="co-small">Se combate una ronda en cada pulso según la postura de cada flota; el informe de cada
             ronda llega a tu registro.</div>
     </section>
+    <p class="co-note" th:if="${shieldNote != null and !#strings.isEmpty(shieldNote)}"><i class="fa-solid fa-dove"></i>
+        <span th:text="${shieldNote}"></span></p>
     <p class="co-note" th:if="${#lists.isEmpty(page.fleets())}">No tienes flotas.</p>
 
     <div class="fl-list">

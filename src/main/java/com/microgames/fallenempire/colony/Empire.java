@@ -63,6 +63,13 @@ public class Empire {
     @Column(nullable = false)
     private long foundedAtGameSeconds;
 
+    /**
+     * Hasta qué segundo de juego dura su protección de novato (0 = ninguna): la tiene quien nace con la partida
+     * empezada; la protección de la partida decide si vale (warfare.rules.ProtectionPolicy). Se pierde al asediar.
+     */
+    @Column(nullable = false, columnDefinition = "BIGINT NOT NULL DEFAULT 0")
+    private long protectedUntilGameSeconds;
+
     protected Empire() {
     }
 
@@ -76,6 +83,8 @@ public class Empire {
         this.foundedAtGameSeconds = foundedAtGameSeconds;
     }
 
+    public long getProtectedUntilGameSeconds() { return protectedUntilGameSeconds; }
+    public void setProtectedUntilGameSeconds(long at) { this.protectedUntilGameSeconds = Math.max(0, at); }
     public Long getId() { return id; }
     public Game getGame() { return game; }
     public GamePlayer getPlayer() { return player; }
