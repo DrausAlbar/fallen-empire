@@ -440,7 +440,11 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 - [x] 11 Diplomacia dentro de la partida (P14b): los 8 tratados entre jugadores (guerra declarada, paz, derecho de
   paso, comercio, intercambio de visión, no agresión con plazo, protectorado y defensa mutua) y las alianzas de
   jugadores (con líder y tratados libres o no). Propia del juego, no depende de la web. (L)
-- [ ] 11c Bloques de alianzas: Coalición, Federación, Hegemonía y Pacto de comercio. (M)
+- [ ] 11c Bloques de alianzas: Coalición, Federación, Hegemonía y Pacto de comercio. (M) **Siguiente: lo pidió el
+  usuario para la próxima sesión.** Modelo decidido: el bloque agrupa alianzas; Coalición = cada alianza firma con
+  terceros; Federación = el bloque vota los tratados con terceros; Hegemonía = decide la alianza líder; Pacto de
+  comercio = solo comercio y paso entre ellas. Los bloques militares no se combaten y se defienden; la victoria
+  sigue siendo de cada alianza.
 - [ ] 11b Grupos de la web, solo para unirse a partidas (partidas de alianza y reserva de cupos): crearlos en la web,
   leerlos con SQL directo, ampliar la regla de CLAUDE.md. Bloquea: P15b. (M)
 - [ ] 12 Comercio entre jugadores: ofertas, contratos, depósitos en el distrito o edificio diplomático. (L)
@@ -471,6 +475,9 @@ Notas es el nivel **Especial**. Los nitratos como fertilizante siguen en P5d.
 3. `git status` y `./mvnw test` (deben estar en verde) antes de tocar nada.
 4. Al terminar: tests, marcar `[x]`, añadir una línea al Registro, apuntar las decisiones nuevas en la sección 2.2
    (y quitar la pregunta de la 8) y proponer el commit.
+
+**Próxima sesión:** empezar por 11c (bloques de alianzas), antes que el primer `[ ]` de la lista, y recoger los
+resultados de la partida de prueba del usuario (9.5) si los trae.
 
 Prompt sugerido para una sesión nueva: *"Continúa el modo colonias según docs/plan-colonias.md: siguiente paso
 pendiente."*
