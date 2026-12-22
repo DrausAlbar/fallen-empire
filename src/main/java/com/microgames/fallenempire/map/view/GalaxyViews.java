@@ -14,17 +14,23 @@ public final class GalaxyViews {
                              List<FleetView> fleets) {
     }
 
-    /** Sector: nombre, papel (clase CSS y texto), centro y radio en el dibujo. */
+    /**
+     * Sector: nombre, papel (clase CSS y texto), centro y radio en el dibujo, y quién lo domina (control: mine, other
+     * o vacío; todos lo saben, porque da los puntos de victoria).
+     */
     public record SectorView(long id, String name, String role, String roleLabel, String typeName, int x, int y,
-                             int r, int labelY) {
+                             int r, int labelY, String control, String controlLabel) {
     }
 
     public record LaneView(int x1, int y1, int x2, int y2, boolean inter) {
     }
 
-    /** Sistema: su estrella (todos la conocen), si este jugador lo ve y, si lo ve, si tiene planeta natal. */
+    /**
+     * Sistema: su estrella (todos la conocen), si este jugador lo ve y, si lo ve, si tiene planeta natal y quién lo
+     * controla (control: mine, other o vacío).
+     */
     public record SystemView(long id, String name, String starName, String color, long sectorId, int x, int y,
-                             boolean visible, boolean home) {
+                             boolean visible, boolean home, String control, String controlLabel) {
     }
 
     /** Detalle de un sistema: su estrella y, si se ve, sus planetas y lunas. */

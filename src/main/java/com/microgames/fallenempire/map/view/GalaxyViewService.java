@@ -19,6 +19,7 @@ import com.microgames.fallenempire.map.Galaxy;
 import com.microgames.fallenempire.map.GalaxyRepository;
 import com.microgames.fallenempire.map.Hyperlane;
 import com.microgames.fallenempire.map.HyperlaneRepository;
+import com.microgames.fallenempire.map.MapControl;
 import com.microgames.fallenempire.map.MapFleets;
 import com.microgames.fallenempire.map.MapSight;
 import com.microgames.fallenempire.map.Planet;
@@ -61,12 +62,14 @@ public class GalaxyViewService {
     private final PlaceCatalogLoader catalogs;
     private final MapSight sight;
     private final MapFleets fleets;
+    private final MapControl control;
 
     public GalaxyViewService(GalaxyRepository galaxies, SectorRepository sectors, StarSystemRepository systems,
                              HyperlaneRepository lanes, PlanetRepository planets, PlanetDistrictRepository districts,
                              DistrictSourceRepository sources, PlanetTraitRepository traits,
-                             PlaceCatalogLoader catalogs, MapSight sight, MapFleets fleets) {
+                             PlaceCatalogLoader catalogs, MapSight sight, MapFleets fleets, MapControl control) {
         this.fleets = fleets;
+        this.control = control;
         this.galaxies = galaxies;
         this.sectors = sectors;
         this.systems = systems;
@@ -89,11 +92,13 @@ public class GalaxyViewService {
         Galaxy g = found.get();
         PlaceCatalog c = catalogs.load();
         Set<Long> seen = staff ? Set.of() : sight.visibleSystems(gameId, userId);
+        MapControl.Owners owners = control.owners(gameId, userId);
         List<GalaxyViews.SectorView> sectorViews = new ArrayList<>();
         for (Sector s : sectors.findByGalaxyIdOrderById(g.getId())) {
             sectorViews.add(new GalaxyViews.SectorView(s.getId(), s.getName(), s.getRole().name().toLowerCase(),
                     s.getRole().getLabel(), c.name(PlaceKind.SECTOR, s.getTypeCode()), s.getX(), s.getY(),
-                    SECTOR_RADIUS, s.getY() - SECTOR_RADIUS - LABEL_GAP));
+                    SECTOR_RADIUS, s.getY() - SECTOR_RADIUS - LABEL_GAP, owners.kind(s.getControllerId()),
+                    owners.label(s.getControllerId())));
         }
         List<GalaxyViews.LaneView> laneViews = new ArrayList<>();
         for (Hyperlane l : lanes.findByGalaxyIdOrderById(g.getId())) {
@@ -113,7 +118,9 @@ public class GalaxyViewService {
             boolean visible = staff || seen.contains(s.getId());
             systemViews.add(new GalaxyViews.SystemView(s.getId(), s.getName(),
                     c.name(PlaceKind.STAR, s.getStarTypeCode()), color(c, s), s.getSector().getId(), s.getX(),
-                    s.getY(), visible, visible && homes.contains(s.getId())));
+                    s.getY(), visible, visible && homes.contains(s.getId()),
+                    visible ? owners.kind(s.getControllerId()) : "",
+                    visible ? owners.label(s.getControllerId()) : ""));
         }
         return Optional.of(new GalaxyViews.GalaxyPage(gameId, gameName, g.getWidth(), g.getHeight(), staff,
                 sectorViews, laneViews, systemViews, fleetViews(gameId, userId, staff, seen, byId)));

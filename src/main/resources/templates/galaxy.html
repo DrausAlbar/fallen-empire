@@ -63,9 +63,9 @@
             <svg id="gx-map" class="gx-map" role="application" aria-label="Mapa de la galaxia: pulsa un sector o un sistema"
                  th:attr="viewBox=${'0 0 ' + galaxy.width() + ' ' + galaxy.height()},data-width=${galaxy.width()},data-height=${galaxy.height()},data-detail=@{/games/{id}/map/systems/(id=${galaxy.gameId()})}">
                 <g class="gx-sectors">
-                    <circle th:each="s : ${galaxy.sectors()}" th:class="${'gx-sector gx-sec-' + s.role()}"
+                    <circle th:each="s : ${galaxy.sectors()}" th:class="${'gx-sector gx-sec-' + s.role() + (s.control().isEmpty() ? '' : ' gx-ctl-' + s.control())}"
                             th:attr="cx=${s.x()},cy=${s.y()},r=${s.r()},data-sector=${s.id()},data-name=${s.name()}">
-                        <title th:text="${'Sector ' + s.name() + ' · ' + s.roleLabel() + ' · ' + s.typeName()}"></title>
+                        <title th:text="${'Sector ' + s.name() + ' · ' + s.roleLabel() + ' · ' + s.typeName() + (s.controlLabel().isEmpty() ? '' : ' · ' + s.controlLabel())}"></title>
                     </circle>
                 </g>
                 <g class="gx-lanes">
@@ -76,8 +76,10 @@
                     <g th:each="s : ${galaxy.systems()}" class="gx-system" tabindex="0" role="button"
                        th:classappend="${s.visible() ? 'gx-seen' : ''}"
                        th:attr="data-system=${s.id()},data-sector=${s.sectorId()},data-x=${s.x()},data-y=${s.y()},data-name=${s.name()},aria-label=${s.name() + ', ' + s.starName()}">
-                        <title th:text="${s.name() + ' · ' + s.starName()}"></title>
+                        <title th:text="${s.name() + ' · ' + s.starName() + (s.controlLabel().isEmpty() ? '' : ' · ' + s.controlLabel())}"></title>
                         <circle th:if="${s.home()}" class="gx-home" th:attr="cx=${s.x()},cy=${s.y()},r=200"/>
+                        <circle th:unless="${s.control().isEmpty()}" th:class="${'gx-sys-ctl gx-ctl-' + s.control()}"
+                                th:attr="cx=${s.x()},cy=${s.y()},r=150"/>
                         <circle class="gx-star" th:attr="cx=${s.x()},cy=${s.y()},r=95,fill=${s.color()}"/>
                         <text class="gx-system-name" th:attr="x=${s.x()},y=${s.y() + 260}" th:text="${s.name()}"></text>
                     </g>
@@ -98,6 +100,8 @@
                 <span><i class="gx-key gx-sec-player_start"></i> Inicial de jugador</span>
                 <span><i class="gx-key gx-sec-imperial_core"></i> Núcleo imperial</span>
                 <span><i class="gx-key gx-sec-faction_zone"></i> Zona de facción</span>
+                <span><i class="gx-key gx-key-ctl gx-ctl-mine"></i> Dominado por ti</span>
+                <span><i class="gx-key gx-key-ctl gx-ctl-other"></i> Dominado por otro</span>
                 <span><i class="gx-key gx-sec-normal"></i> Neutral</span>
                 <span>Rueda: acercar · Arrastrar: mover</span>
             </div>

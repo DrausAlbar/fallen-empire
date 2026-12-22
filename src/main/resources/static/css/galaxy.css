@@ -23,6 +23,14 @@
 .gx-sec-faction_zone { fill: #C084FC; stroke: #C084FC; border-color: #C084FC; }
 .gx-sec-normal { fill: #64748B; stroke: #64748B; border-color: #64748B; }
 
+/* Control (paso 9.2): borde del sector y anillo del sistema; el relleno sigue siendo el del papel del sector. */
+.gx-sector.gx-ctl-mine { stroke: #4ADE80; stroke-opacity: .9; stroke-width: 34; }
+.gx-sector.gx-ctl-other { stroke: #F87171; stroke-opacity: .9; stroke-width: 34; stroke-dasharray: 160 80; }
+.gx-sys-ctl { fill: none; stroke-width: 22; pointer-events: none; }
+.gx-sys-ctl.gx-ctl-mine { stroke: #4ADE80; }
+.gx-sys-ctl.gx-ctl-other { stroke: #F87171; }
+.gx-key-ctl.gx-ctl-mine { background: transparent; border: 2px solid #4ADE80; }
+.gx-key-ctl.gx-ctl-other { background: transparent; border: 2px dashed #F87171; }
 .gx-lane { stroke: #334155; stroke-width: 20; pointer-events: none; }
 .gx-lane-inter { stroke: #94A3B8; stroke-width: 30; stroke-dasharray: 90 60; }
 
