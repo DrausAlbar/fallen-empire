@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import com.microgames.fallenempire.battle.core.ObjectiveSettings;
+import com.microgames.fallenempire.strategic.ColonyRules;
 
 /** Catálogo de tipos de partida. Un tipo de pago es una fila con premium = true y otros límites. */
 @Entity
@@ -47,10 +48,9 @@ public class GameType {
     @Embedded
     private ObjectiveSettings objective = ObjectiveSettings.standard();
 
-    /** Plantilla de galaxia (catálogo de lugares) del mapa de sus partidas; vacío = sin mapa. */
-    @Column(name = "galaxy_template_code", nullable = false, length = 10,
-            columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
-    private String galaxyTemplateCode = "";
+    /** Reglas de colonias (prediseñadas) de sus partidas; sin plantilla de galaxia, el tipo no es de colonias. */
+    @Embedded
+    private ColonyRules colony = ColonyRules.none();
 
     public GameType() {
     }
@@ -78,6 +78,6 @@ public class GameType {
     public VictoryType getVictoryType() { return victoryType; }
     public ObjectiveSettings getObjective() { return objective; }
     public void setObjective(ObjectiveSettings objective) { this.objective = objective; }
-    public String getGalaxyTemplateCode() { return galaxyTemplateCode; }
-    public void setGalaxyTemplateCode(String galaxyTemplateCode) { this.galaxyTemplateCode = galaxyTemplateCode; }
+    public ColonyRules getColony() { return colony; }
+    public void setColony(ColonyRules colony) { this.colony = colony; }
 }

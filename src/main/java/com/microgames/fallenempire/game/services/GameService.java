@@ -34,6 +34,7 @@ import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
 import com.microgames.fallenempire.map.GalaxyService;
+import com.microgames.fallenempire.strategic.ColonyRules;
 import com.microgames.fallenempire.player.PlayerAccount;
 import com.microgames.fallenempire.player.PlayerAccountRepository;
 import com.microgames.fallenempire.player.PlayerStatsService;
@@ -137,6 +138,11 @@ public class GameService {
         if (dto.getSpeedFactor() < 1.0 || dto.getSpeedFactor() > type.getMaxSpeedFactor()) {
             errors.add("La velocidad debe estar entre x1 y x" + type.getMaxSpeedFactor() + ".");
         }
+        if (type.getColony().allowsOptions() && (dto.getDurationCycles() == null
+                || !ColonyRules.validDuration(dto.getDurationCycles()))) {
+            errors.add("La duración debe estar entre " + ColonyRules.MIN_DURATION_CYCLES + " y "
+                    + ColonyRules.MAX_DURATION_CYCLES + " ciclos.");
+        }
         if (errors.isEmpty()) {
             errors.addAll(galaxies.problems(type, dto.getMaxPlayers()));
         }
@@ -155,6 +161,7 @@ public class GameService {
         game.setName(PlaceNames.game(gameLabel(type), java.util.concurrent.ThreadLocalRandom.current()));
         game.setGameType(type);
         game.setObjective(type.getObjective().copy());   // las del tipo (aquí se aplicarán las opciones elegidas)
+        game.setColony(colonyRules(type, dto));
         game.setCreatedById(creatorUserId);
         game.setMaxPlayers(dto.getMaxPlayers());
         game.setSpeedFactor(dto.getSpeedFactor());
@@ -171,6 +178,16 @@ public class GameService {
 
         galaxies.generateFor(saved);
         return saved;
+    }
+
+    /** Reglas de colonias de la partida: las del tipo con las opciones elegidas (solo las que el tipo deja). */
+    static ColonyRules colonyRules(GameType type, CreateGameDTO dto) {
+        ColonyRules rules = type.getColony().copy();
+        if (rules.allowsOptions() && dto.getDurationCycles() != null
+                && ColonyRules.validDuration(dto.getDurationCycles())) {
+            rules.setDurationCycles(dto.getDurationCycles());
+        }
+        return rules;
     }
 
     // ---------- Unirse ----------

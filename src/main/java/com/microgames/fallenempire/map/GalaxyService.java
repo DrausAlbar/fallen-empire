@@ -41,13 +41,13 @@ public class GalaxyService {
 
     /** Si las partidas de este tipo tienen mapa. */
     public static boolean hasMap(GameType type) {
-        return type.getGalaxyTemplateCode() != null && !type.getGalaxyTemplateCode().isBlank();
+        return type.getColony().hasMap();
     }
 
     /** Lo que impide generar el mapa de una partida de este tipo con estas plazas (vacío si se puede o no tiene mapa). */
     @Transactional(readOnly = true)
     public List<String> problems(GameType type, int players) {
-        return hasMap(type) ? problems(catalogs.load(), type.getGalaxyTemplateCode(), players) : List.of();
+        return hasMap(type) ? problems(catalogs.load(), type.getColony().getGalaxyTemplateCode(), players) : List.of();
     }
 
     static List<String> problems(PlaceCatalog c, String templateCode, int players) {
@@ -63,15 +63,21 @@ public class GalaxyService {
         return out;
     }
 
-    /** Genera y guarda el mapa de una partida recién creada, si su tipo lo tiene. */
+    /** Nombre de una plantilla de galaxia, para describir las reglas (su código si no existe). */
+    @Transactional(readOnly = true)
+    public String templateName(String code) {
+        return catalogs.load().galaxy(code).map(GalaxyTemplate::getName).orElse(code);
+    }
+
+    /** Genera y guarda el mapa de una partida recién creada, si sus reglas lo tienen. */
     @Transactional
     public Optional<Galaxy> generateFor(Game game) {
-        GameType type = game.getGameType();
-        if (!hasMap(type)) {
+        if (!game.getColony().hasMap()) {
             return Optional.empty();
         }
         long seed = ThreadLocalRandom.current().nextLong();
-        return Optional.of(store.save(game, GalaxyGenerator.generate(catalogs.load(), type.getGalaxyTemplateCode(),
+        return Optional.of(store.save(game, GalaxyGenerator.generate(catalogs.load(),
+                game.getColony().getGalaxyTemplateCode(),
                 game.getMaxPlayers(), seed, NAMES)));
     }
 }

@@ -9,6 +9,7 @@ import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.entities.VictoryType;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
+import com.microgames.fallenempire.strategic.ColonyRules;
 
 @Configuration
 public class SeederGameType {
@@ -41,11 +42,11 @@ public class SeederGameType {
                         repository.save(t);
                     });
             // Colonias (docs/plan-colonias.md 0.1): solo para el personal hasta el hito D; su mapa sale de la
-            // plantilla de galaxia pequeña. Velocidad, duración y demás reglas llegarán con ColonyRules (0.2).
+            // plantilla de galaxia pequeña, con las reglas prediseñadas de ColonyRules (0.2).
             if (!repository.existsByCode(GameService.COLONIES_TYPE_CODE)) {
                 GameType colonies = new GameType(GameService.COLONIES_TYPE_CODE, "Colonias", false,
                         COLONIES_MIN_PLAYERS, COLONIES_MAX_PLAYERS, COLONIES_MAX_SPEED, VictoryType.SECTOR_POINTS);
-                colonies.setGalaxyTemplateCode(COLONIES_GALAXY);
+                colonies.setColony(ColonyRules.standard(COLONIES_GALAXY));
                 repository.save(colonies);
             }
             // Los demás tipos se borraron (las partidas estándar y las de desarrollo); solo si nadie los usa.

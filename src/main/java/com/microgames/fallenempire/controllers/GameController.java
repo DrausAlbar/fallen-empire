@@ -24,6 +24,7 @@ import com.microgames.fallenempire.game.dto.CreateGameDTO;
 import com.microgames.fallenempire.game.dto.GameView;
 import com.microgames.fallenempire.game.services.GameDeletionService;
 import com.microgames.fallenempire.game.services.GameService;
+import com.microgames.fallenempire.map.GalaxyService;
 import com.microgames.fallenempire.security.GamePrincipal;
 
 import jakarta.validation.Valid;
@@ -34,15 +35,17 @@ public class GameController {
     private final GameService gameService;
     private final GameDeletionService gameDeletionService;
     private final BattleZoneRepository zones;
+    private final GalaxyService galaxies;
 
     public GameController(GameService gameService, GameDeletionService gameDeletionService,
-                          BattleZoneRepository zones) {
+                          BattleZoneRepository zones, GalaxyService galaxies) {
+        this.galaxies = galaxies;
         this.gameDeletionService = gameDeletionService;
         this.gameService = gameService;
         this.zones = zones;
     }
 
-    /** Objetivo de cada tipo de partida, en una frase (id del tipo -> texto), para el formulario. */
+    /** Reglas de cada tipo de partida en una frase (el objetivo de sus batallas o las de colonias) (id del tipo -> texto), para el formulario. */
     private Map<Long, String> objectiveNotes(List<GameType> types) {
         Map<Integer, String> zoneNames = new HashMap<>();
         for (BattleZone z : zones.findAllByOrderByAxisIndex()) {
@@ -50,6 +53,10 @@ public class GameController {
         }
         Map<Long, String> notes = new HashMap<>();
         for (GameType t : types) {
+            if (t.getColony().hasMap()) {
+                notes.put(t.getId(), t.getColony().describe(galaxies.templateName(t.getColony().getGalaxyTemplateCode())));
+                continue;
+            }
             int zone = t.getObjective().getZone();
             notes.put(t.getId(), t.getObjective().describe(zoneNames.getOrDefault(zone, "la zona " + zone)));
         }

@@ -17,6 +17,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import com.microgames.fallenempire.battle.core.ObjectiveSettings;
+import com.microgames.fallenempire.strategic.ColonyRules;
 
 /**
  * Una partida, con su propio reloj de juego.
@@ -57,6 +58,10 @@ public class Game {
      */
     @Embedded
     private ObjectiveSettings objective = ObjectiveSettings.standard();
+
+    /** Reglas de colonias de la partida: las de su tipo con las opciones elegidas al crearla. */
+    @Embedded
+    private ColonyRules colony = ColonyRules.none();
 
     @Column(nullable = false)
     private double speedFactor = 1.0;
@@ -128,6 +133,8 @@ public class Game {
     public void setGameType(GameType gameType) { this.gameType = gameType; }
     public ObjectiveSettings getObjective() { return objective; }
     public void setObjective(ObjectiveSettings objective) { this.objective = objective; }
+    public ColonyRules getColony() { return colony; }
+    public void setColony(ColonyRules colony) { this.colony = colony; }
 
     public Long getCreatedById() { return createdById; }
     public void setCreatedById(Long createdById) { this.createdById = createdById; }

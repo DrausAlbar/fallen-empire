@@ -1,0 +1,99 @@
+package com.microgames.fallenempire.strategic;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+
+/**
+ * Reglas de una partida de colonias (docs/plan-colonias.md 0.2): el mapa (plantilla de galaxia; vacía = la partida no
+ * tiene mapa), la duración en ciclos, el intervalo del pulso estratégico en segundos de juego, la protección de las
+ * colonias y la meta de puntos de la condición de victoria (0 = sin meta: gana quien más tenga al acabar).
+ * <p>
+ * Como {@code ObjectiveSettings}, va en el tipo de partida (valores prediseñados) y se copia a la partida al crearla;
+ * ahí se aplican las opciones elegidas en el formulario, solo las que el tipo permite ({@link #allowsOptions()}).
+ */
+@Embeddable
+public class ColonyRules {
+
+    public static final int STANDARD_DURATION_CYCLES = 14;
+    public static final int MIN_DURATION_CYCLES = 3;
+    public static final int MAX_DURATION_CYCLES = 42;
+    /** Una sexta parte de una jornada (el valor definitivo se fija con el pulso, paso 3.2). */
+    public static final int STANDARD_PULSE_SECONDS = 600;
+    public static final ProtectionMode STANDARD_PROTECTION = ProtectionMode.IMPERIAL;
+    public static final int STANDARD_POINTS_GOAL = 0;
+
+    @Column(name = "galaxy_template_code", nullable = false, length = 10,
+            columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String galaxyTemplateCode = "";
+
+    @Column(name = "colony_duration_cycles", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 14")
+    private int durationCycles = STANDARD_DURATION_CYCLES;
+
+    @Column(name = "colony_pulse_seconds", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 600")
+    private int pulseSeconds = STANDARD_PULSE_SECONDS;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "colony_protection", nullable = false, length = 20,
+            columnDefinition = "VARCHAR(20) NOT NULL DEFAULT 'IMPERIAL'")
+    private ProtectionMode protection = STANDARD_PROTECTION;
+
+    @Column(name = "colony_points_goal", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int pointsGoal = STANDARD_POINTS_GOAL;
+
+    public ColonyRules() {
+    }
+
+    /** Sin mapa: los tipos de partida que no son de colonias. */
+    public static ColonyRules none() {
+        return new ColonyRules();
+    }
+
+    /** Las reglas prediseñadas de colonias, con el mapa de esa plantilla de galaxia. */
+    public static ColonyRules standard(String galaxyTemplateCode) {
+        ColonyRules r = new ColonyRules();
+        r.galaxyTemplateCode = galaxyTemplateCode;
+        return r;
+    }
+
+    /** Copia, para pasarlas del tipo a la partida sin compartir el objeto. */
+    public ColonyRules copy() {
+        ColonyRules r = new ColonyRules();
+        r.galaxyTemplateCode = galaxyTemplateCode;
+        r.durationCycles = durationCycles;
+        r.pulseSeconds = pulseSeconds;
+        r.protection = protection;
+        r.pointsGoal = pointsGoal;
+        return r;
+    }
+
+    /** Si la partida tiene mapa (es de colonias). */
+    public boolean hasMap() {
+        return galaxyTemplateCode != null && !galaxyTemplateCode.isBlank();
+    }
+
+    /** Solo los tipos de colonias dejan elegir opciones de colonias al crear la partida. */
+    public boolean allowsOptions() {
+        return hasMap();
+    }
+
+    /** Si una duración elegida en el formulario vale. */
+    public static boolean validDuration(int cycles) {
+        return cycles >= MIN_DURATION_CYCLES && cycles <= MAX_DURATION_CYCLES;
+    }
+
+    /** Las reglas en una frase, para el formulario de nueva partida; mapName: el nombre de la plantilla. */
+    public String describe(String mapName) {
+        return "Mapa: " + mapName + ". Dura " + durationCycles + " ciclos (se puede elegir). "
+                + protection.getLabel() + ". Gana quien tenga más puntos de sector"
+                + (pointsGoal > 0 ? " o llegue antes a " + pointsGoal : "") + " al acabar.";
+    }
+
+    public String getGalaxyTemplateCode() { return galaxyTemplateCode; }
+    public int getDurationCycles() { return durationCycles; }
+    public void setDurationCycles(int durationCycles) { this.durationCycles = durationCycles; }
+    public int getPulseSeconds() { return pulseSeconds; }
+    public ProtectionMode getProtection() { return protection; }
+    public int getPointsGoal() { return pointsGoal; }
+}
