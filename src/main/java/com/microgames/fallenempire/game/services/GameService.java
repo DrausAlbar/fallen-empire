@@ -34,7 +34,7 @@ import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
 import com.microgames.fallenempire.map.GalaxyService;
-import com.microgames.fallenempire.strategic.ColonyRules;
+import com.microgames.fallenempire.game.rules.ColonyRules;
 import com.microgames.fallenempire.player.PlayerAccount;
 import com.microgames.fallenempire.player.PlayerAccountRepository;
 import com.microgames.fallenempire.player.PlayerStatsService;

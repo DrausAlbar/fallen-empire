@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.strategic;
+package com.microgames.fallenempire.game.rules;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;

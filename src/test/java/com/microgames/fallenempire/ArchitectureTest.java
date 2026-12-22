@@ -69,6 +69,32 @@ class ArchitectureTest {
     private static final List<String> READ_ONLY_CONSUMERS = List.of(BATTLE + "view", BATTLE + "dto",
             BATTLE + "report", ROOT + "admin", BATTLE + "services", BATTLE + "turn", ROOT + "controllers");
 
+    /**
+     * Modo colonias (docs/plan-colonias.md 5.1): nivel de cada paquete; uno solo importa los de su nivel o de uno más
+     * bajo. Abajo la economía (catálogo y fórmulas) y el mapa; arriba el motor estratégico, que los junta a todos. La
+     * vista (subpaquetes view) y las fichas *Doc quedan fuera: solo leen. Un paquete nuevo del modo necesita su nivel.
+     */
+    private static final Map<String, Integer> COLONY_LEVEL = Map.ofEntries(
+            Map.entry("economy", 0),
+            Map.entry("map", 1),
+            Map.entry("colony", 2), Map.entry("research", 2),
+            Map.entry("fleet", 3), Map.entry("diplomacy", 3),
+            Map.entry("vision", 4), Map.entry("logistics", 4), Map.entry("trade", 4),
+            Map.entry("warfare", 5),
+            Map.entry("factions", 6),
+            Map.entry("victory", 7),
+            Map.entry("strategic", 8));
+
+    /** Lo que un núcleo puro del modo colonias (subpaquetes rules y generation) nunca importa. */
+    private static final List<String> FORBIDDEN_IN_COLONY_PURE = List.of("org.springframework", "jakarta.persistence",
+            ROOT + "admin", ROOT + "controllers", ROOT + "game.services", ROOT + "game.repository");
+
+    /** Lo único de la batalla táctica que el modo colonias puede usar: sus entidades (clases de nave) y su núcleo. */
+    private static final List<String> BATTLE_FOR_COLONIES = List.of(BATTLE + "entities", BATTLE + "core");
+
+    /** Quién puede usar la vista del modo colonias (subpaquetes view). */
+    private static final List<String> COLONY_VIEW_CONSUMERS = List.of(ROOT + "controllers", ROOT + "admin");
+
     /** Un archivo fuente: ruta, paquete e imports. */
     private record Source(String file, String pkg, List<String> imports) {
 
@@ -237,6 +263,118 @@ class ArchitectureTest {
         }
         assertTrue(docs.size() > 10, "no se encontraron las fichas *Doc");
         assertNone("Una ficha de mecánica (*Doc) la usa alguien que no es la herramienta", broken);
+    }
+
+    // ---------- Modo colonias ----------
+
+    @Test
+    void colonyPackagesOnlyUseLowerOnes() {
+        List<String> broken = new ArrayList<>();
+        for (Source s : sources) {
+            String from = colonyPackage(s.pkg());
+            if (from == null || isColonyView(s.pkg()) || s.isDoc()) {
+                continue;
+            }
+            int fromLevel = COLONY_LEVEL.get(from);
+            for (String imp : s.imports()) {
+                String to = colonyPackage(imp);
+                if (to == null || to.equals(from)) {
+                    continue;
+                }
+                if (isColonyView(packageOf(imp)) || COLONY_LEVEL.get(to) > fromLevel) {
+                    broken.add(s.file() + " (" + from + ", nivel " + fromLevel + ") → " + imp + " (" + to
+                            + ", nivel " + COLONY_LEVEL.get(to) + ")");
+                }
+            }
+        }
+        assertNone("Un paquete del modo colonias importa otro de nivel más alto (o su vista)", broken);
+    }
+
+    @Test
+    void colonyPackagesHaveALevel() {
+        List<String> missing = new ArrayList<>();
+        for (Source s : sources) {
+            String top = topPackage(s.pkg());
+            if (s.file().endsWith("package-info.java") && top != null && !COLONY_LEVEL.containsKey(top)
+                    && s.pkg().equals(ROOT + top) && !List.of("battle", "game", "admin", "controllers").contains(top)) {
+                missing.add(s.file());
+            }
+        }
+        assertNone("Un paquete del modo colonias con package-info no tiene nivel en COLONY_LEVEL", missing);
+    }
+
+    @Test
+    void colonyPureCoresDoNotUseDatabaseOrSpring() {
+        List<String> broken = new ArrayList<>();
+        for (Source s : sources) {
+            if (colonyPackage(s.pkg()) == null || !isColonyPure(s.pkg())) {
+                continue;
+            }
+            for (String imp : s.imports()) {
+                if (inAny(imp, FORBIDDEN_IN_COLONY_PURE) || imp.endsWith("Repository") || imp.endsWith("Service")) {
+                    broken.add(s.file() + " → " + imp);
+                }
+            }
+        }
+        assertNone("Un núcleo puro del modo colonias importa base de datos, Spring o servicios", broken);
+    }
+
+    @Test
+    void tacticalBattleAndColoniesStayApart() {
+        List<String> broken = new ArrayList<>();
+        for (Source s : sources) {
+            boolean battle = s.pkg().startsWith(BATTLE) || s.pkg().equals(ROOT + "battle");
+            boolean colony = colonyPackage(s.pkg()) != null;
+            for (String imp : s.imports()) {
+                if (battle && colonyPackage(imp) != null) {
+                    broken.add(s.file() + " → " + imp + " (la batalla táctica no conoce el modo colonias)");
+                }
+                if (colony && imp.startsWith(BATTLE) && !inAny(imp, BATTLE_FOR_COLONIES)) {
+                    broken.add(s.file() + " → " + imp + " (el modo colonias solo usa battle.entities y battle.core)");
+                }
+            }
+        }
+        assertNone("La batalla táctica y el modo colonias se mezclan", broken);
+    }
+
+    @Test
+    void colonyViewsAreOnlyUsedByControllersAndTheTool() {
+        List<String> broken = new ArrayList<>();
+        for (Source s : sources) {
+            if (inAny(s.pkg(), COLONY_VIEW_CONSUMERS) || isColonyView(s.pkg())) {
+                continue;
+            }
+            for (String imp : s.imports()) {
+                if (colonyPackage(imp) != null && isColonyView(packageOf(imp))) {
+                    broken.add(s.file() + " → " + imp);
+                }
+            }
+        }
+        assertNone("Alguien que no es un controlador ni la herramienta usa la vista del modo colonias", broken);
+    }
+
+    /** El paquete del modo colonias de un paquete o import (el primer segmento tras la raíz), o null. */
+    private static String colonyPackage(String name) {
+        String top = topPackage(name);
+        return top != null && COLONY_LEVEL.containsKey(top) ? top : null;
+    }
+
+    private static String topPackage(String name) {
+        if (!name.startsWith(ROOT)) {
+            return null;
+        }
+        String rest = name.substring(ROOT.length());
+        int dot = rest.indexOf('.');
+        return dot < 0 ? rest : rest.substring(0, dot);
+    }
+
+    private static boolean isColonyView(String pkg) {
+        return pkg.endsWith(".view") || pkg.contains(".view.");
+    }
+
+    private static boolean isColonyPure(String pkg) {
+        return pkg.endsWith(".rules") || pkg.contains(".rules.") || pkg.endsWith(".generation")
+                || pkg.contains(".generation.");
     }
 
     // ---------- Piezas ----------

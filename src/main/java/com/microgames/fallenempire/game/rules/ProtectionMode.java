@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.strategic;
+package com.microgames.fallenempire.game.rules;
 
 /** Protección de las colonias en una partida de colonias (docs/plan-colonias.md 6.11 y 7.6). */
 public enum ProtectionMode {

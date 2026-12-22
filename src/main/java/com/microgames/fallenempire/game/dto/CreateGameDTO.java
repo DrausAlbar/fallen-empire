@@ -1,6 +1,6 @@
 package com.microgames.fallenempire.game.dto;
 
-import com.microgames.fallenempire.strategic.ColonyRules;
+import com.microgames.fallenempire.game.rules.ColonyRules;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

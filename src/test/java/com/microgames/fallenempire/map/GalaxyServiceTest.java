@@ -12,7 +12,7 @@ import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.entities.VictoryType;
 import com.microgames.fallenempire.map.catalog.PlaceCatalog;
 import com.microgames.fallenempire.map.catalog.seed.PlaceCatalogFixture;
-import com.microgames.fallenempire.strategic.ColonyRules;
+import com.microgames.fallenempire.game.rules.ColonyRules;
 
 class GalaxyServiceTest {
 

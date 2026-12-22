@@ -9,7 +9,7 @@ import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.entities.VictoryType;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
-import com.microgames.fallenempire.strategic.ColonyRules;
+import com.microgames.fallenempire.game.rules.ColonyRules;
 
 @Configuration
 public class SeederGameType {

@@ -1,4 +1,4 @@
-package com.microgames.fallenempire.strategic;
+package com.microgames.fallenempire.game.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

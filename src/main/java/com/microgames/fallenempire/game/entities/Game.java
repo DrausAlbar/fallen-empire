@@ -17,7 +17,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import com.microgames.fallenempire.battle.core.ObjectiveSettings;
-import com.microgames.fallenempire.strategic.ColonyRules;
+import com.microgames.fallenempire.game.rules.ColonyRules;
 
 /**
  * Una partida, con su propio reloj de juego.

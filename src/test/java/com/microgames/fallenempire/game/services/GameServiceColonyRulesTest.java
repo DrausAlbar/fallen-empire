@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import com.microgames.fallenempire.game.dto.CreateGameDTO;
 import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.entities.VictoryType;
-import com.microgames.fallenempire.strategic.ColonyRules;
+import com.microgames.fallenempire.game.rules.ColonyRules;
 
 /** Las reglas de colonias de una partida: las de su tipo con las opciones que el tipo deja elegir. */
 class GameServiceColonyRulesTest {

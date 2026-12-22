@@ -159,6 +159,13 @@ com.microgames.fallenempire
 
 Cada paquete con su núcleo puro (reglas, fórmulas) separado de servicios y repositorios, como las mecánicas de batalla.
 
+Reglas de dependencia (`ArchitectureTest`, paso 0.3): niveles `COLONY_LEVEL` (economy 0 · map 1 · colony y research 2 ·
+fleet y diplomacy 3 · vision, logistics y trade 4 · warfare 5 · factions 6 · victory 7 · strategic 8): cada paquete solo
+importa los de su nivel o de uno más bajo. Los núcleos puros son los subpaquetes `rules` y `generation` (sin Spring ni
+base de datos). La vista (subpaquetes `view`) solo la usan los controladores y la herramienta. La batalla táctica no
+importa nada del modo colonias, y el modo colonias solo usa de ella `battle.entities` y `battle.core`. Las reglas de
+partida (`ColonyRules`, `ProtectionMode`) viven en `game.rules`.
+
 ### 5.2 Motor estratégico
 
 Dos mecanismos, ambos dentro de `GameTickProcessor` (una transacción por partida):
@@ -314,7 +321,7 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   personal hasta el hito D. (S)
 - [x] 0.2 `ColonyRules` en la cadena tipo → partida: tamaño de mapa, duración, intervalo del pulso, protección y
   condición de victoria con sus parámetros. Opciones al crear la partida, solo las que el tipo permita. (M)
-- [ ] 0.3 Paquetes de la sección 5.1 y sus reglas en `ArchitectureTest`. (S)
+- [x] 0.3 Paquetes de la sección 5.1 y sus reglas en `ArchitectureTest`. (S)
 - [ ] 0.4 Interfaces de la sección 5.3 con su registro, y sección "Colonias" en la pestaña Mecánicas. (S)
 
 ### Fase 1 — Galaxia · hito A
@@ -486,3 +493,4 @@ pendiente."*
 | 2026-12-22 | 1.6 | Hecho | — | Lugares → Vista previa de mapas: genera un mapa de muestra al azar por plantilla y plazas, con recuento, dibujo SVG (sectores por papel, rutas, estrellas, planetas natales; planetas al pasar el ratón) y tablas de equidad de los inicios (`MapMetrics`: territorio por saltos, fuentes, vecinos, saltos al natal, núcleo y facción), reparto de recursos, sectores, estrellas y planetas. La equidad de fuera de los inicios varía bastante: anotado en `docs/revisiones-pendientes.txt` (7). 505 tests en verde. |
 | 2026-12-22 | 1.7 | Hecho | — | Pantalla del mapa `/games/{id}/map` (`MapController`, `map/view/GalaxyViewService`, `galaxy.html`, `galaxy.css`, `galaxy.js`): galaxia en SVG con zoom (rueda), arrastre, entrar en un sector y elegir un sistema (también con teclado); el detalle del sistema llega por JSON (planetas, lunas, rasgos, distritos y fuentes con estrellas). Sin visión solo se ven estrella, sector y rutas; el personal lo ve todo. `MapSight` decide qué sistemas ve cada jugador (vacío hasta 2.4). Botón Mapa en la partida. 509 tests en verde. Hito A pendiente de la fase 2. |
 | 2026-12-22 | 0.2 | Hecho | — | `strategic/ColonyRules` (embebido en `GameType` y `Game`, se copia al crear): plantilla de galaxia (sustituye al campo suelto de 0.1, misma columna), duración en ciclos (14; elegible de 3 a 42 al crear), pulso (600 s de juego, provisional hasta 3.2), protección (`ProtectionMode.IMPERIAL`) y meta de puntos (0 = gana quien más tenga al acabar). El formulario de nueva partida enseña las reglas del tipo y la duración solo en los tipos de colonias. 516 tests en verde. |
+| 2026-12-22 | 0.3 | Hecho | — | Paquetes de 5.1 con su `package-info`; `ColonyRules` y `ProtectionMode` pasan a `game.rules`. `ArchitectureTest`: niveles `COLONY_LEVEL`, núcleos puros (`rules`, `generation`), vista solo para controladores y herramienta, y batalla táctica separada del modo colonias (reglas en 5.1). 521 tests en verde. |
