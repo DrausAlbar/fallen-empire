@@ -6,6 +6,7 @@ public enum LogisticsProblem {
     DONE("Cupo del ciclo cumplido", false),
     TRAVELLING("En viaje", false),
     ENGAGED("La flota está trabada en combate", true),
+    BLOCKADED("La colonia de origen o de destino está bloqueada", true),
     PAUSED("En pausa", false),
     NO_CARGO_SHIPS("Faltan cargueros: la flota no lleva naves de carga", true),
     NO_GOODS("Falta mercancía en el origen (o solo queda el mínimo que dejar)", true),

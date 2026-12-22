@@ -82,6 +82,24 @@
                     <button type="submit" class="fe-btn">Postura</button>
                     <span class="co-small" th:text="${f.stanceDescription()}"></span>
                 </form>
+                <div class="fl-siege" th:with="sg=${sieges.get(f.id())}" th:if="${sg != null}">
+                    <form method="post" class="fl-row" th:unless="${#strings.isEmpty(sg.current())}"
+                          th:action="@{/games/{id}/fleets/{f}/siege/lift(id=${page.head().gameId()},f=${f.id()})}">
+                        <span><i class="fa-solid fa-anchor"></i> <b th:text="${sg.current()}"></b>
+                            <span class="co-small" th:text="${sg.effective() ? '(en vigor)' : '(sin dominar la órbita)'}"></span></span>
+                        <button type="submit" class="fe-btn">Levantar</button>
+                    </form>
+                    <form method="post" class="fl-row" th:unless="${#lists.isEmpty(sg.options())}"
+                          th:action="@{/games/{id}/fleets/{f}/siege(id=${page.head().gameId()},f=${f.id()})}">
+                        <select name="target" class="form-select form-select-sm" aria-label="Intención de asedio">
+                            <option th:each="o : ${sg.options()}" th:value="${o.colonyId() + ':' + o.objective()}"
+                                    th:text="${o.label()}"></option>
+                        </select>
+                        <button type="submit" class="fe-btn">Asediar</button>
+                        <span class="co-small" th:unless="${#strings.isEmpty(sg.forbidden())}"
+                              th:text="${'La protección de la partida no permite: ' + sg.forbidden()}"></span>
+                    </form>
+                </div>
                 <form method="post" class="fl-row" th:unless="${#lists.isEmpty(f.mergeWith())}"
                       th:action="@{/games/{id}/fleets/{f}/merge(id=${page.head().gameId()},f=${f.id()})}">
                     <select name="other" class="form-select form-select-sm" aria-label="Flota que se une a esta">

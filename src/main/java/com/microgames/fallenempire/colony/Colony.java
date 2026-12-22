@@ -68,6 +68,10 @@ public class Colony {
     @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double luxuryMet;
 
+    /** Bloqueada por flotas hostiles que dominan su órbita (paso 7.5): no entra ni sale mercancía. */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean blockaded;
+
     protected Colony() {
     }
 
@@ -92,6 +96,8 @@ public class Colony {
     public double getBasicMet() { return basicMet; }
     public double getComfortMet() { return comfortMet; }
     public double getLuxuryMet() { return luxuryMet; }
+    public boolean isBlockaded() { return blockaded; }
+    public void setBlockaded(boolean blockaded) { this.blockaded = blockaded; }
     public void setNeedsMet(double basic, double comfort, double luxury) {
         this.basicMet = basic;
         this.comfortMet = comfort;

@@ -65,8 +65,6 @@ public class FleetInterceptor implements FleetInterception {
     }
 
     private boolean armed(MapFleet fleet, Map<String, CombatShip> classes) {
-        return ships.findByFleetIdOrderByClassCode(fleet.getId()).stream()
-                .anyMatch(s -> s.getCount() > 0 && classes.containsKey(s.getClassCode())
-                        && classes.get(s.getClassCode()).armed());
+        return CombatCatalog.armed(ships.findByFleetIdOrderByClassCode(fleet.getId()), classes);
     }
 }

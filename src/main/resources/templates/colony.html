@@ -13,6 +13,8 @@
 
     <div th:replace="~{fragments/colony_fr.html :: coHead(${page.head()}, ${page.name()})}"></div>
     <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
+    <p class="co-note co-blockaded" th:if="${page.blockaded()}"><i class="fa-solid fa-anchor"></i>
+        <b>Colonia bloqueada:</b> flotas hostiles dominan su órbita y no entra ni sale mercancía por logística.</p>
 
     <p class="co-note">
         <span th:text="${page.planet() + ' · ' + page.planetType() + ' ' + #strings.toLowerCase(page.size())}"></span>

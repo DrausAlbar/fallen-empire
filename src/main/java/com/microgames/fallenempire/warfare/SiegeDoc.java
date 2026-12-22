@@ -12,8 +12,12 @@ public final class SiegeDoc {
 
     public static DocSection doc() {
         return ModuleRegistryDoc.section("col-asedio", "fa-anchor", "Objetivos de asedio",
-                "La flota atacante declara su intención al asediar una colonia; la protección de la partida decide "
-                        + "si se permite.",
+                "Una flota parada y armada declara en la pantalla de flotas su intención contra una colonia hostil "
+                        + "de su sistema; la protección de la partida decide si se permite. La intención se borra al "
+                        + "ponerse en marcha la flota, y se anula sola si deja de valer (la flota pierde sus armas, la "
+                        + "colonia cambia). El bloqueo rige mientras las flotas que lo declaran dominen la órbita: sin "
+                        + "flotas armadas ni defensas en servicio del dueño en el sistema. Una colonia bloqueada no "
+                        + "carga ni descarga mercancía por logística. Se avisa al empezar y al terminar.",
                 SiegeObjectives.REGISTRY);
     }
 }

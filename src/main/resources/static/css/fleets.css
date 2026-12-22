@@ -20,3 +20,4 @@
 .fl-engaged { color: #e57373; }
 .fl-row { flex-wrap: wrap; }
 .fl-row .co-small { flex-basis: 100%; }
+.fl-siege { display: flex; flex-direction: column; gap: .3rem; }

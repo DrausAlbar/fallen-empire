@@ -25,7 +25,8 @@ public final class ColonyViews {
     public record ColonyPage(EmpireHead head, long colonyId, String name, String planet, String planetType,
                              String size, String system, String star, int solarPercent, int habitability,
                              ColonyLink parent, List<ColonyLink> moons, Population population, Energy energy, Store store,
-                             List<SiteView> sites, List<QueueView> queue, int queueMax, List<ColonyLink> others) {
+                             List<SiteView> sites, List<QueueView> queue, int queueMax, List<ColonyLink> others,
+                             boolean blockaded) {
     }
 
     /** Enlace a otra colonia del mismo jugador. */

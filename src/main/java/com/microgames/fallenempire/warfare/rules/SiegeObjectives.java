@@ -12,9 +12,7 @@ public final class SiegeObjectives {
     public static final String CONQUEST = "CONQUEST";
 
     public static final ModuleRegistry<SiegeObjective> REGISTRY = new ModuleRegistry<>(List.of(
-            new PlannedSiegeObjective(BLOCKADE, "Bloquear",
-                    "Las flotas en órbita cortan la entrada y salida de mercancías y la logística de la colonia.",
-                    new SiegeEffects(true, false, false), "7.5"),
+            new BlockadeObjective(),
             new PlannedSiegeObjective(RAID, "Saquear",
                     "Se lleva una parte limitada del almacén de la colonia.",
                     new SiegeEffects(true, true, false), "14"),

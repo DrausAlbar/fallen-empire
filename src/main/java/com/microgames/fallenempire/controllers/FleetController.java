@@ -18,7 +18,9 @@ import com.microgames.fallenempire.fleet.FleetService;
 import com.microgames.fallenempire.fleet.view.FleetViewService;
 import com.microgames.fallenempire.fleet.view.FleetViews;
 import com.microgames.fallenempire.security.GamePrincipal;
+import com.microgames.fallenempire.warfare.SiegeOrders;
 import com.microgames.fallenempire.warfare.view.EncounterViewService;
+import com.microgames.fallenempire.warfare.view.SiegeViewService;
 
 /** Pantalla de flotas de una partida de colonias (fleets.html): mover, detener, dividir, unir, postura y nombre. */
 @Controller
@@ -31,9 +33,14 @@ public class FleetController {
     private final FleetService fleets;
 
     private final EncounterViewService encounters;
+    private final SiegeViewService sieges;
+    private final SiegeOrders siegeOrders;
 
-    public FleetController(FleetViewService views, FleetService fleets, EncounterViewService encounters) {
+    public FleetController(FleetViewService views, FleetService fleets, EncounterViewService encounters,
+                           SiegeViewService sieges, SiegeOrders siegeOrders) {
         this.encounters = encounters;
+        this.sieges = sieges;
+        this.siegeOrders = siegeOrders;
         this.views = views;
         this.fleets = fleets;
     }
@@ -48,6 +55,7 @@ public class FleetController {
         }
         model.addAttribute("page", page.get());
         model.addAttribute("encounters", encounters.open(id, principal.getUserId()));
+        model.addAttribute("sieges", sieges.byFleet(id, principal.getUserId()));
         return "fleets";
     }
 
@@ -92,6 +100,26 @@ public class FleetController {
     public String stance(@PathVariable Long id, @PathVariable Long fleetId, @RequestParam("stance") String stance,
                          @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         return back(id, flash, fleets.stance(id, principal.getUserId(), fleetId, stance), "Postura cambiada.");
+    }
+
+    @PostMapping("/games/{id}/fleets/{fleetId}/siege")
+    public String siege(@PathVariable Long id, @PathVariable Long fleetId, @RequestParam("target") String target,
+                        @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        String[] parts = target.split(":", 2);
+        long colony;
+        try {
+            colony = Long.parseLong(parts[0]);
+        } catch (NumberFormatException e) {
+            return back(id, flash, List.of("Elige una colonia y un objetivo."), "");
+        }
+        return back(id, flash, siegeOrders.declare(id, principal.getUserId(), fleetId, colony,
+                parts.length > 1 ? parts[1] : ""), "Intención de asedio declarada.");
+    }
+
+    @PostMapping("/games/{id}/fleets/{fleetId}/siege/lift")
+    public String liftSiege(@PathVariable Long id, @PathVariable Long fleetId,
+                            @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        return back(id, flash, siegeOrders.lift(id, principal.getUserId(), fleetId), "Asedio levantado.");
     }
 
     @PostMapping("/games/{id}/fleets/{fleetId}/rename")

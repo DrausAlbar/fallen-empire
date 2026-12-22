@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.battle.entities.ShipClass;
+import com.microgames.fallenempire.fleet.MapFleetShip;
 import com.microgames.fallenempire.battle.entities.ShipClassWeapon;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.fleet.FleetShipClassRepository;
@@ -45,6 +46,12 @@ public class CombatCatalog {
     }
 
     /** Una clase con sus armas (ranuras en orden). */
+    /** Si unas naves de flota llevan alguna clase armada. */
+    public static boolean armed(List<MapFleetShip> rows, Map<String, CombatShip> classes) {
+        return rows.stream().anyMatch(s -> s.getCount() > 0 && classes.containsKey(s.getClassCode())
+                && classes.get(s.getClassCode()).armed());
+    }
+
     public static CombatShip ship(ShipClass c, List<ShipClassWeapon> loadout) {
         List<CombatGun> guns = new ArrayList<>();
         loadout.stream().sorted((a, b) -> Integer.compare(a.getSlot(), b.getSlot())).forEach(l -> {

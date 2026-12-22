@@ -31,6 +31,8 @@ public final class LogisticsDoc {
                                 + "las órdenes de más prioridad primero (de " + LogisticsRules.MIN_PRIORITY + " a "
                                 + LogisticsRules.MAX_PRIORITY + "); con poca mercancía en un origen, cargan antes."),
                         rule("Destino lleno", "lo que no cabe sigue a bordo", "Se descarga cuando haya sitio."),
+                        rule("Bloqueo", "ni carga ni descarga", "Si el origen o el destino está bloqueado (asedio), la "
+                                + "flota espera hasta que acabe el bloqueo."),
                         rule("Flota asignada", "ocupada y en postura Evitar combate", "No se le pueden dar otras "
                                 + "órdenes; borrar la orden la deja libre (descarga en una colonia propia si está en "
                                 + "su sistema)."),

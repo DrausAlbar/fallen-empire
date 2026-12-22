@@ -189,6 +189,9 @@ public class LogisticsOrders {
             if (here != to) {
                 return travel(game, o, fleet, to, now, graph);
             }
+            if (o.getDestination().isBlockaded()) {
+                return LogisticsProblem.BLOCKADED;
+            }
             if (!unload(o, fleet)) {
                 return LogisticsProblem.DESTINATION_FULL;
             }
@@ -196,6 +199,9 @@ public class LogisticsOrders {
         }
         if (here != from) {
             return travel(game, o, fleet, from, now, graph);
+        }
+        if (o.getOrigin().isBlockaded() || (from == to && o.getDestination().isBlockaded())) {
+            return LogisticsProblem.BLOCKADED;
         }
         double load = LogisticsRules.load(capacity, o.getPerCycle(), o.getDelivered(),
                 stocks.amount(o.getOrigin(), o.getResourceCode()), o.getKeepAtOrigin());

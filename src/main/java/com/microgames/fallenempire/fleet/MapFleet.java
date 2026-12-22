@@ -95,6 +95,16 @@ public class MapFleet {
     @Column(name = "retreat_system_id")
     private Long retreatSystemId;
 
+    /**
+     * Intención de asedio (paso 7.5): código del objetivo (warfare.rules.SiegeObjectives) contra la colonia
+     * {@link #siegeColonyId} de su sistema; vacío = ninguna. Se borra al ponerse en marcha.
+     */
+    @Column(name = "siege_objective", nullable = false, length = 20, columnDefinition = "VARCHAR(20) NOT NULL DEFAULT ''")
+    private String siegeObjective = "";
+
+    @Column(name = "siege_colony_id")
+    private Long siegeColonyId;
+
     protected MapFleet() {
     }
 
@@ -126,6 +136,22 @@ public class MapFleet {
         }
     }
 
+    /** Si tiene una intención de asedio declarada. */
+    public boolean besieging() {
+        return siegeColonyId != null && !siegeObjective.isBlank();
+    }
+
+    public void setSiege(String objective, Long colonyId) {
+        this.siegeObjective = objective == null ? "" : objective;
+        this.siegeColonyId = colonyId;
+    }
+
+    public void clearSiege() {
+        setSiege("", null);
+    }
+
+    public String getSiegeObjective() { return siegeObjective; }
+    public Long getSiegeColonyId() { return siegeColonyId; }
     public boolean isEngaged() { return engaged; }
     public void setEngaged(boolean engaged) { this.engaged = engaged; }
     public Long getRetreatSystemId() { return retreatSystemId; }
@@ -156,6 +182,7 @@ public class MapFleet {
     /** Empieza un tramo hacia {@code next}. */
     public void startLeg(StarSystem next, long startAt, long endAt) {
         this.nextSystem = next;
+        clearSiege();
         this.legStartAtGameSeconds = startAt;
         this.legEndAtGameSeconds = endAt;
     }

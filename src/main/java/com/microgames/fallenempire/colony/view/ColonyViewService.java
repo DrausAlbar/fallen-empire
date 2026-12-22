@@ -142,7 +142,8 @@ public class ColonyViewService {
                         (int) Math.round(balance.coverage() * 100)),
                 store(colony), siteViews(colony, catalog, byCode, queue, eco),
                 queueViews(queue, byCode, now), ColonyLayout.MAX_QUEUE,
-                mine.stream().filter(c -> !c.getId().equals(colony.getId())).map(ColonyViewService::link).toList()));
+                mine.stream().filter(c -> !c.getId().equals(colony.getId())).map(ColonyViewService::link).toList(),
+                colony.isBlockaded()));
     }
 
     private record Owner(Game game, GamePlayer player, Empire empire) {
