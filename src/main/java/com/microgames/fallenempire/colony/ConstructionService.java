@@ -25,9 +25,14 @@ public class ConstructionService {
     private final ColonyRepository colonies;
     private final ColonyConstructionRepository constructions;
     private final ConstructionOrders orders;
+    private final ColonyBuildingRepository buildings;
+    private final ColonyEconomy economy;
 
     public ConstructionService(GameRepository games, GamePlayerRepository players, ColonyRepository colonies,
-                               ColonyConstructionRepository constructions, ConstructionOrders orders) {
+                               ColonyConstructionRepository constructions, ConstructionOrders orders,
+                               ColonyBuildingRepository buildings, ColonyEconomy economy) {
+        this.buildings = buildings;
+        this.economy = economy;
         this.games = games;
         this.players = players;
         this.colonies = colonies;
@@ -59,6 +64,40 @@ public class ConstructionService {
             return problems;
         }
         return orders.cancel(game.get(), player.get(), c.get(), game.get().currentGameSeconds(Instant.now()));
+    }
+
+    /**
+     * Reparto de la producción de un edificio entre sus recetas, en porcentajes (se normalizan al producir; todo a 0
+     * vuelve al reparto a partes iguales). Se puede cambiar en cualquier momento.
+     */
+    @Transactional
+    public List<String> allocate(long gameId, long userId, long colonyId, long buildingId,
+                                 java.util.Map<String, Integer> percents) {
+        Optional<GamePlayer> player = players.findByGameIdAndUserId(gameId, userId);
+        Optional<ColonyBuilding> b = buildings.findById(buildingId)
+                .filter(x -> x.getColony().getId() == colonyId && x.getColony().getGame().getId() == gameId);
+        if (player.isEmpty() || b.isEmpty() || !b.get().getColony().getOwner().getId().equals(player.get().getId())) {
+            return List.of("Ese edificio no es tuyo.");
+        }
+        ColonyEconomy.Catalog catalog = economy.catalog();
+        var type = catalog.types().get(b.get().getTypeCode());
+        if (type == null || type.getProductionBuilding() == null || type.getProductionBuilding().isEmpty()) {
+            return List.of("Ese edificio no produce.");
+        }
+        java.util.Set<String> codes = new java.util.HashSet<>();
+        catalog.lines(type.getProductionBuilding()).forEach(l -> codes.add(l.code()));
+        java.util.Map<String, Double> values = new java.util.LinkedHashMap<>();
+        for (var e : percents.entrySet()) {
+            if (!codes.contains(e.getKey())) {
+                return List.of("Esa receta no es de este edificio.");
+            }
+            if (e.getValue() < 0 || e.getValue() > 100) {
+                return List.of("Cada parte va de 0 a 100.");
+            }
+            values.put(e.getKey(), e.getValue().doubleValue());
+        }
+        b.get().setAllocation(com.microgames.fallenempire.colony.rules.Shares.format(values));
+        return List.of();
     }
 
     static List<String> problems(Optional<Game> game, Optional<GamePlayer> player, boolean found) {

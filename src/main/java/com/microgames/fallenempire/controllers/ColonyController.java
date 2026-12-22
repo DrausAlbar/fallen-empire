@@ -72,6 +72,30 @@ public class ColonyController {
         return "redirect:/games/" + id + "/colonies/" + colonyId;
     }
 
+    @PostMapping("/games/{id}/colonies/{colonyId}/buildings/{buildingId}/allocation")
+    public String allocate(@PathVariable Long id, @PathVariable Long colonyId, @PathVariable Long buildingId,
+                           @RequestParam java.util.Map<String, String> form,
+                           @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        java.util.Map<String, Integer> percents = new java.util.LinkedHashMap<>();
+        for (var e : form.entrySet()) {
+            if (e.getKey().startsWith(SHARE_PREFIX)) {
+                try {
+                    percents.put(e.getKey().substring(SHARE_PREFIX.length()),
+                            e.getValue().isBlank() ? 0 : Integer.parseInt(e.getValue().strip()));
+                } catch (NumberFormatException ex) {
+                    report(flash, List.of("Cada parte es un número entero de 0 a 100."), "");
+                    return "redirect:/games/" + id + "/colonies/" + colonyId;
+                }
+            }
+        }
+        report(flash, constructions.allocate(id, principal.getUserId(), colonyId, buildingId, percents),
+                "Reparto guardado.");
+        return "redirect:/games/" + id + "/colonies/" + colonyId;
+    }
+
+    /** Prefijo de los campos del reparto: {@code share_<receta>}. */
+    static final String SHARE_PREFIX = "share_";
+
     private static void report(RedirectAttributes flash, List<String> errors, String ok) {
         if (errors.isEmpty()) {
             flash.addFlashAttribute("message", ok);

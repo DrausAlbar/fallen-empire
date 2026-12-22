@@ -12,6 +12,8 @@ public final class ColonyLayout {
     public static final int ORBITAL_SLOTS = 4;
     /** Obras en cola como mucho por colonia (la primera, en marcha). */
     public static final int MAX_QUEUE = 5;
+    /** Energía que genera el distrito orbital de toda colonia (con el factor solar), para empezar sin plantas. */
+    public static final int ORBITAL_ENERGY = 6;
 
     private ColonyLayout() {
     }

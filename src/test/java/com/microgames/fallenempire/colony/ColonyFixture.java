@@ -6,6 +6,9 @@ import java.time.Instant;
 import com.microgames.fallenempire.colony.catalog.ConstructionType;
 import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
 import com.microgames.fallenempire.colony.catalog.seed.ConstructionCatalogBaseline;
+import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.game.engine.EmpireLog;
 import com.microgames.fallenempire.game.engine.EmpireLogEntry;
@@ -73,6 +76,10 @@ public final class ColonyFixture {
     public final ColonySites sites;
     public final ConstructionOrders orders;
     public final ColonyStocks warehouse;
+    public final ColonyEconomy economy;
+    public final StarterColony starter;
+    public final ColonyProductionStep production;
+    public final ColonyPopulationStep population;
 
     public ColonyFixture(int seats) {
         try {
@@ -109,6 +116,18 @@ public final class ColonyFixture {
         warehouse = new ColonyStocks(colonies.repository(ColonyRepository.class),
                 stocks.repository(ColonyStockRepository.class), buildings.repository(ColonyBuildingRepository.class),
                 types.repository(ConstructionTypeRepository.class));
+        economy = new ColonyEconomy(types.repository(ConstructionTypeRepository.class),
+                catalog.economy.recipes.repository(RecipeRepository.class),
+                catalog.economy.inputs.repository(RecipeInputRepository.class),
+                catalog.economy.resources.repository(ResourceRepository.class),
+                buildings.repository(ColonyBuildingRepository.class));
+        starter = new StarterColony(colonies.repository(ColonyRepository.class), warehouse);
+        production = new ColonyProductionStep(colonies.repository(ColonyRepository.class),
+                buildings.repository(ColonyBuildingRepository.class), sites,
+                sources.repository(DistrictSourceRepository.class),
+                catalog.economy.buildings.repository(ProductionBuildingRepository.class), warehouse, economy);
+        population = new ColonyPopulationStep(colonies.repository(ColonyRepository.class),
+                empires.repository(EmpireRepository.class), warehouse, economy);
     }
 
     public GamePlayer join(long userId) {

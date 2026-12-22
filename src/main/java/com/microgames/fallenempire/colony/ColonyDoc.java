@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.microgames.fallenempire.battle.core.doc.DocSection;
 import com.microgames.fallenempire.colony.rules.ColonyLayout;
+import com.microgames.fallenempire.colony.rules.PopulationRules;
 import com.microgames.fallenempire.colony.rules.Warehouse;
 
 /**
@@ -19,7 +20,7 @@ public final class ColonyDoc {
     }
 
     public static DocSection doc() {
-        return section("col-colonias", "fa-city", "Colonias: edificios, obras y almacén",
+        return section("col-colonias", "fa-city", "Colonias: edificios, población y producción",
                 "Cada colonia tiene su distrito orbital (la base del planeta) y los distritos naturales de su planeta. "
                         + "Las construcciones (Economía → Construcciones) dicen en qué distritos van; las de extracción "
                         + "solo donde está la fuente que sacan.",
@@ -32,8 +33,22 @@ public final class ColonyDoc {
                                 + "(evento de fin) empieza la siguiente."),
                         rule("Almacén", Warehouse.BASE_CAPACITY + " + almacenes", "Una capacidad para todas las "
                                 + "mercancías, compartida con las subcolonias de las lunas. Lo que no cabe se pierde."),
-                        rule("Energía", "generada × factor solar − consumida", "No se guarda ni se transporta; con "
-                                + "déficit la producción rinde en proporción (llega con 4.5).")),
-                List.of("El coste es solo en créditos hasta decidir P5c."));
+                        rule("Energía", "(orbital " + ColonyLayout.ORBITAL_ENERGY + " + plantas) × factor solar − "
+                                + "consumida", "No se guarda ni se transporta; con déficit la producción rinde en "
+                                + "proporción."),
+                        rule("Producción", "nivel × trabajadores × estabilidad × energía", "La extracción saca la "
+                                + "fuente de su distrito según su riqueza; los demás edificios reparten su rendimiento "
+                                + "entre sus recetas y cada lote tarda sus pulsos (Economía → Producción y precios). Un "
+                                + "lote terminado espera a tener sus ingredientes."),
+                        rule("Población", "capacidad = habitabilidad × distritos × "
+                                + (long) PopulationRules.HOUSING_PER_DISTRICT + " + viviendas", "Con las básicas cubiertas "
+                                + "crece hacia la capacidad; sin ellas baja. Empieza con "
+                                + (long) PopulationRules.START_POPULATION + " habitantes."),
+                        rule("Necesidades", "básicas, confort y lujo", "Se consumen del almacén en cada pulso. El confort "
+                                + "sube la estabilidad (de " + Math.round(PopulationRules.BASE_STABILITY * 100)
+                                + " % a 100 %); el lujo, los impuestos."),
+                        rule("Impuestos", (long) PopulationRules.TAX_PER_1000 + " + " + (long) PopulationRules.LUXURY_TAX_PER_1000
+                                + " × lujo cr por 1000 habitantes y pulso", "Van a los créditos del imperio.")),
+                List.of("El coste de las obras es solo en créditos por ahora."));
     }
 }

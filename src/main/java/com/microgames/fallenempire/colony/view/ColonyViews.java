@@ -24,12 +24,17 @@ public final class ColonyViews {
     /** Pantalla de una colonia. */
     public record ColonyPage(EmpireHead head, long colonyId, String name, String planet, String planetType,
                              String size, String system, String star, int solarPercent, int habitability,
-                             ColonyLink parent, List<ColonyLink> moons, Energy energy, Store store,
+                             ColonyLink parent, List<ColonyLink> moons, Population population, Energy energy, Store store,
                              List<SiteView> sites, List<QueueView> queue, int queueMax, List<ColonyLink> others) {
     }
 
     /** Enlace a otra colonia del mismo jugador. */
     public record ColonyLink(long id, String name) {
+    }
+
+    /** Población: habitantes, capacidad, puestos, % de trabajadores, necesidades cubiertas, estabilidad e impuestos. */
+    public record Population(long people, long capacity, long jobs, int staffingPercent, int basicPercent,
+                             int comfortPercent, int luxuryPercent, int stabilityPercent, String taxesPerPulse) {
     }
 
     /** Balance de energía: lo generado, lo consumido y el % de la demanda cubierta. */
@@ -52,7 +57,12 @@ public final class ColonyViews {
      * Una ranura: lo que hay (nombre vacío = libre), si tiene obra en cola y lo que se puede encargar en ella (en una
      * ocupada, solo subir de nivel).
      */
-    public record SlotView(int slot, String building, int level, int maxLevel, String queued, List<BuildOption> options) {
+    public record SlotView(int slot, long buildingId, String building, int level, int maxLevel, String queued,
+                           List<BuildOption> options, List<RecipeShare> recipes) {
+    }
+
+    /** Una receta de un edificio: su parte de la producción (%) y lo hecho del lote en curso (%). */
+    public record RecipeShare(String code, String product, int percent, int batchPercent) {
     }
 
     /** Una obra que se puede encargar: código, texto con su coste y tiempo. */

@@ -60,7 +60,7 @@ public class AdminConstructionService {
     /** Una construcción para la página: sus valores, si se usa y lo que tarda el nivel 1 en el calendario. */
     public record Row(String code, String name, String kind, String kindLabel, String productionBuilding,
                       boolean extraction, String districts, int maxLevel, int buildSeconds, String buildTime,
-                      int costCredits, int energy, int storage, int housing, String notes, boolean used) {
+                      int costCredits, int energy, int storage, int housing, int jobs, String notes, boolean used) {
     }
 
     public record Page(List<Row> rows, List<Option> kinds, List<Option> buildings, List<Option> districts,
@@ -72,7 +72,7 @@ public class AdminConstructionService {
         List<Row> rows = types.findAllByOrderByCode().stream().map(t -> new Row(t.getCode(), t.getName(),
                 t.getKind().name(), t.getKind().getLabel(), t.getProductionBuilding(), t.isExtraction(),
                 t.getDistricts(), t.getMaxLevel(), t.getBuildSeconds(), ImperialCalendar.duration(t.getBuildSeconds()),
-                t.getCostCredits(), t.getEnergy(), t.getStorage(), t.getHousing(), t.getNotes(),
+                t.getCostCredits(), t.getEnergy(), t.getStorage(), t.getHousing(), t.getJobs(), t.getNotes(),
                 built.existsByTypeCode(t.getCode()) || queued.existsByTypeCode(t.getCode()))).toList();
         List<Option> kinds = Arrays.stream(ConstructionKind.values()).map(k -> new Option(k.name(), k.getLabel()))
                 .toList();
@@ -131,6 +131,8 @@ public class AdminConstructionService {
         int energy = number(form, "energy", "Energía por nivel", -MAX_ENERGY, MAX_ENERGY, errors);
         int storage = number(form, "storage", "Almacén por nivel", 0, MAX_STORAGE, errors);
         int housing = number(form, "housing", "Población por nivel", 0, MAX_HOUSING, errors);
+        int jobs = form.containsKey("jobs") ? number(form, "jobs", "Puestos de trabajo por nivel", 0, MAX_HOUSING, errors)
+                : 0;
         String notes = form.getOrDefault("notes", "").trim();
         if (notes.length() > 500) {
             errors.add("Las notas: como mucho 500 caracteres.");
@@ -150,6 +152,7 @@ public class AdminConstructionService {
         t.setEnergy(energy);
         t.setStorage(storage);
         t.setHousing(housing);
+        t.setJobs(jobs);
         t.setNotes(notes);
         types.save(t);
         return List.of();

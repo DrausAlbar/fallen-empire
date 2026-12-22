@@ -23,8 +23,13 @@ public final class ConstructionCatalogBaseline {
     private ConstructionCatalogBaseline() {
     }
 
+    /** Borrador de puestos de trabajo por nivel (paso 4.4). */
+    static final int EXTRACTION_JOBS = 20;
+    static final int PRODUCTION_JOBS = 40;
+
     public static void seed(ConstructionTypeRepository repo) {
         if (repo.count() > 0) {
+            ensureJobs(repo);
             return;
         }
         other(repo, "CON01", "Viviendas", ConstructionKind.HOUSING, "DIS01,ORB", 5, SHORT, 150, -1, 0, 100);
@@ -51,12 +56,30 @@ public final class ConstructionCatalogBaseline {
         production(repo, "CON21", "Fábrica civil", "BLD017", false, "DIS01,DIS04", MEDIUM, 300, -3);
     }
 
+    static int draftJobs(ConstructionType t) {
+        if (t.getKind() != ConstructionKind.PRODUCTION) {
+            return 0;
+        }
+        return t.isExtraction() ? EXTRACTION_JOBS : PRODUCTION_JOBS;
+    }
+
+    /** Da su borrador de puestos a las construcciones de producción que aún tienen 0 (las anteriores a 4.4). */
+    static void ensureJobs(ConstructionTypeRepository repo) {
+        for (ConstructionType t : repo.findAll()) {
+            if (t.getJobs() == 0 && draftJobs(t) > 0) {
+                t.setJobs(draftJobs(t));
+                repo.save(t);
+            }
+        }
+    }
+
     private static void production(ConstructionTypeRepository repo, String code, String name, String building,
                                    boolean extraction, String districts, int seconds, int credits, int energy) {
         ConstructionType t = new ConstructionType(code, name, ConstructionKind.PRODUCTION);
         t.setProductionBuilding(building);
         t.setExtraction(extraction);
         fill(t, districts, 5, seconds, credits, energy, 0, 0);
+        t.setJobs(draftJobs(t));
         repo.save(t);
     }
 

@@ -38,3 +38,5 @@
 .co-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .co-table th { color: #94A3B8; font-weight: 600; border-bottom: 1px solid #334155; padding: .35rem .5rem; }
 .co-table td { border-bottom: 1px solid #1E293B; padding: .35rem .5rem; font-variant-numeric: tabular-nums; }
+.co-shares { display: flex; flex-direction: column; gap: .2rem; margin-top: .25rem; font-size: .8rem; }
+.co-share { display: grid; grid-template-columns: 1fr 4.5rem auto; gap: .3rem; align-items: center; }

@@ -67,7 +67,7 @@ class ColonyViewServiceTest {
                 f.constructions.repository(ColonyConstructionRepository.class),
                 f.types.repository(ConstructionTypeRepository.class), f.sites, f.warehouse,
                 f.sources.repository(DistrictSourceRepository.class),
-                c.economy.resources.repository(ResourceRepository.class), loader);
+                c.economy.resources.repository(ResourceRepository.class), loader, f.economy);
     }
 
     @Test

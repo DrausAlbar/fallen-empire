@@ -74,6 +74,22 @@ public class ColonyStocks {
         return accepted;
     }
 
+    /** Saca lo que haya hasta esa cantidad y devuelve lo sacado. */
+    public double takeUpTo(Colony colony, String resourceCode, double amount) {
+        Colony root = warehouseOf(colony);
+        return stocks.findByColonyIdAndResourceCode(root.getId(), resourceCode).map(s -> {
+            double taken = Math.max(0, Math.min(amount, s.getAmount()));
+            s.setAmount(s.getAmount() - taken);
+            return taken;
+        }).orElse(0.0);
+    }
+
+    /** Lo que hay de una mercancía. */
+    public double amount(Colony colony, String resourceCode) {
+        return stocks.findByColonyIdAndResourceCode(warehouseOf(colony).getId(), resourceCode)
+                .map(ColonyStock::getAmount).orElse(0.0);
+    }
+
     /** Saca una cantidad si la hay entera. */
     public boolean take(Colony colony, String resourceCode, double amount) {
         Colony root = warehouseOf(colony);

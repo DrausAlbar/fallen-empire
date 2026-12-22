@@ -30,6 +30,17 @@
 
     <div class="co-summary">
         <section class="co-box">
+            <h5>Población</h5>
+            <div class="co-big" th:text="${page.population().people() + ' / ' + page.population().capacity()}"></div>
+            <div class="co-small">Puestos <span th:text="${page.population().jobs()}"></span> · trabajadores
+                <span th:text="${page.population().staffingPercent() + ' %'}"></span></div>
+            <div class="co-small">Básicas <span th:text="${page.population().basicPercent() + ' %'}"></span> · confort
+                <span th:text="${page.population().comfortPercent() + ' %'}"></span> · lujo
+                <span th:text="${page.population().luxuryPercent() + ' %'}"></span></div>
+            <div class="co-small">Estabilidad <span th:text="${page.population().stabilityPercent() + ' %'}"></span> ·
+                impuestos <span th:text="${page.population().taxesPerPulse()}"></span> cr por pulso</div>
+        </section>
+        <section class="co-box">
             <h5>Energía</h5>
             <div class="co-big" th:classappend="${page.energy().net() < 0 ? 'co-bad' : ''}"
                  th:text="${(page.energy().net() > 0 ? '+' : '') + page.energy().net()}"></div>
@@ -83,6 +94,17 @@
                         <span class="co-small" th:text="${'nivel ' + sl.level() + ' / ' + sl.maxLevel()}"></span>
                     </div>
                     <div class="co-small" th:if="${#strings.isEmpty(sl.building())}">Ranura libre</div>
+                    <form method="post" class="co-shares" th:unless="${#lists.isEmpty(sl.recipes())}"
+                          th:action="@{/games/{id}/colonies/{c}/buildings/{b}/allocation(id=${page.head().gameId()},c=${page.colonyId()},b=${sl.buildingId()})}">
+                        <label th:each="r : ${sl.recipes()}" class="co-share">
+                            <span th:text="${r.product()}"></span>
+                            <input type="number" min="0" max="100" class="form-control form-control-sm"
+                                   th:name="${'share_' + r.code()}" th:value="${r.percent()}"
+                                   th:aria-label="${'Parte de la producción para ' + r.product() + ' (%)'}">
+                            <span class="co-small" th:text="${'lote ' + r.batchPercent() + ' %'}"></span>
+                        </label>
+                        <button type="submit" class="fe-btn" th:if="${#lists.size(sl.recipes()) > 1}">Repartir</button>
+                    </form>
                     <div class="co-queued" th:if="${!#strings.isEmpty(sl.queued())}">
                         <i class="fa-solid fa-hammer"></i> <span th:text="${sl.queued()}"></span></div>
                     <form method="post" class="co-build" th:if="${page.head().running() and !#lists.isEmpty(sl.options())}"

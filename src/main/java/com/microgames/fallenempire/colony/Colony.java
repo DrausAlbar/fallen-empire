@@ -54,6 +54,20 @@ public class Colony {
     @Column(nullable = false)
     private long foundedAtGameSeconds;
 
+    /** Habitantes (paso 4.4). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double population;
+
+    /** Parte cubierta de cada nivel de necesidad en el último pulso (0 a 1). */
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double basicMet;
+
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double comfortMet;
+
+    @Column(nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double luxuryMet;
+
     protected Colony() {
     }
 
@@ -73,4 +87,14 @@ public class Colony {
     public Colony getParent() { return parent; }
     public String getName() { return name; }
     public long getFoundedAtGameSeconds() { return foundedAtGameSeconds; }
+    public double getPopulation() { return population; }
+    public void setPopulation(double population) { this.population = population; }
+    public double getBasicMet() { return basicMet; }
+    public double getComfortMet() { return comfortMet; }
+    public double getLuxuryMet() { return luxuryMet; }
+    public void setNeedsMet(double basic, double comfort, double luxury) {
+        this.basicMet = basic;
+        this.comfortMet = comfort;
+        this.luxuryMet = luxury;
+    }
 }

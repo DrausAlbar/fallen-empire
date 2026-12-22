@@ -77,6 +77,10 @@ public class ConstructionType {
     @Column(nullable = false)
     private int housing;
 
+    /** Puestos de trabajo por nivel: sin trabajadores suficientes produce en proporción (paso 4.4). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int jobs;
+
     @Column(nullable = false, length = 500)
     private String notes = "";
 
@@ -116,6 +120,8 @@ public class ConstructionType {
     public void setEnergy(int energy) { this.energy = energy; }
     public int getStorage() { return storage; }
     public void setStorage(int storage) { this.storage = storage; }
+    public int getJobs() { return jobs; }
+    public void setJobs(int jobs) { this.jobs = jobs; }
     public int getHousing() { return housing; }
     public void setHousing(int housing) { this.housing = housing; }
     public String getNotes() { return notes; }

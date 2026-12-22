@@ -40,6 +40,14 @@ public class ColonyBuilding {
     @Column(nullable = false)
     private int level;
 
+    /** Reparto de la producción entre las recetas de su edificio: "REC001=60;REC002=40" (vacío = a partes iguales). */
+    @Column(nullable = false, length = 500, columnDefinition = "VARCHAR(500) NOT NULL DEFAULT ''")
+    private String allocation = "";
+
+    /** Lo que lleva hecho del lote en curso de cada receta: "REC001=0.4;REC002=0.1". */
+    @Column(nullable = false, length = 500, columnDefinition = "VARCHAR(500) NOT NULL DEFAULT ''")
+    private String progress = "";
+
     protected ColonyBuilding() {
     }
 
@@ -57,5 +65,9 @@ public class ColonyBuilding {
     public int getSlot() { return slot; }
     public String getTypeCode() { return typeCode; }
     public int getLevel() { return level; }
+    public String getAllocation() { return allocation; }
+    public void setAllocation(String allocation) { this.allocation = allocation; }
+    public String getProgress() { return progress; }
+    public void setProgress(String progress) { this.progress = progress; }
     public void setLevel(int level) { this.level = level; }
 }
