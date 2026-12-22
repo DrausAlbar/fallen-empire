@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Cabecera común del imperio y de la colonia (empire.html, colony.html) -->
+    <div class="co-head" th:fragment="coHead(h, title)">
+        <h3 class="mb-0" th:text="${title}"></h3>
+        <span class="co-game" th:text="${h.gameName()}"></span>
+        <span class="co-credits" title="Créditos del imperio"><i class="fa-solid fa-coins"></i>
+            <span th:text="${h.credits()}"></span> cr</span>
+        <span class="ms-auto co-date"><i class="fa-regular fa-calendar"></i> <span th:text="${h.date()}"></span></span>
+        <a th:href="@{/games/{id}/empire(id=${h.gameId()})}">Imperio</a>
+        <a th:href="@{/games/{id}/map(id=${h.gameId()})}">Mapa</a>
+        <a th:href="@{/games/{id}/log(id=${h.gameId()})}">Registro</a>
+        <a th:href="@{/games/{id}(id=${h.gameId()})}">Partida</a>
+    </div>
+
+    <th:block th:fragment="coFlash">
+        <div class="co-flash co-flash-ok" th:if="${message}" th:text="${message}" role="status"></div>
+        <div class="co-flash co-flash-err" th:if="${errors}" role="alert">
+            <div th:each="e : ${errors}" th:text="${e}"></div>
+        </div>
+    </th:block>
+
+</body>
+</html>

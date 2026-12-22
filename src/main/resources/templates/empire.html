@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
+
+<main class="co-page">
+<link rel="stylesheet" th:href="@{/css/colony.css}">
+    <div th:replace="~{fragments/colony_fr.html :: coHead(${page.head()}, 'Imperio')}"></div>
+    <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
+
+    <p class="co-note">Sector natal: <b th:text="${page.homeSector()}"></b> · planeta natal:
+        <b th:text="${page.homePlanet()}"></b></p>
+
+    <table class="co-table">
+        <thead>
+        <tr><th>Colonia</th><th>Planeta</th><th>Sistema</th><th class="text-end">Edificios</th>
+            <th class="text-end">Obras</th><th class="text-end">Energía</th><th class="text-end">Almacén</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="c : ${page.colonies()}">
+            <td><a th:href="@{/games/{id}/colonies/{c}(id=${page.head().gameId()},c=${c.id()})}" th:text="${c.name()}"></a>
+                <span class="co-tag" th:if="${c.moon()}">Luna</span></td>
+            <td th:text="${c.planet()}"></td>
+            <td th:text="${c.system()}"></td>
+            <td class="text-end" th:text="${c.buildings()}"></td>
+            <td class="text-end" th:text="${c.queue()}"></td>
+            <td class="text-end" th:classappend="${c.energyNet() < 0 ? 'co-bad' : ''}"
+                th:text="${(c.energyNet() > 0 ? '+' : '') + c.energyNet()}"></td>
+            <td class="text-end" th:text="${c.stored() + ' / ' + c.capacity()}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
+</body>
+</html>

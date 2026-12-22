@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+
+<head th:replace="~{fragments/fe_fr.html :: fe_head}">
+    Error: Head -fe
+</head>
+
+<body>
+<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
+
+<main class="co-page">
+<link rel="stylesheet" th:href="@{/css/colony.css}">
+
+    <div th:replace="~{fragments/colony_fr.html :: coHead(${page.head()}, ${page.name()})}"></div>
+    <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
+
+    <p class="co-note">
+        <span th:text="${page.planet() + ' · ' + page.planetType() + ' ' + #strings.toLowerCase(page.size())}"></span>
+        · sistema <b th:text="${page.system()}"></b> (<span th:text="${page.star()}"></span>, energía solar
+        <span th:text="${page.solarPercent() + ' %'}"></span>) · habitabilidad
+        <span th:text="${page.habitability() + ' %'}"></span>
+        <th:block th:if="${page.parent() != null}"> · luna de
+            <a th:href="@{/games/{id}/colonies/{c}(id=${page.head().gameId()},c=${page.parent().id()})}"
+               th:text="${page.parent().name()}"></a></th:block>
+        <th:block th:each="m : ${page.moons()}"> · luna:
+            <a th:href="@{/games/{id}/colonies/{c}(id=${page.head().gameId()},c=${m.id()})}" th:text="${m.name()}"></a></th:block>
+    </p>
+    <p class="co-warn" th:unless="${page.head().running()}">La partida aún no ha empezado: las obras se podrán encargar
+        cuando empiece.</p>
+
+    <div class="co-summary">
+        <section class="co-box">
+            <h5>Energía</h5>
+            <div class="co-big" th:classappend="${page.energy().net() < 0 ? 'co-bad' : ''}"
+                 th:text="${(page.energy().net() > 0 ? '+' : '') + page.energy().net()}"></div>
+            <div class="co-small">Genera <span th:text="${page.energy().produced()}"></span> · consume
+                <span th:text="${page.energy().consumed()}"></span> · cubre
+                <span th:text="${page.energy().coveragePercent() + ' %'}"></span></div>
+        </section>
+        <section class="co-box">
+            <h5>Almacén</h5>
+            <div class="co-big" th:text="${page.store().stored() + ' / ' + page.store().capacity()}"></div>
+            <div class="co-small" th:if="${page.store().shared()}">Compartido con la colonia del planeta.</div>
+            <ul class="co-stock" th:unless="${#lists.isEmpty(page.store().lines())}">
+                <li th:each="s : ${page.store().lines()}"><span th:text="${s.name()}"></span>
+                    <b th:text="${s.amount()}"></b></li>
+            </ul>
+            <div class="co-small" th:if="${#lists.isEmpty(page.store().lines())}">Vacío.</div>
+        </section>
+        <section class="co-box co-queue">
+            <h5>Obras <span class="co-small" th:text="${page.queue().size() + ' / ' + page.queueMax()}"></span></h5>
+            <div class="co-small" th:if="${#lists.isEmpty(page.queue())}">No hay obras en marcha.</div>
+            <ol th:unless="${#lists.isEmpty(page.queue())}">
+                <li th:each="q : ${page.queue()}" th:classappend="${q.running() ? 'co-running' : ''}">
+                    <div><b th:text="${q.label()}"></b> <span class="co-small" th:text="${q.where()}"></span></div>
+                    <div class="co-small"><span th:text="${q.running() ? 'Termina en ' + q.remaining() : 'En espera'}"></span>
+                        <form method="post" class="d-inline"
+                              th:action="@{/games/{id}/colonies/{c}/cancel/{q}(id=${page.head().gameId()},c=${page.colonyId()},q=${q.id()})}">
+                            <button type="submit" class="co-link-btn"
+                                    th:title="${'Cancelar y recuperar ' + q.cost() + ' cr'}">Cancelar</button>
+                        </form></div>
+                </li>
+            </ol>
+        </section>
+    </div>
+
+    <h4 class="co-section">Distritos</h4>
+    <div class="co-sites">
+        <section class="co-site" th:each="s : ${page.sites()}" th:classappend="${s.position() == 0 ? 'co-orbital' : ''}">
+            <div class="co-site-head">
+                <b th:text="${s.title()}"></b>
+                <span class="co-tag" th:each="k : ${s.kinds()}" th:text="${k}"></span>
+            </div>
+            <div class="co-source" th:if="${!#strings.isEmpty(s.source())}">
+                <span th:text="${s.source()}"></span>
+                <span class="co-stars" th:if="${s.sourceStars() > 0}"
+                      th:text="${#strings.repeat('★', s.sourceStars())}"></span>
+            </div>
+            <ul class="co-slots">
+                <li th:each="sl : ${s.slots()}">
+                    <div th:if="${!#strings.isEmpty(sl.building())}">
+                        <b th:text="${sl.building()}"></b>
+                        <span class="co-small" th:text="${'nivel ' + sl.level() + ' / ' + sl.maxLevel()}"></span>
+                    </div>
+                    <div class="co-small" th:if="${#strings.isEmpty(sl.building())}">Ranura libre</div>
+                    <div class="co-queued" th:if="${!#strings.isEmpty(sl.queued())}">
+                        <i class="fa-solid fa-hammer"></i> <span th:text="${sl.queued()}"></span></div>
+                    <form method="post" class="co-build" th:if="${page.head().running() and !#lists.isEmpty(sl.options())}"
+                          th:action="@{/games/{id}/colonies/{c}/build(id=${page.head().gameId()},c=${page.colonyId()})}">
+                        <input type="hidden" name="position" th:value="${s.position()}">
+                        <input type="hidden" name="slot" th:value="${sl.slot()}">
+                        <select name="type" class="form-select form-select-sm" th:aria-label="${'Obra para ' + s.title() + ', ranura ' + sl.slot()}">
+                            <option th:each="o : ${sl.options()}" th:value="${o.code()}" th:text="${o.label()}"></option>
+                        </select>
+                        <button type="submit" class="fe-btn"
+                                th:text="${#strings.isEmpty(sl.building()) ? 'Construir' : 'Subir'}"></button>
+                    </form>
+                </li>
+            </ul>
+        </section>
+    </div>
+
+    <p class="co-note" th:unless="${#lists.isEmpty(page.others())}">Otras colonias:
+        <th:block th:each="o, st : ${page.others()}"><a
+                th:href="@{/games/{id}/colonies/{c}(id=${page.head().gameId()},c=${o.id()})}"
+                th:text="${o.name()}"></a><span th:unless="${st.last}"> · </span></th:block></p>
+</main>
+
+<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
+</body>
+</html>

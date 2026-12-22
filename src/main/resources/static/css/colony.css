@@ -1,0 +1,40 @@
+/* Pantalla de colonia (colony.html) y resumen del imperio (empire.html) */
+.co-page { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+.co-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem; margin-bottom: .75rem; }
+.co-game, .co-date { color: #94A3B8; font-size: .9rem; }
+.co-date i, .co-credits i { color: var(--mg-accent, #38BDF8); }
+.co-credits { color: #F1F5F9; font-weight: 600; }
+.co-note { color: #CBD5E1; font-size: .9rem; }
+.co-warn { color: #F59E0B; font-size: .9rem; }
+.co-small { color: #94A3B8; font-size: .8rem; }
+.co-bad { color: #EF4444; }
+.co-tag { display: inline-block; font-size: .72rem; color: #CBD5E1; border: 1px solid #475569; border-radius: 999px;
+    padding: 0 .45rem; margin-left: .25rem; }
+.co-flash { border-radius: 6px; padding: .5rem .75rem; margin-bottom: .75rem; }
+.co-flash-ok { background: rgba(34, 197, 94, .15); border: 1px solid #22C55E; }
+.co-flash-err { background: rgba(239, 68, 68, .15); border: 1px solid #EF4444; }
+.co-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .75rem; }
+.co-box { border: 1px solid #334155; border-radius: 8px; padding: .6rem .8rem; background: rgba(15, 23, 42, .6); }
+.co-box h5 { font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: #94A3B8; margin: 0 0 .3rem; }
+.co-big { font-size: 1.5rem; font-weight: 700; color: #F1F5F9; font-variant-numeric: tabular-nums; }
+.co-stock { list-style: none; padding: 0; margin: .3rem 0 0; font-size: .85rem; }
+.co-stock li { display: flex; justify-content: space-between; border-bottom: 1px dotted #334155; }
+.co-queue ol { padding-left: 1.1rem; margin: 0; font-size: .9rem; }
+.co-queue li { margin-bottom: .3rem; }
+.co-running b { color: var(--mg-accent, #38BDF8); }
+.co-link-btn { background: none; border: 0; padding: 0; color: #F87171; text-decoration: underline; font-size: .8rem; }
+.co-section { margin: 1.25rem 0 .5rem; }
+.co-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; }
+.co-site { border: 1px solid #334155; border-radius: 8px; padding: .6rem .8rem; background: rgba(15, 23, 42, .6); }
+.co-orbital { border-color: var(--mg-accent, #38BDF8); }
+.co-site-head { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; color: #F1F5F9; }
+.co-source { font-size: .82rem; color: #CBD5E1; margin-top: .2rem; }
+.co-stars { color: #FBBF24; letter-spacing: .05em; }
+.co-slots { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-direction: column; gap: .4rem; }
+.co-slots > li { border-top: 1px solid #1E293B; padding-top: .35rem; }
+.co-queued { font-size: .8rem; color: #F59E0B; }
+.co-build { display: flex; gap: .35rem; margin-top: .25rem; }
+.co-build select { min-width: 0; flex: 1; }
+.co-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.co-table th { color: #94A3B8; font-weight: 600; border-bottom: 1px solid #334155; padding: .35rem .5rem; }
+.co-table td { border-bottom: 1px solid #1E293B; padding: .35rem .5rem; font-variant-numeric: tabular-nums; }

@@ -19,6 +19,8 @@
             <span id="gx-crumb-system" class="gx-crumb-part d-none"> › <span id="gx-crumb-system-name"></span></span>
         </nav>
         <span class="ms-auto gx-date" th:if="${imperialDate != null}"><i class="fa-regular fa-calendar"></i> <span th:text="${imperialDate}"></span></span>
+        <a th:if="${start != null and start.homeSector() != null}" th:href="@{/games/{id}/empire(id=${galaxy.gameId()})}">
+            <i class="fa-solid fa-landmark"></i> Imperio</a>
         <a th:if="${isPlayer}" th:href="@{/games/{id}/log(id=${galaxy.gameId()})}" class="gx-log-link">
             <i class="fa-solid fa-scroll"></i> Registro<span th:if="${unseen > 0}" class="gx-badge" th:text="${unseen}"></span></a>
         <a th:href="@{/games/{id}(id=${galaxy.gameId()})}">Volver a la partida</a>
