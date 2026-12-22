@@ -337,7 +337,7 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   `GameService.create`); ampliar `PlaceNames`. (S)
 - [x] 1.6 Herramienta: vista previa de mapas de muestra (al azar, por plantilla), con métricas de equidad y de reparto
   de recursos. (M)
-- [ ] 1.7 Pantalla del mapa: galaxia → sector → sistema → planeta y sus lunas (SVG; `galaxy.html`, `static/css`,
+- [x] 1.7 Pantalla del mapa: galaxia → sector → sistema → planeta y sus lunas (SVG; `galaxy.html`, `static/css`,
   `static/js`). El jugador solo ve estrellas, sectores y rutas hasta que haya visión (2.4). (L)
 
 ### Fase 2 — Jugadores en el mapa · hito A
@@ -484,3 +484,4 @@ pendiente."*
 | 2026-12-22 | Lunas | Ajustadas | — | Decisión del usuario: 10 % de probabilidad de una luna por planeta, como mucho una (campo nuevo "probabilidad de lunas" del tipo de planeta; paso `ensureMoonChance` para el borrador anterior). 495 tests en verde. |
 | 2026-12-22 | 0.1, 1.5 | Hechos | — | Tipo `COLONIES` ("Colonias", 2–6 jugadores, x1, `SECTOR_POINTS`, solo personal) con campo nuevo `galaxyTemplateCode` en el tipo de partida (GAL01; vacío = sin mapa; en 0.2 pasará a ser opción al crear). `GalaxyService` genera el mapa al crear la partida para todas sus plazas, con semilla al azar, y `GalaxyStore` lo guarda; `validate` avisa si falta la plantilla o las plazas no caben. `PlaceNames` ampliado (160 sistemas, 70 sectores). 500 tests en verde. |
 | 2026-12-22 | 1.6 | Hecho | — | Lugares → Vista previa de mapas: genera un mapa de muestra al azar por plantilla y plazas, con recuento, dibujo SVG (sectores por papel, rutas, estrellas, planetas natales; planetas al pasar el ratón) y tablas de equidad de los inicios (`MapMetrics`: territorio por saltos, fuentes, vecinos, saltos al natal, núcleo y facción), reparto de recursos, sectores, estrellas y planetas. La equidad de fuera de los inicios varía bastante: anotado en `docs/revisiones-pendientes.txt` (7). 505 tests en verde. |
+| 2026-12-22 | 1.7 | Hecho | — | Pantalla del mapa `/games/{id}/map` (`MapController`, `map/view/GalaxyViewService`, `galaxy.html`, `galaxy.css`, `galaxy.js`): galaxia en SVG con zoom (rueda), arrastre, entrar en un sector y elegir un sistema (también con teclado); el detalle del sistema llega por JSON (planetas, lunas, rasgos, distritos y fuentes con estrellas). Sin visión solo se ven estrella, sector y rutas; el personal lo ve todo. `MapSight` decide qué sistemas ve cada jugador (vacío hasta 2.4). Botón Mapa en la partida. 509 tests en verde. Hito A pendiente de la fase 2. |

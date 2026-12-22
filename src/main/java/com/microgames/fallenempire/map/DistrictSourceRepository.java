@@ -7,4 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface DistrictSourceRepository extends JpaRepository<DistrictSource, Long> {
 
     List<DistrictSource> findByDistrictPlanetGalaxyIdOrderById(Long galaxyId);
+    List<DistrictSource> findByDistrictIdOrderById(Long districtId);
 }

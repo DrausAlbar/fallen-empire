@@ -291,7 +291,8 @@ public class GameService {
                     scores,
                     winner,
                     !player,
-                    battleResults(g.getId()));
+                    battleResults(g.getId()),
+                    GalaxyService.hasMap(g.getGameType()));
         });
     }
 

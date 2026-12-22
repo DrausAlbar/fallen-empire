@@ -62,7 +62,10 @@
         </div>
     </div>
 
-    <p th:if="${game.status().name() == 'RUNNING'}">
+    <p th:if="${game.hasMap()}">
+        <a th:href="@{/games/{id}/map(id=${game.id()})}" class="btn fe-btn"><i class="fa-solid fa-map"></i> Mapa</a>
+    </p>
+    <p th:if="${game.status().name() == 'RUNNING' and !game.hasMap()}">
         <a th:href="@{/games/{id}/battle(id=${game.id()})}" class="btn fe-btn">Batalla</a>
     </p>
 

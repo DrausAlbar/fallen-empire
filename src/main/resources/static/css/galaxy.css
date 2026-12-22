@@ -1,0 +1,66 @@
+/* Pantalla del mapa de una partida de colonias (galaxy.html). */
+
+.gx-page { padding: .75rem 1rem 1.5rem; text-align: left; }
+.gx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; }
+.gx-crumbs { font-size: .9rem; color: #94A3B8; }
+.gx-crumb { background: none; border: 0; padding: 0; color: var(--mg-accent, #22D3EE); cursor: pointer; }
+.gx-crumb:hover, .gx-crumb:focus-visible { text-decoration: underline; }
+.gx-note { font-size: .8rem; color: #94A3B8; margin: .35rem 0 .6rem; }
+
+.gx-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.gx-layout.gx-with-panel { grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem); }
+@media (max-width: 900px) { .gx-layout.gx-with-panel { grid-template-columns: minmax(0, 1fr); } }
+
+.gx-map-wrap { min-width: 0; }
+.gx-map { display: block; width: 100%; height: 75vh; background: #050A14; border-radius: .5rem;
+    touch-action: none; cursor: grab; user-select: none; }
+.gx-map.gx-dragging { cursor: grabbing; }
+
+.gx-sector { fill-opacity: .08; stroke-width: 16; stroke-opacity: .5; cursor: zoom-in; }
+.gx-sector:hover { fill-opacity: .16; }
+.gx-sec-player_start { fill: #22D3EE; stroke: #22D3EE; border-color: #22D3EE; }
+.gx-sec-imperial_core { fill: #FACC15; stroke: #FACC15; border-color: #FACC15; }
+.gx-sec-faction_zone { fill: #C084FC; stroke: #C084FC; border-color: #C084FC; }
+.gx-sec-normal { fill: #64748B; stroke: #64748B; border-color: #64748B; }
+
+.gx-lane { stroke: #334155; stroke-width: 20; pointer-events: none; }
+.gx-lane-inter { stroke: #94A3B8; stroke-width: 30; stroke-dasharray: 90 60; }
+
+.gx-system { cursor: pointer; outline: none; }
+.gx-star { stroke: #050A14; stroke-width: 20; opacity: .75; }
+.gx-seen .gx-star { opacity: 1; }
+.gx-system:hover .gx-star, .gx-system:focus-visible .gx-star, .gx-system.gx-selected .gx-star {
+    stroke: #F8FAFC; stroke-width: 34; opacity: 1; }
+.gx-home { fill: none; stroke: #F8FAFC; stroke-width: 24; pointer-events: none; }
+.gx-system-name { fill: #94A3B8; font-size: 150px; text-anchor: middle; pointer-events: none;
+    opacity: 0; transition: opacity .2s; }
+.gx-zoomed .gx-system-name { opacity: 1; }
+.gx-sector-name { fill: #CBD5E1; font-size: 230px; text-anchor: middle; paint-order: stroke; stroke: #050A14;
+    stroke-width: 40px; cursor: zoom-in; }
+
+.gx-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .75rem; color: #94A3B8; margin-top: .4rem; }
+.gx-key { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; border: 2px solid;
+    vertical-align: -1px; fill: none; background: transparent; }
+
+.gx-panel { background: #0B1220; border: 1px solid #1E293B; border-radius: .5rem; padding: .75rem;
+    max-height: 75vh; overflow-y: auto; }
+.gx-sub { font-size: .8rem; color: #94A3B8; }
+.gx-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; vertical-align: -1px;
+    margin-right: .3rem; }
+.gx-hidden-note { font-size: .85rem; color: #94A3B8; }
+.gx-body { border: 1px solid #1E293B; border-radius: .4rem; margin-bottom: .5rem; }
+.gx-body > summary { cursor: pointer; padding: .4rem .6rem; list-style: none; }
+.gx-body > summary::-webkit-details-marker { display: none; }
+.gx-body > summary::before { content: "\25B8"; color: #64748B; margin-right: .35rem; }
+.gx-body[open] > summary::before { content: "\25BE"; }
+.gx-body > summary:focus-visible { outline: 2px solid var(--mg-accent, #22D3EE); outline-offset: 2px; }
+.gx-body-inner { padding: 0 .6rem .5rem; font-size: .82rem; }
+.gx-body-facts { color: #94A3B8; }
+.gx-home-tag { color: #FACC15; margin-left: .3rem; }
+.gx-traits { margin: .25rem 0; color: #CBD5E1; }
+.gx-districts { list-style: none; padding: 0; margin: .25rem 0 0; }
+.gx-districts li { padding: .15rem 0; border-top: 1px solid #111827; }
+.gx-kinds { color: #CBD5E1; }
+.gx-source { display: inline-block; margin-left: .5rem; color: #E2E8F0; }
+.gx-stars { color: #FACC15; letter-spacing: -.05em; }
+.gx-moons { margin-top: .4rem; padding-left: .5rem; border-left: 2px solid #1E293B; }
