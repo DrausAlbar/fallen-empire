@@ -64,6 +64,10 @@ public class Sector {
     @Column(nullable = false, length = MAX_RICHNESS)
     private String richness = "";
 
+    /** Jugador ({@code GamePlayer}) que domina el sector por poder político (paso 9.2); null = nadie. */
+    @Column(name = "controller_player_id")
+    private Long controllerId;
+
     protected Sector() {
     }
 
@@ -86,6 +90,8 @@ public class Sector {
     public int getX() { return x; }
     public int getY() { return y; }
     public String getRichness() { return richness; }
+    public Long getControllerId() { return controllerId; }
+    public void setControllerId(Long controllerId) { this.controllerId = controllerId; }
 
     /** Riqueza de cada familia en % (código de familia → %), en el orden guardado. */
     public Map<String, Integer> richnessByFamily() {

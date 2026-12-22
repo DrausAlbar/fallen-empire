@@ -9,5 +9,7 @@ public interface SystemBaseRepository extends JpaRepository<SystemBase, Long> {
 
     Optional<SystemBase> findBySystemId(Long systemId);
 
+    List<SystemBase> findBySystemGalaxyGameIdOrderById(Long gameId);
+
     List<SystemBase> findByOwnerIdOrderById(Long ownerId);
 }

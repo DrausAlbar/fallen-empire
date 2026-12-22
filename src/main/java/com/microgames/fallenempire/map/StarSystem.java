@@ -32,6 +32,10 @@ public class StarSystem {
     @JoinColumn(name = "sector_id", nullable = false)
     private Sector sector;
 
+    /** Jugador ({@code GamePlayer}) con más poder político en el sistema (paso 9.2); null = nadie. */
+    @Column(name = "controller_player_id")
+    private Long controllerId;
+
     @Column(nullable = false, length = MAX_NAME)
     private String name;
 
@@ -65,6 +69,8 @@ public class StarSystem {
     public Long getId() { return id; }
     public Galaxy getGalaxy() { return galaxy; }
     public Sector getSector() { return sector; }
+    public Long getControllerId() { return controllerId; }
+    public void setControllerId(Long controllerId) { this.controllerId = controllerId; }
     public String getName() { return name; }
     public String getStarTypeCode() { return starTypeCode; }
     public int getSolarEnergyPercent() { return solarEnergyPercent; }
