@@ -43,7 +43,10 @@ public final class PlaceOdds {
 
     /** Lunas medias de un tipo de planeta. */
     public static double averageMoons(PlanetType p) {
-        return (p.getMinMoons() + p.getMaxMoons()) / 2.0;
+        if (p.getMoonChancePercent() <= 0 || p.getMaxMoons() <= 0) {
+            return 0;
+        }
+        return p.getMoonChancePercent() / 100.0 * (Math.max(1, p.getMinMoons()) + p.getMaxMoons()) / 2.0;
     }
 
     /** Planetas medios por sistema en un tipo de sector. */

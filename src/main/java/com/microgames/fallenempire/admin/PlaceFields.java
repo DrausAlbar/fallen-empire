@@ -102,6 +102,8 @@ final class PlaceFields {
     static final List<Field<PlanetType>> PLANET = List.of(
             number("habitabilityPercent", "Habitabilidad (%)", "Cuánta población admite (0 = solo distrito orbital y "
                     + "hábitats).", 0, 100, PlanetType::getHabitabilityPercent, PlanetType::setHabitabilityPercent),
+            number("moonChancePercent", "Probabilidad de lunas", "%", 0, 100,
+                    PlanetType::getMoonChancePercent, PlanetType::setMoonChancePercent),
             number("minMoons", "Lunas (mín.)", "", 0, 10, PlanetType::getMinMoons, PlanetType::setMinMoons),
             number("maxMoons", "Lunas (máx.)", "", 0, 10, PlanetType::getMaxMoons, PlanetType::setMaxMoons),
             bool("moon", "Es una luna", "Las lunas no salen alrededor de la estrella: cuelgan de un planeta.",

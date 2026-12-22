@@ -34,7 +34,7 @@ public final class PlaceCatalogCheck {
                 }
             }
         }
-        if (c.planets().stream().anyMatch(p -> !p.isMoon() && p.getMaxMoons() > 0) && c.moonType().isEmpty()) {
+        if (c.planets().stream().anyMatch(p -> !p.isMoon() && p.getMoonChancePercent() > 0 && p.getMaxMoons() > 0) && c.moonType().isEmpty()) {
             out.add("Hay planetas con lunas pero ningún tipo de planeta es una luna.");
         }
         resourcesHaveAPlace(c, out);

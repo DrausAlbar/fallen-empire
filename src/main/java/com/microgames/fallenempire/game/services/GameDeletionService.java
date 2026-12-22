@@ -5,8 +5,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Borra una partida entera (solo el personal): sus batallas con todo lo que cuelga de ellas, su galaxia y sus
- * jugadores. El historial de los jugadores (fe_player_stats) se conserva. Solo toca tablas fe_*.
+ * Borra una partida entera (solo el personal): sus batallas con todo lo que cuelga de ellas, su galaxia (sectores,
+ * sistemas, rutas, planetas, distritos, fuentes, rasgos y bases estelares) y sus jugadores. El historial de los
+ * jugadores (fe_player_stats) se conserva. Solo toca tablas fe_*. Las tablas de los paquetes map y colony que
+ * cuelgan de una partida las vigila GameDeletionCoverageTest.
  */
 @Service
 public class GameDeletionService {
@@ -17,6 +19,8 @@ public class GameDeletionService {
     /** Bandos de todas las batallas de la partida. */
     private static final String SIDES = "SELECT sd.id FROM fe_battle_side sd"
             + " JOIN fe_battle b ON b.id = sd.battle_id WHERE b.game_id = ?";
+    /** Galaxia de la partida. */
+    private static final String GALAXY = "SELECT g.id FROM fe_galaxy g WHERE g.game_id = ?";
 
     private final JdbcTemplate jdbc;
 
@@ -47,9 +51,27 @@ public class GameDeletionService {
         jdbc.update("DELETE sd FROM fe_battle_side sd JOIN fe_battle b ON b.id = sd.battle_id WHERE b.game_id = ?", gameId);
         jdbc.update("DELETE l FROM fe_battle_turn_log l JOIN fe_battle b ON b.id = l.battle_id WHERE b.game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_battle WHERE game_id = ?", gameId);
-        jdbc.update("DELETE FROM fe_galaxy WHERE game_id = ?", gameId);
+        deleteGalaxy(gameId);
         jdbc.update("DELETE FROM fe_game_player WHERE game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_game WHERE id = ?", gameId);
         return true;
+    }
+
+    /** La galaxia con todo lo que cuelga de ella, de las hojas a la raíz (las lunas antes que sus planetas). */
+    private void deleteGalaxy(long gameId) {
+        jdbc.update("DELETE FROM fe_system_base WHERE system_id IN (SELECT id FROM fe_star_system WHERE galaxy_id IN ("
+                + GALAXY + "))", gameId);
+        jdbc.update("DELETE s FROM fe_district_source s JOIN fe_planet_district d ON d.id = s.district_id"
+                + " JOIN fe_planet p ON p.id = d.planet_id WHERE p.galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE d FROM fe_planet_district d JOIN fe_planet p ON p.id = d.planet_id"
+                + " WHERE p.galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE t FROM fe_planet_trait t JOIN fe_planet p ON p.id = t.planet_id"
+                + " WHERE p.galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE FROM fe_planet WHERE parent_id IS NOT NULL AND galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE FROM fe_planet WHERE galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE FROM fe_hyperlane WHERE galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE FROM fe_star_system WHERE galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE FROM fe_sector WHERE galaxy_id IN (" + GALAXY + ")", gameId);
+        jdbc.update("DELETE FROM fe_galaxy WHERE game_id = ?", gameId);
     }
 }

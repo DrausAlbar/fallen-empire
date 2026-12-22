@@ -81,6 +81,32 @@ class PlaceCatalogBaselineTest {
         assertEquals(0.0, sources.get("FAM05"), 1e-9, "sin distritos fértiles");
     }
 
+    @Test
+    void unaLunaEnUnoDeCadaDiezPlanetas() {
+        for (var p : c.planets()) {
+            boolean withMoon = !p.isMoon() && !p.getCode().equals("PLA08");
+            assertEquals(withMoon ? 0.10 : 0.0, PlaceOdds.averageMoons(p), 1e-9, p.getCode());
+        }
+    }
+
+    @Test
+    void elPasoEnsurePasaLasLunasDelPrimerBorradorSinPisarLasEditadas() {
+        var oldDraft = f.planets.rows().stream().filter(p -> p.getCode().equals("PLA07")).findFirst().orElseThrow();
+        oldDraft.setMoonChancePercent(0);
+        oldDraft.setMinMoons(1);
+        oldDraft.setMaxMoons(4);
+        var edited = f.planets.rows().stream().filter(p -> p.getCode().equals("PLA01")).findFirst().orElseThrow();
+        edited.setMoonChancePercent(0);
+        edited.setMinMoons(0);
+        edited.setMaxMoons(3);
+        f.seedAgain();
+        assertEquals(PlaceCatalogBaseline.MOON_CHANCE, oldDraft.getMoonChancePercent());
+        assertEquals(1, oldDraft.getMinMoons());
+        assertEquals(1, oldDraft.getMaxMoons());
+        assertEquals(0, edited.getMoonChancePercent());
+        assertEquals(3, edited.getMaxMoons());
+    }
+
     private static double sum(Map<String, Double> m) {
         return m.values().stream().mapToDouble(Double::doubleValue).sum();
     }

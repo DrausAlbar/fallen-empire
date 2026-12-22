@@ -2,6 +2,7 @@ package com.microgames.fallenempire.map.catalog.seed;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import com.microgames.fallenempire.map.catalog.DistrictKind;
 import com.microgames.fallenempire.map.catalog.DistrictKindRepository;
@@ -75,11 +76,38 @@ final class PlaceCatalogBaseline {
         if (r.traits().count() == 0) {
             seedTraits(r.traits());
         }
+        ensureMoonChance(r.planets());
         if (r.galaxies().count() == 0) {
             seedGalaxies(r.galaxies());
         }
         if (r.weights().count() == 0) {
             r.weights().saveAll(weights());
+        }
+    }
+
+    // ---------- Pasos ensure ----------
+
+    /** % de que un planeta tenga luna (una, por ahora). */
+    static final int MOON_CHANCE = 10;
+
+    /** Lunas mín. y máx. del primer borrador (0.0.5b), que daba casi una luna por planeta. */
+    static final Map<String, int[]> FIRST_DRAFT_MOONS = Map.of("PLA01", new int[] {0, 2}, "PLA02", new int[] {0, 2},
+            "PLA03", new int[] {0, 2}, "PLA04", new int[] {0, 2}, "PLA05", new int[] {0, 1}, "PLA06", new int[] {0, 2},
+            "PLA07", new int[] {1, 4});
+
+    /**
+     * Pasa los tipos de planeta del primer borrador a "{@value #MOON_CHANCE} % de tener una luna", solo si siguen sin
+     * probabilidad y con las lunas de entonces (no pisa lo editado en la herramienta).
+     */
+    static void ensureMoonChance(PlanetTypeRepository repo) {
+        for (PlanetType p : repo.findAll()) {
+            int[] old = FIRST_DRAFT_MOONS.get(p.getCode());
+            if (old != null && p.getMoonChancePercent() == 0 && p.getMinMoons() == old[0] && p.getMaxMoons() == old[1]) {
+                p.setMoonChancePercent(MOON_CHANCE);
+                p.setMinMoons(1);
+                p.setMaxMoons(1);
+                repo.save(p);
+            }
         }
     }
 
@@ -111,17 +139,17 @@ final class PlaceCatalogBaseline {
     }
 
     static void seedPlanets(PlanetTypeRepository repo) {
-        planet(repo, "PLA01", "Continental", 80, 0, 2, false, "#4CAF50", "");
-        planet(repo, "PLA02", "Oceánico", 70, 0, 2, false, "#2196F3", "");
-        planet(repo, "PLA03", "Desértico", 40, 0, 2, false, "#E0B050", "");
-        planet(repo, "PLA04", "Helado", 20, 0, 2, false, "#B3E5FC", "");
-        planet(repo, "PLA05", "Volcánico", 10, 0, 1, false, "#E64A19", "");
-        planet(repo, "PLA06", "Rocoso", 15, 0, 2, false, "#9E9E9E", "");
-        planet(repo, "PLA07", "Gaseoso", 0, 1, 4, false, "#FFB74D",
+        planet(repo, "PLA01", "Continental", 80, MOON_CHANCE, 1, 1, false, "#4CAF50", "");
+        planet(repo, "PLA02", "Oceánico", 70, MOON_CHANCE, 1, 1, false, "#2196F3", "");
+        planet(repo, "PLA03", "Desértico", 40, MOON_CHANCE, 1, 1, false, "#E0B050", "");
+        planet(repo, "PLA04", "Helado", 20, MOON_CHANCE, 1, 1, false, "#B3E5FC", "");
+        planet(repo, "PLA05", "Volcánico", 10, MOON_CHANCE, 1, 1, false, "#E64A19", "");
+        planet(repo, "PLA06", "Rocoso", 15, MOON_CHANCE, 1, 1, false, "#9E9E9E", "");
+        planet(repo, "PLA07", "Gaseoso", 0, MOON_CHANCE, 1, 1, false, "#FFB74D",
                 "Sin superficie habitable: la población vive en el distrito orbital y en hábitats.");
-        planet(repo, "PLA08", "Cinturón", 0, 0, 0, false, "#795548",
+        planet(repo, "PLA08", "Cinturón", 0, 0, 0, 0, false, "#795548",
                 "Cinturón de asteroides: la población vive en el distrito orbital y en hábitats.");
-        planet(repo, "PLA09", "Luna", 10, 0, 0, true, "#BDBDBD",
+        planet(repo, "PLA09", "Luna", 10, 0, 0, 0, true, "#BDBDBD",
                 "Satélite de un planeta: subcolonia del mismo dueño que comparte su almacén.");
     }
 
@@ -331,10 +359,12 @@ final class PlaceCatalogBaseline {
     }
 
     private static void planet(PlanetTypeRepository repo, String code, String name, int habitability,
-                               int minMoons, int maxMoons, boolean moon, String color, String notes) {
+                               int moonChance, int minMoons, int maxMoons, boolean moon, String color,
+                               String notes) {
         PlanetType p = new PlanetType(code, name);
         p.setNotes(notes);
         p.setHabitabilityPercent(habitability);
+        p.setMoonChancePercent(moonChance);
         p.setMinMoons(minMoons);
         p.setMaxMoons(maxMoons);
         p.setMoon(moon);
