@@ -33,6 +33,7 @@ import com.microgames.fallenempire.game.entities.GameType;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
 import com.microgames.fallenempire.game.repository.GameTypeRepository;
+import com.microgames.fallenempire.map.GalaxyService;
 import com.microgames.fallenempire.player.PlayerAccount;
 import com.microgames.fallenempire.player.PlayerAccountRepository;
 import com.microgames.fallenempire.player.PlayerStatsService;
@@ -48,6 +49,9 @@ public class GameService {
     /** Pruebas de batalla al mejor de 5: como mucho 5 batallas; gana quien tenga más victorias (puede haber empate). */
     public static final int BATTLE_TEST_BEST_OF = 5;
 
+    /** Colonias (docs/plan-colonias.md): por ahora solo para el personal; sus partidas tienen mapa. */
+    public static final String COLONIES_TYPE_CODE = "COLONIES";
+
     private final GameRepository gameRepository;
     private final GameTypeRepository gameTypeRepository;
     private final GamePlayerRepository gamePlayerRepository;
@@ -55,6 +59,7 @@ public class GameService {
     private final PlayerStatsService playerStats;
     private final BattleRepository battleRepository;
     private final BattleSideRepository battleSideRepository;
+    private final GalaxyService galaxies;
 
     public GameService(GameRepository gameRepository,
             GameTypeRepository gameTypeRepository,
@@ -62,7 +67,9 @@ public class GameService {
             PlayerAccountRepository playerAccounts,
             PlayerStatsService playerStats,
             BattleRepository battleRepository,
-            BattleSideRepository battleSideRepository) {
+            BattleSideRepository battleSideRepository,
+            GalaxyService galaxies) {
+        this.galaxies = galaxies;
         this.battleRepository = battleRepository;
         this.battleSideRepository = battleSideRepository;
         this.playerAccounts = playerAccounts;
@@ -130,10 +137,13 @@ public class GameService {
         if (dto.getSpeedFactor() < 1.0 || dto.getSpeedFactor() > type.getMaxSpeedFactor()) {
             errors.add("La velocidad debe estar entre x1 y x" + type.getMaxSpeedFactor() + ".");
         }
+        if (errors.isEmpty()) {
+            errors.addAll(galaxies.problems(type, dto.getMaxPlayers()));
+        }
         return errors;
     }
 
-    /** Fase 2: aquí se llamará al generador del mapa. */
+    /** Crea la partida con su creador dentro y, si su tipo tiene mapa, lo genera (para todas sus plazas). */
     @Transactional
     public Game createGame(CreateGameDTO dto, Long creatorUserId) {
         Instant now = Instant.now();
@@ -159,6 +169,7 @@ public class GameService {
         creator.setUserId(creatorUserId);
         gamePlayerRepository.save(creator);
 
+        galaxies.generateFor(saved);
         return saved;
     }
 

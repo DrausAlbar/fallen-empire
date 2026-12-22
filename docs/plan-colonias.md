@@ -310,7 +310,7 @@ Tamaños: S (una sesión), M (2–3), L (varias). Hitos: **A** mapa jugable · *
 guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 
 ### Fase 0 — Cimientos
-- [ ] 0.1 Tipo de partida `COLONIES` ("Colonias") en el seeder de tipos, con `SECTOR_POINTS`; solo visible para el
+- [x] 0.1 Tipo de partida `COLONIES` ("Colonias") en el seeder de tipos, con `SECTOR_POINTS`; solo visible para el
   personal hasta el hito D. (S)
 - [ ] 0.2 `ColonyRules` en la cadena tipo → partida: tamaño de mapa, duración, intervalo del pulso, protección y
   condición de victoria con sus parámetros. Opciones al crear la partida, solo las que el tipo permita. (M)
@@ -333,7 +333,7 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   de botella entre sectores), estrellas, planetas y lunas, distritos con sus fuentes, rasgos; garantías de 6.1 (cada
   sistema con todos los recursos, sectores iniciales equivalentes con el planeta natal de plantilla). Tests: la misma
   semilla da el mismo mapa (huella), el grafo es conexo, cada sistema tiene todo y los inicios son equivalentes. (L)
-- [ ] 1.5 Generar el mapa al crear la partida, con semilla al azar que no se muestra (marca "Fase 2" de
+- [x] 1.5 Generar el mapa al crear la partida, con semilla al azar que no se muestra (marca "Fase 2" de
   `GameService.create`); ampliar `PlaceNames`. (S)
 - [ ] 1.6 Herramienta: vista previa de mapas de muestra (al azar, por plantilla), con métricas de equidad y de reparto
   de recursos. (M)
@@ -482,3 +482,4 @@ pendiente."*
 | 2026-12-22 | 1.3 | Hecho | — | Entidades del mapa de cada partida en `map` (`fe_sector`, `fe_star_system`, `fe_hyperlane`, `fe_planet` con lunas por `parent`, `fe_planet_district`, `fe_district_source`, `fe_planet_trait`) y `colony/SystemBase`; borrado en `GameDeletionService` vigilado por `GameDeletionCoverageTest`. 483 tests en verde. |
 | 2026-12-22 | 1.4 | Hecho | — | `map/generation`: `GalaxyGenerator` puro y determinista que devuelve `GeneratedGalaxy` (sin base de datos); sector inicial generado una vez y copiado girado en cada inicio; garantía de recursos por sistema; rutas sin cruces (árbol mínimo + extras cortas, vecinos de sector por grafo de Gabriel). GAL01: ~52 sistemas con 2 jugadores, ~72 con 6, en < 100 ms. 492 tests en verde. |
 | 2026-12-22 | Lunas | Ajustadas | — | Decisión del usuario: 10 % de probabilidad de una luna por planeta, como mucho una (campo nuevo "probabilidad de lunas" del tipo de planeta; paso `ensureMoonChance` para el borrador anterior). 495 tests en verde. |
+| 2026-12-22 | 0.1, 1.5 | Hechos | — | Tipo `COLONIES` ("Colonias", 2–6 jugadores, x1, `SECTOR_POINTS`, solo personal) con campo nuevo `galaxyTemplateCode` en el tipo de partida (GAL01; vacío = sin mapa; en 0.2 pasará a ser opción al crear). `GalaxyService` genera el mapa al crear la partida para todas sus plazas, con semilla al azar, y `GalaxyStore` lo guarda; `validate` avisa si falta la plantilla o las plazas no caben. `PlaceNames` ampliado (160 sistemas, 70 sectores). 500 tests en verde. |

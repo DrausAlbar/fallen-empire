@@ -13,11 +13,17 @@ import com.microgames.fallenempire.game.repository.GameTypeRepository;
 @Configuration
 public class SeederGameType {
 
+    static final int COLONIES_MIN_PLAYERS = 2;
+    static final int COLONIES_MAX_PLAYERS = 6;
+    static final double COLONIES_MAX_SPEED = 1.0;
+    /** Galaxia pequeña (2–6 jugadores) del catálogo de lugares. */
+    static final String COLONIES_GALAXY = "GAL01";
+
     @Bean
     CommandLineRunner initGameTypes(GameTypeRepository repository,
                                     com.microgames.fallenempire.game.repository.GameRepository games) {
         return args -> {
-            // Único tipo de partida: la partida normal de dos jugadores (código interno BATTLE_TEST), a x1, con
+            // Tipo de los jugadores: la partida normal de dos jugadores (código interno BATTLE_TEST), a x1, con
             // batallas seguidas con flotas iguales, al mejor de 5, y el objetivo de Tierra de nadie con la moral.
             // Las filas ya creadas toman el objetivo por los valores por defecto de sus columnas (ObjectiveSettings).
             if (!repository.existsByCode(GameService.BATTLE_TEST_TYPE_CODE)) {
@@ -34,6 +40,14 @@ public class SeederGameType {
                         t.setName("Partida normal");
                         repository.save(t);
                     });
+            // Colonias (docs/plan-colonias.md 0.1): solo para el personal hasta el hito D; su mapa sale de la
+            // plantilla de galaxia pequeña. Velocidad, duración y demás reglas llegarán con ColonyRules (0.2).
+            if (!repository.existsByCode(GameService.COLONIES_TYPE_CODE)) {
+                GameType colonies = new GameType(GameService.COLONIES_TYPE_CODE, "Colonias", false,
+                        COLONIES_MIN_PLAYERS, COLONIES_MAX_PLAYERS, COLONIES_MAX_SPEED, VictoryType.SECTOR_POINTS);
+                colonies.setGalaxyTemplateCode(COLONIES_GALAXY);
+                repository.save(colonies);
+            }
             // Los demás tipos se borraron (las partidas estándar y las de desarrollo); solo si nadie los usa.
             for (String old : java.util.List.of("STANDARD", "TEST")) {
                 repository.findByCode(old)

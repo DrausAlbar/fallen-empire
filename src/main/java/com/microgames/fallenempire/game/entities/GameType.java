@@ -47,6 +47,11 @@ public class GameType {
     @Embedded
     private ObjectiveSettings objective = ObjectiveSettings.standard();
 
+    /** Plantilla de galaxia (catálogo de lugares) del mapa de sus partidas; vacío = sin mapa. */
+    @Column(name = "galaxy_template_code", nullable = false, length = 10,
+            columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String galaxyTemplateCode = "";
+
     public GameType() {
     }
 
@@ -73,4 +78,6 @@ public class GameType {
     public VictoryType getVictoryType() { return victoryType; }
     public ObjectiveSettings getObjective() { return objective; }
     public void setObjective(ObjectiveSettings objective) { this.objective = objective; }
+    public String getGalaxyTemplateCode() { return galaxyTemplateCode; }
+    public void setGalaxyTemplateCode(String galaxyTemplateCode) { this.galaxyTemplateCode = galaxyTemplateCode; }
 }

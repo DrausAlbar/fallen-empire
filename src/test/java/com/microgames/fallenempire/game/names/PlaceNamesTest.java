@@ -35,6 +35,13 @@ class PlaceNamesTest {
         assertTrue(PlaceNames.SYSTEMS.contains(name.substring("Batalla espacial en Sistema ".length())), name);
     }
 
+    /** Alcanzan para el mapa más grande (GAL01 con 6 jugadores: hasta 14 sectores y unos 120 sistemas). */
+    @Test
+    void thereAreEnoughNamesForAColonyMap() {
+        assertTrue(PlaceNames.SYSTEMS.size() >= 150, PlaceNames.SYSTEMS.size() + " sistemas");
+        assertTrue(PlaceNames.SECTORS.size() >= 60, PlaceNames.SECTORS.size() + " sectores");
+        assertTrue(PlaceNames.SYSTEMS.stream().allMatch(n -> n.matches("[A-Z][a-z]+")), "una palabra, sin números");
+    }
     @Test
     void theSameSeedGivesTheSameSector() {
         assertEquals(PlaceNames.sector(new Random(42)), PlaceNames.sector(new Random(42)));
