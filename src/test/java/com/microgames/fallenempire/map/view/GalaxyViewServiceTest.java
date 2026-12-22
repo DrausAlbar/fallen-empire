@@ -103,6 +103,8 @@ class GalaxyViewServiceTest {
         assertTrue(page.systems().stream().noneMatch(GalaxyViews.SystemView::visible));
         assertTrue(page.systems().stream().noneMatch(GalaxyViews.SystemView::home), "sin visión no se ven los natales");
         assertTrue(page.systems().stream().allMatch(s -> s.color().startsWith("#") && !s.starName().isBlank()));
+        assertEquals(4, page.systems().stream().filter(GalaxyViews.SystemView::station).count(),
+                "una estación en el núcleo imperial y otra en cada zona de facción, aunque no se vean");
     }
 
     @Test

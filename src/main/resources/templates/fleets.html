@@ -92,6 +92,32 @@
                     <button type="submit" class="fe-btn">Colonizar</button>
                     <span class="co-small">Gasta una nave colonia: la colonia nace con su distrito orbital.</span>
                 </form>
+                <div class="fl-market" th:with="mk=${markets.get(f.id())}" th:if="${mk != null}"
+                     th:style="${'--fl-market-color:' + mk.color()}">
+                    <div class="fl-market-head"><i class="fa-solid fa-scale-balanced"></i>
+                        Estación de <b th:text="${mk.faction()}"></b> en <span th:text="${mk.system()}"></span>
+                        <span class="co-small" th:text="${mk.idea()}"></span></div>
+                    <p class="co-small" th:unless="${#strings.isEmpty(mk.blocked())}" th:text="${mk.blocked()}"></p>
+                    <th:block th:if="${#strings.isEmpty(mk.blocked())}">
+                        <form method="post" class="fl-row" th:unless="${#strings.isEmpty(mk.cargoSell())}"
+                              th:action="@{/games/{id}/fleets/{f}/sell(id=${page.head().gameId()},f=${f.id()})}">
+                            <input class="form-control form-control-sm fl-amount" name="amount" inputmode="decimal"
+                                   th:value="${mk.cargoAmount()}" aria-label="Cantidad que vender">
+                            <button type="submit" class="fe-btn">Vender</button>
+                            <span class="co-small" th:text="${mk.cargoSell() + ' (todo)'}"></span>
+                        </form>
+                        <form method="post" class="fl-row" th:unless="${#lists.isEmpty(mk.quotes())}"
+                              th:action="@{/games/{id}/fleets/{f}/buy(id=${page.head().gameId()},f=${f.id()})}">
+                            <select name="resource" class="form-select form-select-sm" aria-label="Recurso que comprar">
+                                <option th:each="q : ${mk.quotes()}" th:value="${q.code()}" th:text="${q.label()}"></option>
+                            </select>
+                            <input class="form-control form-control-sm fl-amount" name="amount" inputmode="decimal"
+                                   th:value="${mk.space()}" aria-label="Cantidad que comprar">
+                            <button type="submit" class="fe-btn">Comprar</button>
+                            <span class="co-small" th:text="${'Hueco en la bodega: ' + mk.space() + ' de ' + mk.capacity()}"></span>
+                        </form>
+                    </th:block>
+                </div>
                 <div class="fl-siege" th:with="sg=${sieges.get(f.id())}" th:if="${sg != null}">
                     <form method="post" class="fl-row" th:unless="${#strings.isEmpty(sg.current())}"
                           th:action="@{/games/{id}/fleets/{f}/siege/lift(id=${page.head().gameId()},f=${f.id()})}">

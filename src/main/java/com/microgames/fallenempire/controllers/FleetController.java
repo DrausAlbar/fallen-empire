@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.fleet.FleetService;
+import com.microgames.fallenempire.factions.TradeOrders;
+import com.microgames.fallenempire.factions.view.MarketViewService;
 import com.microgames.fallenempire.fleet.view.FleetViewService;
 import com.microgames.fallenempire.fleet.view.FleetViews;
 import com.microgames.fallenempire.security.GamePrincipal;
@@ -35,9 +37,14 @@ public class FleetController {
     private final EncounterViewService encounters;
     private final SiegeViewService sieges;
     private final SiegeOrders siegeOrders;
+    private final MarketViewService markets;
+    private final TradeOrders trade;
 
     public FleetController(FleetViewService views, FleetService fleets, EncounterViewService encounters,
-                           SiegeViewService sieges, SiegeOrders siegeOrders) {
+                           SiegeViewService sieges, SiegeOrders siegeOrders, MarketViewService markets,
+                           TradeOrders trade) {
+        this.markets = markets;
+        this.trade = trade;
         this.encounters = encounters;
         this.sieges = sieges;
         this.siegeOrders = siegeOrders;
@@ -57,6 +64,7 @@ public class FleetController {
         model.addAttribute("encounters", encounters.open(id, principal.getUserId()));
         model.addAttribute("sieges", sieges.byFleet(id, principal.getUserId()));
         model.addAttribute("shieldNote", sieges.shieldNote(id, principal.getUserId()));
+        model.addAttribute("markets", markets.byFleet(id, principal.getUserId()));
         return "fleets";
     }
 
@@ -127,6 +135,36 @@ public class FleetController {
     public String liftSiege(@PathVariable Long id, @PathVariable Long fleetId,
                             @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         return back(id, flash, siegeOrders.lift(id, principal.getUserId(), fleetId), "Asedio levantado.");
+    }
+
+    @PostMapping("/games/{id}/fleets/{fleetId}/buy")
+    public String buy(@PathVariable Long id, @PathVariable Long fleetId, @RequestParam("resource") String resource,
+                      @RequestParam("amount") String amount, @AuthenticationPrincipal GamePrincipal principal,
+                      RedirectAttributes flash) {
+        double n = amount(amount);
+        return back(id, flash, trade.buy(id, principal.getUserId(), fleetId, resource, n), "Compra hecha.");
+    }
+
+    @PostMapping("/games/{id}/fleets/{fleetId}/sell")
+    public String sell(@PathVariable Long id, @PathVariable Long fleetId, @RequestParam("amount") String amount,
+                       @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
+        return back(id, flash, trade.sell(id, principal.getUserId(), fleetId, amount(amount)), "Venta hecha.");
+    }
+
+    /** Cantidad escrita por el jugador (admite coma decimal y puntos de millar); 0 si no es un número. */
+    static double amount(String text) {
+        if (text == null) {
+            return 0;
+        }
+        String s = text.trim().replace(" ", "");
+        if (s.contains(",")) {
+            s = s.replace(".", "").replace(',', '.');
+        }
+        try {
+            return Double.parseDouble(s);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     @PostMapping("/games/{id}/fleets/{fleetId}/rename")

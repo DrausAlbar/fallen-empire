@@ -22,6 +22,7 @@ import com.microgames.fallenempire.map.HyperlaneRepository;
 import com.microgames.fallenempire.map.MapControl;
 import com.microgames.fallenempire.map.MapFleets;
 import com.microgames.fallenempire.map.MapSight;
+import com.microgames.fallenempire.map.NpcStations;
 import com.microgames.fallenempire.map.Planet;
 import com.microgames.fallenempire.map.PlanetDistrict;
 import com.microgames.fallenempire.map.PlanetDistrictRepository;
@@ -113,14 +114,16 @@ public class GalaxyViewService {
         }
         List<GalaxyViews.SystemView> systemViews = new ArrayList<>();
         Map<Long, StarSystem> byId = new HashMap<>();
-        for (StarSystem s : systems.findByGalaxyIdOrderById(g.getId())) {
+        List<StarSystem> allSystems = systems.findByGalaxyIdOrderById(g.getId());
+        Set<Long> stations = new HashSet<>(NpcStations.stations(allSystems).values());
+        for (StarSystem s : allSystems) {
             byId.put(s.getId(), s);
             boolean visible = staff || seen.contains(s.getId());
             systemViews.add(new GalaxyViews.SystemView(s.getId(), s.getName(),
                     c.name(PlaceKind.STAR, s.getStarTypeCode()), color(c, s), s.getSector().getId(), s.getX(),
                     s.getY(), visible, visible && homes.contains(s.getId()),
                     visible ? owners.kind(s.getControllerId()) : "",
-                    visible ? owners.label(s.getControllerId()) : ""));
+                    visible ? owners.label(s.getControllerId()) : "", stations.contains(s.getId())));
         }
         return Optional.of(new GalaxyViews.GalaxyPage(gameId, gameName, g.getWidth(), g.getHeight(), staff,
                 sectorViews, laneViews, systemViews, fleetViews(gameId, userId, staff, seen, byId)));

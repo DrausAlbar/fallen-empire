@@ -36,6 +36,7 @@
             <a th:href="@{/admin/auto-combat}" th:classappend="${tab == 'autoCombat' ? 'active' : ''}"><i class="fa-solid fa-explosion"></i> Combate automático</a>
             <div class="adm-nav-group">Mapa</div>
             <a th:href="@{/admin/places}" th:classappend="${tab == 'places' ? 'active' : ''}"><i class="fa-solid fa-earth-americas"></i> Lugares</a>
+            <a th:href="@{/admin/factions}" th:classappend="${tab == 'factions' ? 'active' : ''}"><i class="fa-solid fa-flag"></i> Facciones</a>
             <div class="adm-nav-group">Contenido</div>
             <a th:href="@{/admin/cards}" th:classappend="${tab == 'cards' ? 'active' : ''}"><i class="fa-solid fa-id-card"></i> Tarjetas</a>
             <a th:href="@{/admin/broadcast}" th:classappend="${tab == 'broadcast' ? 'active' : ''}"><i class="fa-solid fa-tower-broadcast"></i> Emisiones</a>
@@ -74,6 +75,8 @@
         <th:block th:case="'shipCosts'"><h3>Coste de naves</h3>
             <p>Coste estratégico de cada clase de nave en el modo colonias: mercancías, créditos, tiempo y
                 mantenimiento.</p></th:block>
+        <th:block th:case="'factions'"><h3>Facciones</h3>
+            <p>El Imperio Caído y las tres facciones del modo colonias: dónde están, qué comercian y con qué margen.</p></th:block>
         <th:block th:case="'autoCombat'"><h3>Combate automático</h3>
             <p>Calibración del combate automático del modo colonias contra el duelo táctico.</p></th:block>
         <th:block th:case="'constructions'"><h3>Construcciones</h3>
@@ -610,6 +613,7 @@
         <div th:if="${tab == 'economy'}" th:insert="~{fragments/admin_economy.html :: economy}"></div>
         <div th:if="${tab == 'shipCosts'}" th:insert="~{fragments/admin_ship_costs.html :: shipCosts}"></div>
         <div th:if="${tab == 'autoCombat'}" th:insert="~{fragments/admin_auto_combat.html :: autoCombat}"></div>
+        <div th:if="${tab == 'factions'}" th:insert="~{fragments/admin_factions.html :: factions}"></div>
 
         <div th:if="${tab == 'cards'}">
             <p class="adm-note">Las tarjetas del mapa de la batalla, con las clases y las armas actuales y datos de

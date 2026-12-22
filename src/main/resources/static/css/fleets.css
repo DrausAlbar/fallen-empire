@@ -21,3 +21,7 @@
 .fl-row { flex-wrap: wrap; }
 .fl-row .co-small { flex-basis: 100%; }
 .fl-siege { display: flex; flex-direction: column; gap: .3rem; }
+.fl-market { display: flex; flex-direction: column; gap: .3rem; padding: .4rem .6rem;
+    border-left: 3px solid var(--fl-market-color, #94A3B8); border-radius: .25rem; background: rgba(148, 163, 184, .06); }
+.fl-market-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; }
+.fl-amount { max-width: 8rem; }

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.microgames.fallenempire.economy.catalog.NeedTier;
 import com.microgames.fallenempire.economy.catalog.ProductionBuilding;
 import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
+import com.microgames.fallenempire.economy.ReferencePrices;
 import com.microgames.fallenempire.economy.catalog.Recipe;
 import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
@@ -116,20 +117,7 @@ public class AdminEconomyService {
     /** El catálogo en la forma que lee el modelo de precios. */
     static Map<String, PriceModel.Node> nodes(List<Resource> all, List<Recipe> allRecipes,
                                               Map<Long, List<RecipeInput>> byRecipe) {
-        Map<Long, Recipe> recipeByProduct = new HashMap<>();
-        allRecipes.forEach(r -> recipeByProduct.put(r.getProduct().getId(), r));
-        Map<String, PriceModel.Node> out = new HashMap<>();
-        for (Resource r : all) {
-            Recipe recipe = recipeByProduct.get(r.getId());
-            if (recipe == null) {
-                out.put(r.getCode(), PriceModel.Node.raw(r.getBasePrice()));
-            } else {
-                List<PriceModel.Input> ins = byRecipe.getOrDefault(recipe.getId(), List.of()).stream()
-                        .map(i -> new PriceModel.Input(i.getResource().getCode(), i.getQuantity())).toList();
-                out.put(r.getCode(), new PriceModel.Node(null, true, recipe.getOutputQuantity(), ins));
-            }
-        }
-        return out;
+        return ReferencePrices.nodes(all, allRecipes, byRecipe);
     }
 
     @Transactional

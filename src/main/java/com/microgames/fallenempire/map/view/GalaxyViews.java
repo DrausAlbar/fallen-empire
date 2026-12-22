@@ -27,10 +27,11 @@ public final class GalaxyViews {
 
     /**
      * Sistema: su estrella (todos la conocen), si este jugador lo ve y, si lo ve, si tiene planeta natal y quién lo
-     * controla (control: mine, other o vacío).
+     * controla (control: mine, other o vacío). station: tiene la estación de mercado de una facción no jugadora (todos
+     * lo saben).
      */
     public record SystemView(long id, String name, String starName, String color, long sectorId, int x, int y,
-                             boolean visible, boolean home, String control, String controlLabel) {
+                             boolean visible, boolean home, String control, String controlLabel, boolean station) {
     }
 
     /** Detalle de un sistema: su estrella y, si se ve, sus planetas y lunas. */

@@ -26,6 +26,8 @@
 /* Control (paso 9.2): borde del sector y anillo del sistema; el relleno sigue siendo el del papel del sector. */
 .gx-sector.gx-ctl-mine { stroke: #4ADE80; stroke-opacity: .9; stroke-width: 34; }
 .gx-sector.gx-ctl-other { stroke: #F87171; stroke-opacity: .9; stroke-width: 34; stroke-dasharray: 160 80; }
+.gx-station { fill: none; stroke: #FACC15; stroke-width: 22; pointer-events: none; }
+.gx-key-station { background: transparent; border: 2px solid #FACC15; border-radius: 0; transform: rotate(45deg); }
 .gx-sys-ctl { fill: none; stroke-width: 22; pointer-events: none; }
 .gx-sys-ctl.gx-ctl-mine { stroke: #4ADE80; }
 .gx-sys-ctl.gx-ctl-other { stroke: #F87171; }

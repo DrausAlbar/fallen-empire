@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Pestaña Mapa → Facciones (AdminFactionController): facciones no jugadoras, sus niveles de comercio y su margen. -->
+<div th:fragment="factions">
+    <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
+    <p class="adm-note mb-3">Cada facción comercia en su estación de mercado (el sistema más cercano al centro de su
+        sector) las mercancías de los niveles marcados. Vende al precio de referencia más el margen y compra al
+        precio de referencia menos el margen. La energía no se comercia nunca.</p>
+    <div class="con-grid">
+        <form th:each="r : ${fcPage.rows()}" method="post" th:action="@{/admin/factions/{c}(c=${r.code()})}"
+              class="adm-card con-card" th:id="${'f-' + r.code()}">
+            <div class="adm-card-title">
+                <i class="fa-solid fa-flag" th:style="${'color:' + r.color()}"></i>
+                <span th:text="${r.name()}"></span> <code th:text="${r.code()}"></code>
+                <span class="adm-note small" th:text="${r.place()}"></span>
+            </div>
+            <div class="con-fields">
+                <label>Nombre <input class="form-control form-control-sm" name="name" th:value="${r.name()}" required></label>
+                <label>Idea <input class="form-control form-control-sm" name="idea" th:value="${r.idea()}"></label>
+                <label>Color <input class="form-control form-control-sm" name="color" th:value="${r.color()}"></label>
+                <label>Margen (%) <input class="form-control form-control-sm eco-num" name="spread"
+                                         th:value="${r.spread()}" required></label>
+            </div>
+            <div class="d-flex flex-wrap gap-3 mt-2">
+                <span class="adm-note small">Comercia:</span>
+                <label th:each="t : ${fcPage.tiers()}" class="small">
+                    <input type="checkbox" th:name="${'tier_' + t}" th:checked="${r.tiers().contains(t)}"> <span th:text="${t}"></span>
+                </label>
+            </div>
+            <details class="mt-2">
+                <summary class="small" th:text="${r.prices().size() + ' mercancías a la venta'}"></summary>
+                <table class="table table-sm adm-table mt-1">
+                    <thead><tr><th>Recurso</th><th>Nivel</th><th class="text-end">Referencia</th>
+                        <th class="text-end">El jugador compra a</th><th class="text-end">El jugador vende a</th></tr></thead>
+                    <tbody>
+                    <tr th:each="p : ${r.prices()}">
+                        <td><code th:text="${p.code()}"></code> <span th:text="${p.name()}"></span></td>
+                        <td th:text="${p.tier()}"></td>
+                        <td class="text-end" th:text="${p.reference()}"></td>
+                        <td class="text-end" th:text="${p.buy()}"></td>
+                        <td class="text-end" th:text="${p.sell()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </details>
+            <div class="d-flex gap-2 mt-2">
+                <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

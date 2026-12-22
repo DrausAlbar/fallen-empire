@@ -76,7 +76,9 @@
                     <g th:each="s : ${galaxy.systems()}" class="gx-system" tabindex="0" role="button"
                        th:classappend="${s.visible() ? 'gx-seen' : ''}"
                        th:attr="data-system=${s.id()},data-sector=${s.sectorId()},data-x=${s.x()},data-y=${s.y()},data-name=${s.name()},aria-label=${s.name() + ', ' + s.starName()}">
-                        <title th:text="${s.name() + ' · ' + s.starName() + (s.controlLabel().isEmpty() ? '' : ' · ' + s.controlLabel())}"></title>
+                        <title th:text="${s.name() + ' · ' + s.starName() + (s.station() ? ' · Estación de mercado' : '') + (s.controlLabel().isEmpty() ? '' : ' · ' + s.controlLabel())}"></title>
+                        <rect th:if="${s.station()}" class="gx-station"
+                              th:attr="x=${s.x() - 170},y=${s.y() - 170},width=340,height=340,transform=${'rotate(45 ' + s.x() + ' ' + s.y() + ')'}"/>
                         <circle th:if="${s.home()}" class="gx-home" th:attr="cx=${s.x()},cy=${s.y()},r=200"/>
                         <circle th:unless="${s.control().isEmpty()}" th:class="${'gx-sys-ctl gx-ctl-' + s.control()}"
                                 th:attr="cx=${s.x()},cy=${s.y()},r=150"/>
@@ -100,6 +102,7 @@
                 <span><i class="gx-key gx-sec-player_start"></i> Inicial de jugador</span>
                 <span><i class="gx-key gx-sec-imperial_core"></i> Núcleo imperial</span>
                 <span><i class="gx-key gx-sec-faction_zone"></i> Zona de facción</span>
+                <span><i class="gx-key gx-key-station"></i> Estación de mercado</span>
                 <span><i class="gx-key gx-key-ctl gx-ctl-mine"></i> Dominado por ti</span>
                 <span><i class="gx-key gx-key-ctl gx-ctl-other"></i> Dominado por otro</span>
                 <span><i class="gx-key gx-sec-normal"></i> Neutral</span>

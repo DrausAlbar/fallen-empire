@@ -60,7 +60,7 @@ control de los sectores. En el primer modo gana quien sume más **puntos de sect
 | P6 | Planetas y distritos | 9 tipos de planeta: continental, oceánico, desértico, helado, volcánico, rocoso, gaseoso, cinturón y luna. El tipo fija la **habitabilidad** y qué distritos puede generar. Cada planeta genera N **distritos naturales**; cada distrito tiene uno o varios tipos (**Habitable, Fértil, Yacimiento, Yermo**), algunos excluyentes entre sí. El jugador construye en cada distrito lo que sus tipos permitan. Habrá una lista de **rasgos** posibles. |
 | P7 | Niebla de guerra | Del mapa se conocen **solo las estrellas y los sectores**. Los planetas, las naves y lo demás dependen de la **visión**. |
 | P8 | Tiempo | **Calendario imperial**: jornada (unidad base) y ciclo (24 jornadas), p. ej. "Ciclo 3 · Jornada 12". A velocidad estándar, 1 jornada ≈ 1 hora real y una partida ≈ 14 ciclos. Por dentro todo sigue en segundos de juego; la UI nunca muestra horas reales ni "pulso" ("UT" queda para la batalla). |
-| P9 | Facciones | **Los Legitimistas** (la continuidad imperial), **los Constitucionalistas** (la reforma del Imperio) y **los Autonomistas Económicos** (la libertad institucional). El Imperio Caído es un **núcleo neutral de comercio**: zona central sin guardianes, con el mercado principal de la galaxia. |
+| P9 | Facciones | **Los Legitimistas** (la continuidad imperial), **los Constitucionalistas** (la reforma del Imperio) y **los Autonomistas Económicos** (la libertad institucional). El Imperio Caído es un **núcleo neutral de comercio**: zona central sin guardianes, con el mercado principal de la galaxia. **P9c** (22-12-2026): son **cuatro facciones**, el Imperio Caído y las tres. El núcleo sigue siendo un sector (sus demás sistemas no se colonizan) con un **sistema imperial** en el centro; las tres zonas de facción se mantienen. Todas comercian **T1 y T2**; **T3 y T4 solo el núcleo**; el agua (T0) y la energía no se comercian. Por ahora compran y venden todo a **precio fijo: referencia + 13 % al vender la facción y − 13 % al comprar**. |
 | P10 | Colonización | La **nave colonia llega al planeta y crea su distrito orbital**, que es la base de ese planeta: así se coloniza. Aparte, cada sistema tiene una **base estelar de sistema**, mayor, cerca de la estrella, que controla todo el sistema (ver 2.3 y P10b). *Cambiado el 22-12-2026: antes la nave colonia fundaba la base estelar del sistema.* |
 | P11 | Suministro | **No en el MVP**: las flotas solo pagan mantenimiento. El suministro queda como posible opción de modo. |
 | P12 | Cargueros | **Clases de carga nuevas** en el catálogo (sin armas o con armas mínimas, de varios tamaños). |
@@ -68,7 +68,7 @@ control de los sectores. En el primer modo gana quien sume más **puntos de sect
 | P14 | Tratados y alianzas | Tratados: guerra, paz, alianza, derecho de paso, comercio (con depósitos en un distrito o edificio diplomático), **intercambio de visión, no agresión con plazo, protectorado/vasallaje y defensa mutua**. Tipos de alianza: **Coalición** (cada miembro firma tratados libres), **Federación** (la alianza vota los tratados con terceros), **Hegemonía** (un líder decide la diplomacia) y **Pacto de comercio** (solo comercio y paso entre miembros, sin obligaciones militares). |
 | P10b | Base estelar de sistema | **Una por sistema**, cerca de la estrella. Da **poder político** y el control del sistema; ese control se va sumando para **dominar el sector** (puntos de sector). La construye un jugador con colonia en el sistema. Defensa y cómo se disputa: fases 7 y 9. |
 | P10c | Colonia en una luna | Se muestra como una **sección extra del planeta** y **funciona como un edificio**: se construye desde la colonia del planeta, sin nave colonia, y usa su distrito orbital. Coste y tiempo, en el borrador de números. |
-| P15 | Alianzas fuera de partida | Serán **grupos de la web**. Comprobado el 22-12-2026: la web aún no tiene grupos ni clanes (solo `social_friendship` y `social_message`), así que primero hay que crearlos en el proyecto de la web. El juego los leerá **solo con SQL directo de lectura**, como el avatar y el tema, lo que exige ampliar la regla de la base de datos compartida en CLAUDE.md cuando se haga la fase 11. |
+| P15 | Alianzas fuera de partida | Serán **grupos de la web**, que sirven **solo para unirse a partidas** (partidas de alianza, reserva de cupos); la diplomacia dentro de la partida es otra, propia del juego (fase 11). Comprobado el 22-12-2026: la web aún no tiene grupos ni clanes (solo `social_friendship` y `social_message`), así que primero hay que crearlos en el proyecto de la web. El juego los leerá **solo con SQL directo de lectura**, como el avatar y el tema, lo que exige ampliar la regla de la base de datos compartida en CLAUDE.md cuando se haga la fase 11. |
 
 ### 2.3 Lugares, planetas y recursos (22-12-2026)
 
@@ -415,12 +415,14 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   paz. (M)
 
 ### Fase 8 — El Imperio Caído, las facciones y el mercado NPC · hito D
-- [ ] 8.1 Catálogo de facciones (Legitimistas, Constitucionalistas, Autonomistas Económicos) y núcleo del Imperio, con
-  sus zonas del mapa. Bloquea: P9c. (S)
-- [ ] 8.2 Estaciones de mercado: precio global de referencia + factor local (oferta, demanda, facción, zona),
-  reposición y demanda NPC en el pulso, eventos de mercado del catálogo; mercado principal en el núcleo. (L)
-- [ ] 8.3 Reputación por jugador y facción, con sus beneficios y puntos. (M)
-- [ ] 8.4 Encargos de facción (entregas, escoltas). (M)
+- [x] 8.1 Catálogo de facciones: el Imperio Caído (núcleo) y las tres facciones (Legitimistas, Constitucionalistas,
+  Autonomistas Económicos), cada una en su zona del mapa, con su estación de mercado. (S)
+- [x] 8.2 Estaciones de mercado a precio fijo: referencia ± 13 %; el Imperio comercia T1–T4 y las facciones T1–T2;
+  compraventa con la bodega de una flota parada en la estación. (M)
+- [ ] 8.2b Mercado dinámico: factor local (oferta, demanda, facción, zona), reposición y demanda NPC en el pulso,
+  eventos de mercado del catálogo. Cuando el usuario lo decida ("por ahora" el precio es fijo). (L)
+- [ ] 8.3 Reputación por jugador y facción, con sus beneficios y puntos. Bloquea: P9d. (M)
+- [ ] 8.4 Encargos de facción (entregas, escoltas). Bloquea: P9d. (M)
 
 ### Fase 9 — Colonización, control y victoria · hito D (MVP)
 - [x] 9.1 Colonización: la nave colonia crea el distrito orbital del planeta; subcolonias en las lunas; base estelar de
@@ -434,9 +436,10 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 ### Después del MVP (en este orden, salvo cambio)
 - [ ] 10 Piratas con IA (`FactionBehavior`): amenaza a cargueros y colonias débiles; los imperios inactivos que no
   vuelven pasan a piratas. (L)
-- [ ] 11 Diplomacia: los nueve tratados, los cuatro tipos de alianza y los tratados libres; grupos de la web (crearlos
-  en la web, leerlos con SQL directo, ampliar la regla de CLAUDE.md) para partidas de alianza y reserva de cupos.
-  Bloquea: P15b. (L)
+- [ ] 11 Diplomacia dentro de la partida: los nueve tratados, los cuatro tipos de alianza y los tratados libres. Es
+  propia del juego y no depende de la web. (L)
+- [ ] 11b Grupos de la web, solo para unirse a partidas (partidas de alianza y reserva de cupos): crearlos en la web,
+  leerlos con SQL directo, ampliar la regla de CLAUDE.md. Bloquea: P15b. (M)
 - [ ] 12 Comercio entre jugadores: ofertas, contratos, depósitos en el distrito o edificio diplomático. (L)
 - [ ] 13 Tecnología y políticas: los dos árboles y las tecnologías por otras vías. (L)
 - [ ] 14 Más victorias y modos: conquista, economía/prestigio, lucha de facciones con su protección, suministro como
@@ -451,8 +454,8 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
 
 | # | Pregunta | Antes de | Recomendación |
 |---|---|---|---|
-| P9c | Qué compra y vende cada facción, y qué beneficios y puntos da. | 8.1 | Por afinidad: Legitimistas → prestigio y protección imperial; Constitucionalistas → políticas y estabilidad; Autonomistas Económicos → precios, contratos y logística. |
-| P15b | Grupos de la web: qué necesita la web (crear, unirse, roles) y cuánto dura una reserva de cupos. | 11 | Reserva de 24 h reales. |
+| P9d | Reputación con cada facción (cómo sube y baja, rivalidad entre facciones) y qué da: beneficios, puntos, encargos. | 8.3, 8.4 | Por afinidad: Legitimistas → prestigio y protección imperial; Constitucionalistas → políticas y estabilidad; Autonomistas Económicos → precios, contratos y logística; el Imperio, tecnología. |
+| P15b | Grupos de la web (solo para unirse a partidas): qué necesita la web (crear, unirse, roles) y cuánto dura una reserva de cupos. | 11b | Reserva de 24 h reales. |
 
 Las correcciones del catálogo (P5b) están hechas: ver la sección 2.2. Quedan dos para el paso 8.2, al pasar los
 eventos de mercado: su columna "Sector" se llama **Rama** (rama económica, no sector del mapa), y "T5" de la hoja
@@ -512,3 +515,5 @@ pendiente."*
 | 2026-12-22 | 9.3 | Hecho | — | `SectorPointsStep` (CONTROL, tras el control): cada sector dominado da 1 punto por pulso a su dueño (`PointsRules`). `VictoryStep` (VICTORY): `SectorPointsVictory` ya funciona; con la meta o al acabar el tiempo (`PointsRules.timeUp`: ciclos de la partida) termina la partida (`Game.finish`; el motor no hace más pulsos), guarda el ganador si es único (empate = victoria compartida, sin ganador único) y manda a todos la clasificación final. El historial y la pantalla de clasificación, en 9.4. |
 | 2026-12-22 | 9.4 | Hecho | — | Clasificación en la página del imperio (`StandingsViewService`: puesto, puntos, sectores dominados, marca de inactivo). Al terminar, `VictoryStep` guarda el historial (`PlayerStatsService`: victoria y derrotas, o empate para los ganadores compartidos). Visitas: `PlayerActivity` (desde `PresenceConfig`, como mucho una escritura cada 10 min) guarda `GamePlayer.lastSeenAt`; `InactivityStep` (LOGISTICS) marca `Empire.inactive` tras 2 ciclos sin visitas y pone sus flotas paradas sin tarea en Retirarse en inferioridad; al volver deja de estar inactivo. Ficha `InactivityDoc`. El mapa enseña el control: borde verde en los sectores que dominas, rojo discontinuo en los de otro (todos lo ven) y un anillo en los sistemas que ves (`MapControl`, implementado en `victory/ControlOwners`). **El tipo `COLONIES` sigue solo para el personal**: abrirlo a todos espera la decisión del usuario (tras la partida de prueba, 9.5). |
 | 2026-12-22 | Preguntas | Resuelta P5d (por ahora) | — | Los nitratos se fabrican y se venden como una mercancía más; su uso como fertilizante de las granjas queda pendiente para cuando el usuario lo aplique (no bloquea ningún paso). |
+| 2026-12-22 | Preguntas | Resueltas P9c y la parte de P15 | — | Cuatro facciones (el Imperio Caído y las tres), sistema imperial en el centro del núcleo, comercio T1–T2 en todas y T3–T4 solo en el núcleo, a referencia ± 13 %. La diplomacia de la web solo sirve para unirse a partidas; la del juego es otra: la fase 11 ya no espera a P15b (que pasa a 11b). Nueva P9d: reputación y encargos. |
+| 2026-12-22 | 8.1–8.2 | Hecho | — | Catálogo `fe_faction` (`Faction`, `FactionCatalogBaseline`: FAC01 Imperio Caído en el núcleo, T1–T4; FAC02–FAC04 en las zonas 1–3, T1–T2; margen 13 %; comportamiento Comerciante, que ya funciona). Estaciones (`map/NpcStations`): el sistema más cercano al centro de cada sector no jugador (el del núcleo es el sistema imperial); el mapa las marca con un rombo. `Markets` (estaciones y precios con `economy/ReferencePrices`, que la herramienta de economía también usa) y `TradeOrders`: comprar a la bodega (un recurso a la vez) y vender lo que lleva, con una flota parada en la estación, al momento y con los créditos del imperio (`MarketRules`). Panel en la pantalla de flotas. Herramienta: Mapa → Facciones (nombre, idea, color, niveles, margen y lista de precios). Ficha `MarketDoc`. El mercado dinámico queda como 8.2b. |
