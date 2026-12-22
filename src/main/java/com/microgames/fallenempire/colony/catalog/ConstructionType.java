@@ -81,6 +81,14 @@ public class ConstructionType {
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int jobs;
 
+    /** Defensas (paso 7.4): clase estática del catálogo de naves que pone en combate cada nivel. */
+    @Column(name = "defense_class", nullable = false, length = 40, columnDefinition = "VARCHAR(40) NOT NULL DEFAULT ''")
+    private String defenseClass = "";
+
+    /** Defensas: unidades de esa clase por nivel. */
+    @Column(name = "defense_units", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int defenseUnits;
+
     @Column(nullable = false, length = 500)
     private String notes = "";
 
@@ -124,6 +132,10 @@ public class ConstructionType {
     public void setJobs(int jobs) { this.jobs = jobs; }
     public int getHousing() { return housing; }
     public void setHousing(int housing) { this.housing = housing; }
+    public String getDefenseClass() { return defenseClass; }
+    public void setDefenseClass(String defenseClass) { this.defenseClass = defenseClass == null ? "" : defenseClass; }
+    public int getDefenseUnits() { return defenseUnits; }
+    public void setDefenseUnits(int defenseUnits) { this.defenseUnits = Math.max(0, defenseUnits); }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
 }

@@ -13,7 +13,12 @@ public enum ConstructionKind {
     /** Edificio diplomático: depósitos de los tratados de comercio (paso 12). */
     DIPLOMATIC("Diplomático"),
     /** Astillero: construye naves (paso 5.2); cada nivel acorta lo que tarda cada nave. */
-    SHIPYARD("Astillero");
+    SHIPYARD("Astillero"),
+    /**
+     * Defensa planetaria u orbital (paso 7.4): cada nivel pone en los combates de su sistema unidades de una clase
+     * estática del catálogo de naves.
+     */
+    DEFENSE("Defensa");
 
     private final String label;
 

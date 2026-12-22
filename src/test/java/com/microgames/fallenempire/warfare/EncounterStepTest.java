@@ -18,7 +18,11 @@ import com.microgames.fallenempire.battle.entities.ShipSize;
 import com.microgames.fallenempire.battle.entities.Weapon;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyFixture;
+import com.microgames.fallenempire.colony.ColonyBuilding;
+import com.microgames.fallenempire.colony.ColonyBuildingRepository;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
+import com.microgames.fallenempire.colony.catalog.seed.ConstructionCatalogBaseline;
 import com.microgames.fallenempire.fleet.FleetArrivalHandler;
 import com.microgames.fallenempire.fleet.FleetOrders;
 import com.microgames.fallenempire.fleet.FleetShipClassRepository;
@@ -37,6 +41,7 @@ import com.microgames.fallenempire.map.HyperlaneRepository;
 import com.microgames.fallenempire.map.StarSystem;
 import com.microgames.fallenempire.map.StarSystemRepository;
 import com.microgames.fallenempire.testsupport.MemoryTable;
+import com.microgames.fallenempire.warfare.rules.DefenseRules;
 import com.microgames.fallenempire.warfare.rules.EncounterRules;
 import com.microgames.fallenempire.warfare.rules.InterceptionRules;
 
@@ -63,7 +68,9 @@ class EncounterStepTest {
                     ships.repository(MapFleetShipRepository.class), fleetOrders,
                     f.colonies.repository(ColonyRepository.class),
                     logisticsTable.repository(LogisticsOrderRepository.class), f.log),
-            catalog(), fleetOrders);
+            catalog(), fleetOrders, new ColonyDefenses(f.colonies.repository(ColonyRepository.class),
+                    f.buildings.repository(ColonyBuildingRepository.class),
+                    f.types.repository(ConstructionTypeRepository.class)));
     private final Colony a = f.homeColony(100);
     private final Colony b = f.homeColony(200);
 
@@ -90,6 +97,46 @@ class EncounterStepTest {
         mount.setWeapon(cannon);
         mount.setMounts(1);
         loadouts.repository(CombatLoadoutRepository.class).save(mount);
+        ShipClass battery = shipClass(3, ConstructionCatalogBaseline.BATTERY_CLASS, 100);
+        battery.setSpeed(0);
+        ShipClassWeapon gun = new ShipClassWeapon();
+        ReflectionTestUtils.setField(gun, "id", 2L);
+        gun.setShipClass(battery);
+        gun.setSlot(1);
+        gun.setWeapon(cannon);
+        gun.setMounts(1);
+        loadouts.repository(CombatLoadoutRepository.class).save(gun);
+    }
+
+    /** Una batería planetaria (CON23 del borrador, 2 unidades por nivel) en la colonia. */
+    private ColonyBuilding battery(Colony colony, int level) {
+        return f.buildings.repository(ColonyBuildingRepository.class)
+                .save(new ColonyBuilding(colony, 99, 0, "CON23", level));
+    }
+
+    @Test
+    void colonyDefensesFightHostileFleetsInTheirSystem() {
+        battery(a, 1);
+        MapFleet intruder = armed(b, a, "WARSHIP", 1, FleetStance.TO_THE_DEATH);
+        step.run(pulse(600));
+        Encounter e = encounterTable.rows().get(0);
+        assertEquals(1, e.getRounds(), "las defensas abren el encuentro y combaten");
+        assertTrue(fleets.rows().stream().noneMatch(x -> x.getId().equals(intruder.getId())));
+        assertTrue(f.logs.rows().stream().anyMatch(l -> l.getTitle().startsWith("Combate en")
+                && l.getPlayer().getId().equals(a.getOwner().getId())));
+    }
+
+    @Test
+    void destroyedDefenseUnitsAreRepairedOutsideCombat() {
+        ColonyBuilding guns = battery(a, 1);
+        armed(b, a, "WARSHIP", 10, FleetStance.TO_THE_DEATH);
+        step.run(pulse(600));
+        assertEquals(2, guns.getDefenseLost(), "caen las dos unidades");
+        assertEquals(1, guns.getLevel(), "el edificio no pierde niveles");
+        fleets.rows().forEach(x -> x.startLeg(b.getPlanet().getSystem(), 600, 99999));
+        step.run(pulse(1200));
+        assertEquals(1, guns.getDefenseLost(), "se repara una por pulso sin combate");
+        assertEquals(1, DefenseRules.units(1, 2, guns.getDefenseLost()));
     }
 
     private ShipClass shipClass(long id, String code, int hull) {

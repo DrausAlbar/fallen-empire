@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import com.microgames.fallenempire.colony.ColonyBuilding;
 import com.microgames.fallenempire.colony.ColonyRepository;
 import com.microgames.fallenempire.fleet.FleetOrders;
 import com.microgames.fallenempire.fleet.MapFleet;
@@ -33,7 +34,7 @@ import com.microgames.fallenempire.warfare.rules.RetreatRules;
 
 /**
  * Una ronda de combate automático en un encuentro (docs/plan-colonias.md 7.2): junta los grupos de naves de las flotas
- * paradas en el sistema, aplica las retiradas de antes de la ronda, resuelve la ronda con la forma de resolver de la
+ * paradas en el sistema y de las defensas de sus colonias (paso 7.4), aplica las retiradas de antes de la ronda, resuelve la ronda con la forma de resolver de la
  * partida, guarda bajas y daño, borra las flotas destruidas, retira las que su postura manda retirar y deja un informe
  * a cada imperio. Usa solo el azar del pulso.
  */
@@ -79,10 +80,11 @@ public class EncounterCombat {
      * puede disparar a nadie).
      */
     public boolean round(PulseContext context, Encounter encounter, List<MapFleet> present,
-                         Map<String, CombatShip> catalog) {
+                         List<ColonyDefenses.Defense> guards, Map<String, CombatShip> catalog) {
         List<MapFleet> order = present.stream().sorted((a, b) -> a.getId().compareTo(b.getId())).toList();
         List<CombatStack> stacks = new ArrayList<>();
         List<MapFleetShip> rows = new ArrayList<>();
+        List<ColonyDefenses.Defense> defenses = new ArrayList<>();
         for (MapFleet f : order) {
             for (MapFleetShip row : ships.findByFleetIdOrderByClassCode(f.getId())) {
                 CombatShip ship = catalog.get(row.getClassCode());
@@ -90,7 +92,17 @@ public class EncounterCombat {
                     stacks.add(new CombatStack(f.getId(), f.getOwner().getId(), ship, row.getCount(),
                             row.getHullDamage()));
                     rows.add(row);
+                    defenses.add(null);
                 }
+            }
+        }
+        for (ColonyDefenses.Defense d : guards) {
+            CombatShip ship = catalog.get(d.classCode());
+            if (ship != null && d.units() > 0) {
+                stacks.add(new CombatStack(-d.building().getId(), d.colony().getOwner().getId(), ship, d.units(),
+                        d.building().getDefenseDamage()));
+                rows.add(null);
+                defenses.add(d);
             }
         }
         if (!AutoCombat.canFight(stacks)) {
@@ -103,6 +115,8 @@ public class EncounterCombat {
         }
         Map<Long, Outcome> outcomes = new TreeMap<>();
         order.forEach(f -> outcomes.computeIfAbsent(f.getOwner().getId(), k -> new Outcome(f.getOwner())));
+        defenses.stream().filter(d -> d != null).forEach(d -> outcomes.computeIfAbsent(d.colony().getOwner().getId(),
+                k -> new Outcome(d.colony().getOwner())));
         Set<Long> retreating = new TreeSet<>();
         Map<Long, Double> own = ownValues(stacks, false);
         Map<Long, Double> armed = ownValues(stacks, true);
@@ -136,7 +150,11 @@ public class EncounterCombat {
                     }
                 });
             }
-            if (s.count() == 0) {
+            if (row == null) {
+                ColonyBuilding b = defenses.get(i).building();
+                b.setDefenseLost(b.getDefenseLost() + s.lost());
+                b.setDefenseDamage(s.damage());
+            } else if (s.count() == 0) {
                 ships.delete(row);
             } else {
                 row.setCount(s.count());

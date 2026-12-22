@@ -78,6 +78,9 @@ public class ShipyardViewService {
         List<ClassOption> options = new ArrayList<>();
         if (level > 0) {
             for (ShipClass sc : classes.findAllByOrderById()) {
+                if (!ShipCosts.buildable(sc)) {
+                    continue;
+                }
                 ShipCosts.Cost cost = costs.of(sc);
                 List<Need> needs = new ArrayList<>();
                 for (Map.Entry<String, Integer> e : cost.inputs().entrySet()) {

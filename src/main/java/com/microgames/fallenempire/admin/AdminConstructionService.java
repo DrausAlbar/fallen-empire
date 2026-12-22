@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.microgames.fallenempire.colony.ColonyBuildingRepository;
 import com.microgames.fallenempire.colony.ColonyConstructionRepository;
 import com.microgames.fallenempire.colony.catalog.ConstructionKind;
+import com.microgames.fallenempire.fleet.FleetShipClassRepository;
 import com.microgames.fallenempire.colony.catalog.ConstructionType;
 import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
 import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
@@ -37,16 +38,19 @@ public class AdminConstructionService {
     static final int MAX_ENERGY = 1000;
     static final int MAX_STORAGE = 1_000_000;
     static final int MAX_HOUSING = 100_000;
+    static final int MAX_DEFENSE_UNITS = 100;
 
     private final ConstructionTypeRepository types;
     private final ProductionBuildingRepository buildings;
     private final DistrictKindRepository districtKinds;
     private final ColonyBuildingRepository built;
     private final ColonyConstructionRepository queued;
+    private final FleetShipClassRepository classes;
 
     public AdminConstructionService(ConstructionTypeRepository types, ProductionBuildingRepository buildings,
                                     DistrictKindRepository districtKinds, ColonyBuildingRepository built,
-                                    ColonyConstructionRepository queued) {
+                                    ColonyConstructionRepository queued, FleetShipClassRepository classes) {
+        this.classes = classes;
         this.types = types;
         this.buildings = buildings;
         this.districtKinds = districtKinds;
@@ -60,11 +64,13 @@ public class AdminConstructionService {
     /** Una construcción para la página: sus valores, si se usa y lo que tarda el nivel 1 en el calendario. */
     public record Row(String code, String name, String kind, String kindLabel, String productionBuilding,
                       boolean extraction, String districts, int maxLevel, int buildSeconds, String buildTime,
-                      int costCredits, int energy, int storage, int housing, int jobs, String notes, boolean used) {
+                      int costCredits, int energy, int storage, int housing, int jobs, String notes, boolean used,
+                      String defenseClass, int defenseUnits) {
     }
 
+    /** La página; {@code defenseClasses}: las clases estáticas (velocidad 0) que pueden poner en combate las defensas. */
     public record Page(List<Row> rows, List<Option> kinds, List<Option> buildings, List<Option> districts,
-                       String nextCode) {
+                       String nextCode, List<Option> defenseClasses) {
     }
 
     @Transactional(readOnly = true)
@@ -73,7 +79,8 @@ public class AdminConstructionService {
                 t.getKind().name(), t.getKind().getLabel(), t.getProductionBuilding(), t.isExtraction(),
                 t.getDistricts(), t.getMaxLevel(), t.getBuildSeconds(), ImperialCalendar.duration(t.getBuildSeconds()),
                 t.getCostCredits(), t.getEnergy(), t.getStorage(), t.getHousing(), t.getJobs(), t.getNotes(),
-                built.existsByTypeCode(t.getCode()) || queued.existsByTypeCode(t.getCode()))).toList();
+                built.existsByTypeCode(t.getCode()) || queued.existsByTypeCode(t.getCode()), t.getDefenseClass(),
+                t.getDefenseUnits())).toList();
         List<Option> kinds = Arrays.stream(ConstructionKind.values()).map(k -> new Option(k.name(), k.getLabel()))
                 .toList();
         List<Option> blds = buildings.findAll().stream()
@@ -84,7 +91,9 @@ public class AdminConstructionService {
                 .forEach(d -> dists.add(new Option(d.getCode(), d.getName())));
         dists.add(new Option(ConstructionType.ORBITAL, "Orbital"));
         dists.add(new Option(ConstructionType.ANY_DISTRICT, "Cualquier distrito natural"));
-        return new Page(rows, kinds, blds, dists, nextCode(rows.stream().map(Row::code).toList()));
+        List<Option> statics = classes.findAllByOrderById().stream().filter(sc -> sc.getSpeed() <= 0)
+                .map(sc -> new Option(sc.getCode(), sc.getName() + " (" + sc.getCode() + ")")).toList();
+        return new Page(rows, kinds, blds, dists, nextCode(rows.stream().map(Row::code).toList()), statics);
     }
 
     /** El siguiente código libre CONnn. */
@@ -133,6 +142,16 @@ public class AdminConstructionService {
         int housing = number(form, "housing", "Población por nivel", 0, MAX_HOUSING, errors);
         int jobs = form.containsKey("jobs") ? number(form, "jobs", "Puestos de trabajo por nivel", 0, MAX_HOUSING, errors)
                 : 0;
+        String defenseClass = form.getOrDefault("defenseClass", "").trim();
+        int defenseUnits = form.containsKey("defenseUnits")
+                ? number(form, "defenseUnits", "Unidades de defensa por nivel", 0, MAX_DEFENSE_UNITS, errors) : 0;
+        if (kind == ConstructionKind.DEFENSE && (defenseUnits < 1 || classes.findByCode(defenseClass)
+                .filter(sc -> sc.getSpeed() <= 0).isEmpty())) {
+            errors.add("Una defensa necesita su clase estática (velocidad 0) y al menos una unidad por nivel.");
+        }
+        if (kind != null && kind != ConstructionKind.DEFENSE && (!defenseClass.isEmpty() || defenseUnits > 0)) {
+            errors.add("Solo las defensas llevan clase y unidades de defensa.");
+        }
         String notes = form.getOrDefault("notes", "").trim();
         if (notes.length() > 500) {
             errors.add("Las notas: como mucho 500 caracteres.");
@@ -153,6 +172,8 @@ public class AdminConstructionService {
         t.setStorage(storage);
         t.setHousing(housing);
         t.setJobs(jobs);
+        t.setDefenseClass(kind == ConstructionKind.DEFENSE ? defenseClass : "");
+        t.setDefenseUnits(kind == ConstructionKind.DEFENSE ? defenseUnits : 0);
         t.setNotes(notes);
         types.save(t);
         return List.of();

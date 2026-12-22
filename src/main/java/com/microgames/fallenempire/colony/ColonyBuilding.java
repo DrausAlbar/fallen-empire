@@ -48,6 +48,14 @@ public class ColonyBuilding {
     @Column(nullable = false, length = 500, columnDefinition = "VARCHAR(500) NOT NULL DEFAULT ''")
     private String progress = "";
 
+    /** Defensas (paso 7.4): unidades destruidas en combate que aún no se han reparado. */
+    @Column(name = "defense_lost", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int defenseLost;
+
+    /** Defensas: daño al casco de combate que aún no ha destruido otra unidad. */
+    @Column(name = "defense_damage", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double defenseDamage;
+
     protected ColonyBuilding() {
     }
 
@@ -70,4 +78,8 @@ public class ColonyBuilding {
     public String getProgress() { return progress; }
     public void setProgress(String progress) { this.progress = progress; }
     public void setLevel(int level) { this.level = level; }
+    public int getDefenseLost() { return defenseLost; }
+    public void setDefenseLost(int defenseLost) { this.defenseLost = Math.max(0, defenseLost); }
+    public double getDefenseDamage() { return defenseDamage; }
+    public void setDefenseDamage(double defenseDamage) { this.defenseDamage = Math.max(0, defenseDamage); }
 }

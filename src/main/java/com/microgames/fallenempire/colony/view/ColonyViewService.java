@@ -229,9 +229,20 @@ public class ColonyViewService {
                     b.map(x -> name(byCode, x.getTypeCode())).orElse(""),
                     b.map(ColonyBuilding::getLevel).orElse(0), bt == null ? 0 : bt.getMaxLevel(),
                     q.map(x -> name(byCode, x.getTypeCode()) + " → nivel " + x.getTargetLevel()).orElse(""),
-                    options, b.map(x -> recipes(x, bt, eco)).orElse(List.of())));
+                    options, b.map(x -> recipes(x, bt, eco)).orElse(List.of()),
+                    b.map(x -> defense(x, bt)).orElse("")));
         }
         return new ColonyViews.SiteView(position, title, kinds, source, stars, slots);
+    }
+
+    /** Unidades de defensa en servicio de un edificio de defensa (warfare.rules.DefenseRules), o vacío. */
+    private static String defense(ColonyBuilding b, ConstructionType type) {
+        if (type == null || type.getDefenseUnits() <= 0) {
+            return "";
+        }
+        int total = b.getLevel() * type.getDefenseUnits();
+        int ready = Math.max(0, total - b.getDefenseLost());
+        return ready + " / " + total + " unidades de defensa en servicio";
     }
 
     private static ColonyViews.Population population(Colony c, ColonyEconomy.Status s) {

@@ -31,6 +31,7 @@ public final class ConstructionCatalogBaseline {
         if (repo.count() > 0) {
             ensureJobs(repo);
             ensureShipyard(repo);
+            ensureDefenses(repo);
             return;
         }
         other(repo, "CON01", "Viviendas", ConstructionKind.HOUSING, "DIS01,ORB", 5, SHORT, 150, -1, 0, 100);
@@ -56,6 +57,49 @@ public final class ConstructionCatalogBaseline {
         production(repo, "CON20", "Refinería espacial", "BLD016", false, "DIS04,ORB", LONG, 400, -5);
         production(repo, "CON21", "Fábrica civil", "BLD017", false, "DIS01,DIS04", MEDIUM, 300, -3);
         shipyard(repo, SHIPYARD_CODE);
+        battery(repo, BATTERY_CODE);
+        platform(repo, PLATFORM_CODE);
+    }
+
+    /** Códigos de las defensas del borrador (paso 7.4) y las clases estáticas que ponen en combate. */
+    static final String BATTERY_CODE = "CON23";
+    static final String PLATFORM_CODE = "CON24";
+    public static final String BATTERY_CLASS = "DEF_BATTERY";
+    public static final String PLATFORM_CLASS = "DEF_PLATFORM";
+
+    private static void battery(ConstructionTypeRepository repo, String code) {
+        defense(repo, code, "Batería planetaria", INDUSTRY, LONG, 400, -3, BATTERY_CLASS, 2);
+    }
+
+    private static void platform(ConstructionTypeRepository repo, String code) {
+        defense(repo, code, "Plataforma de defensa orbital", "ORB", LONG, 500, -4, PLATFORM_CLASS, 1);
+    }
+
+    /** Añade las defensas a un catálogo de antes de 7.4 que aún no tiene ninguna. */
+    static void ensureDefenses(ConstructionTypeRepository repo) {
+        if (repo.findAll().stream().anyMatch(t -> t.getKind() == ConstructionKind.DEFENSE)) {
+            return;
+        }
+        battery(repo, free(repo, BATTERY_CODE));
+        platform(repo, free(repo, PLATFORM_CODE));
+    }
+
+    /** El código pedido, o el siguiente libre. */
+    private static String free(ConstructionTypeRepository repo, String wanted) {
+        String code = wanted;
+        for (int n = Integer.parseInt(wanted.substring(3)); repo.findByCode(code).isPresent(); n++) {
+            code = String.format("CON%02d", n + 1);
+        }
+        return code;
+    }
+
+    private static void defense(ConstructionTypeRepository repo, String code, String name, String districts,
+                                int seconds, int credits, int energy, String shipClass, int unitsPerLevel) {
+        ConstructionType t = new ConstructionType(code, name, ConstructionKind.DEFENSE);
+        fill(t, districts, 5, seconds, credits, energy, 0, 0);
+        t.setDefenseClass(shipClass);
+        t.setDefenseUnits(unitsPerLevel);
+        repo.save(t);
     }
 
     /** Código del astillero orbital del borrador. */

@@ -58,7 +58,7 @@ public final class ColonyViews {
      * ocupada, solo subir de nivel).
      */
     public record SlotView(int slot, long buildingId, String building, int level, int maxLevel, String queued,
-                           List<BuildOption> options, List<RecipeShare> recipes) {
+                           List<BuildOption> options, List<RecipeShare> recipes, String defense) {
     }
 
     /** Una receta de un edificio: su parte de la producción (%) y lo hecho del lote en curso (%). */

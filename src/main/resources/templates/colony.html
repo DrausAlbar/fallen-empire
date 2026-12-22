@@ -92,6 +92,7 @@
                     <div th:if="${!#strings.isEmpty(sl.building())}">
                         <b th:text="${sl.building()}"></b>
                         <span class="co-small" th:text="${'nivel ' + sl.level() + ' / ' + sl.maxLevel()}"></span>
+                        <div class="co-small" th:unless="${#strings.isEmpty(sl.defense())}" th:text="${sl.defense()}"></div>
                     </div>
                     <div class="co-small" th:if="${#strings.isEmpty(sl.building())}">Ranura libre</div>
                     <form method="post" class="co-shares" th:unless="${#lists.isEmpty(sl.recipes())}"

@@ -69,7 +69,14 @@
         <label>Energía por nivel <input class="form-control form-control-sm" name="energy" th:value="${r?.energy() ?: 0}"></label>
         <label>Almacén por nivel <input class="form-control form-control-sm" name="storage" th:value="${r?.storage() ?: 0}"></label>
         <label>Población por nivel <input class="form-control form-control-sm" name="housing" th:value="${r?.housing() ?: 0}"></label>
-                <label>Puestos de trabajo por nivel <input class="form-control form-control-sm" name="jobs" th:value="${r?.jobs() ?: 0}"></label>
+        <label>Puestos de trabajo por nivel <input class="form-control form-control-sm" name="jobs" th:value="${r?.jobs() ?: 0}"></label>
+        <label>Clase de defensa (solo defensas)
+            <select class="form-select form-select-sm" name="defenseClass">
+                <option value="">—</option>
+                <option th:each="o : ${conPage.defenseClasses()}" th:value="${o.value()}" th:text="${o.label()}"
+                        th:selected="${r != null and r.defenseClass() == o.value()}"></option>
+            </select></label>
+        <label>Unidades de defensa por nivel <input class="form-control form-control-sm" name="defenseUnits" th:value="${r?.defenseUnits() ?: 0}"></label>
         <label class="con-notes">Notas <textarea class="form-control form-control-sm" name="notes" rows="1"
                                                  th:text="${r?.notes()}"></textarea></label>
     </div>

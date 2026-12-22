@@ -87,7 +87,7 @@ public class ShipyardOrders {
         if (level(colony) == 0) {
             return List.of("Esta colonia no tiene astillero.");
         }
-        Optional<ShipClass> c = classes.findByCode(classCode);
+        Optional<ShipClass> c = classes.findByCode(classCode).filter(ShipCosts::buildable);
         if (c.isEmpty()) {
             return List.of("Esa clase de nave no existe.");
         }

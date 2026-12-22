@@ -55,6 +55,11 @@ public class ShipCosts {
         return ShipCostDraft.of(value(c), civil(c));
     }
 
+    /** Si se construye en astilleros: las clases estáticas (velocidad 0, las de las defensas) no. */
+    public static boolean buildable(ShipClass c) {
+        return c.getSpeed() > 0;
+    }
+
     public static boolean civil(ShipClass c) {
         return c.getCargoCapacity() > 0;
     }

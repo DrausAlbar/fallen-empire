@@ -27,7 +27,8 @@ import com.microgames.fallenempire.warfare.rules.EncounterRules;
  * Etapa de encuentros y combate del pulso (docs/plan-colonias.md 7.1 y 7.2): abre un encuentro donde haya flotas
  * hostiles paradas en el mismo sistema, resuelve una ronda de combate automático en cada encuentro abierto
  * ({@link EncounterCombat}) y cierra los que ya no tienen flotas hostiles frente a frente; avisa a cada imperio en su
- * registro. Marca trabadas las flotas paradas frente a flotas hostiles y cumple las retiradas pendientes de las que ya
+ * registro. Las defensas armadas de las colonias cuentan como presencia de su dueño (paso 7.4) y se reparan cuando
+ * en su sistema no hay combate. Marca trabadas las flotas paradas frente a flotas hostiles y cumple las retiradas pendientes de las que ya
  * no lo están (paso 7.3). El azar es el del pulso, en orden de encuentro.
  */
 @Component
@@ -40,10 +41,12 @@ public class EncounterStep implements PulseStep {
     private final EncounterCombat combat;
     private final CombatCatalog catalog;
     private final FleetOrders fleetOrders;
+    private final ColonyDefenses defenses;
 
     public EncounterStep(MapFleetRepository fleets, EncounterRepository encounters, EmpireLog log,
                          GamePlayerRepository gamePlayers, EncounterCombat combat, CombatCatalog catalog,
-                         FleetOrders fleetOrders) {
+                         FleetOrders fleetOrders, ColonyDefenses defenses) {
+        this.defenses = defenses;
         this.fleetOrders = fleetOrders;
         this.gamePlayers = gamePlayers;
         this.fleets = fleets;
@@ -65,15 +68,23 @@ public class EncounterStep implements PulseStep {
 
     @Override
     public void run(PulseContext context) {
-        List<Encounter> open = sync(context);
+        Map<String, CombatShip> ships = catalog.load();
+        List<Encounter> open = sync(context, ships);
+        // Donde se ha combatido en este pulso no se repara hasta el siguiente.
+        Set<Long> fighting = new java.util.TreeSet<>();
+        open.forEach(e -> fighting.add(e.getSystem().getId()));
         if (!open.isEmpty()) {
-            Map<String, CombatShip> ships = catalog.load();
             Map<Long, List<MapFleet>> bySystem = stationaryBySystem(context);
+            Map<Long, List<ColonyDefenses.Defense>> guards = defenses.bySystem(context.game().getId());
             for (Encounter e : open) {
-                combat.round(context, e, bySystem.getOrDefault(e.getSystem().getId(), List.of()), ships);
+                long system = e.getSystem().getId();
+                combat.round(context, e, bySystem.getOrDefault(system, List.of()),
+                        guards.getOrDefault(system, List.of()), ships);
             }
-            sync(context);
+            open = sync(context, ships);
         }
+        open.forEach(e -> fighting.add(e.getSystem().getId()));
+        defenses.repair(defenses.bySystem(context.game().getId()), fighting);
         for (MapFleet f : fleets.findByGameIdOrderById(context.game().getId())) {
             if (!f.moving() && !f.isEngaged() && f.getRetreatSystemId() != null) {
                 fleetOrders.retreatNow(context.game(), f, context.atGameSeconds());
@@ -92,7 +103,7 @@ public class EncounterStep implements PulseStep {
     }
 
     /** Abre y cierra los encuentros según las flotas paradas; devuelve los abiertos, en orden de id. */
-    private List<Encounter> sync(PulseContext context) {
+    private List<Encounter> sync(PulseContext context, Map<String, CombatShip> ships) {
         List<EncounterRules.Presence> presences = new ArrayList<>();
         Map<Long, StarSystem> systems = new HashMap<>();
         Map<Long, GamePlayer> players = new HashMap<>();
@@ -103,6 +114,16 @@ public class EncounterStep implements PulseStep {
                 presences.add(new EncounterRules.Presence(f.getSystem().getId(), f.getOwner().getId()));
                 systems.put(f.getSystem().getId(), f.getSystem());
                 players.put(f.getOwner().getId(), f.getOwner());
+            }
+        }
+        for (List<ColonyDefenses.Defense> list : defenses.bySystem(context.game().getId()).values()) {
+            for (ColonyDefenses.Defense d : list) {
+                CombatShip ship = ships.get(d.classCode());
+                if (d.units() > 0 && ship != null && ship.armed()) {
+                    presences.add(new EncounterRules.Presence(d.systemId(), d.colony().getOwner().getId()));
+                    systems.put(d.systemId(), d.colony().getPlanet().getSystem());
+                    players.put(d.colony().getOwner().getId(), d.colony().getOwner());
+                }
             }
         }
         Map<Long, Set<Long>> now = EncounterRules.encounters(presences);
