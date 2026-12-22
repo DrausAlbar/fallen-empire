@@ -22,6 +22,9 @@ import com.microgames.fallenempire.map.GalaxyRepository;
 import com.microgames.fallenempire.map.SectorRepository;
 import com.microgames.fallenempire.player.PlayerAccount;
 import com.microgames.fallenempire.player.PlayerAccountRepository;
+import com.microgames.fallenempire.player.PlayerStats;
+import com.microgames.fallenempire.player.PlayerStatsRepository;
+import com.microgames.fallenempire.player.PlayerStatsService;
 import com.microgames.fallenempire.testsupport.MemoryTable;
 import com.microgames.fallenempire.victory.rules.PointsRules;
 
@@ -32,8 +35,10 @@ class VictoryStepTest {
     private final MemoryTable<PlayerAccount> accounts = new MemoryTable<>("fe_player", 1);
     private final SectorPointsStep points = new SectorPointsStep(f.galaxies.repository(GalaxyRepository.class),
             f.sectors.repository(SectorRepository.class), f.empires.repository(EmpireRepository.class));
+    private final MemoryTable<PlayerStats> stats = new MemoryTable<>("fe_player_stats", 1);
     private final VictoryStep victory = new VictoryStep(f.empires.repository(EmpireRepository.class), f.log,
-            accounts.repository(PlayerAccountRepository.class));
+            accounts.repository(PlayerAccountRepository.class),
+            new PlayerStatsService(stats.repository(PlayerStatsRepository.class)));
     private final Colony a = f.homeColony(100);
     private final Colony b = f.homeColony(200);
 
@@ -72,6 +77,12 @@ class VictoryStepTest {
         assertEquals(1, f.logs.rows().stream().filter(l -> l.getTitle().equals("Victoria")).count());
         assertTrue(f.logs.rows().stream().anyMatch(l -> l.getTitle().equals("Fin de la partida")
                 && l.getText().contains("Clasificación: 1. Jugador 100 (10)")));
+        assertEquals(1, stat(a).getGamesWon(), "el ganador suma una partida ganada a su historial");
+        assertEquals(1, stat(b).getGamesLost());
+    }
+
+    private PlayerStats stat(Colony c) {
+        return stats.rows().stream().filter(s -> s.getId().equals(c.getOwner().getUserId())).findFirst().orElseThrow();
     }
 
     @Test
@@ -85,5 +96,7 @@ class VictoryStepTest {
         assertEquals(GameStatus.FINISHED, f.game.getStatus());
         assertNull(f.game.getWinnerUserId(), "victoria compartida: sin ganador único");
         assertEquals(2, f.logs.rows().stream().filter(l -> l.getTitle().equals("Victoria compartida")).count());
+        assertEquals(1, stat(a).getGamesDrawn(), "empate compartido en el historial");
+        assertEquals(1, stat(b).getGamesDrawn());
     }
 }

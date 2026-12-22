@@ -52,3 +52,5 @@
 .co-yard-form { display: flex; gap: .3rem; align-items: center; }
 .co-yard-form input { width: 4.5rem; }
 .co-blockaded { color: #e57373; }
+.co-me td { font-weight: 600; }
+.co-subtitle { margin-top: 1.5rem; }

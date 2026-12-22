@@ -18,6 +18,7 @@ import com.microgames.fallenempire.game.engine.PulseStep;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.player.PlayerAccount;
 import com.microgames.fallenempire.player.PlayerAccountRepository;
+import com.microgames.fallenempire.player.PlayerStatsService;
 import com.microgames.fallenempire.victory.rules.PointsRules;
 import com.microgames.fallenempire.victory.rules.VictoryCondition;
 import com.microgames.fallenempire.victory.rules.VictoryConditions;
@@ -35,11 +36,14 @@ public class VictoryStep implements PulseStep {
     private final EmpireRepository empires;
     private final EmpireLog log;
     private final PlayerAccountRepository accounts;
+    private final PlayerStatsService stats;
 
-    public VictoryStep(EmpireRepository empires, EmpireLog log, PlayerAccountRepository accounts) {
+    public VictoryStep(EmpireRepository empires, EmpireLog log, PlayerAccountRepository accounts,
+                       PlayerStatsService stats) {
         this.empires = empires;
         this.log = log;
         this.accounts = accounts;
+        this.stats = stats;
     }
 
     @Override
@@ -71,6 +75,7 @@ public class VictoryStep implements PulseStep {
         List<Empire> winners = all.stream().filter(e -> result.winners().contains(e.getId())).toList();
         game.finish(Instant.now());
         game.setWinnerUserId(winners.size() == 1 ? winners.get(0).getPlayer().getUserId() : null);
+        record(all, winners);
         String board = standings(all);
         for (Empire e : all) {
             boolean won = winners.contains(e);
@@ -78,6 +83,18 @@ public class VictoryStep implements PulseStep {
                     won ? (winners.size() > 1 ? "Victoria compartida" : "Victoria") : "Fin de la partida",
                     result.reason() + ". " + board);
         }
+    }
+
+    /** Historial (paso 9.4): una victoria para el ganador único; con empate, empate para los ganadores; derrota para el resto. */
+    private void record(List<Empire> all, List<Empire> winners) {
+        List<Long> users = all.stream().map(e -> e.getPlayer().getUserId()).toList();
+        if (winners.size() == 1) {
+            stats.recordGame(winners.get(0).getPlayer().getUserId(), users);
+            return;
+        }
+        stats.recordGameDraw(winners.stream().map(e -> e.getPlayer().getUserId()).toList());
+        stats.recordGame(null, all.stream().filter(e -> !winners.contains(e)).map(e -> e.getPlayer().getUserId())
+                .toList());
     }
 
     /** Clasificación por puntos, para el aviso final. */

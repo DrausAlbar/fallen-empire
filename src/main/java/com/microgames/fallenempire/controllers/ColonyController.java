@@ -18,6 +18,7 @@ import com.microgames.fallenempire.colony.view.ColonyViews;
 import com.microgames.fallenempire.fleet.ShipyardService;
 import com.microgames.fallenempire.fleet.view.ShipyardViewService;
 import com.microgames.fallenempire.security.GamePrincipal;
+import com.microgames.fallenempire.victory.view.StandingsViewService;
 
 /**
  * Resumen del imperio (empire.html) y pantalla de colonia (colony.html) de una partida de colonias, con encargar y
@@ -30,9 +31,12 @@ public class ColonyController {
     private final ConstructionService constructions;
     private final ShipyardViewService shipyardViews;
     private final ShipyardService shipyards;
+    private final StandingsViewService standings;
 
     public ColonyController(ColonyViewService views, ConstructionService constructions,
-                            ShipyardViewService shipyardViews, ShipyardService shipyards) {
+                            ShipyardViewService shipyardViews, ShipyardService shipyards,
+                            StandingsViewService standings) {
+        this.standings = standings;
         this.views = views;
         this.constructions = constructions;
         this.shipyardViews = shipyardViews;
@@ -48,6 +52,7 @@ public class ColonyController {
             return "redirect:/games/" + id;
         }
         model.addAttribute("page", page.get());
+        model.addAttribute("standings", standings.standings(id, principal.getUserId()));
         return "empire";
     }
 

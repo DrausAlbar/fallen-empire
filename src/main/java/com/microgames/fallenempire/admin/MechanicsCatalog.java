@@ -26,6 +26,7 @@ import com.microgames.fallenempire.factions.FactionsDoc;
 import com.microgames.fallenempire.colony.ColonyDoc;
 import com.microgames.fallenempire.fleet.ColonizationDoc;
 import com.microgames.fallenempire.fleet.FleetDoc;
+import com.microgames.fallenempire.fleet.InactivityDoc;
 import com.microgames.fallenempire.logistics.LogisticsDoc;
 import com.microgames.fallenempire.warfare.EncounterDoc;
 import com.microgames.fallenempire.strategic.StrategicDoc;
@@ -78,6 +79,7 @@ final class MechanicsCatalog {
             VictoryDoc::doc,
             BattleResolverDoc::doc,
             ProtectionDoc::doc,
+            InactivityDoc::doc,
             SiegeDoc::doc,
             FactionsDoc::doc);
 

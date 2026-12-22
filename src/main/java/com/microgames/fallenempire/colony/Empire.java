@@ -70,6 +70,10 @@ public class Empire {
     @Column(nullable = false, columnDefinition = "BIGINT NOT NULL DEFAULT 0")
     private long protectedUntilGameSeconds;
 
+    /** Inactivo (paso 9.4): su dueño lleva tiempo sin entrar y sus flotas están en postura defensiva. */
+    @Column(nullable = false, columnDefinition = "BOOLEAN NOT NULL DEFAULT FALSE")
+    private boolean inactive;
+
     protected Empire() {
     }
 
@@ -83,6 +87,8 @@ public class Empire {
         this.foundedAtGameSeconds = foundedAtGameSeconds;
     }
 
+    public boolean isInactive() { return inactive; }
+    public void setInactive(boolean inactive) { this.inactive = inactive; }
     public long getProtectedUntilGameSeconds() { return protectedUntilGameSeconds; }
     public void setProtectedUntilGameSeconds(long at) { this.protectedUntilGameSeconds = Math.max(0, at); }
     public Long getId() { return id; }
