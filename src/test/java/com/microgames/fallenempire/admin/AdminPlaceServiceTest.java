@@ -45,6 +45,26 @@ class AdminPlaceServiceTest {
     // ---------- Consulta ----------
 
     @Test
+    void vistaPreviaGeneraUnMapaConSusTablas() {
+        PlaceViews.Preview p = service.preview(null, null);
+        assertEquals(List.of(), p.problems());
+        assertEquals("GAL01", p.template());
+        assertEquals(6, p.players(), "por defecto, el máximo de la plantilla");
+        assertEquals(5, p.tables().size());
+        assertEquals(6 + 1, p.tables().get(0).rows().size(), "un inicio por jugador y la diferencia");
+        assertEquals(14, p.tables().get(1).rows().size(), "un recurso extraíble por fila");
+        assertEquals(6, p.map().systems().stream().filter(PlaceViews.MapSystem::home).count());
+        assertFalse(p.map().lanes().isEmpty());
+    }
+
+    @Test
+    void vistaPreviaAjustaLasPlazasALaPlantilla() {
+        assertEquals(2, service.preview("GAL01", 1).players());
+        assertEquals(6, service.preview("GAL01", 40).players());
+        assertEquals("GAL01", service.preview("NO", 3).template());
+    }
+
+    @Test
     void resumenSinAvisosYConLaCascada() {
         PlaceViews.Summary s = service.summary();
         assertEquals(List.of(), s.problems());

@@ -25,7 +25,7 @@ import com.microgames.fallenempire.map.generation.GalaxyGenerator;
 public class GalaxyService {
 
     /** Nombres de los sectores y los sistemas del mapa. */
-    static final GalaxyGenerator.Names NAMES = new GalaxyGenerator.Names(PlaceNames.SECTORS, PlaceNames.SYSTEMS);
+    public static final GalaxyGenerator.Names NAMES = new GalaxyGenerator.Names(PlaceNames.SECTORS, PlaceNames.SYSTEMS);
 
     private final PlaceCatalogLoader catalogs;
     private final GalaxyStore store;

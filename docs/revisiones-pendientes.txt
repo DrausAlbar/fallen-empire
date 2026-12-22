@@ -108,3 +108,16 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
    de ensure* dos veces si la BD estaba vacía, o sembrando ya los valores finales. Cambia la huella seed.txt a propósito.
    Estado: pendiente.
 --------------------------------------------------------------------------------------------------------------------
+7. Los inicios del mapa de colonias no son igual de justos por fuera
+   Visto: 2026-12-22, en la vista previa de mapas (Lugares → Vista previa de mapas), GAL01 con 4 jugadores.
+   Qué pasa: los sectores iniciales son copias exactas (GalaxyGenerator), pero lo de alrededor cambia mucho de un
+   inicio a otro. En un mapa de muestra: territorio de 11 a 21 sistemas, fuentes en su territorio de 322 a 575 (en
+   fuentes normales), de 4 a 7 saltos al núcleo y de 2 a 4 a una facción. Viene de dónde caen los neutrales (SectorLayout
+   los pone en los huecos entre inicios, no siempre uno por hueco) y de las rutas entre sectores (vecinos por grafo de
+   Gabriel y 1–2 rutas al azar por pareja).
+   Cómo comprobarlo: generar varios mapas en la vista previa y mirar la fila "Diferencia" de "Equidad de los inicios".
+   Cómo arreglarlo (cuando se decida): repartir los neutrales de forma simétrica (mismo número en cada hueco o anillo
+   girado como los inicios) y dar a cada inicio las mismas rutas hacia el núcleo y sus vecinos; o generar varios mapas
+   con semillas seguidas y quedarse con el de menor diferencia. Un test con MapMetrics.fairness puede fijar un máximo.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------

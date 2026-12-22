@@ -52,6 +52,29 @@ final class PlaceViews {
     record Stat(String label, String value) {
     }
 
+    /** Sector en el dibujo del mapa: su círculo, su papel (clase CSS) y su nombre encima. */
+    record MapSector(String name, String role, int x, int y, int r, int labelY) {
+    }
+
+    /** Sistema en el dibujo: su estrella (color), si tiene planeta natal y lo que dice al pasar el ratón. */
+    record MapSystem(String name, int x, int y, int r, String color, boolean home, String title) {
+    }
+
+    record MapLane(int x1, int y1, int x2, int y2, boolean inter) {
+    }
+
+    /** Dibujo SVG de un mapa, en unidades de mapa. */
+    record MapView(int width, int height, List<MapSector> sectors, List<MapLane> lanes, List<MapSystem> systems) {
+    }
+
+    /**
+     * Vista previa de un mapa de muestra: la plantilla y las plazas elegidas, avisos si no se pudo generar, recuento,
+     * dibujo y tablas de equidad y reparto (sus filas no enlazan a fichas).
+     */
+    record Preview(List<Option> templates, String template, int players, int minPlayers, int maxPlayers,
+                   List<String> problems, List<Stat> stats, MapView map, List<Table> tables) {
+    }
+
     /** Resumen: avisos, recuento y la cascada de probabilidades en tablas. */
     record Summary(List<String> problems, List<Stat> stats, List<Table> tables) {
     }

@@ -21,7 +21,7 @@ import com.microgames.fallenempire.security.GamePrincipal;
 
 /**
  * Pestaña Lugares de la herramienta (solo personal): el catálogo de lugares del modo colonias. Un resumen con la
- * cascada de probabilidades y una página por catálogo con sus fichas (crear, editar, borrar) y sus tablas de
+ * cascada de probabilidades, una vista previa de mapas de muestra y una página por catálogo con sus fichas (crear, editar, borrar) y sus tablas de
  * porcentajes. Tras guardar se vuelve a la ficha o a la tabla tocada.
  */
 @Controller
@@ -42,6 +42,17 @@ public class AdminPlaceController {
         AdminController.requireStaff(principal);
         page(model, "summary");
         model.addAttribute("plcSummary", places.summary());
+        return VIEW;
+    }
+
+    /** Vista previa de un mapa de muestra (cada visita genera otro). */
+    @GetMapping("/preview")
+    public String preview(@AuthenticationPrincipal GamePrincipal principal,
+                          @RequestParam(required = false) String template,
+                          @RequestParam(required = false) Integer players, Model model) {
+        AdminController.requireStaff(principal);
+        page(model, "preview");
+        model.addAttribute("plcPreview", places.preview(template, players));
         return VIEW;
     }
 

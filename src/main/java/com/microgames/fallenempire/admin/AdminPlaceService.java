@@ -5,6 +5,10 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import com.microgames.fallenempire.map.GalaxyService;
+import com.microgames.fallenempire.map.generation.GalaxyGenerator;
+import com.microgames.fallenempire.map.generation.GeneratedGalaxy;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -106,6 +110,33 @@ public class AdminPlaceService {
                 rows(PlaceKind.SIZE, PlanetSize.class), rows(PlaceKind.DISTRICT, DistrictKind.class),
                 rows(PlaceKind.TRAIT, TraitType.class), rows(PlaceKind.RICHNESS, RichnessLevel.class),
                 families.findAll(), resources.findAll(), weights.findAll());
+    }
+
+    /**
+     * Vista previa: genera un mapa de muestra con una semilla al azar (cada visita, uno distinto) para la plantilla y
+     * las plazas pedidas (por defecto, la primera plantilla y su máximo de jugadores).
+     */
+    @Transactional(readOnly = true)
+    public PlaceViews.Preview preview(String templateCode, Integer players) {
+        PlaceCatalog c = catalog();
+        List<PlaceViews.Option> templates = c.galaxies().stream().map(g -> new PlaceViews.Option(g.getCode(),
+                g.getName())).toList();
+        if (c.galaxies().isEmpty()) {
+            return PlacePreviewViews.failed(templates, null, 0, List.of("No hay ninguna plantilla de galaxia."));
+        }
+        GalaxyTemplate g = c.galaxy(templateCode == null ? "" : templateCode).orElse(c.galaxies().get(0));
+        int n = players == null ? g.getMaxPlayers()
+                : Math.max(g.getMinPlayers(), Math.min(g.getMaxPlayers(), players));
+        long start = System.nanoTime();
+        try {
+            GeneratedGalaxy map = GalaxyGenerator.generate(c, g.getCode(), n, ThreadLocalRandom.current().nextLong(),
+                    GalaxyService.NAMES);
+            return PlacePreviewViews.preview(c, templates, g, n, map, (System.nanoTime() - start) / 1_000_000);
+        } catch (RuntimeException e) {
+            List<String> problems = new ArrayList<>(List.of("No se pudo generar el mapa: " + e.getMessage()));
+            problems.addAll(PlaceCatalogCheck.problems(c));
+            return PlacePreviewViews.failed(templates, g, n, problems);
+        }
     }
 
     @Transactional(readOnly = true)

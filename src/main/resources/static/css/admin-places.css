@@ -39,3 +39,25 @@
     font-variant-numeric: tabular-nums; }
 .plc-weights td small { display: block; color: #64748B; font-size: .68rem; }
 .plc-total { color: #94A3B8; vertical-align: middle !important; font-variant-numeric: tabular-nums; }
+
+/* ---- Vista previa de mapas ---- */
+.plc-preview-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.plc-preview-form label { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; color: #94A3B8; }
+.plc-preview-form input { width: 6rem; }
+.plc-legend { font-size: .78rem; color: #94A3B8; align-items: center; }
+.plc-key { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; vertical-align: -1px;
+    border: 2px solid; }
+.plc-map { width: 100%; height: auto; max-height: 80vh; background: #050A14; border-radius: .4rem; }
+.plc-sector { fill-opacity: .10; stroke-width: 18; stroke-opacity: .55; }
+.plc-sec-player_start, .plc-key-player_start { fill: #22D3EE; stroke: #22D3EE; border-color: #22D3EE; }
+.plc-sec-imperial_core, .plc-key-imperial_core { fill: #FACC15; stroke: #FACC15; border-color: #FACC15; }
+.plc-sec-faction_zone, .plc-key-faction_zone { fill: #C084FC; stroke: #C084FC; border-color: #C084FC; }
+.plc-sec-normal, .plc-key-normal { fill: #64748B; stroke: #64748B; border-color: #64748B; }
+.plc-key-home { border-color: #F8FAFC; }
+.plc-lane { stroke: #475569; stroke-width: 22; }
+.plc-lane-inter { stroke: #94A3B8; stroke-width: 34; stroke-dasharray: 90 60; }
+.plc-system { cursor: help; }
+.plc-system:hover circle:last-child { stroke: #F8FAFC; stroke-width: 30; }
+.plc-home { fill: none; stroke: #F8FAFC; stroke-width: 26; }
+.plc-sector-name { fill: #CBD5E1; font-size: 230px; text-anchor: middle; paint-order: stroke;
+    stroke: #050A14; stroke-width: 40px; }

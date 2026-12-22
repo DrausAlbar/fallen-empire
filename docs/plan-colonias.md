@@ -335,7 +335,7 @@ guerra · **D** primera partida completa (MVP, para jugar con 2–6 jugadores).
   semilla da el mismo mapa (huella), el grafo es conexo, cada sistema tiene todo y los inicios son equivalentes. (L)
 - [x] 1.5 Generar el mapa al crear la partida, con semilla al azar que no se muestra (marca "Fase 2" de
   `GameService.create`); ampliar `PlaceNames`. (S)
-- [ ] 1.6 Herramienta: vista previa de mapas de muestra (al azar, por plantilla), con métricas de equidad y de reparto
+- [x] 1.6 Herramienta: vista previa de mapas de muestra (al azar, por plantilla), con métricas de equidad y de reparto
   de recursos. (M)
 - [ ] 1.7 Pantalla del mapa: galaxia → sector → sistema → planeta y sus lunas (SVG; `galaxy.html`, `static/css`,
   `static/js`). El jugador solo ve estrellas, sectores y rutas hasta que haya visión (2.4). (L)
@@ -483,3 +483,4 @@ pendiente."*
 | 2026-12-22 | 1.4 | Hecho | — | `map/generation`: `GalaxyGenerator` puro y determinista que devuelve `GeneratedGalaxy` (sin base de datos); sector inicial generado una vez y copiado girado en cada inicio; garantía de recursos por sistema; rutas sin cruces (árbol mínimo + extras cortas, vecinos de sector por grafo de Gabriel). GAL01: ~52 sistemas con 2 jugadores, ~72 con 6, en < 100 ms. 492 tests en verde. |
 | 2026-12-22 | Lunas | Ajustadas | — | Decisión del usuario: 10 % de probabilidad de una luna por planeta, como mucho una (campo nuevo "probabilidad de lunas" del tipo de planeta; paso `ensureMoonChance` para el borrador anterior). 495 tests en verde. |
 | 2026-12-22 | 0.1, 1.5 | Hechos | — | Tipo `COLONIES` ("Colonias", 2–6 jugadores, x1, `SECTOR_POINTS`, solo personal) con campo nuevo `galaxyTemplateCode` en el tipo de partida (GAL01; vacío = sin mapa; en 0.2 pasará a ser opción al crear). `GalaxyService` genera el mapa al crear la partida para todas sus plazas, con semilla al azar, y `GalaxyStore` lo guarda; `validate` avisa si falta la plantilla o las plazas no caben. `PlaceNames` ampliado (160 sistemas, 70 sectores). 500 tests en verde. |
+| 2026-12-22 | 1.6 | Hecho | — | Lugares → Vista previa de mapas: genera un mapa de muestra al azar por plantilla y plazas, con recuento, dibujo SVG (sectores por papel, rutas, estrellas, planetas natales; planetas al pasar el ratón) y tablas de equidad de los inicios (`MapMetrics`: territorio por saltos, fuentes, vecinos, saltos al natal, núcleo y facción), reparto de recursos, sectores, estrellas y planetas. La equidad de fuera de los inicios varía bastante: anotado en `docs/revisiones-pendientes.txt` (7). 505 tests en verde. |
