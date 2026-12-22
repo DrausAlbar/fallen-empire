@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Pestaña Recursos de la herramienta: catálogo de economía (AdminResourceController). -->
+<div th:fragment="resources">
+    <nav class="adm-types d-flex flex-wrap gap-1 mb-3">
+        <a th:href="@{/admin/resources}" th:classappend="${resView == 'index' or resView == 'detail' ? 'active' : ''}">
+            <i class="fa-solid fa-cubes"></i> Recursos</a>
+        <a th:href="@{/admin/resources/new}" th:classappend="${resView == 'new' ? 'active' : ''}">
+            <i class="fa-solid fa-plus"></i> Nuevo recurso</a>
+        <a th:href="@{/admin/resources/buildings}" th:classappend="${resView == 'buildings' ? 'active' : ''}">
+            <i class="fa-solid fa-industry"></i> Edificios de producción</a>
+        <a th:href="@{/admin/resources/markets}" th:classappend="${resView == 'markets' ? 'active' : ''}">
+            <i class="fa-solid fa-chart-line"></i> Grupos de mercado</a>
+    </nav>
+    <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
+
+    <!-- ================= Listado ================= -->
+    <div th:if="${resView == 'index'}">
+        <div class="adm-stats mb-3">
+            <div><span>Recursos</span><b th:text="${resIndex.resources()}"></b></div>
+            <div><span>Recetas</span><b th:text="${resIndex.recipes()}"></b></div>
+            <div><span>Edificios</span><b th:text="${resIndex.buildings()}"></b></div>
+            <div><span>Grupos de mercado</span><b th:text="${resIndex.marketGroups()}"></b></div>
+            <div title="La cadena más larga desde una materia prima"><span>Profundidad máxima</span>
+                <b th:text="${resIndex.maxDepth()}"></b></div>
+            <div title="Ingredientes sin cantidad por lote (se equilibrarán más adelante)"><span>Cantidades por definir</span>
+                <b th:text="${resIndex.inputsWithoutQuantity() + ' de ' + resIndex.inputs()}"></b></div>
+        </div>
+
+        <div th:unless="${#lists.isEmpty(resIndex.warnings())}" class="adm-card res-warnings mb-3">
+            <div class="adm-card-title"><i class="fa-solid fa-triangle-exclamation"></i> Avisos del catálogo</div>
+            <ul class="mb-0">
+                <li th:each="w : ${resIndex.warnings()}">
+                    <a th:if="${w.code()}" th:href="@{/admin/resources/{c}(c=${w.code()})}" th:text="${w.name()}"></a>
+                    <b th:unless="${w.code()}" th:text="${w.name()}"></b>: <span th:text="${w.text()}"></span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3 res-filter">
+            <input type="search" id="res-search" class="form-control form-control-sm"
+                   placeholder="Buscar por nombre, código o subcategoría…" aria-label="Buscar recursos">
+            <div class="res-chips" id="res-tiers">
+                <button type="button" class="res-chip active" data-tier="">Todos</button>
+                <button th:each="sec : ${resIndex.sections()}" type="button" class="res-chip"
+                        th:data-tier="${sec.tier()}" th:text="${sec.rows()[0].tier()}"></button>
+            </div>
+        </div>
+
+        <section th:each="sec : ${resIndex.sections()}" class="res-section mb-3" th:data-tier="${sec.tier()}">
+            <h6 class="res-section-title" th:text="${sec.label()}"></h6>
+            <div class="table-responsive">
+                <table class="table table-dark table-sm table-hover adm-table res-table mb-0">
+                    <thead><tr><th>Código</th><th>Nombre</th><th>Grupo</th><th>Subcategoría</th><th>Ámbito</th>
+                        <th>Grupo de mercado</th><th>Origen</th>
+                        <th title="Profundidad real de su cadena (0 = no se fabrica)">Prof.</th>
+                        <th title="Recetas que lo usan como ingrediente">Usos</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${sec.rows()}" class="res-row"
+                        th:data-search="${#strings.toLowerCase(r.code() + ' ' + r.name() + ' ' + r.subcategory())}">
+                        <td><code th:text="${r.code()}"></code></td>
+                        <td><a th:href="@{/admin/resources/{c}(c=${r.code()})}" th:text="${r.name()}"></a>
+                            <i th:if="${r.warning()}" class="fa-solid fa-triangle-exclamation st-warn"
+                               title="Le falta algo: mira los avisos del catálogo"></i></td>
+                        <td th:text="${r.group()}"></td>
+                        <td th:text="${r.subcategory()}"></td>
+                        <td th:text="${r.scope()}"></td>
+                        <td th:text="${r.market()}"></td>
+                        <td th:text="${r.origin()}"></td>
+                        <td th:text="${r.depth()}"></td>
+                        <td th:text="${r.uses()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- ================= Ficha de un recurso: su cadena y su formulario ================= -->
+    <div th:if="${resView == 'detail'}">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <h4 class="mb-0 me-2" th:text="${resDetail.name()}"></h4>
+            <code th:text="${resDetail.code()}"></code>
+            <span class="adm-badge" th:text="${resDetail.tier()}"></span>
+            <span class="adm-badge" th:text="${resDetail.scope()}"></span>
+            <span class="adm-badge" th:text="${'Profundidad ' + resDetail.depth()}"></span>
+            <a href="#res-edit" class="ms-auto btn btn-sm btn-outline-secondary"><i class="fa-solid fa-pen"></i> Editar</a>
+        </div>
+
+        <!-- ingredientes → recurso → recetas donde se usa -->
+        <div class="res-chain mb-3">
+            <div class="res-col">
+                <h6>Ingredientes de su receta</h6>
+                <p th:if="${#lists.isEmpty(resDetail.chain().inputs())}" class="adm-note small"
+                   th:text="${resDetail.chain().extractedBy() != null ? 'No se fabrica: se extrae o se genera en ' + resDetail.chain().extractedBy() + '.' : 'No se fabrica.'}"></p>
+                <a th:each="l : ${resDetail.chain().inputs()}" class="res-node"
+                   th:href="@{/admin/resources/{c}(c=${l.code()})}">
+                    <b th:text="${l.name()}"></b>
+                    <small th:text="${l.code() + ' · ' + l.tier() + ' · prof. ' + l.depth()}"></small>
+                    <span class="res-qty" th:text="${l.detail()}"></span>
+                </a>
+            </div>
+            <div class="res-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></div>
+            <div class="res-col">
+                <h6>Recurso consultado</h6>
+                <div class="res-node res-self">
+                    <b th:text="${resDetail.name()}"></b>
+                    <small th:text="${resDetail.code() + ' · ' + resDetail.tier() + ' · prof. ' + resDetail.depth()}"></small>
+                    <span th:if="${resDetail.chain().building()}" class="res-qty"
+                          th:text="${'Receta ' + resDetail.chain().recipeCode() + ' · ' + resDetail.chain().building()}"></span>
+                    <span th:if="${resDetail.chain().extractedBy()}" class="res-qty"
+                          th:text="${'Extracción · ' + resDetail.chain().extractedBy()}"></span>
+                </div>
+                <p th:unless="${#strings.isEmpty(resDetail.chain().recipeNotes())}" class="adm-note small mb-0"
+                   th:text="${resDetail.chain().recipeNotes()}"></p>
+            </div>
+            <div class="res-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></div>
+            <div class="res-col">
+                <h6>Es parte de la receta de</h6>
+                <p th:if="${#lists.isEmpty(resDetail.chain().uses())}" class="adm-note small">Ninguna receta lo usa.</p>
+                <a th:each="l : ${resDetail.chain().uses()}" class="res-node"
+                   th:href="@{/admin/resources/{c}(c=${l.code()})}">
+                    <b th:text="${l.name()}"></b>
+                    <small th:text="${l.code() + ' · ' + l.tier() + ' · prof. ' + l.depth()}"></small>
+                    <span class="res-qty" th:text="${l.detail()}"></span>
+                </a>
+            </div>
+        </div>
+
+        <!-- la cadena completa a cada lado -->
+        <div class="row g-3 mb-3">
+            <div class="col-lg-6">
+                <div class="adm-card h-100">
+                    <div class="adm-card-title"><i class="fa-solid fa-arrow-up"></i> Cadena completa hacia arriba</div>
+                    <p class="adm-note small mb-1">Todo lo que hace falta para fabricarlo, por profundidad (0 = no se fabrica).</p>
+                    <p th:if="${#lists.isEmpty(resDetail.chain().upstream())}" class="adm-note small mb-0">Nada: no se fabrica.</p>
+                    <div th:each="layer : ${resDetail.chain().upstream()}" class="res-layer">
+                        <span class="res-depth" th:text="${'Prof. ' + layer.depth()}"></span>
+                        <a th:each="l : ${layer.items()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
+                           th:text="${l.name()}" th:title="${l.code()}"></a>
+                    </div>
+                    <div th:unless="${#lists.isEmpty(resDetail.chain().raw())}" class="res-layer res-raw">
+                        <span class="res-depth">Materias primas</span>
+                        <a th:each="l : ${resDetail.chain().raw()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
+                           th:text="${l.name()}" th:title="${l.code()}"></a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="adm-card h-100">
+                    <div class="adm-card-title"><i class="fa-solid fa-arrow-down"></i> Todo lo que depende de él</div>
+                    <p class="adm-note small mb-1">Productos que lo necesitan, directa o indirectamente, por profundidad.</p>
+                    <p th:if="${#lists.isEmpty(resDetail.chain().downstream())}" class="adm-note small mb-0">Nada lo necesita.</p>
+                    <div th:each="layer : ${resDetail.chain().downstream()}" class="res-layer">
+                        <span class="res-depth" th:text="${'Prof. ' + layer.depth()}"></span>
+                        <a th:each="l : ${layer.items()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
+                           th:text="${l.name()}" th:title="${l.code()}"></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="adm-card mb-3">
+            <div class="adm-stats mb-0">
+                <div th:each="s : ${resDetail.facts()}"><span th:text="${s.label()}"></span><b th:text="${s.value()}"></b></div>
+            </div>
+            <p th:unless="${#strings.isEmpty(resDetail.notes())}" class="adm-note small mt-2 mb-0" th:text="${resDetail.notes()}"></p>
+        </div>
+
+        <div th:replace="~{fragments/admin_resources.html :: resourceForm(${resForm}, ${resChoices})}"></div>
+    </div>
+
+    <!-- ================= Recurso nuevo ================= -->
+    <div th:if="${resView == 'new'}">
+        <div th:replace="~{fragments/admin_resources.html :: resourceForm(${resForm}, ${resChoices})}"></div>
+    </div>
+
+    <!-- ================= Edificios de producción ================= -->
+    <div th:if="${resView == 'buildings'}">
+        <p class="adm-note mb-3">Lo que extrae y lo que fabrica cada edificio sale de los recursos y de sus recetas: se
+            cambia en la ficha de cada recurso. Un edificio que produce algo no se puede borrar.</p>
+        <form method="post" th:action="@{/admin/resources/buildings/new}" class="adm-card adm-form mb-3">
+            <div class="fw-bold mb-2"><i class="fa-solid fa-plus"></i> Edificio nuevo</div>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5"><label for="b-new-name">Nombre</label>
+                    <input id="b-new-name" name="name" class="form-control form-control-sm" maxlength="80" required></div>
+                <div class="col-md-4"><label for="b-new-function">Función</label>
+                    <input id="b-new-function" name="function" class="form-control form-control-sm" maxlength="40"
+                           placeholder="Extracción, Refinado, Tecnología…"></div>
+                <div class="col-auto"><button type="submit" class="btn btn-sm fe-btn">Añadir</button></div>
+            </div>
+        </form>
+        <div th:each="b : ${resBuildings}" class="adm-card adm-form mb-2">
+            <form method="post" th:action="@{/admin/resources/buildings/{c}(c=${b.code()})}">
+                <div class="row g-2 align-items-end">
+                    <div class="col-auto pb-1"><code th:text="${b.code()}"></code></div>
+                    <div class="col-md-4"><label th:for="${'b-name-' + b.code()}">Nombre</label>
+                        <input th:id="${'b-name-' + b.code()}" name="name" class="form-control form-control-sm"
+                               maxlength="80" required th:value="${b.name()}"></div>
+                    <div class="col-md-3"><label th:for="${'b-fn-' + b.code()}">Función</label>
+                        <input th:id="${'b-fn-' + b.code()}" name="function" class="form-control form-control-sm"
+                               maxlength="40" th:value="${b.function()}"></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-sm fe-btn">Guardar</button></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-danger" formnovalidate
+                            th:formaction="@{/admin/resources/buildings/{c}/delete(c=${b.code()})}"
+                            onclick="return confirm('¿Borrar este edificio?');">Borrar</button></div>
+                </div>
+            </form>
+            <div class="res-layer mt-2" th:unless="${#lists.isEmpty(b.extracts())}">
+                <span class="res-depth">Extrae o genera</span>
+                <a th:each="l : ${b.extracts()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
+                   th:text="${l.name()}" th:title="${l.code()}"></a>
+            </div>
+            <div class="res-layer" th:unless="${#lists.isEmpty(b.makes())}">
+                <span class="res-depth">Fabrica</span>
+                <a th:each="l : ${b.makes()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
+                   th:text="${l.name()}" th:title="${l.code()}"></a>
+            </div>
+            <p th:if="${#lists.isEmpty(b.extracts()) and #lists.isEmpty(b.makes())}" class="adm-note small mt-2 mb-0">
+                No produce nada todavía.</p>
+        </div>
+    </div>
+
+    <!-- ================= Grupos de mercado ================= -->
+    <div th:if="${resView == 'markets'}">
+        <p class="adm-note mb-3">Cada mercancía pertenece a un grupo (se elige en su ficha). La demanda y la volatilidad
+            del grupo son orientativas para el mercado. Un grupo con recursos no se puede borrar.</p>
+        <form method="post" th:action="@{/admin/resources/markets/new}" class="adm-card adm-form mb-3">
+            <div class="fw-bold mb-2"><i class="fa-solid fa-plus"></i> Grupo nuevo</div>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3"><label for="m-new-name">Nombre</label>
+                    <input id="m-new-name" name="name" class="form-control form-control-sm" maxlength="60" required></div>
+                <div class="col-md-5"><label for="m-new-demand">Demanda principal</label>
+                    <input id="m-new-demand" name="demand" class="form-control form-control-sm" maxlength="120"></div>
+                <div class="col-md-2"><label for="m-new-vol">Volatilidad</label>
+                    <input id="m-new-vol" name="volatility" class="form-control form-control-sm" maxlength="30"
+                           placeholder="Media/Alta"></div>
+                <div class="col-auto"><button type="submit" class="btn btn-sm fe-btn">Añadir</button></div>
+            </div>
+        </form>
+        <div th:each="m : ${resMarkets}" class="adm-card adm-form mb-2">
+            <form method="post" th:action="@{/admin/resources/markets/{c}(c=${m.code()})}">
+                <div class="row g-2 align-items-end">
+                    <div class="col-auto pb-1"><code th:text="${m.code()}"></code></div>
+                    <div class="col-md-3"><label th:for="${'m-name-' + m.code()}">Nombre</label>
+                        <input th:id="${'m-name-' + m.code()}" name="name" class="form-control form-control-sm"
+                               maxlength="60" required th:value="${m.name()}"></div>
+                    <div class="col-md-4"><label th:for="${'m-demand-' + m.code()}">Demanda principal</label>
+                        <input th:id="${'m-demand-' + m.code()}" name="demand" class="form-control form-control-sm"
+                               maxlength="120" th:value="${m.demand()}"></div>
+                    <div class="col-md-2"><label th:for="${'m-vol-' + m.code()}">Volatilidad</label>
+                        <input th:id="${'m-vol-' + m.code()}" name="volatility" class="form-control form-control-sm"
+                               maxlength="30" th:value="${m.volatility()}"></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-sm fe-btn">Guardar</button></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-danger" formnovalidate
+                            th:formaction="@{/admin/resources/markets/{c}/delete(c=${m.code()})}"
+                            onclick="return confirm('¿Borrar este grupo de mercado?');">Borrar</button></div>
+                    <div class="col-auto pb-1" th:if="${#strings.isEmpty(m.demand()) or #strings.isEmpty(m.volatility())}">
+                        <span class="adm-badge st-warn">Sin demanda o volatilidad</span></div>
+                </div>
+            </form>
+            <div class="res-layer mt-2" th:unless="${#lists.isEmpty(m.members())}">
+                <span class="res-depth" th:text="${m.members().size() + ' recursos'}"></span>
+                <a th:each="l : ${m.members()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
+                   th:text="${l.name()}" th:title="${l.code()}"></a>
+            </div>
+            <p th:if="${#lists.isEmpty(m.members())}" class="adm-note small mt-2 mb-0">Sin recursos.</p>
+        </div>
+    </div>
+
+    <script th:src="@{/js/admin-resources.js}"></script>
+</div>
+
+<!-- Formulario de un recurso (nuevo o existente): identidad, mercado, origen (extracción o receta) y observaciones -->
+<form th:fragment="resourceForm(f, c)" id="res-edit" class="adm-form res-form" method="post"
+      th:action="${f.isNew()} ? @{/admin/resources/new} : @{/admin/resources/{code}(code=${f.code()})}">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h5 class="mb-0" th:text="${f.isNew()} ? 'Nuevo recurso' : 'Editar recurso'"></h5>
+        <code th:text="${f.code()}"></code>
+        <small th:if="${f.isNew()}">código que tendrá al guardarlo</small>
+    </div>
+    <div class="row g-2">
+        <div class="col-lg-6 col-xxl-3">
+            <div class="adm-card h-100">
+                <h6>Identidad</h6>
+                <label for="r-name">Nombre</label>
+                <input id="r-name" name="name" class="form-control mb-2" maxlength="80" required th:value="${f.name()}">
+                <label for="r-tier">Nivel</label>
+                <select id="r-tier" name="tier" class="form-select mb-2">
+                    <option th:each="o : ${c.tiers()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.tier()}"></option>
+                </select>
+                <label for="r-group">Grupo</label>
+                <select id="r-group" name="group" class="form-select mb-2">
+                    <option th:each="o : ${c.groups()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.group()}"></option>
+                </select>
+                <label for="r-sub">Subcategoría</label>
+                <input id="r-sub" name="subcategory" class="form-control mb-2" maxlength="60"
+                       placeholder="Mena metálica, Gas, Semiconductor…" th:value="${f.subcategory()}">
+                <label for="r-unit">Unidad</label>
+                <select id="r-unit" name="unit" class="form-select">
+                    <option th:each="o : ${c.units()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.unit()}"></option>
+                </select>
+            </div>
+        </div>
+        <div class="col-lg-6 col-xxl-3">
+            <div class="adm-card h-100">
+                <h6>Mercado</h6>
+                <label for="r-scope">Ámbito</label>
+                <select id="r-scope" name="scope" class="form-select mb-2">
+                    <option th:each="o : ${c.scopes()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.scope()}"></option>
+                </select>
+                <label for="r-market">Grupo de mercado</label>
+                <select id="r-market" name="marketGroup" class="form-select mb-2 r-market">
+                    <option value="">— Elige —</option>
+                    <option th:each="o : ${c.marketGroups()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.marketGroup()}"></option>
+                </select>
+                <label for="r-vol">Volatilidad sugerida</label>
+                <select id="r-vol" name="volatility" class="form-select mb-2 r-market">
+                    <option value="">— Elige —</option>
+                    <option th:each="o : ${c.volatilities()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.volatility()}"></option>
+                </select>
+                <label for="r-strategic">Valor estratégico</label>
+                <select id="r-strategic" name="strategicValue" class="form-select mb-2">
+                    <option th:each="o : ${c.strategicValues()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.strategicValue()}"></option>
+                </select>
+                <small class="d-block">Solo las mercancías llevan grupo de mercado y volatilidad.</small>
+            </div>
+        </div>
+        <div class="col-xxl-6">
+            <div class="adm-card h-100">
+                <h6>Origen</h6>
+                <label for="r-extraction">Edificio que lo extrae o lo genera (sin receta)</label>
+                <select id="r-extraction" name="extractionBuilding" class="form-select mb-2">
+                    <option value="">— Ninguno —</option>
+                    <option th:each="o : ${c.buildings()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.extractionBuilding()}"></option>
+                </select>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="r-has-recipe" name="hasRecipe" value="true"
+                           th:checked="${f.hasRecipe()}">
+                    <label class="form-check-label" for="r-has-recipe">Se fabrica con una receta
+                        <code th:if="${f.recipeCode()}" th:text="${f.recipeCode()}"></code></label>
+                </div>
+                <div id="r-recipe" class="res-recipe">
+                    <label for="r-building">Edificio que la fabrica</label>
+                    <select id="r-building" name="building" class="form-select mb-2">
+                        <option value="">— Elige —</option>
+                        <option th:each="o : ${c.buildings()}" th:value="${o.value()}" th:text="${o.label()}"
+                                th:selected="${o.value() == f.building()}"></option>
+                    </select>
+                    <table class="table table-dark table-sm res-ingredients mb-1">
+                        <thead><tr><th>#</th><th>Ingrediente</th><th>Cantidad por lote</th></tr></thead>
+                        <tbody>
+                        <tr th:each="row, st : ${f.ingredients()}" class="res-ing"
+                            th:classappend="${#strings.isEmpty(row.resource()) and #strings.isEmpty(row.quantity()) and st.index > 0 ? 'res-ing-empty' : ''}">
+                            <td th:text="${st.count}"></td>
+                            <td><select class="form-select form-select-sm" th:name="${'ing' + st.count}"
+                                        th:aria-label="${'Ingrediente ' + st.count}">
+                                <option value="">—</option>
+                                <optgroup th:each="g : ${c.resources()}" th:label="${g.label()}">
+                                    <option th:each="o : ${g.choices()}" th:value="${o.value()}" th:text="${o.label()}"
+                                            th:selected="${o.value() == row.resource()}"></option>
+                                </optgroup>
+                            </select></td>
+                            <td><input class="form-control form-control-sm" th:name="${'qty' + st.count}"
+                                       th:value="${row.quantity()}" placeholder="por definir" inputmode="decimal"
+                                       th:aria-label="${'Cantidad del ingrediente ' + st.count}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-2" id="r-add-ing">
+                        <i class="fa-solid fa-plus"></i> Añadir ingrediente</button>
+                    <small class="d-block mb-2" th:text="${'Hasta ' + c.maxIngredients() + ' ingredientes. No se admiten ciclos (A necesita B y B necesita A).'}"></small>
+                    <label for="r-recipe-notes">Notas de la receta</label>
+                    <textarea id="r-recipe-notes" name="recipeNotes" class="form-control" rows="2" maxlength="300"
+                              th:text="${f.recipeNotes()}"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="adm-card">
+                <h6>Observaciones</h6>
+                <textarea name="notes" class="form-control" rows="2" maxlength="300" aria-label="Observaciones"
+                          th:text="${f.notes()}"></textarea>
+            </div>
+        </div>
+    </div>
+    <div class="mt-3 d-flex flex-wrap gap-2 justify-content-end">
+        <button th:unless="${f.isNew()}" type="submit" class="btn btn-sm btn-outline-danger me-auto" formnovalidate
+                th:formaction="@{/admin/resources/{code}/delete(code=${f.code()})}"
+                onclick="return confirm('¿Borrar este recurso y su receta?');">
+            <i class="fa-solid fa-trash"></i> Borrar</button>
+        <a class="btn btn-sm btn-outline-secondary"
+           th:href="${f.isNew()} ? @{/admin/resources} : @{/admin/resources/{code}(code=${f.code()})}">Cancelar</a>
+        <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+    </div>
+</form>
+</body>
+</html>

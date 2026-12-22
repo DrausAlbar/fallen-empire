@@ -22,7 +22,7 @@ Usar el wrapper de Maven (en Windows `mvnw.cmd` o `./mvnw` desde Git Bash):
 
 - Para arrancar en local hace falta `.env` en la raíz (DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD, WEB_URL), que se carga con `spring.config.import`. Está en .gitignore: no leerlo ni commitearlo.
 - La web de MicroGames debe estar corriendo (puerto 8080) para el login: crea la tabla `login_token`.
-- `FE_DEV_TEST_GAME=true` activa `DevTestGameSeeder`, que crea una partida de tipo `TEST`. El SQL para borrarlas está en `ELIMINAR PARTIDAS DE TEST A FUTURO.txt`.
+- `FE_DEV_TEST_GAME=true` activa `DevTestGameSeeder`, que crea una partida de tipo `TEST`. El personal las borra como cualquier otra partida (`GameDeletionService`).
 - Los tests son unitarios puros, sin Spring ni BD: las entidades se crean a mano y los ids se fijan por reflexión (ver `CombatFixtures`; las pruebas de combate que no prueban la inteligencia la congelan con `heldIntel`, porque fuera del radar se pierde hasta un 35 % por tick). Hay que mantenerlos así.
 
 ## Reglas de la base de datos compartida

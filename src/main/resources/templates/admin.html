@@ -11,6 +11,7 @@
 <link rel="stylesheet" th:href="@{/css/battle-cards.css}">
 <link rel="stylesheet" th:href="@{/css/group-panel.css}">
 <link rel="stylesheet" th:href="@{/css/admin.css}">
+<link rel="stylesheet" th:href="@{/css/admin-resources.css}">
 
 <main>
 <div class="adm-layout">
@@ -25,6 +26,8 @@
             <a th:href="@{/admin/ships}" th:classappend="${tab == 'ships' ? 'active' : ''}"><i class="fa-solid fa-shuttle-space"></i> Naves</a>
             <a th:href="@{/admin/weapons}" th:classappend="${tab == 'weapons' ? 'active' : ''}"><i class="fa-solid fa-crosshairs"></i> Armas</a>
             <a th:href="@{/admin/equipment}" th:classappend="${tab == 'equipment' ? 'active' : ''}"><i class="fa-solid fa-satellite-dish"></i> Equipamiento</a>
+            <div class="adm-nav-group">Economía</div>
+            <a th:href="@{/admin/resources}" th:classappend="${tab == 'resources' ? 'active' : ''}"><i class="fa-solid fa-cubes"></i> Recursos y recetas</a>
             <div class="adm-nav-group">Contenido</div>
             <a th:href="@{/admin/cards}" th:classappend="${tab == 'cards' ? 'active' : ''}"><i class="fa-solid fa-id-card"></i> Tarjetas</a>
             <a th:href="@{/admin/broadcast}" th:classappend="${tab == 'broadcast' ? 'active' : ''}"><i class="fa-solid fa-tower-broadcast"></i> Emisiones</a>
@@ -54,6 +57,9 @@
             <p>Las tarjetas del mapa de la batalla con datos de ejemplo.</p></th:block>
         <th:block th:case="'broadcast'"><h3>Emisiones</h3>
             <p>Mensajes de la línea de emisiones de la barra fija.</p></th:block>
+        <th:block th:case="'resources'"><h3>Recursos y recetas</h3>
+            <p>Catálogo de economía del modo colonias: cada recurso con su receta, el edificio que lo produce y su
+                cadena completa. Abre un recurso para ver de qué se hace y en qué se usa.</p></th:block>
     </header>
 
     <div class="adm-box mb-4">
@@ -572,6 +578,9 @@
                 </form>
             </div>
         </div>
+
+        <!-- ================= Recursos y recetas (economía) ================= -->
+        <div th:if="${tab == 'resources'}" th:insert="~{fragments/admin_resources.html :: resources}"></div>
 
         <div th:if="${tab == 'cards'}">
             <p class="adm-note">Las tarjetas del mapa de la batalla, con las clases y las armas actuales y datos de

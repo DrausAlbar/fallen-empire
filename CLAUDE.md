@@ -26,8 +26,8 @@ Código, comentarios, UI y commits en **español**.
 - Arrancar en local necesita `.env` en la raíz (DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD, WEB_URL). Está en
   .gitignore: **no leerlo ni commitearlo**.
 - La web de MicroGames (en local, puerto 8090; en Tomcat, 8080) debe estar corriendo para el login (crea `login_token`).
-- `FE_DEV_TEST_GAME=true` activa `DevTestGameSeeder` (partida `TEST`; SQL para borrarlas en
-  `ELIMINAR PARTIDAS DE TEST A FUTURO.txt`).
+- `FE_DEV_TEST_GAME=true` activa `DevTestGameSeeder` (partida `TEST`; el personal la borra como cualquier otra,
+  `GameDeletionService`).
 - Tests **unitarios puros, sin Spring ni BD**: entidades a mano, ids por reflexión (`CombatFixtures`). Las pruebas de
   combate que no prueban la inteligencia la congelan con `heldIntel`. Mantenerlos así.
 

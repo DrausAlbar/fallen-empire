@@ -208,7 +208,7 @@ public class AdminController {
         return "redirect:/admin/weapons/" + code;
     }
 
-    private static void report(RedirectAttributes flash, List<String> errors) {
+    static void report(RedirectAttributes flash, List<String> errors) {
         if (errors.isEmpty()) {
             flash.addFlashAttribute("saved", true);
         } else {
@@ -307,7 +307,7 @@ public class AdminController {
         }
     }
 
-    private static void requireStaff(GamePrincipal principal) {
+    static void requireStaff(GamePrincipal principal) {
         if (principal == null || !principal.isStaff()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }

@@ -1,0 +1,53 @@
+/* Herramienta de administración: pestaña Recursos y recetas (fragments/admin_resources.html). */
+
+/* ---- Listado ---- */
+.res-filter #res-search { max-width: 340px; background: #0F172A; color: #F1F5F9; border-color: #475569; }
+.res-filter #res-search:focus { border-color: var(--mg-accent); box-shadow: none; }
+.res-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.res-chip { background: #0F172A; color: #CBD5E1; border: 1px solid #334155; border-radius: 999px; padding: .15rem .7rem;
+    font-size: .8rem; cursor: pointer; }
+.res-chip:hover { border-color: #64748B; }
+.res-chip.active { color: #0F172A; background: var(--mg-accent); border-color: var(--mg-accent); font-weight: bold; }
+.res-chip:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 2px; }
+.res-section-title { color: var(--mg-accent); text-transform: uppercase; font-size: .75rem; letter-spacing: .05em;
+    margin-bottom: .35rem; }
+.res-table td a { color: #F1F5F9; text-decoration: none; }
+.res-table td a:hover { color: var(--mg-accent); text-decoration: underline; }
+.res-table td:nth-last-child(-n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+.res-warnings ul { font-size: .85rem; padding-left: 1.1rem; }
+.res-warnings a { color: #FBBF24; }
+
+/* ---- Cadena: ingredientes → recurso → recetas donde se usa ---- */
+.res-chain { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: .6rem; align-items: start; }
+@media (max-width: 991px) {
+    .res-chain { grid-template-columns: 1fr; }
+    .res-arrow { transform: rotate(90deg); justify-self: center; }
+}
+.res-col { display: flex; flex-direction: column; gap: .35rem; }
+.res-col h6 { color: #94A3B8; text-transform: uppercase; font-size: .7rem; letter-spacing: .06em; margin: 0 0 .1rem; }
+.res-arrow { align-self: center; color: #475569; font-size: 1.2rem; }
+.res-node { display: flex; flex-direction: column; background: #0F172A; border: 1px solid #334155; border-radius: 8px;
+    padding: .4rem .6rem; text-decoration: none; color: #F1F5F9; }
+a.res-node:hover { border-color: var(--mg-accent); }
+.res-node small { color: #64748B; font-size: .72rem; }
+.res-node .res-qty { color: #CBD5E1; font-size: .78rem; }
+.res-self { border-color: var(--mg-accent); background: color-mix(in srgb, var(--mg-accent) 10%, #0F172A); }
+
+/* ---- Capas de la cadena completa ---- */
+.res-layer { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .3rem 0;
+    border-bottom: 1px dashed #1E293B; }
+.res-layer:last-child { border-bottom: 0; }
+.res-depth { color: #64748B; font-size: .72rem; min-width: 6.5rem; }
+.res-chip-link { background: #1E293B; color: #E2E8F0; border: 1px solid #334155; border-radius: 999px;
+    padding: .05rem .55rem; font-size: .78rem; text-decoration: none; }
+.res-chip-link:hover { border-color: var(--mg-accent); color: #F1F5F9; }
+.res-raw .res-chip-link { border-color: #4D7C0F; }
+
+/* ---- Formulario ---- */
+.res-form .res-ingredients { font-size: .85rem; }
+.res-form .res-ingredients td:first-child { color: #64748B; width: 2rem; vertical-align: middle; }
+.res-form .res-ingredients td:last-child { width: 9rem; }
+.res-form .res-ing-empty { display: none; }
+.res-form .res-recipe[hidden] { display: none; }
+.res-form .form-select:disabled { opacity: .45; }
