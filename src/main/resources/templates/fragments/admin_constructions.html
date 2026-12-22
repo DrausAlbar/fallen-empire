@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Pestaña Economía → Construcciones (AdminConstructionController): lo que se construye en las colonias. -->
+<div th:fragment="constructions">
+    <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
+    <p class="adm-note mb-3">Cada construcción va en una ranura de los distritos que se marquen (el orbital, en la base
+        del planeta). Subir al nivel n cuesta y tarda n veces lo del nivel 1. Las de extracción solo van en un distrito
+        cuya fuente saque su edificio. La energía positiva se multiplica por el factor solar de la estrella. Por ahora
+        el coste es solo en créditos.</p>
+
+    <div class="con-grid">
+        <form th:each="r : ${conPage.rows()}" method="post" th:action="@{/admin/constructions/{c}(c=${r.code()})}"
+              class="adm-card con-card" th:id="${'c-' + r.code()}">
+            <th:block th:replace="~{fragments/admin_constructions.html :: conFields(${r}, ${conPage})}"></th:block>
+            <div class="d-flex gap-2 mt-2 align-items-center">
+                <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+                <span class="adm-note small" th:if="${r.used()}">En uso: no se puede borrar.</span>
+                <button type="submit" class="fe-btn con-delete ms-auto" th:unless="${r.used()}"
+                        th:formaction="@{/admin/constructions/{c}/delete(c=${r.code()})}"
+                        onclick="return confirm('¿Borrar esta construcción?')">
+                    <i class="fa-solid fa-trash"></i> Borrar</button>
+            </div>
+        </form>
+
+        <form method="post" th:action="@{/admin/constructions/new}" class="adm-card con-card con-new">
+            <div class="adm-card-title"><i class="fa-solid fa-plus"></i> Nueva construcción</div>
+            <label class="form-label mb-0 adm-note" for="con-new-code">Código</label>
+            <input class="form-control form-control-sm mb-1" id="con-new-code" name="code"
+                   th:value="${conPage.nextCode()}" required>
+            <th:block th:replace="~{fragments/admin_constructions.html :: conFields(null, ${conPage})}"></th:block>
+            <button type="submit" class="fe-btn mt-2"><i class="fa-solid fa-plus"></i> Crear</button>
+        </form>
+    </div>
+</div>
+
+<!-- Campos de una construcción (r = null: ficha nueva, con valores por defecto). -->
+<th:block th:fragment="conFields(r, p)">
+    <div class="adm-card-title" th:if="${r != null}">
+        <span th:text="${r.name()}"></span> <code th:text="${r.code()}"></code>
+    </div>
+    <div class="con-fields">
+        <label>Nombre <input class="form-control form-control-sm" name="name" th:value="${r?.name()}" required></label>
+        <label>Clase
+            <select class="form-select form-select-sm" name="kind">
+                <option th:each="k : ${p.kinds()}" th:value="${k.value()}" th:text="${k.label()}"
+                        th:selected="${r != null and r.kind() == k.value()}"></option>
+            </select></label>
+        <label>Edificio de producción
+            <select class="form-select form-select-sm" name="productionBuilding">
+                <option value="">—</option>
+                <option th:each="b : ${p.buildings()}" th:value="${b.value()}" th:text="${b.label()}"
+                        th:selected="${r != null and r.productionBuilding() == b.value()}"></option>
+            </select></label>
+        <label class="con-check"><input type="checkbox" name="extraction" value="true"
+                                        th:checked="${r != null and r.extraction()}"> Extracción (saca la fuente de su distrito)</label>
+        <fieldset class="con-districts">
+            <legend class="adm-note small mb-0">Distritos</legend>
+            <label th:each="d : ${p.districts()}" class="con-check">
+                <input type="checkbox" th:name="${'district_' + d.value()}" value="on"
+                       th:checked="${r != null and #arrays.contains(#strings.arraySplit(r.districts(), ','), d.value())}">
+                <span th:text="${d.label()}"></span></label>
+        </fieldset>
+        <label>Nivel máximo <input class="form-control form-control-sm" name="maxLevel" th:value="${r?.maxLevel() ?: 1}"></label>
+        <label>Tiempo del nivel 1 (s de juego)
+            <input class="form-control form-control-sm" name="buildSeconds" th:value="${r?.buildSeconds() ?: 7200}">
+            <small class="adm-note" th:if="${r != null}" th:text="${r.buildTime()}"></small></label>
+        <label>Coste del nivel 1 (créditos) <input class="form-control form-control-sm" name="costCredits" th:value="${r?.costCredits() ?: 100}"></label>
+        <label>Energía por nivel <input class="form-control form-control-sm" name="energy" th:value="${r?.energy() ?: 0}"></label>
+        <label>Almacén por nivel <input class="form-control form-control-sm" name="storage" th:value="${r?.storage() ?: 0}"></label>
+        <label>Población por nivel <input class="form-control form-control-sm" name="housing" th:value="${r?.housing() ?: 0}"></label>
+        <label class="con-notes">Notas <textarea class="form-control form-control-sm" name="notes" rows="1"
+                                                 th:text="${r?.notes()}"></textarea></label>
+    </div>
+</th:block>
+</body>
+</html>

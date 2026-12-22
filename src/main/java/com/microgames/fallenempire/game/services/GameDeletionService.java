@@ -63,8 +63,17 @@ public class GameDeletionService {
         return true;
     }
 
-    /** Imperios y colonias (antes que la galaxia y los jugadores, a los que apuntan; las subcolonias primero). */
+    /**
+     * Imperios y colonias, con sus edificios, obras y almacenes (antes que la galaxia y los jugadores, a los que
+     * apuntan; las subcolonias primero).
+     */
     private void deleteEmpires(long gameId) {
+        jdbc.update("DELETE b FROM fe_colony_building b JOIN fe_colony c ON c.id = b.colony_id WHERE c.game_id = ?",
+                gameId);
+        jdbc.update("DELETE q FROM fe_colony_construction q JOIN fe_colony c ON c.id = q.colony_id WHERE c.game_id = ?",
+                gameId);
+        jdbc.update("DELETE s FROM fe_colony_stock s JOIN fe_colony c ON c.id = s.colony_id WHERE c.game_id = ?",
+                gameId);
         jdbc.update("DELETE FROM fe_colony WHERE parent_id IS NOT NULL AND game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_colony WHERE game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_empire WHERE game_id = ?", gameId);

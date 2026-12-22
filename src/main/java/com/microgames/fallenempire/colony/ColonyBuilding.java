@@ -1,0 +1,61 @@
+package com.microgames.fallenempire.colony;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+
+/**
+ * Un edificio en una ranura de una colonia: posición del distrito (0 = orbital), ranura, tipo de construcción y nivel
+ * (docs/plan-colonias.md 6.2, paso 4.3).
+ */
+@Entity
+@Table(name = "fe_colony_building",
+        uniqueConstraints = @UniqueConstraint(columnNames = { "colony_id", "position", "slot" }))
+public class ColonyBuilding {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "colony_id", nullable = false)
+    private Colony colony;
+
+    @Column(nullable = false)
+    private int position;
+
+    @Column(nullable = false)
+    private int slot;
+
+    @Column(name = "type_code", nullable = false, length = 10)
+    private String typeCode;
+
+    @Column(nullable = false)
+    private int level;
+
+    protected ColonyBuilding() {
+    }
+
+    public ColonyBuilding(Colony colony, int position, int slot, String typeCode, int level) {
+        this.colony = colony;
+        this.position = position;
+        this.slot = slot;
+        this.typeCode = typeCode;
+        this.level = level;
+    }
+
+    public Long getId() { return id; }
+    public Colony getColony() { return colony; }
+    public int getPosition() { return position; }
+    public int getSlot() { return slot; }
+    public String getTypeCode() { return typeCode; }
+    public int getLevel() { return level; }
+    public void setLevel(int level) { this.level = level; }
+}

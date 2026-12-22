@@ -1,0 +1,81 @@
+package com.microgames.fallenempire.colony.catalog.seed;
+
+import com.microgames.fallenempire.colony.catalog.ConstructionKind;
+import com.microgames.fallenempire.colony.catalog.ConstructionType;
+import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
+
+/**
+ * Borrador del catálogo de construcciones (paso 4.3), que el personal ajusta en la herramienta. Distritos: DIS01
+ * Habitable, DIS02 Fértil, DIS03 Yacimiento, DIS04 Yermo, ORB orbital. Los de extracción van donde está su fuente;
+ * la industria, en Yermo o Habitable; viviendas, en Habitable y en el orbital; hábitats, en cualquiera. Solo carga si
+ * la tabla está vacía.
+ */
+public final class ConstructionCatalogBaseline {
+
+    /** Dos jornadas, el tiempo base de lo sencillo. */
+    static final int SHORT = 7200;
+    static final int MEDIUM = 10800;
+    static final int LONG = 14400;
+    static final int VERY_LONG = 21600;
+
+    private static final String INDUSTRY = "DIS04,DIS01";
+
+    private ConstructionCatalogBaseline() {
+    }
+
+    public static void seed(ConstructionTypeRepository repo) {
+        if (repo.count() > 0) {
+            return;
+        }
+        other(repo, "CON01", "Viviendas", ConstructionKind.HOUSING, "DIS01,ORB", 5, SHORT, 150, -1, 0, 100);
+        other(repo, "CON02", "Hábitat", ConstructionKind.HABITAT, "*,ORB", 3, MEDIUM, 200, -2, 0, 40);
+        other(repo, "CON03", "Almacén", ConstructionKind.STORAGE, "DIS04,DIS01,ORB", 5, SHORT, 100, -1, 5000, 0);
+        other(repo, "CON04", "Edificio diplomático", ConstructionKind.DIPLOMATIC, "DIS01,ORB", 1, VERY_LONG, 500, -2,
+                0, 0);
+        production(repo, "CON05", "Pozo / planta de tratamiento", "BLD001", true, "DIS03", SHORT, 120, -1);
+        production(repo, "CON06", "Planta eléctrica", "BLD002", false, INDUSTRY, SHORT, 150, 12);
+        production(repo, "CON07", "Mina", "BLD003", true, "DIS03", SHORT, 150, -2);
+        production(repo, "CON08", "Cantera", "BLD004", true, "DIS03", SHORT, 120, -2);
+        production(repo, "CON09", "Gasífera", "BLD005", true, "DIS03", SHORT, 150, -2);
+        production(repo, "CON10", "Granja / biofábrica", "BLD006", true, "DIS02", SHORT, 100, -1);
+        production(repo, "CON11", "Refinería metalúrgica", "BLD007", false, INDUSTRY, MEDIUM, 250, -4);
+        production(repo, "CON12", "Planta química", "BLD008", false, INDUSTRY, MEDIUM, 250, -4);
+        production(repo, "CON13", "Refinería tecnológica", "BLD009", false, INDUSTRY, LONG, 350, -5);
+        production(repo, "CON14", "Planta de polímeros", "BLD010", false, INDUSTRY, MEDIUM, 250, -3);
+        production(repo, "CON15", "Planta alimentaria", "BLD011", false, "DIS01,DIS04", SHORT, 200, -2);
+        production(repo, "CON16", "Taller mecánico", "BLD012", false, INDUSTRY, MEDIUM, 300, -3);
+        production(repo, "CON17", "Fábrica electrónica", "BLD013", false, INDUSTRY, LONG, 400, -5);
+        production(repo, "CON18", "Astillero civil", "BLD014", false, INDUSTRY + ",ORB", VERY_LONG, 600, -6);
+        production(repo, "CON19", "Fábrica militar", "BLD015", false, INDUSTRY + ",ORB", VERY_LONG, 600, -6);
+        production(repo, "CON20", "Refinería espacial", "BLD016", false, "DIS04,ORB", LONG, 400, -5);
+        production(repo, "CON21", "Fábrica civil", "BLD017", false, "DIS01,DIS04", MEDIUM, 300, -3);
+    }
+
+    private static void production(ConstructionTypeRepository repo, String code, String name, String building,
+                                   boolean extraction, String districts, int seconds, int credits, int energy) {
+        ConstructionType t = new ConstructionType(code, name, ConstructionKind.PRODUCTION);
+        t.setProductionBuilding(building);
+        t.setExtraction(extraction);
+        fill(t, districts, 5, seconds, credits, energy, 0, 0);
+        repo.save(t);
+    }
+
+    private static void other(ConstructionTypeRepository repo, String code, String name, ConstructionKind kind,
+                              String districts, int maxLevel, int seconds, int credits, int energy, int storage,
+                              int housing) {
+        ConstructionType t = new ConstructionType(code, name, kind);
+        fill(t, districts, maxLevel, seconds, credits, energy, storage, housing);
+        repo.save(t);
+    }
+
+    private static void fill(ConstructionType t, String districts, int maxLevel, int seconds, int credits, int energy,
+                             int storage, int housing) {
+        t.setDistricts(districts);
+        t.setMaxLevel(maxLevel);
+        t.setBuildSeconds(seconds);
+        t.setCostCredits(credits);
+        t.setEnergy(energy);
+        t.setStorage(storage);
+        t.setHousing(housing);
+    }
+}

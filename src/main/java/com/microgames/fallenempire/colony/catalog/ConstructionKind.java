@@ -1,0 +1,25 @@
+package com.microgames.fallenempire.colony.catalog;
+
+/** Clase de construcción de una colonia. */
+public enum ConstructionKind {
+    /** Edificio de producción del catálogo de economía (extracción, generación, refinado, fábricas). */
+    PRODUCTION("Producción"),
+    /** Viviendas: población en los distritos habitables y en el distrito orbital. */
+    HOUSING("Viviendas"),
+    /** Hábitat: un poco de población en cualquier distrito (los planetas inhabitables). */
+    HABITAT("Hábitat"),
+    /** Almacén: más capacidad para las mercancías de la colonia. */
+    STORAGE("Almacén"),
+    /** Edificio diplomático: depósitos de los tratados de comercio (paso 12). */
+    DIPLOMATIC("Diplomático");
+
+    private final String label;
+
+    ConstructionKind(String label) {
+        this.label = label;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+}
