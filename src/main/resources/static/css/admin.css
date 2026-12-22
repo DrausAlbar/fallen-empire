@@ -177,3 +177,7 @@
     .con-districts legend { width: 100%; }
     .con-notes { grid-column: 1 / -1; }
     .con-new { border-style: dashed; }
+
+/* Economía → Producción y precios */
+.eco-table td { vertical-align: middle; }
+.eco-num { max-width: 7rem; }

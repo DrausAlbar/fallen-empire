@@ -19,6 +19,8 @@ public class ProductionBuilding {
     public static final String CODE_PREFIX = "BLD";
     public static final int MAX_NAME = 80;
     public static final int MAX_FUNCTION = 40;
+    /** Borrador de extracción por nivel y pulso. */
+    public static final double DEFAULT_EXTRACTION_PER_PULSE = 10;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,6 +50,12 @@ public class ProductionBuilding {
     public String getCode() { return code; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    /** Lo que saca de su fuente por nivel y pulso un edificio de extracción, con riqueza 100 % (P5c). */
+    @Column(name = "extraction_per_pulse", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 10")
+    private double extractionPerPulse = DEFAULT_EXTRACTION_PER_PULSE;
+
+    public double getExtractionPerPulse() { return extractionPerPulse; }
+    public void setExtractionPerPulse(double extractionPerPulse) { this.extractionPerPulse = extractionPerPulse; }
     public String getFunction() { return function; }
     public void setFunction(String function) { this.function = function; }
 }

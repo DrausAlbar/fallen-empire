@@ -54,6 +54,18 @@ public class Recipe {
     public Resource getProduct() { return product; }
     public ProductionBuilding getBuilding() { return building; }
     public void setBuilding(ProductionBuilding building) { this.building = building; }
+    /** Cantidad del producto que sale en cada lote (P5c). */
+    @Column(name = "output_quantity", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 1")
+    private double outputQuantity = 1;
+
+    /** Pulsos que tarda un lote con el edificio a nivel 1 y toda su producción en esta receta (P5c). */
+    @Column(name = "pulses_per_batch", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 1")
+    private int pulsesPerBatch = 1;
+
+    public double getOutputQuantity() { return outputQuantity; }
+    public void setOutputQuantity(double outputQuantity) { this.outputQuantity = outputQuantity; }
+    public int getPulsesPerBatch() { return pulsesPerBatch; }
+    public void setPulsesPerBatch(int pulsesPerBatch) { this.pulsesPerBatch = pulsesPerBatch; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
 }

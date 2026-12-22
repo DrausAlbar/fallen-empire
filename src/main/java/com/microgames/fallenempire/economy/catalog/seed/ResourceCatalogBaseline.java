@@ -35,6 +35,7 @@ import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.economy.catalog.NeedTier;
 import com.microgames.fallenempire.economy.catalog.ResourceFamily;
 import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceGroup;
@@ -77,6 +78,7 @@ final class ResourceCatalogBaseline {
             seedFamilies(families);
         }
         ensureResourceFamilies(resources, families);
+        ensureEconomyDrafts(resources, recipes);
     }
 
     static void seedFamilies(ResourceFamilyRepository repo) {
@@ -111,6 +113,45 @@ final class ResourceCatalogBaseline {
             ResourceFamily f = byCode.get(RESOURCE_FAMILIES.get(r.getCode()));
             if (r.getFamily() == null && f != null) {
                 r.setFamily(f);
+                resources.save(r);
+            }
+        }
+    }
+
+    /** Borrador de precios base de las materias primas (P5c): la energía y el agua, más baratas. */
+    static final double RAW_BASE_PRICE = 1;
+    static final Map<String, Double> CHEAP_BASE_PRICES = Map.of("RES000", 0.5, "RES001", 0.5);
+
+    /** Borrador de necesidades de la población (P5f): recurso → nivel y consumo por 1000 habitantes y pulso. */
+    record NeedDraft(NeedTier tier, double per1000) {
+    }
+
+    static final Map<String, NeedDraft> NEEDS = Map.of(
+            "RES000", new NeedDraft(NeedTier.BASIC, 2), "RES027", new NeedDraft(NeedTier.BASIC, 2),
+            "RES045", new NeedDraft(NeedTier.COMFORT, 1), "RES046", new NeedDraft(NeedTier.COMFORT, 0.5),
+            "RES044", new NeedDraft(NeedTier.COMFORT, 0.5), "RES039", new NeedDraft(NeedTier.LUXURY, 0.3),
+            "RES047", new NeedDraft(NeedTier.LUXURY, 0.05), "RES048", new NeedDraft(NeedTier.LUXURY, 0.2));
+
+    /**
+     * Da el borrador de precio base a las materias primas sin precio (las que no tienen receta y no son de progreso)
+     * y su necesidad a los recursos del borrador que aún no tienen ninguna.
+     */
+    static void ensureEconomyDrafts(ResourceRepository resources, RecipeRepository recipes) {
+        java.util.Set<Long> withRecipe = new java.util.HashSet<>();
+        recipes.findAll().forEach(r -> withRecipe.add(r.getProduct().getId()));
+        for (Resource r : resources.findAll()) {
+            boolean changed = false;
+            if (r.getBasePrice() == null && !withRecipe.contains(r.getId()) && r.getScope() != ResourceScope.PROGRESS) {
+                r.setBasePrice(CHEAP_BASE_PRICES.getOrDefault(r.getCode(), RAW_BASE_PRICE));
+                changed = true;
+            }
+            NeedDraft need = NEEDS.get(r.getCode());
+            if (need != null && r.getNeedTier() == null) {
+                r.setNeedTier(need.tier());
+                r.setNeedPer1000(need.per1000());
+                changed = true;
+            }
+            if (changed) {
                 resources.save(r);
             }
         }

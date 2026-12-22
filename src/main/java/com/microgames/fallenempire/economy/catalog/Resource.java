@@ -114,6 +114,25 @@ public class Resource {
     public void setStrategicValue(Rating strategicValue) { this.strategicValue = strategicValue; }
     public ProductionBuilding getExtractionBuilding() { return extractionBuilding; }
     public void setExtractionBuilding(ProductionBuilding extractionBuilding) { this.extractionBuilding = extractionBuilding; }
+    /** Precio base de una materia prima (los que no tienen receta); null = por definir (P5c). */
+    @Column(name = "base_price", columnDefinition = "DOUBLE NULL")
+    private Double basePrice;
+
+    /** Necesidad de la población que cubre; null = ninguna (P5f). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "need_tier", length = 10, columnDefinition = "VARCHAR(10) NULL")
+    private NeedTier needTier;
+
+    /** Consumo por cada 1000 habitantes y pulso, si cubre una necesidad. */
+    @Column(name = "need_per_1000", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
+    private double needPer1000;
+
+    public Double getBasePrice() { return basePrice; }
+    public void setBasePrice(Double basePrice) { this.basePrice = basePrice; }
+    public NeedTier getNeedTier() { return needTier; }
+    public void setNeedTier(NeedTier needTier) { this.needTier = needTier; }
+    public double getNeedPer1000() { return needPer1000; }
+    public void setNeedPer1000(double needPer1000) { this.needPer1000 = needPer1000; }
     public ResourceFamily getFamily() { return family; }
     public void setFamily(ResourceFamily family) { this.family = family; }
     public String getNotes() { return notes; }

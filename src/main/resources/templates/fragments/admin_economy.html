@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<div th:fragment="economy">
+    <p class="adm-note mb-3">El precio de referencia de una materia prima es su precio base; el de un producto, lo que
+        cuestan sus ingredientes por unidad producida más un <span th:text="${ecoPage.valueAddedPercent() + ' %'}"></span>
+        de valor añadido por paso. Un ingrediente sin cantidad cuenta como 1. Cada bloque se guarda entero.</p>
+
+    <section class="adm-card mb-3" id="eco-raw">
+        <div class="adm-card-title">Materias primas: precio base</div>
+        <form method="post" th:action="@{/admin/economy/raw}">
+            <table class="table table-dark table-sm table-hover adm-table eco-table mb-2">
+                <thead><tr><th>Código</th><th>Recurso</th><th>Nivel</th><th>Precio base</th><th class="text-end">Referencia</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${ecoPage.raws()}">
+                    <td><code th:text="${r.code()}"></code></td>
+                    <td th:text="${r.name()}"></td>
+                    <td th:text="${r.tier()}"></td>
+                    <td><input class="form-control form-control-sm eco-num" th:name="${'price_' + r.code()}"
+                               th:value="${r.basePrice()}" th:aria-label="${'Precio base de ' + r.name()}"></td>
+                    <td class="text-end" th:text="${r.price()}"></td>
+                </tr>
+                </tbody>
+            </table>
+            <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar precios base</button>
+        </form>
+    </section>
+
+    <section class="adm-card mb-3" id="eco-recipes">
+        <div class="adm-card-title">Recetas: lote</div>
+        <p class="adm-note small">Cantidad del producto por lote y pulsos que tarda un lote con el edificio a nivel 1 y
+            toda su producción en esa receta. Las cantidades de los ingredientes se editan en la ficha del recurso.</p>
+        <form method="post" th:action="@{/admin/economy/recipes}">
+            <table class="table table-dark table-sm table-hover adm-table eco-table mb-2">
+                <thead><tr><th>Receta</th><th>Producto</th><th>Edificio</th><th>Ingredientes por lote</th>
+                    <th>Sale por lote</th><th>Pulsos por lote</th><th class="text-end">Referencia</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${ecoPage.recipes()}">
+                    <td><code th:text="${r.code()}"></code></td>
+                    <td th:text="${r.product()}"></td>
+                    <td class="small" th:text="${r.building()}"></td>
+                    <td class="small" th:text="${r.ingredients()}"></td>
+                    <td><input class="form-control form-control-sm eco-num" th:name="${'out_' + r.code()}"
+                               th:value="${r.output()}" th:aria-label="${'Sale por lote en ' + r.code()}"></td>
+                    <td><input class="form-control form-control-sm eco-num" th:name="${'pulses_' + r.code()}"
+                               th:value="${r.pulses()}" th:aria-label="${'Pulsos por lote en ' + r.code()}"></td>
+                    <td class="text-end" th:text="${r.price()}"></td>
+                </tr>
+                </tbody>
+            </table>
+            <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar lotes</button>
+        </form>
+    </section>
+
+    <section class="adm-card mb-3" id="eco-extraction">
+        <div class="adm-card-title">Extracción por pulso</div>
+        <p class="adm-note small">Lo que saca un edificio de extracción por nivel y pulso de la fuente de su distrito,
+            con riqueza 100 % (la riqueza de la fuente lo multiplica).</p>
+        <form method="post" th:action="@{/admin/economy/extraction}">
+            <table class="table table-dark table-sm table-hover adm-table eco-table mb-2">
+                <thead><tr><th>Edificio</th><th>Saca</th><th>Por nivel y pulso</th></tr></thead>
+                <tbody>
+                <tr th:each="b : ${ecoPage.extraction()}">
+                    <td><code th:text="${b.code()}"></code> <span th:text="${b.name()}"></span></td>
+                    <td class="small" th:text="${b.resources()}"></td>
+                    <td><input class="form-control form-control-sm eco-num" th:name="${'ext_' + b.code()}"
+                               th:value="${b.perPulse()}" th:aria-label="${'Extracción de ' + b.name()}"></td>
+                </tr>
+                </tbody>
+            </table>
+            <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar extracción</button>
+        </form>
+    </section>
+
+    <section class="adm-card mb-3" id="eco-needs">
+        <div class="adm-card-title">Necesidades de la población</div>
+        <p class="adm-note small">Consumo por cada 1000 habitantes y pulso. Básicas: sin ellas la población no crece y
+            luego baja. Confort: estabilidad y rendimiento. Lujo: impuestos (y poder político, paso 9.2).</p>
+        <form method="post" th:action="@{/admin/economy/needs}">
+            <table class="table table-dark table-sm table-hover adm-table eco-table mb-2">
+                <thead><tr><th>Recurso</th><th>Necesidad</th><th>Por 1000 y pulso</th></tr></thead>
+                <tbody>
+                <tr th:each="n : ${ecoPage.needs()}">
+                    <td><code th:text="${n.code()}"></code> <span th:text="${n.name()}"></span></td>
+                    <td><select class="form-select form-select-sm" th:name="${'tier_' + n.code()}"
+                                th:aria-label="${'Necesidad que cubre ' + n.name()}">
+                        <option value="">—</option>
+                        <option th:each="t : ${ecoPage.tiers()}" th:value="${t.value()}" th:text="${t.label()}"
+                                th:selected="${t.value() == n.tier()}"></option>
+                    </select></td>
+                    <td><input class="form-control form-control-sm eco-num" th:name="${'need_' + n.code()}"
+                               th:value="${n.per1000()}" th:aria-label="${'Consumo de ' + n.name()}"></td>
+                </tr>
+                </tbody>
+            </table>
+            <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar necesidades</button>
+        </form>
+    </section>
+</div>
+</body>
+</html>

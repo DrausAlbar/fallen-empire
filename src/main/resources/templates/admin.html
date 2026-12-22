@@ -30,6 +30,7 @@
             <div class="adm-nav-group">Economía</div>
             <a th:href="@{/admin/resources}" th:classappend="${tab == 'resources' ? 'active' : ''}"><i class="fa-solid fa-cubes"></i> Recursos y recetas</a>
             <a th:href="@{/admin/constructions}" th:classappend="${tab == 'constructions' ? 'active' : ''}"><i class="fa-solid fa-trowel-bricks"></i> Construcciones</a>
+            <a th:href="@{/admin/economy}" th:classappend="${tab == 'economy' ? 'active' : ''}"><i class="fa-solid fa-scale-balanced"></i> Producción y precios</a>
             <div class="adm-nav-group">Mapa</div>
             <a th:href="@{/admin/places}" th:classappend="${tab == 'places' ? 'active' : ''}"><i class="fa-solid fa-earth-americas"></i> Lugares</a>
             <div class="adm-nav-group">Contenido</div>
@@ -64,6 +65,9 @@
         <th:block th:case="'resources'"><h3>Recursos y recetas</h3>
             <p>Catálogo de economía del modo colonias: cada recurso con su receta, el edificio que lo produce y su
                 cadena completa. Abre un recurso para ver de qué se hace y en qué se usa.</p></th:block>
+        <th:block th:case="'economy'"><h3>Producción y precios</h3>
+            <p>Lotes de producción, extracción, precios base y necesidades de la población del modo colonias, con el
+                precio de referencia calculado.</p></th:block>
         <th:block th:case="'constructions'"><h3>Construcciones</h3>
             <p>Lo que se construye en las colonias: en qué distritos va, hasta qué nivel y lo que cuesta, tarda y
                 aporta cada nivel.</p></th:block>
@@ -595,6 +599,7 @@
         <!-- ================= Lugares (mapa) ================= -->
         <div th:if="${tab == 'places'}" th:insert="~{fragments/admin_places.html :: places}"></div>
         <div th:if="${tab == 'constructions'}" th:insert="~{fragments/admin_constructions.html :: constructions}"></div>
+    <div th:if="${tab == 'economy'}" th:insert="~{fragments/admin_economy.html :: economy}"></div>
 
         <div th:if="${tab == 'cards'}">
             <p class="adm-note">Las tarjetas del mapa de la batalla, con las clases y las armas actuales y datos de
