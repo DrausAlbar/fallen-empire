@@ -282,6 +282,7 @@ public class AdminController {
         Weapon w = catalog.weapon(weaponCode == null ? "MAIN_BATTERY" : weaponCode);
         model.addAttribute("tab", "mechanics");
         model.addAttribute("sections", catalog.mechanics());
+        model.addAttribute("colonySections", catalog.colonyMechanics());
         model.addAttribute("initialSupplies", AdminCatalogService.num(edit.initialSupplies()));
         model.addAttribute("weaponOptions", catalog.weaponOptions(w == null ? null : w.getCode()));
         model.addAttribute("infoOptions", catalog.infoOptions(level));

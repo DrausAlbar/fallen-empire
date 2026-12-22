@@ -146,6 +146,11 @@ public class AdminCatalogService {
         return MechanicsCatalog.sections();
     }
 
+    /** Las fichas del modo colonias, igual que las de la batalla (MechanicsCatalog.COLONY_DOCS). */
+    public List<AdminView.Section> colonyMechanics() {
+        return MechanicsCatalog.colonySections();
+    }
+
     // ---------- Formato ----------
 
     /** Número con hasta dos decimales y coma decimal (DocText.num, compartido con las fichas de mecánicas). */

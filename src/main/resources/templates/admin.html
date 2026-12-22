@@ -46,9 +46,9 @@
         <th:block th:case="'matrix'"><h3>Matriz de combate</h3>
             <p>Quién acierta a quién y cuánto tarda cada clase en destruir a cada otra, con las fórmulas del motor y
                 los valores actuales.</p></th:block>
-        <th:block th:case="'mechanics'"><h3>Mecánicas de la batalla</h3>
-            <p>Todas las reglas, en el orden en que se aplican, con sus constantes actuales. Debajo de la calculadora,
-                el índice.</p></th:block>
+        <th:block th:case="'mechanics'"><h3>Mecánicas</h3>
+            <p>Todas las reglas de la batalla, en el orden en que se aplican, con sus constantes actuales (debajo de la
+                calculadora, el índice), y después las del modo colonias.</p></th:block>
         <th:block th:case="'ships'"><h3>Naves</h3>
             <p>Todos los valores de cada clase. La velocidad y los sensores salen de su equipamiento.</p></th:block>
         <th:block th:case="'weapons'"><h3>Armas</h3>
@@ -754,18 +754,14 @@
                 <a th:each="sec : ${sections}" th:href="${'#m-' + sec.id()}"><i th:class="${'fa-solid ' + sec.icon()}"></i><span th:text="${sec.title()}"></span></a>
             </nav>
             <div class="mech">
-                <div class="adm-card" th:each="sec : ${sections}" th:id="${'m-' + sec.id()}">
-                    <div class="adm-card-title"><i th:class="${'fa-solid ' + sec.icon()}"></i><span th:text="${sec.title()}"></span></div>
-                    <div class="adm-note mb-2" th:if="${sec.text() != null}" th:text="${sec.text()}"></div>
-                    <ol th:unless="${#lists.isEmpty(sec.steps())}"><li th:each="st : ${sec.steps()}" th:text="${st}"></li></ol>
-                    <table th:unless="${#lists.isEmpty(sec.rules())}" class="table table-dark table-sm adm-table mb-0">
-                        <tr class="adm-rule" th:each="r : ${sec.rules()}">
-                            <th style="width:28%" th:text="${r.name()}"></th>
-                            <td style="width:32%"><code th:text="${r.value()}"></code></td>
-                            <td class="adm-note" th:text="${r.note()}"></td>
-                        </tr>
-                    </table>
-                </div>
+                <th:block th:each="sec : ${sections}"><div th:replace="~{fragments/admin_fr.html :: mechCard(${sec})}"></div></th:block>
+            </div>
+            <h5 class="adm-mech-group mt-2"><i class="fa-solid fa-earth-americas"></i> Modo colonias</h5>
+            <nav class="adm-toc mb-3">
+                <a th:each="sec : ${colonySections}" th:href="${'#m-' + sec.id()}"><i th:class="${'fa-solid ' + sec.icon()}"></i><span th:text="${sec.title()}"></span></a>
+            </nav>
+            <div class="mech">
+                <th:block th:each="sec : ${colonySections}"><div th:replace="~{fragments/admin_fr.html :: mechCard(${sec})}"></div></th:block>
             </div>
         </div>
     </div>

@@ -32,5 +32,19 @@
             <ul class="mb-0"><li th:each="e : ${errors}" th:text="${e}"></li></ul>
         </div>
     </th:block>
+
+    <!-- Ficha de la pestaña Mecánicas (una DocSection de la batalla o del modo colonias). -->
+    <div th:fragment="mechCard(sec)" class="adm-card" th:id="${'m-' + sec.id()}">
+        <div class="adm-card-title"><i th:class="${'fa-solid ' + sec.icon()}"></i><span th:text="${sec.title()}"></span></div>
+        <div class="adm-note mb-2" th:if="${sec.text() != null}" th:text="${sec.text()}"></div>
+        <ol th:unless="${#lists.isEmpty(sec.steps())}"><li th:each="st : ${sec.steps()}" th:text="${st}"></li></ol>
+        <table th:unless="${#lists.isEmpty(sec.rules())}" class="table table-dark table-sm adm-table mb-0">
+            <tr class="adm-rule" th:each="r : ${sec.rules()}">
+                <th style="width:28%" th:text="${r.name()}"></th>
+                <td style="width:32%"><code th:text="${r.value()}"></code></td>
+                <td class="adm-note" th:text="${r.note()}"></td>
+            </tr>
+        </table>
+    </div>
 </body>
 </html>

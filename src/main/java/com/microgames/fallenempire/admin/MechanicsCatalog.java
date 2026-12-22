@@ -22,10 +22,16 @@ import com.microgames.fallenempire.battle.objective.end.BattleEndDoc;
 import com.microgames.fallenempire.battle.orders.OrdersDoc;
 import com.microgames.fallenempire.battle.rules.TimeDoc;
 import com.microgames.fallenempire.battle.turn.TurnDoc;
+import com.microgames.fallenempire.factions.FactionsDoc;
+import com.microgames.fallenempire.victory.VictoryDoc;
+import com.microgames.fallenempire.warfare.BattleResolverDoc;
+import com.microgames.fallenempire.warfare.ProtectionDoc;
+import com.microgames.fallenempire.warfare.SiegeDoc;
 
 /**
  * Pestaña Mecánicas: junta las fichas (DocSection) que cada mecánica y misión escribe en su clase *Doc, junto a su
- * código, en el orden en que conviene leerlas. Para una mecánica nueva: su *Doc en su paquete y una línea aquí.
+ * código, en el orden en que conviene leerlas. Para una mecánica nueva: su *Doc en su paquete y una línea aquí (en
+ * DOCS si es de la batalla, en COLONY_DOCS si es del modo colonias).
  */
 final class MechanicsCatalog {
 
@@ -49,12 +55,29 @@ final class MechanicsCatalog {
             ObjectiveDoc::doc,
             BattleEndDoc::doc);
 
+    /** Las fichas del modo colonias: de momento, sus piezas intercambiables (docs/plan-colonias.md 5.3). */
+    static final List<Supplier<DocSection>> COLONY_DOCS = List.of(
+            VictoryDoc::doc,
+            BattleResolverDoc::doc,
+            ProtectionDoc::doc,
+            SiegeDoc::doc,
+            FactionsDoc::doc);
+
     private MechanicsCatalog() {
     }
 
-    /** Las fichas para la vista de la herramienta. */
+    /** Las fichas de la batalla para la vista de la herramienta. */
     static List<AdminView.Section> sections() {
-        return DOCS.stream().map(d -> view(d.get())).toList();
+        return views(DOCS);
+    }
+
+    /** Las fichas del modo colonias para la vista de la herramienta. */
+    static List<AdminView.Section> colonySections() {
+        return views(COLONY_DOCS);
+    }
+
+    private static List<AdminView.Section> views(List<Supplier<DocSection>> docs) {
+        return docs.stream().map(d -> view(d.get())).toList();
     }
 
     private static AdminView.Section view(DocSection d) {
