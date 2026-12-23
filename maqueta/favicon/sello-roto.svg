@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0F172A" stroke="#38BDF8" stroke-opacity=".35" stroke-width="2"/>
+  <!-- Anillo del sello con un hueco abajo a la derecha (r=19: circunferencia ≈ 119.4) -->
+  <circle cx="31" cy="31" r="19" fill="none" stroke="#38BDF8" stroke-width="6"
+          stroke-dasharray="99.5 19.9" stroke-dashoffset="94.5"/>
+  <!-- Trozo desprendido -->
+  <g transform="translate(4.5 4.5)">
+    <path d="M46.6 41.6 A19 19 0 0 1 41.6 46.6" fill="none" stroke="#38BDF8" stroke-width="6" stroke-opacity=".7"/>
+  </g>
+  <!-- Estrella central de cuatro puntas -->
+  <path d="M31 18 L34 28 L44 31 L34 34 L31 44 L28 34 L18 31 L28 28 Z" fill="#38BDF8"/>
+</svg>

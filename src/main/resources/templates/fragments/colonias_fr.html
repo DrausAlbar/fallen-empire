@@ -20,6 +20,8 @@
     <style th:inline="css">:root { --mg-accent: [(${currentProfile?.themeAccent() ?: '#38BDF8'})]; --mg-base: [(${currentProfile?.themeBase() ?: '#0F172A'})]; }</style>
     <link rel="stylesheet" th:href="@{/css/fe-ornaments.css}">
     <link rel="stylesheet" th:href="@{/css/colonias-web.css}">
+    <link rel="stylesheet" th:href="@{/css/fe-icons.css}">
+    <link th:replace="~{fragments/fe_fr.html :: fe_favicon}">
     <th:block th:replace="${enlaces}"></th:block>
 </head>
 

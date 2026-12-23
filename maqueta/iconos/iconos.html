@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Fallen Empire · iconos generales</title>
+<!-- Catálogo de src/main/resources/static/images/icons/general.svg. Generado: el sprite va copiado abajo para que la
+     página se abra sin servidor; si cambia el sprite, regenerar (mismo bloque). -->
+<style>
+  :root { --a: #38BDF8; --b: #0F172A; color-scheme: dark; }
+  body { margin: 0; padding: 26px; background: var(--b); color: #cbd5e1; font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 6px; color: #f1f5f9; }
+  .temas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 20px; }
+  .temas button { border: 1px solid #ffffff22; background: #ffffff0d; color: #e2e8f0; border-radius: 6px; padding: 4px 9px; cursor: pointer; font-size: 12px; }
+  .temas button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #94a3b8; margin: 22px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .ico { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 10px; border-radius: 10px;
+         background: #ffffff08; border: 1px solid #ffffff12; color: var(--a); }
+  .ico svg { width: 36px; height: 36px; }
+  .ico .peq { display: flex; gap: 8px; color: #e2e8f0; }
+  .ico .peq svg { width: 16px; height: 16px; } .ico .peq svg + svg { width: 20px; height: 20px; }
+  .ico code { font-size: 11px; color: #94a3b8; }
+  .muestra { margin-top: 26px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .muestra span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 8px; background: #ffffff10; color: #e2e8f0; }
+  .muestra svg { width: 18px; height: 18px; color: var(--a); }
+</style>
+</head>
+<body>
+<h1>Fallen Empire · iconos generales</h1>
+<div>Fragmento: <code>&lt;svg th:replace="~{fragments/fe_fr.html :: fe_ico('flota')}"&gt;&lt;/svg&gt;</code> · se ven en el color del texto (currentColor).</div>
+<div class="temas" id="temas"></div>
+<div id="out"></div>
+<div class="muestra" id="muestra"></div>
+<div style="display:none">
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Iconos generales de las webs del juego. Todo en currentColor (el trazo y, con opacidad, los rellenos): el color lo
+       pone la página, así que siguen el tema del perfil. Mismo estilo que recursos.svg: 24x24, trazo de 1.7, puntas
+       redondas. Uso: <svg th:replace="~{fragments/fe_fr.html :: fe_ico('flota')}"></svg> (clase .fe-ico en
+       css/fe-icons.css) o <svg class="fe-ico"><use href=".../general.svg#ico-flota"/></svg>.
+       Catálogo con todos: maqueta/iconos/iconos.html. -->
+
+  <!-- ===================== Secciones ===================== -->
+
+  <!-- Dominio: estandarte con la estrella -->
+  <symbol id="ico-dominio" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4 H19.5"/>
+      <path d="M7 4 V19 L12 15.5 L17 19 V4" fill="currentColor" fill-opacity=".25"/>
+      <path d="M12 6.8 L12.9 9.6 L15.6 10.5 L12.9 11.4 L12 14.2 L11.1 11.4 L8.4 10.5 L11.1 9.6 Z" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Colonia: cúpula sobre el suelo, con antena -->
+  <symbol id="ico-colonia" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 16 A6 6 0 0 1 18 16 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M3 16 H21"/>
+      <path d="M12 10 V6"/>
+      <circle cx="12" cy="4.6" r="1.2" fill="currentColor" stroke="none"/>
+      <path d="M5.5 19.5 H18.5" stroke-opacity=".5"/>
+    </g>
+  </symbol>
+
+  <!-- Sistema: estrella con dos órbitas y sus planetas -->
+  <symbol id="ico-sistema" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>
+      <circle cx="12" cy="12" r="6"/>
+      <circle cx="12" cy="12" r="9.5" stroke-opacity=".5"/>
+      <circle cx="16.2" cy="7.8" r="1.8" fill="currentColor" stroke="none"/>
+      <circle cx="2.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Galaxia: espiral de dos brazos -->
+  <symbol id="ico-galaxia" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-30 12 12)" fill="currentColor" fill-opacity=".18" stroke="none"/>
+      <circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/>
+      <path d="M12 9.6 C15.5 7 20.5 8.8 20.5 13.2 C20.3 18 14.5 20.6 9.5 19"/>
+      <path d="M12 14.4 C8.5 17 3.5 15.2 3.5 10.8 C3.7 6 9.5 3.4 14.5 5"/>
+    </g>
+  </symbol>
+
+  <!-- Mapa: plano plegado en tres -->
+  <symbol id="ico-mapa" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 4 L15 6 V20 L9 18 Z" fill="currentColor" fill-opacity=".25" stroke="none"/>
+      <path d="M3 6 L9 4 L15 6 L21 4 V18 L15 20 L9 18 L3 20 Z"/>
+      <path d="M9 4 V18 M15 6 V20"/>
+    </g>
+  </symbol>
+
+  <!-- Flota: nave -->
+  <symbol id="ico-flota" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2.5 L16 11 V15.5 L19.5 19 V21 L15 19.5 H9 L4.5 21 V19 L8 15.5 V11 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M12 7.5 V12"/>
+      <path d="M10.5 19.5 V21.5 M13.5 19.5 V21.5" stroke-opacity=".6"/>
+    </g>
+  </symbol>
+
+  <!-- Astillero: nave dentro del marco de la grada -->
+  <symbol id="ico-astillero" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 7.5 V3 H7.5 M16.5 3 H21 V7.5 M21 16.5 V21 H16.5 M7.5 21 H3 V16.5"/>
+      <path d="M12 6 L15.5 12.5 V16 L12 14.5 L8.5 16 V12.5 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Estación: módulo central con paneles solares -->
+  <symbol id="ico-estacion" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity=".25"/>
+      <path d="M2 9.5 H6.5 V14.5 H2 Z M17.5 9.5 H22 V14.5 H17.5 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M6.5 12 H9 M15 12 H17.5"/>
+      <path d="M12 9 V4.5 M10 4.5 H14 M12 15 V19.5 M10 19.5 H14"/>
+    </g>
+  </symbol>
+
+  <!-- Logística: caja de carga -->
+  <symbol id="ico-logistica" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 7.5 L12 3.5 L20 7.5 L12 11.5 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M4 7.5 V16.5 L12 20.5 L20 16.5 V7.5"/>
+      <path d="M12 11.5 V20.5"/>
+      <path d="M8 5.5 L16 9.5" stroke-opacity=".5"/>
+    </g>
+  </symbol>
+
+  <!-- Ruta: de un punto a otro -->
+  <symbol id="ico-ruta" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="5" cy="18.5" r="2.3" fill="currentColor" fill-opacity=".25"/>
+      <circle cx="19" cy="5.5" r="2.3" fill="currentColor" stroke="none"/>
+      <path d="M7.2 17.2 C12.5 15.5 11.5 8.5 16.8 6.8" stroke-dasharray="2 2.6"/>
+    </g>
+  </symbol>
+
+  <!-- Registro: hoja con renglones -->
+  <symbol id="ico-registro" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 3 V7 H19 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M6 3 H15 L19 7 V21 H6 Z"/>
+      <path d="M9 11 H16 M9 14.5 H16 M9 18 H13"/>
+    </g>
+  </symbol>
+
+  <!-- Diplomacia: tratado con sello -->
+  <symbol id="ico-diplomacia" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20 H5 V3 H17 V12.5"/>
+      <path d="M8 7 H14 M8 10.5 H13"/>
+      <circle cx="16.5" cy="16" r="3.5" fill="currentColor" fill-opacity=".25"/>
+      <path d="M15 19.3 V22.5 L16.5 21.5 L18 22.5 V19.3"/>
+    </g>
+  </symbol>
+
+  <!-- Alianza: dos anillos entrelazados -->
+  <symbol id="ico-alianza" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 7.4 A5.5 5.5 0 0 1 12 16.6 A5.5 5.5 0 0 1 12 7.4 Z" fill="currentColor" fill-opacity=".35" stroke="none"/>
+      <circle cx="9" cy="12" r="5.5"/>
+      <circle cx="15" cy="12" r="5.5"/>
+    </g>
+  </symbol>
+
+  <!-- Facción: bandera -->
+  <symbol id="ico-faccion" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 21 V3"/>
+      <path d="M5 4 H18.5 L15.5 8 L18.5 12 H5" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Mercado: balanza -->
+  <symbol id="ico-mercado" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 5 V20 M8 20 H16 M4.5 7 H19.5"/>
+      <circle cx="12" cy="4.2" r="1.2" fill="currentColor" stroke="none"/>
+      <path d="M4.5 7 L2.3 13 M4.5 7 L6.7 13 M19.5 7 L17.3 13 M19.5 7 L21.7 13"/>
+      <path d="M2 13 A2.5 2.5 0 0 0 7 13 Z M17 13 A2.5 2.5 0 0 0 22 13 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Industria: fábrica -->
+  <symbol id="ico-industria" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 20 V11 L8 14 V11 L13 14 V4 H18 V20 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M6 17 H7.5 M10 17 H11.5 M14.5 17 H16"/>
+    </g>
+  </symbol>
+
+  <!-- Construcción: grúa con su carga -->
+  <symbol id="ico-construccion" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 21 V3 M4 21 H10"/>
+      <path d="M3 6.5 H20.5"/>
+      <path d="M7 3 L3 6.5 M7 3 L12.5 6.5" stroke-opacity=".6"/>
+      <path d="M17 6.5 V12"/>
+      <path d="M14.5 12.5 H19.5 V17 H14.5 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Población: dos personas -->
+  <symbol id="ico-poblacion" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="16" cy="7.5" r="2.6" stroke-opacity=".6"/>
+      <path d="M15.5 13 C18.5 13 21 14.8 21 18.5" stroke-opacity=".6"/>
+      <circle cx="9" cy="8.5" r="3.2" fill="currentColor" fill-opacity=".25"/>
+      <path d="M3 20 C3 16.2 5.6 14 9 14 C12.4 14 15 16.2 15 20 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Energía: rayo -->
+  <symbol id="ico-energia" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13.5 2.5 L5 13.5 H11 L10 21.5 L19 10 H13 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Defensa: escudo de dos tonos -->
+  <symbol id="ico-defensa" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 V21 C8.5 19.5 5 16 5 11 V6 Z" fill="currentColor" fill-opacity=".35" stroke="none"/>
+      <path d="M12 3 L19 6 V11 C19 16 15.5 19.5 12 21 C8.5 19.5 5 16 5 11 V6 Z"/>
+    </g>
+  </symbol>
+
+  <!-- Ataque: mira -->
+  <symbol id="ico-ataque" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="7" fill="currentColor" fill-opacity=".2"/>
+      <path d="M12 2 V7 M12 17 V22 M2 12 H7 M17 12 H22"/>
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Visión: ojo -->
+  <symbol id="ico-vision" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12 C5 6.5 19 6.5 22 12 C19 17.5 5 17.5 2 12 Z" fill="currentColor" fill-opacity=".2"/>
+      <circle cx="12" cy="12" r="3.4"/>
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Sensores: radar con barrido y un contacto -->
+  <symbol id="ico-radar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 12 V3 A9 9 0 0 1 19.8 7.5 Z" fill="currentColor" fill-opacity=".3" stroke="none"/>
+      <circle cx="12" cy="12" r="9"/>
+      <circle cx="12" cy="12" r="5" stroke-opacity=".5"/>
+      <path d="M12 12 L19.8 7.5"/>
+      <circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Jugador: persona -->
+  <symbol id="ico-jugador" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="3.8" fill="currentColor" fill-opacity=".25"/>
+      <path d="M4.5 20.5 C5 15.5 8.5 13.5 12 13.5 C15.5 13.5 19 15.5 19.5 20.5 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- ===================== Acciones ===================== -->
+
+  <symbol id="ico-anadir" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M12 5 V19 M5 12 H19"/>
+    </g>
+  </symbol>
+
+  <symbol id="ico-quitar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M5 12 H19"/>
+    </g>
+  </symbol>
+
+  <!-- Editar: lápiz -->
+  <symbol id="ico-editar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 20 L5 15.5 L15.5 5 A2.1 2.1 0 0 1 19 8.5 L8.5 19 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M13.5 7 L17 10.5"/>
+    </g>
+  </symbol>
+
+  <!-- Borrar: papelera -->
+  <symbol id="ico-borrar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 6.5 L7 20.5 H17 L18 6.5" fill="currentColor" fill-opacity=".25"/>
+      <path d="M4 6.5 H20 M9 6.5 V4 H15 V6.5"/>
+      <path d="M10 10 V17 M14 10 V17"/>
+    </g>
+  </symbol>
+
+  <!-- Buscar: lupa -->
+  <symbol id="ico-buscar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10.5" cy="10.5" r="6" fill="currentColor" fill-opacity=".2"/>
+      <path d="M15 15 L20.5 20.5" stroke-width="2.2"/>
+    </g>
+  </symbol>
+
+  <!-- Filtrar: embudo -->
+  <symbol id="ico-filtrar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 4.5 H20.5 L14 12.5 V19 L10 21 V12.5 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Ajustes: engranaje -->
+  <symbol id="ico-ajustes" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M18.3 12 H21.3 M2.7 12 H5.7 M12 18.3 V21.3 M12 2.7 V5.7 M16.45 16.45 L18.58 18.58 M7.55 16.45 L5.42 18.58 M7.55 7.55 L5.42 5.42 M16.45 7.55 L18.58 5.42" stroke-width="3" stroke-linecap="butt"/>
+      <circle cx="12" cy="12" r="6.3" fill="currentColor" fill-opacity=".25"/>
+      <circle cx="12" cy="12" r="2.4"/>
+    </g>
+  </symbol>
+
+  <!-- Actualizar: flecha en círculo -->
+  <symbol id="ico-actualizar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19.5 12 A7.5 7.5 0 1 1 17.3 6.7"/>
+      <path d="M13.5 6.7 H17.3 V2.9"/>
+    </g>
+  </symbol>
+
+  <!-- Salir: puerta y flecha -->
+  <symbol id="ico-salir" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 4 H13 V20 H5 Z" fill="currentColor" fill-opacity=".2" stroke="none"/>
+      <path d="M13 4 H5 V20 H13"/>
+      <path d="M10 12 H20 M16.5 8.5 L20 12 L16.5 15.5"/>
+    </g>
+  </symbol>
+
+  <!-- Enlace externo -->
+  <symbol id="ico-externo" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M18 14 V19 A1 1 0 0 1 17 20 H5 A1 1 0 0 1 4 19 V7 A1 1 0 0 1 5 6 H10"/>
+      <path d="M14 4 H20 V10 M20 4 L11 13"/>
+    </g>
+  </symbol>
+
+  <!-- Flechas: desplegar, plegar, siguiente, anterior -->
+  <symbol id="ico-desplegar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></g>
+  </symbol>
+  <symbol id="ico-plegar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15 L12 9 L18 15"/></g>
+  </symbol>
+  <symbol id="ico-siguiente" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></g>
+  </symbol>
+  <symbol id="ico-anterior" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6 L9 12 L15 18"/></g>
+  </symbol>
+
+  <!-- ===================== Estado y avisos ===================== -->
+
+  <symbol id="ico-ok" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".2"/>
+      <path d="M8 12.5 L11 15.5 L16.5 9" stroke-width="2"/>
+    </g>
+  </symbol>
+
+  <symbol id="ico-cancelar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".2"/>
+      <path d="M9 9 L15 15 M15 9 L9 15" stroke-width="2"/>
+    </g>
+  </symbol>
+
+  <symbol id="ico-info" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".2"/>
+      <path d="M12 11 V16.5" stroke-width="2"/>
+      <circle cx="12" cy="7.8" r="1.2" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Aviso: triángulo -->
+  <symbol id="ico-aviso" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 L21.5 19.5 H2.5 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M12 9.5 V13.5" stroke-width="2"/>
+      <circle cx="12" cy="16.4" r="1.2" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Error: octógono -->
+  <symbol id="ico-error" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8.3 3 H15.7 L21 8.3 V15.7 L15.7 21 H8.3 L3 15.7 V8.3 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M9.5 9.5 L14.5 14.5 M14.5 9.5 L9.5 14.5" stroke-width="2"/>
+    </g>
+  </symbol>
+
+  <!-- Bloqueado: candado -->
+  <symbol id="ico-bloqueado" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5.5" y="11" width="13" height="9.5" rx="1.5" fill="currentColor" fill-opacity=".25"/>
+      <path d="M8.5 11 V8 A3.5 3.5 0 0 1 15.5 8 V11"/>
+      <path d="M12 14.5 V17"/>
+    </g>
+  </symbol>
+
+  <!-- Favorito: estrella -->
+  <symbol id="ico-favorito" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 L14.6 8.9 L21 9.5 L16.2 13.8 L17.6 20.1 L12 16.8 L6.4 20.1 L7.8 13.8 L3 9.5 L9.4 8.9 Z" fill="currentColor" fill-opacity=".25"/>
+    </g>
+  </symbol>
+
+  <!-- Tiempo (UT): reloj de arena -->
+  <symbol id="ico-tiempo" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6.5 3 H17.5 M6.5 21 H17.5"/>
+      <path d="M8 3 C8 9 12 10 12 12 C12 14 8 15 8 21 M16 3 C16 9 12 10 12 12 C12 14 16 15 16 21"/>
+      <path d="M9.4 7 H14.6 C14 8.8 12.6 9.6 12 10.3 C11.4 9.6 10 8.8 9.4 7 Z" fill="currentColor" fill-opacity=".45" stroke="none"/>
+      <path d="M9 19.5 C9.5 17 12 16 12 15.5 C12 16 14.5 17 15 19.5 Z" fill="currentColor" fill-opacity=".45" stroke="none"/>
+    </g>
+  </symbol>
+
+  <!-- Reloj -->
+  <symbol id="ico-reloj" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".2"/>
+      <path d="M12 7 V12 L15.5 14"/>
+    </g>
+  </symbol>
+
+  <!-- Mensaje: sobre -->
+  <symbol id="ico-mensaje" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="5.5" width="18" height="13" rx="1.5" fill="currentColor" fill-opacity=".2"/>
+      <path d="M3.5 6.5 L12 13 L20.5 6.5"/>
+    </g>
+  </symbol>
+
+  <!-- Notificación: campana -->
+  <symbol id="ico-notificacion" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 16 V11 A6 6 0 0 1 18 11 V16 L19.5 18 H4.5 Z" fill="currentColor" fill-opacity=".25"/>
+      <path d="M12 3.5 V5"/>
+      <path d="M10 20.3 Q12 22.6 14 20.3"/>
+    </g>
+  </symbol>
+</svg>
+</div>
+<script>
+const TEMAS = [['Cielo','#38BDF8','#0F172A'],['Esmeralda','#34D399','#0A1A15'],['Ámbar','#FBBF24','#19130A'],['Rosa','#F472B6','#1B0F17'],
+  ['Violeta','#A78BFA','#130F24'],['Coral','#FB7185','#1C0D11'],['Océano','#22D3EE','#04161C'],['Volcán','#FB923C','#180A05'],
+  ['Lima','#A3E635','#0D1407'],['Medianoche','#818CF8','#07080F'],['Grafito','#E2E8F0','#121315']];
+const GRUPOS = { 'Secciones': ['dominio','colonia','sistema','galaxia','mapa','flota','astillero','estacion','logistica','ruta','registro',
+  'diplomacia','alianza','faccion','mercado','industria','construccion','poblacion','energia','defensa','ataque','vision','radar','jugador'],
+  'Acciones': ['anadir','quitar','editar','borrar','buscar','filtrar','ajustes','actualizar','salir','externo','desplegar','plegar','siguiente','anterior'],
+  'Estado y avisos': ['ok','cancelar','info','aviso','error','bloqueado','favorito','tiempo','reloj','mensaje','notificacion'] };
+const ico = n => `<svg aria-hidden="true"><use href="#ico-${n}"/></svg>`;
+let h = '';
+for (const [g, ns] of Object.entries(GRUPOS))
+  h += `<h2>${g}</h2><div class="grid">` + ns.map(n => `<div class="ico">${ico(n)}<div class="peq">${ico(n)}${ico(n)}</div><code>${n}</code></div>`).join('') + '</div>';
+document.getElementById('out').innerHTML = h;
+document.getElementById('muestra').innerHTML = [['flota','Mis flotas'],['diplomacia','Diplomacia'],['aviso','3 flotas hostiles'],['tiempo','12 UT'],['ok','Confirmar']]
+  .map(([n, t]) => `<span>${ico(n)}${t}</span>`).join('');
+const sinUsar = [...document.querySelectorAll('symbol')].map(s => s.id.slice(4)).filter(n => !Object.values(GRUPOS).flat().includes(n));
+if (sinUsar.length) document.getElementById('out').insertAdjacentHTML('afterbegin', `<p style="color:#f87171">Sin catalogar: ${sinUsar.join(', ')}</p>`);
+document.getElementById('temas').innerHTML = TEMAS.map(([n,a,b]) => `<button data-a="${a}" data-b="${b}"><i style="background:${a}"></i>${n}</button>`).join('');
+document.querySelectorAll('#temas button').forEach(b => b.onclick = () => {
+  document.documentElement.style.setProperty('--a', b.dataset.a); document.documentElement.style.setProperty('--b', b.dataset.b); });
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0F172A" stroke="#38BDF8" stroke-opacity=".35" stroke-width="2"/>
+  <!-- Mitad izquierda -->
+  <path d="M31 6 L32 19 L29 30 L33 41 L31 57 L23.5 39.5 L6 31 L23.5 23.5 Z" fill="#38BDF8"/>
+  <!-- Mitad derecha, desprendida -->
+  <g transform="translate(3 4)">
+    <path d="M31 6 L38.5 23.5 L56 31 L38.5 38.5 L31 57 L33 41 L29 30 L32 19 Z" fill="#38BDF8" fill-opacity=".65"/>
+  </g>
+  <!-- Esquirla -->
+  <path d="M50 50 L55 52 L51 56 Z" fill="#38BDF8" fill-opacity=".65"/>
+</svg>

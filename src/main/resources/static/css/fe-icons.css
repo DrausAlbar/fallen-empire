@@ -1,0 +1,15 @@
+/* Iconos generales (images/icons/general.svg, fragmento fe_ico de fragments/fe_fr.html). Toman el color del texto
+   (currentColor): para el color del tema, poner la clase en un elemento con color: var(--mg-accent). */
+.fe-ico {
+    width: 1.25em;
+    height: 1.25em;
+    flex-shrink: 0;
+    vertical-align: -0.25em;
+    overflow: visible;
+}
+
+.fe-ico.sm { width: 1em; height: 1em; vertical-align: -0.15em; }
+.fe-ico.lg { width: 1.75em; height: 1.75em; vertical-align: -0.45em; }
+
+/* En el color de acento del tema del perfil */
+.fe-ico.acento { color: var(--mg-accent); }

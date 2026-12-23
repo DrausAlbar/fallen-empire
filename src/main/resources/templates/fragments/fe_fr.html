@@ -14,7 +14,17 @@
     <!-- Tema del perfil de la web: los dos colores de los que sale toda la paleta (valores de una lista fija) -->
     <style th:inline="css">:root { --mg-accent: [(${currentProfile?.themeAccent() ?: '#38BDF8'})]; --mg-base: [(${currentProfile?.themeBase() ?: '#0F172A'})]; }</style>
     <link rel="stylesheet" th:href="@{/css/fe-common.css}">
+    <link rel="stylesheet" th:href="@{/css/fe-icons.css}">
+    <link th:replace="~{fragments/fe_fr.html :: fe_favicon}">
 </head>
+
+<!-- Favicon (estrella fracturada, static/images/favicon.svg) con los colores del tema del perfil (ThemedFavicon).
+     Lo incluyen fe_head y cw_head (fragments/colonias_fr.html). -->
+<link th:fragment="fe_favicon" rel="icon" type="image/svg+xml" th:href="${faviconHref}">
+
+<!-- Icono general (static/images/icons/general.svg, css/fe-icons.css), en el color del texto. nombre = id sin "ico-"
+     (catálogo: maqueta/iconos/iconos.html). Uso: <svg th:replace="~{fragments/fe_fr.html :: fe_ico('flota')}"></svg> -->
+<svg th:fragment="fe_ico(nombre)" class="fe-ico" aria-hidden="true"><use th:href="@{/images/icons/general.svg} + '#ico-' + ${nombre}"/></svg>
 
 
     <!-- Barra fija de arriba: música y, debajo, la línea de emisiones (static/js/fe-bar.js) -->

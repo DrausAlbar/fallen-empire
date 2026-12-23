@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path d="M32 3 L57 13 V33 C57 47 45 56 32 61 C19 56 7 47 7 33 V13 Z" fill="#0F172A" stroke="#38BDF8" stroke-width="3" stroke-linejoin="round"/>
+  <!-- F -->
+  <rect x="16" y="19" width="5" height="25" fill="#38BDF8"/>
+  <rect x="16" y="19" width="13" height="5" fill="#38BDF8"/>
+  <rect x="16" y="29" width="10" height="4.5" fill="#38BDF8"/>
+  <!-- E -->
+  <rect x="34" y="19" width="5" height="25" fill="#38BDF8"/>
+  <rect x="34" y="19" width="14" height="5" fill="#38BDF8"/>
+  <rect x="34" y="29" width="11" height="4.5" fill="#38BDF8"/>
+  <rect x="34" y="39" width="14" height="5" fill="#38BDF8"/>
+  <!-- Grieta -->
+  <path d="M42 4 L36 13 L31.5 24 L32.5 38 L29 49 L31 60" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

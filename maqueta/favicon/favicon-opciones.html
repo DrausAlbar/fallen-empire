@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Fallen Empire · opciones de favicon</title>
+<link rel="icon" id="fav" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px; background: #0b0d12; color: #cbd5e1; font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #f1f5f9; }
+  p.sub { margin: 0 0 24px; color: #94a3b8; }
+  .opt { margin-bottom: 30px; padding: 18px; border: 1px solid #1e293b; border-radius: 12px; background: #0f1219; }
+  .opt h2 { font-size: 16px; margin: 0 0 2px; color: #f1f5f9; }
+  .opt .desc { color: #94a3b8; margin: 0 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+  .cell svg { width: 64px; height: 64px; display: block; }
+  .cell small { font-size: 11px; color: #64748b; }
+  .cell:hover small { color: #e2e8f0; }
+  .sizes { display: flex; gap: 10px; align-items: flex-end; margin-left: 18px; padding-left: 18px; border-left: 1px solid #1e293b; }
+  .sizes svg { display: block; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 8px 8px 0 0; font-size: 12px; }
+  .tab.light { background: #f1f5f9; color: #0f172a; }
+  .tab.dark { background: #1e293b; color: #e2e8f0; }
+  .tab svg { width: 16px; height: 16px; }
+</style>
+</head>
+<body>
+<h1>Fallen Empire · opciones de favicon</h1>
+<p class="sub">Cada icono usa solo dos colores del tema del perfil: <b>acento</b> (--a) y <b>base</b> (--b).
+  Pulsa un icono para ponerlo en la pestaña de esta página.</p>
+<div id="out"></div>
+
+<script>
+// Los 11 temas de WebProfile (copia de ProfileOptions de la web).
+const THEMES = [
+  ['Cielo', '#38BDF8', '#0F172A'], ['Esmeralda', '#34D399', '#0A1A15'], ['Ámbar', '#FBBF24', '#19130A'],
+  ['Rosa', '#F472B6', '#1B0F17'], ['Violeta', '#A78BFA', '#130F24'], ['Coral', '#FB7185', '#1C0D11'],
+  ['Océano', '#22D3EE', '#04161C'], ['Volcán', '#FB923C', '#180A05'], ['Lima', '#A3E635', '#0D1407'],
+  ['Medianoche', '#818CF8', '#07080F'], ['Grafito', '#E2E8F0', '#121315']
+];
+
+// Mismo SVG que los archivos de esta carpeta; aquí los colores se sustituyen por los del tema.
+const OPTIONS = {
+  'corona-rota': ['1 · Corona rota', 'La corona del imperio partida por una grieta; la mitad derecha se ha caído.'],
+  'estrella-fracturada': ['2 · Estrella imperial fracturada', 'Estrella de ocho puntas partida en dos, con la mitad derecha desplazada.'],
+  'planeta-caido': ['3 · Planeta del anillo roto', 'Planeta con su anillo roto y un fragmento cayendo.'],
+  'sello-roto': ['4 · Sello roto', 'El anillo del sello imperial con un trozo desprendido; estrella en el centro. El más legible a 16 px.'],
+  'escudo-fe': ['5 · Escudo FE', 'Escudo con el monograma FE cruzado por una grieta.']
+};
+
+const svgs = {};
+async function load() {
+  for (const k of Object.keys(OPTIONS)) svgs[k] = await (await fetch(k + '.svg')).text();
+  render();
+}
+const paint = (svg, a, b, uid) => svg.replaceAll('#38BDF8', a).replaceAll('#0F172A', b).replaceAll('id="', 'id="' + uid).replaceAll('url(#', 'url(#' + uid);
+
+function render() {
+  let html = '', n = 0;
+  for (const [k, [title, desc]] of Object.entries(OPTIONS)) {
+    html += `<section class="opt"><h2>${title}</h2><p class="desc">${desc} <code>${k}.svg</code></p><div class="row">`;
+    for (const [name, a, b] of THEMES)
+      html += `<div class="cell" data-k="${k}" data-a="${a}" data-b="${b}">${paint(svgs[k], a, b, 'u' + n++)}<small>${name}</small></div>`;
+    const [_, a, b] = THEMES[0];
+    html += `<div class="sizes">`;
+    for (const s of [16, 24, 32, 48]) html += paint(svgs[k], a, b, 'u' + n++).replace('<svg', `<svg width="${s}" height="${s}"`);
+    html += `<span class="tab light">${paint(svgs[k], a, b, 'u' + n++)}Fallen Empire</span>`;
+    html += `<span class="tab dark">${paint(svgs[k], THEMES[4][1], THEMES[4][2], 'u' + n++)}Fallen Empire</span></div></div></section>`;
+  }
+  document.getElementById('out').innerHTML = html;
+  document.querySelectorAll('.cell').forEach(c => c.onclick = () => {
+    const svg = paint(svgs[c.dataset.k], c.dataset.a, c.dataset.b, 'f');
+    document.getElementById('fav').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  });
+}
+load().catch(() => document.getElementById('out').textContent =
+  'Abre esta página desde un servidor (p. ej. "npx serve" o "python -m http.server" en esta carpeta): el navegador no deja leer los SVG con file://.');
+</script>
+</body>
+</html>
