@@ -110,8 +110,11 @@ public class ControlStep implements PulseStep {
         }
     }
 
-    /** Poder por sistema y jugador. */
-    Map<Long, Map<Long, Double>> power(long gameId) {
+    /**
+     * Poder político por sistema y jugador ({@code GamePlayer}): sistema → jugador → poder. Lo usan también las
+     * vistas de la web de colonias (poder del jugador en cada sector).
+     */
+    public Map<Long, Map<Long, Double>> power(long gameId) {
         Map<Long, Map<Long, Double>> out = new HashMap<>();
         for (Colony c : colonies.findByGameIdOrderById(gameId)) {
             int levels = buildings.findByColonyIdOrderById(c.getId()).stream().mapToInt(ColonyBuilding::getLevel).sum();

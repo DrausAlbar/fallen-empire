@@ -16,35 +16,32 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.colony.EmpireService;
-import com.microgames.fallenempire.colony.view.StartViewService;
+import com.microgames.fallenempire.colony.view.GalaxyMap;
+import com.microgames.fallenempire.colony.view.GalaxyMapService;
 import com.microgames.fallenempire.game.dto.GameView;
-import com.microgames.fallenempire.game.engine.EmpireLog;
 import com.microgames.fallenempire.game.services.GameService;
 import com.microgames.fallenempire.map.view.GalaxyViewService;
 import com.microgames.fallenempire.map.view.GalaxyViews;
 import com.microgames.fallenempire.security.GamePrincipal;
 
 /**
- * Pantalla del mapa de una partida de colonias (galaxy.html): la galaxia dibujada y, al elegir un sistema, su detalle
- * por JSON (planetas, lunas y distritos si el jugador lo ve), y la elección del sector inicial. Solo para sus jugadores
- * y el personal.
+ * Pantalla del mapa de una partida de colonias (galaxy.html, web de colonias): la página con la navegación y la
+ * elección del sector inicial; los datos del mapa por JSON ({@link GalaxyMapService}) y, al elegir un sistema, su
+ * detalle (planetas, lunas y distritos si el jugador lo ve). Para quien ve la partida y el personal.
  */
 @Controller
 public class MapController {
 
     private final GameService games;
+    private final GalaxyMapService maps;
     private final GalaxyViewService views;
     private final EmpireService empires;
-    private final StartViewService starts;
-    private final EmpireLog log;
 
-    public MapController(GameService games, GalaxyViewService views, EmpireService empires,
-                         StartViewService starts, EmpireLog log) {
-        this.log = log;
+    public MapController(GameService games, GalaxyMapService maps, GalaxyViewService views, EmpireService empires) {
         this.games = games;
+        this.maps = maps;
         this.views = views;
         this.empires = empires;
-        this.starts = starts;
     }
 
     @GetMapping("/games/{id}/map")
@@ -55,18 +52,25 @@ public class MapController {
             flash.addFlashAttribute("errors", List.of("No participas en esa partida."));
             return "redirect:/games";
         }
-        Optional<GalaxyViews.GalaxyPage> page = views.page(id, game.get().name(), principal.getUserId(),
-                principal.isStaff());
+        Optional<GalaxyMap.Page> page = maps.page(id, game.get().name(), game.get().imperialDate(),
+                principal.getUserId(), principal.isStaff());
         if (page.isEmpty()) {
             flash.addFlashAttribute("errors", List.of("Esta partida no tiene mapa."));
             return "redirect:/games/" + id;
         }
-        model.addAttribute("galaxy", page.get());
-        model.addAttribute("start", starts.startChoice(id, principal.getUserId()).orElse(null));
-        model.addAttribute("imperialDate", game.get().imperialDate());
-        model.addAttribute("unseen", log.unseen(id, principal.getUserId()));
-        model.addAttribute("isPlayer", !game.get().spectator());
+        model.addAttribute("page", page.get());
         return "galaxy";
+    }
+
+    @GetMapping("/games/{id}/map/data")
+    @ResponseBody
+    public ResponseEntity<GalaxyMap.Data> data(@PathVariable Long id,
+                                               @AuthenticationPrincipal GamePrincipal principal) {
+        if (games.getGameView(id, principal.getUserId(), principal.isStaff()).isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        return maps.data(id, principal.getUserId(), principal.isStaff()).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 
     @PostMapping("/games/{id}/map/sector")
@@ -74,7 +78,7 @@ public class MapController {
                                @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         List<String> errors = empires.chooseSector(id, principal.getUserId(), sectorId);
         if (errors.isEmpty()) {
-            flash.addFlashAttribute("message", "Tu imperio empieza aquí: tu planeta natal ya es tu primera colonia.");
+            flash.addFlashAttribute("message", "Tu dominio empieza aquí: tu planeta natal ya es tu primera colonia.");
         } else {
             flash.addFlashAttribute("errors", errors);
         }

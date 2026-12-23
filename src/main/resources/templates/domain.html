@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!-- Dominio (web de colonias, docs/web-colonias.md): los sectores con colonias del jugador, con sus sistemas y los
+     planetas de cada uno, y, en el mismo marco tras una línea vertical, la tarjeta de la estrella del sistema elegido
+     (js/dominio-estrella.js lee cada fila).
+     page = DomainView.Page, frame = su DomainFrame. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head(${frame.domainName()}, ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+    <link rel="stylesheet" th:href="@{/css/sector.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo(${frame.domainName()})}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+
+        <p class="dr-entradilla">
+            <span th:each="x : ${page.figures()}"><strong th:text="${x.value()}">0</strong> <th:block
+                    th:text="${x.label()}"></th:block></span>
+        </p>
+
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dr-sectores">
+            <header>
+                <h3 id="dr-sectores">Sectores con colonias</h3>
+                <ul class="dr-leyenda">
+                    <li class="tuyo">Tu colonia</li>
+                    <li class="otro">Colonia de otro jugador</li>
+                    <li class="libre">Sin colonizar</li>
+                </ul>
+            </header>
+
+            <div class="dr-cuerpo">
+                <div class="dr-sectores">
+                    <details th:each="s : ${page.sectors()}" class="dr-sector cw-franja" open>
+                        <summary>
+                            <span class="dr-sector-img" aria-hidden="true" th:data-sector-tipo="${s.visual()}"
+                                  th:data-sector-semilla="${s.seed()}"></span>
+                            <h4 th:text="${'Sector ' + s.name()}">Sector</h4>
+                            <span class="dr-sector-tipo" th:text="${s.summary()}"></span>
+                            <div class="dr-sector-domina">
+                                <th:block th:switch="${s.rulerKind()}">
+                                    <th:block th:case="'mine'">Domina <strong th:text="${'tu ' + #strings.toLowerCase(frame.domainName())}"></strong></th:block>
+                                    <th:block th:case="'other'">Domina <strong class="dr-rival" th:text="${s.ruler()}"></strong>
+                                        <span class="dr-alianza" th:unless="${#strings.isEmpty(s.rulerAlliance())}"
+                                              th:text="${s.rulerAlliance()}"></span></th:block>
+                                    <th:block th:case="*">Nadie domina el sector</th:block>
+                                </th:block>
+                                <div class="dr-barra" role="img" th:style="${'--valor: ' + s.powerPercent() + '%'}"
+                                     th:aria-label="${'Tu poder político en el sector: ' + s.myPower() + ' de ' + s.totalPower()}"></div>
+                                Tu poder político: <strong th:text="${s.myPower()}">0</strong> de <th:block th:text="${s.totalPower()}"></th:block>
+                            </div>
+                        </summary>
+                        <ul class="dr-sistemas">
+                            <li th:each="y : ${s.systems()}" class="dr-sistema cw-franja" tabindex="0"
+                                th:data-brillo="${y.brillo()}" th:data-control="${y.control()}" th:data-saltos="${y.jumps()}"
+                                th:data-estrella-nombre="${y.starName()}">
+                                <div class="dr-sistema-estrella">
+                                    <span class="dr-estrella" aria-hidden="true" th:data-estrella-tipo="${y.visual()}"
+                                          th:data-estrella-semilla="${y.seed()}"></span>
+                                    <span class="dr-sistema-nombre" th:text="${y.name()}"
+                                          th:data-enlace="@{/games/{g}/systems/{s}(g=${frame.gameId()},s=${y.id()})}"
+                                          data-enlace-texto="Gestionar el sistema">Sistema</span>
+                                    <span class="dr-sistema-tipo" th:text="${y.starName() + ' · energía ' + y.solar() + ' %'}"></span>
+                                </div>
+                                <ul class="dr-planetas" th:if="${y.visible()}">
+                                    <li th:each="p : ${y.planets()}" class="dr-planeta cw-franja centro"
+                                        th:classappend="${p.owner()}" th:data-brillo="${p.brillo()}">
+                                        <span th:if="${p.belt()}" class="dr-planeta-img cinturon"
+                                              th:style="${'--t: ' + p.scale()}"></span>
+                                        <span th:unless="${p.belt()}" class="dr-planeta-img" th:style="${'--t: ' + p.scale()}"
+                                              th:data-planeta-tipo="${p.model()}" th:data-planeta-semilla="${p.seed()}"></span>
+                                        <span class="dr-planeta-nombre" th:text="${p.numeral()}">I</span>
+                                        <span class="dr-planeta-tipo" th:text="${p.typeName()}">Tipo</span>
+                                        <span class="dr-planeta-dueno" th:unless="${#strings.isEmpty(p.owner())}"
+                                              th:text="${p.ownerName()}"></span>
+                                    </li>
+                                </ul>
+                                <p class="dr-sin-explorar" th:unless="${y.visible()}">Sin visión: no se ven sus planetas.</p>
+                            </li>
+                        </ul>
+                    </details>
+                </div>
+
+                <div th:replace="~{fragments/ornaments_fr.html :: separador_v}"></div>
+
+                <!-- Columna derecha: la tarjeta de la estrella del sistema elegido (la pinta js/dominio-estrella.js, con el
+                     botón a la página del sistema) y un separador que la cierra -->
+                <div class="dr-lateral">
+                    <aside class="sc-planeta-tarjeta" id="dr-estrella" aria-label="Estrella del sistema elegido"
+                           aria-live="polite" th:data-energia-max="${page.maxSolar()}"></aside>
+                    <div th:replace="~{fragments/ornaments_fr.html :: separador}"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+<script th:src="@{/js/dominio-estrella.js}" defer></script>
+<script th:src="@{/js/dominio.js}" defer></script>
+</body>
+</html>

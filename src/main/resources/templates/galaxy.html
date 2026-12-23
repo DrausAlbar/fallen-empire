@@ -1,130 +1,62 @@
 <!DOCTYPE html>
+<!-- Mapa de la galaxia (web de colonias, docs/web-colonias.md): a todo el alto de la ventana, el mapa
+     (js/mapa-galaxia.js) a la izquierda y el panel de información (js/mapa-galaxia-panel.js) a la derecha; estilos en
+     css/mapa-galaxia.css. Los datos llegan por JSON (data-datos, colony/view/GalaxyMapService) y js/mapa.js lo junta.
+     page = GalaxyMap.Page. Arriba del panel, la elección del sector inicial mientras el jugador no tiene sector. -->
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
-
-<head th:replace="~{fragments/fe_fr.html :: fe_head}">
-    Error: Head -fe
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Mapa de la galaxia', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/mapa-galaxia.css}">
 </head>
+<body class="cw mp-cuerpo" th:classappend="${'orn-' + page.ornSet()}" th:with="ornSet=${page.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<nav th:replace="~{fragments/colonias_fr.html :: cw_nav(${page.nav()})}"></nav>
+<div class="mp-avisos-pagina" th:if="${message != null or errors != null}">
+    <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+</div>
 
-<body>
-<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
-
-<main class="gx-page">
-<link rel="stylesheet" th:href="@{/css/galaxy.css}">
-    <div class="gx-head">
-        <h3 class="mb-0" th:text="${galaxy.gameName()}"></h3>
-        <nav class="gx-crumbs" aria-label="Dónde estás">
-            <button type="button" id="gx-to-galaxy" class="gx-crumb">Galaxia</button>
-            <span id="gx-crumb-sector" class="gx-crumb-part d-none"> › <button type="button" class="gx-crumb"
-                  id="gx-to-sector"></button></span>
-            <span id="gx-crumb-system" class="gx-crumb-part d-none"> › <span id="gx-crumb-system-name"></span></span>
-        </nav>
-        <span class="ms-auto gx-date" th:if="${imperialDate != null}"><i class="fa-regular fa-calendar"></i> <span th:text="${imperialDate}"></span></span>
-        <a th:if="${start != null and start.homeSector() != null}" th:href="@{/games/{id}/empire(id=${galaxy.gameId()})}">
-            <i class="fa-solid fa-landmark"></i> Imperio</a>
-        <a th:if="${start != null and start.homeSector() != null}" th:href="@{/games/{id}/fleets(id=${galaxy.gameId()})}">
-            <i class="fa-solid fa-rocket"></i> Flotas</a>
-        <a th:if="${isPlayer}" th:href="@{/games/{id}/log(id=${galaxy.gameId()})}" class="gx-log-link">
-            <i class="fa-solid fa-scroll"></i> Registro<span th:if="${unseen > 0}" class="gx-badge" th:text="${unseen}"></span></a>
-        <a th:href="@{/games/{id}(id=${galaxy.gameId()})}">Volver a la partida</a>
+<main class="mp-pantalla">
+    <div class="orn-panel mp-marco">
+        <div id="mapa" aria-label="Mapa de la galaxia"
+             th:data-datos="@{/games/{id}/map/data(id=${page.gameId()})}"
+             th:data-sistema="@{/games/{id}/map/systems/(id=${page.gameId()})}"
+             th:data-colonia="@{/games/{id}/colonies/(id=${page.gameId()})}"
+             th:data-ornamentos="@{/images/ornaments/}"></div>
     </div>
-    <div class="gx-flash gx-flash-ok" th:if="${message}" th:text="${message}" role="status"></div>
-    <div class="gx-flash gx-flash-err" th:if="${errors}" role="alert">
-        <div th:each="e : ${errors}" th:text="${e}"></div>
-    </div>
+    <aside class="orn-panel mp-panel" id="mapa-panel" aria-labelledby="mapa-panel-titulo">
+        <h1 class="mp-panel-titulo" id="mapa-panel-titulo">Mapa de la galaxia</h1>
+        <p class="mp-panel-fecha"><th:block th:unless="${#strings.isEmpty(page.gameName())}"><span
+                th:text="${page.gameName()}">Partida</span> <span aria-hidden="true">·</span> </th:block><span
+                th:text="${page.date()}"></span></p>
 
-    <section class="gx-start" th:if="${start != null and start.mustChoose()}" aria-labelledby="gx-start-title">
-        <h4 id="gx-start-title"><i class="fa-solid fa-flag"></i> Elige tu sector inicial</h4>
-        <p class="gx-note mb-2">Todos los sectores iniciales son equivalentes: mismas estrellas, planetas y riqueza, y un
-            planeta natal que será tu primera colonia. Si no eliges antes de que empiece la partida, se te asigna uno
-            libre. Los que nadie ocupe quedan neutrales.</p>
-        <div class="gx-start-list">
-            <form th:each="o : ${start.options()}" method="post"
-                  th:action="@{/games/{id}/map/sector(id=${galaxy.gameId()})}" class="gx-start-option">
-                <input type="hidden" name="sectorId" th:value="${o.sectorId()}">
-                <button type="submit" class="btn fe-btn" th:disabled="${!o.free()}"
-                        th:attr="data-sector=${o.sectorId()}"
-                        th:title="${o.free() ? 'Empezar en este sector' : 'Ya lo ha elegido otro jugador'}">
-                    <i th:class="${o.free() ? 'fa-solid fa-location-dot' : 'fa-solid fa-lock'}"></i>
-                    <span th:text="${o.name()}"></span>
-                </button>
-            </form>
-        </div>
-    </section>
-    <p class="gx-note gx-home-note" th:if="${start != null and start.homeSector() != null}">
-        <i class="fa-solid fa-house-flag"></i> Tu sector: <strong th:text="${start.homeSector()}"></strong> · planeta
-        natal <strong th:text="${start.homePlanet()}"></strong>
-    </p>
-    <p class="gx-note" th:if="${galaxy.seesAll()}"><i class="fa-solid fa-eye"></i> Personal: ves todos los sistemas.</p>
-    <p class="gx-note" th:unless="${galaxy.seesAll()}">Conoces las estrellas, los sectores y las rutas. Los planetas
-        de un sistema solo se ven si tienes allí una colonia, una base o una flota.</p>
+        <section class="mp-inicio" th:if="${page.start() != null and page.start().mustChoose()}"
+                 aria-labelledby="mp-inicio-titulo">
+            <h2 id="mp-inicio-titulo">Elige tu sector inicial</h2>
+            <p>Todos los sectores iniciales son equivalentes: mismas estrellas, planetas y riqueza, y un planeta natal
+                que será tu primera colonia. Si no eliges antes de que empiece la partida, se te asigna uno libre. Los
+                que nadie ocupe quedan neutrales.</p>
+            <ul>
+                <li th:each="o : ${page.start().options()}" th:classappend="${o.free()} ? '' : 'ocupado'">
+                    <button type="button" class="mp-enlace" th:data-ver-sector="${o.sectorId()}"
+                            th:text="${'Sector ' + o.name()}" title="Ver en el mapa">Sector</button>
+                    <form th:if="${o.free()}" method="post"
+                          th:action="@{/games/{id}/map/sector(id=${page.gameId()})}">
+                        <input type="hidden" name="sectorId" th:value="${o.sectorId()}">
+                        <button type="submit" class="cw-boton">Empezar aquí</button>
+                    </form>
+                    <span th:unless="${o.free()}" class="suave">Ya lo ha elegido otro jugador</span>
+                </li>
+            </ul>
+        </section>
 
-    <div class="gx-layout">
-        <div class="gx-map-wrap">
-            <svg id="gx-map" class="gx-map" role="application" aria-label="Mapa de la galaxia: pulsa un sector o un sistema"
-                 th:attr="viewBox=${'0 0 ' + galaxy.width() + ' ' + galaxy.height()},data-width=${galaxy.width()},data-height=${galaxy.height()},data-detail=@{/games/{id}/map/systems/(id=${galaxy.gameId()})}">
-                <g class="gx-sectors">
-                    <circle th:each="s : ${galaxy.sectors()}" th:class="${'gx-sector gx-sec-' + s.role() + (s.control().isEmpty() ? '' : ' gx-ctl-' + s.control())}"
-                            th:attr="cx=${s.x()},cy=${s.y()},r=${s.r()},data-sector=${s.id()},data-name=${s.name()}">
-                        <title th:text="${'Sector ' + s.name() + ' · ' + s.roleLabel() + ' · ' + s.typeName() + (s.controlLabel().isEmpty() ? '' : ' · ' + s.controlLabel())}"></title>
-                    </circle>
-                </g>
-                <g class="gx-lanes">
-                    <line th:each="l : ${galaxy.lanes()}" th:class="${l.inter() ? 'gx-lane gx-lane-inter' : 'gx-lane'}"
-                          th:attr="x1=${l.x1()},y1=${l.y1()},x2=${l.x2()},y2=${l.y2()}"/>
-                </g>
-                <g class="gx-systems">
-                    <g th:each="s : ${galaxy.systems()}" class="gx-system" tabindex="0" role="button"
-                       th:classappend="${s.visible() ? 'gx-seen' : ''}"
-                       th:attr="data-system=${s.id()},data-sector=${s.sectorId()},data-x=${s.x()},data-y=${s.y()},data-name=${s.name()},aria-label=${s.name() + ', ' + s.starName()}">
-                        <title th:text="${s.name() + ' · ' + s.starName() + (s.station() ? ' · Estación de mercado' : '') + (s.controlLabel().isEmpty() ? '' : ' · ' + s.controlLabel())}"></title>
-                        <rect th:if="${s.station()}" class="gx-station"
-                              th:attr="x=${s.x() - 170},y=${s.y() - 170},width=340,height=340,transform=${'rotate(45 ' + s.x() + ' ' + s.y() + ')'}"/>
-                        <circle th:if="${s.home()}" class="gx-home" th:attr="cx=${s.x()},cy=${s.y()},r=200"/>
-                        <circle th:unless="${s.control().isEmpty()}" th:class="${'gx-sys-ctl gx-ctl-' + s.control()}"
-                                th:attr="cx=${s.x()},cy=${s.y()},r=150"/>
-                        <circle class="gx-star" th:attr="cx=${s.x()},cy=${s.y()},r=95,fill=${s.color()}"/>
-                        <text class="gx-system-name" th:attr="x=${s.x()},y=${s.y() + 260}" th:text="${s.name()}"></text>
-                    </g>
-                </g>
-                <g class="gx-fleets" aria-hidden="true">
-            <g th:each="fl : ${galaxy.fleets()}" th:class="${'gx-fleet' + (fl.own() ? ' gx-fleet-own' : ' gx-fleet-other') + (fl.moving() ? ' gx-fleet-moving' : '')}"
-               th:attr="transform=${'translate(' + fl.x() + ' ' + fl.y() + ')'}">
-                <title th:text="${fl.label()}"></title>
-                <path d="M0,-70 L60,50 L0,25 L-60,50 Z"></path>
-            </g>
-        </g>
-        <g class="gx-labels">
-                    <text th:each="s : ${galaxy.sectors()}" class="gx-sector-name"
-                          th:attr="x=${s.x()},y=${s.labelY()},data-sector=${s.id()}" th:text="${s.name()}"></text>
-                </g>
-            </svg>
-            <div class="gx-legend">
-                <span><i class="gx-key gx-sec-player_start"></i> Inicial de jugador</span>
-                <span><i class="gx-key gx-sec-imperial_core"></i> Núcleo imperial</span>
-                <span><i class="gx-key gx-sec-faction_zone"></i> Zona de facción</span>
-                <span><i class="gx-key gx-key-station"></i> Estación de mercado</span>
-                <span><i class="gx-key gx-key-ctl gx-ctl-mine"></i> Dominado por ti</span>
-                <span><i class="gx-key gx-key-ctl gx-ctl-other"></i> Dominado por otro</span>
-                <span><i class="gx-key gx-sec-normal"></i> Neutral</span>
-                <span>Rueda: acercar · Arrastrar: mover</span>
-            </div>
-        </div>
-        <aside id="gx-panel" class="gx-panel" aria-live="polite" hidden>
-            <div class="d-flex align-items-start gap-2">
-                <div>
-                    <h4 id="gx-panel-title" class="mb-0"></h4>
-                    <div id="gx-panel-sub" class="gx-sub"></div>
-                </div>
-                <button type="button" id="gx-panel-close" class="btn btn-sm fe-btn ms-auto" aria-label="Cerrar">
-                    <i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div id="gx-panel-body" class="mt-2"></div>
-        </aside>
-    </div>
+        <div class="mp-panel-cuerpo" aria-live="polite"><p class="mp-cargando">Cargando el mapa…</p></div>
+    </aside>
 </main>
 
-<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
-
-<script th:src="@{/js/galaxy.js}"></script>
+<script th:src="@{/js/colonias-nav.js}" defer></script>
+<script th:src="@{/js/planeta-3d.js}" defer></script>
+<script th:src="@{/js/sector-imagen.js}" defer></script>
+<script th:src="@{/js/mapa-galaxia.js}" defer></script>
+<script th:src="@{/js/mapa-galaxia-panel.js}" defer></script>
+<script th:src="@{/js/mapa.js}" defer></script>
 </body>
 </html>

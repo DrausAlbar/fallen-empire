@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Set militar. Esquina inferior izquierda: la superior (esquina.svg) reflejada en vertical. Si cambias una,
+       cambia la otra igual. -->
+  <g transform="matrix(1 0 0 -1 0 64)">
+    <path d="M0 0 H22 L0 22 Z M6.5 2.5 L7.44 5.21 L10.3 5.26 L8.02 6.99 L8.85 9.74 L6.5 8.1 L4.15 9.74 L4.98 6.99 L2.7 5.26 L5.56 5.21 Z" fill="#000" fill-rule="evenodd"/>
+    <path d="M27 3 H39 V6 H27 Z M3 27 H6 V39 H3 Z" fill="#000"/>
+    <circle cx="44" cy="4.5" r="1.2" fill="#000"/>
+    <circle cx="4.5" cy="44" r="1.2" fill="#000"/>
+    <path d="M13 38 V13 H38" fill="none" stroke="#000" stroke-width="2"/>
+    <path d="M19 34 V19 H34" fill="none" stroke="#000" stroke-width="2"/>
+  </g>
+</svg>

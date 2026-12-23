@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Set científico. Esquina inferior izquierda: la superior (esquina.svg) reflejada en vertical. Si cambias una,
+       cambia la otra igual. -->
+  <g transform="matrix(1 0 0 -1 0 64)">
+    <path d="M5 -0.5 A5.5 5.5 0 1 0 5 10.5 A5.5 5.5 0 1 0 5 -0.5 Z M5 3.4 A1.6 1.6 0 1 1 5 6.6 A1.6 1.6 0 1 1 5 3.4 Z" fill="#000" fill-rule="evenodd"/>
+    <path d="M14 2 V6 M18 2 V4 M22 2 V4 M26 2 V6 M30 2 V4 M34 2 V4 M38 2 V6 M2 14 H6 M2 18 H4 M2 22 H4 M2 26 H6 M2 30 H4 M2 34 H4 M2 38 H6" fill="none" stroke="#000" stroke-width="0.9"/>
+    <path d="M12 40 A28 28 0 0 1 40 12" fill="none" stroke="#000" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <path d="M18 40 A22 22 0 0 1 40 18" fill="none" stroke="#000" stroke-width="0.8"/>
+    <path d="M9 9 L18.5 18.5" fill="none" stroke="#000" stroke-width="0.8"/>
+    <circle cx="20.2" cy="20.2" r="2.3" fill="#000"/>
+    <circle cx="12" cy="40" r="1.4" fill="#000"/>
+    <circle cx="40" cy="12" r="1.4" fill="#000"/>
+  </g>
+</svg>

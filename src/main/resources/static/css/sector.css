@@ -1,0 +1,596 @@
+/* Página de un sector (maqueta/sector.html, static/js/sector-vista.js). Prefijo sc-.
+   Arriba, tarjeta con la producción y la demanda del sector; debajo, a la izquierda el selector de sistemas y la vista
+   ampliada del sistema elegido, y a la derecha la tarjeta con el resumen del planeta elegido.
+   Estados con --estado (ok, aviso, peligro, info), como en dominio-resumen.css. */
+
+/* el sector necesita más ancho que las páginas de lista: .cw-principal.ancho (colonias-web.css) */
+
+.ok      { --estado: var(--orn-ok); }
+.aviso   { --estado: var(--orn-aviso); }
+.peligro { --estado: var(--orn-peligro); }
+.info    { --estado: var(--orn-info); }
+
+.sc-tenue { color: var(--orn-texto-suave); font-weight: normal; }
+.sc-rival { color: var(--orn-peligro); }
+.sc-ok { color: var(--orn-ok); }
+.sc-mal { color: var(--orn-peligro); }
+
+/* migas: Dominio › Sector 4 */
+.sc-migas {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 6px;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+    color: var(--orn-texto-suave);
+}
+.sc-migas li + li::before { content: "›"; margin-right: 8px; }
+.sc-migas a { color: var(--orn-claro); text-decoration: none; }
+.sc-migas a:hover { text-decoration: underline; }
+
+/* etiquetas pequeñas */
+.sc-etq {
+    display: inline-block;
+    padding: 1px 8px;
+    border: 1px solid var(--estado, var(--orn-dim));
+    border-radius: 999px;
+    color: var(--estado, var(--orn-claro));
+    font: 600 0.7rem / 1.5 system-ui, sans-serif;
+    letter-spacing: 0.02em;
+    vertical-align: middle;
+}
+.sc-etq.libre { --estado: var(--orn-texto-suave); }
+
+.sc-alerta {
+    margin: 10px 0;
+    padding: 8px 12px;
+    border-left: 3px solid var(--estado, var(--orn));
+    border-radius: 0 6px 6px 0;
+    background: color-mix(in srgb, var(--estado, var(--orn)) 12%, transparent);
+    color: var(--orn-texto-fuerte);
+    font-size: 0.85rem;
+}
+
+/* las secciones de la página: título con línea */
+.sc-seccion > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 16px;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--orn-dim);
+}
+.sc-seccion > header h3 {
+    margin: 0;
+    font: 600 1.15rem var(--orn-fuente);
+    color: var(--orn-texto-fuerte);
+    letter-spacing: 0.04em;
+}
+.sc-seccion > header p { margin: 0; color: var(--orn-texto-suave); font-size: 0.82rem; }
+
+/* ---------- 1. Producción y demanda del sector ---------- */
+
+.sc-balance { padding: 24px 30px 26px; }
+.sc-cuerpo[hidden] { display: none; }
+
+.sc-bal-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 22px;
+    margin-bottom: 16px;
+    font-size: 0.84rem;
+    color: var(--orn-texto-suave);
+}
+.sc-bal-resumen strong { color: var(--estado, var(--orn-texto-fuerte)); font-family: var(--orn-fuente); font-size: 1.05rem; }
+
+.sc-filtros {
+    display: flex;
+    margin-left: auto;
+    border: 1px solid var(--orn-dim);
+    border-radius: 6px;
+    overflow: hidden;
+}
+.sc-filtros button {
+    padding: 4px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--orn-texto);
+    font: inherit;
+    cursor: pointer;
+}
+.sc-filtros button + button { border-left: 1px solid var(--orn-dim); }
+.sc-filtros button:hover { background: var(--orn-tenue); }
+.sc-filtros button[aria-pressed="true"] { background: color-mix(in srgb, var(--orn) 26%, transparent); color: var(--orn-texto-fuerte); }
+
+/* columnas que se rellenan en orden (como un periódico): las categorías largas no dejan huecos */
+.sc-bal-grupos {
+    columns: 4 230px;
+    column-gap: 26px;
+}
+.sc-bal-grupo {
+    break-inside: avoid;
+    margin-bottom: 16px;
+    padding: 10px 14px 6px;
+    border: 1px solid color-mix(in srgb, var(--orn) 20%, transparent);
+    border-radius: 8px;
+}
+
+/* cada categoría con el color de su tier: brillo de fondo, borde y título */
+.sc-bal-grupo[data-tier] { --brillo: var(--tier); border-color: color-mix(in srgb, var(--tier) 30%, transparent); }
+.sc-bal-grupo h4 {
+    margin: 0 0 6px;
+    color: var(--tier, var(--orn-2));
+    font: 600 0.72rem system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.sc-bal-grupo ul { margin: 0; padding: 0; list-style: none; }
+
+/* una fila: nombre y saldo arriba; indicador y cifras abajo */
+.sc-bal {
+    --estado: var(--orn-texto-suave);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--orn) 12%, transparent);
+    font-variant-numeric: tabular-nums;
+}
+.sc-bal.ok { --estado: var(--orn-ok); }
+.sc-bal.aviso { --estado: var(--orn-aviso); }
+.sc-bal.peligro { --estado: var(--orn-peligro); }
+.sc-bal[title] { cursor: help; }
+
+.sc-bal-nombre { color: var(--orn-texto); font-size: 0.86rem; }
+.sc-bal-neto { color: var(--estado); font-weight: 600; font-size: 0.86rem; text-align: right; }
+.sc-bal-cifras { grid-column: 1 / -1; color: var(--orn-texto-suave); font-size: 0.7rem; }
+.sc-local {
+    margin-left: 4px;
+    padding: 0 5px;
+    border: 1px solid var(--orn-dim);
+    border-radius: 3px;
+    color: var(--orn-texto-suave);
+    font-size: 0.64rem;
+    vertical-align: 1px;
+}
+
+/* indicador: la barra es la producción frente a la demanda; la marca vertical (a 2/3) es la demanda */
+.sc-bal-barra {
+    --valor: 0%;
+    grid-column: 1 / -1;
+    position: relative;
+    height: 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--orn-texto) 12%, transparent);
+}
+.sc-bal-barra::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--valor);
+    border-radius: inherit;
+    background: var(--estado);
+}
+.sc-bal-barra::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    left: 66.667%;
+    width: 2px;
+    background: var(--orn-texto-fuerte);
+    opacity: 0.7;
+}
+
+/* ---------- Cuerpo: sistema a la izquierda, planeta a la derecha ---------- */
+
+.sc-cuerpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 26px;
+    align-items: start;
+}
+
+/* ---------- 2. Selector de sistemas ---------- */
+
+/* el selector ocupa todo el ancho: el sistema y la tarjeta del planeta empiezan debajo, a la misma altura */
+.sc-selector {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sc-sis-btn {
+    display: grid;
+    grid-template-columns: 34px auto;
+    align-items: center;
+    gap: 0 8px;
+    min-width: 112px;
+    padding: 6px 12px 6px 6px;
+    border: 1px solid color-mix(in srgb, var(--brillo, var(--orn)) 30%, transparent);
+    border-radius: 6px;
+    color: var(--orn-texto);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+.sc-sis-btn:hover { border-color: color-mix(in srgb, var(--brillo, var(--orn)) 60%, transparent); }
+.sc-sis-btn[aria-pressed="true"] {
+    border-color: var(--orn);
+    box-shadow: 0 0 0 1px var(--orn), 0 0 14px color-mix(in srgb, var(--orn) 30%, transparent);
+}
+.sc-sis-btn:focus-visible { outline: 2px solid var(--orn-claro); outline-offset: 2px; }
+
+.sc-sis-estrella {
+    grid-row: 1 / span 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff8 0 25%, transparent 60%);
+}
+.sc-sis-estrella.con-imagen { border-radius: 0; background: var(--astro-img) center / 160% no-repeat; }
+
+.sc-sis-nombre { color: var(--orn-texto-fuerte); font-family: var(--orn-fuente); font-weight: 600; font-size: 0.9rem; }
+.sc-sis-btn.rival .sc-sis-nombre::after { content: " ●"; color: var(--orn-peligro); font-size: 0.6rem; vertical-align: 2px; }
+.sc-sis-btn.tuyo .sc-sis-nombre::after { content: " ●"; color: var(--orn); font-size: 0.6rem; vertical-align: 2px; }
+
+.sc-sis-marcas { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 0.66rem; color: var(--orn-texto-suave); }
+.sc-sis-marcas:empty::before { content: "Sin colonias"; }
+.sc-sis-marcas .tuyo { color: var(--orn-claro); }
+.sc-sis-marcas .otro, .sc-sis-marcas .combate { color: var(--orn-peligro); }
+.sc-sis-marcas .niebla { font-style: italic; }
+
+/* ---------- 3. Vista del sistema ---------- */
+
+.sc-sistema { padding: 24px 30px 28px; }
+
+.sc-sistema-cab h3 {
+    margin: 0;
+    font: 600 1.5rem var(--orn-fuente);
+    color: var(--orn-texto-fuerte);
+    letter-spacing: 0.04em;
+}
+.sc-sistema-cab p { margin: 2px 0 0; color: var(--orn-texto-suave); font-size: 0.85rem; }
+.sc-sistema-cab strong { color: var(--orn-texto-fuerte); }
+.sc-sistema-cab strong.sc-rival { color: var(--orn-peligro); }
+
+/* diagrama: la estrella asoma por la izquierda y los planetas siguen en una línea de órbita */
+.sc-diagrama {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 220px;
+    margin: 18px -30px 16px;
+    padding: 10px 20px 10px 140px;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse 60% 120% at 0% 50%, color-mix(in srgb, var(--brillo, var(--orn)) 14%, transparent), transparent 70%),
+        color-mix(in srgb, #000 35%, transparent);
+    border-block: 1px solid color-mix(in srgb, var(--orn) 18%, transparent);
+}
+
+.sc-estrella-grande {
+    position: absolute;
+    top: 50%;
+    left: -130px;
+    width: 300px;
+    height: 300px;
+    margin-top: -150px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 22%, #fff6 32%, transparent 62%);
+    pointer-events: none;
+}
+.sc-estrella-grande.con-imagen { border-radius: 0; background: var(--astro-img) center / 130% no-repeat; }
+
+.sc-orbitas {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    justify-content: space-around;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+/* la línea de órbita, a la altura del centro de los planetas (el hueco de la imagen mide 96 px) */
+.sc-orbitas::before {
+    content: "";
+    position: absolute;
+    top: 54px;
+    left: -60px;
+    right: -24px;
+    height: 1px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--orn) 50%, transparent), color-mix(in srgb, var(--orn) 18%, transparent));
+}
+
+/* cada planeta reparte el ancho: con muchos planetas las fichas encogen en vez de salirse */
+.sc-orbita { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; max-width: 108px; }
+
+.sc-planeta {
+    --t: 0.8;
+    --marca: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding: 6px 2px;
+    border: 1px solid color-mix(in srgb, var(--brillo, var(--orn)) 18%, transparent);
+    border-radius: 8px;
+    color: var(--orn-texto);
+    font: inherit;
+    font-size: 0.74rem;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+.sc-planeta:hover { border-color: color-mix(in srgb, var(--brillo, var(--orn)) 55%, transparent); }
+.sc-planeta[aria-pressed="true"] { border-color: var(--orn); box-shadow: 0 0 0 1px var(--orn), 0 0 14px color-mix(in srgb, var(--orn) 28%, transparent); }
+.sc-planeta:focus-visible { outline: 2px solid var(--orn-claro); outline-offset: 2px; }
+.sc-orbita.tuyo .sc-planeta { --marca: var(--orn); }
+.sc-orbita.otro .sc-planeta { --marca: var(--orn-peligro); }
+
+.sc-planeta-img {
+    width: calc(96px * var(--t));
+    max-width: 90%;
+    height: auto;
+    aspect-ratio: 1;
+    margin: calc(48px * (1 - var(--t))) 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff5, #8884 50%, #0006);
+    box-shadow: 0 0 0 2px var(--marca), 0 0 14px var(--marca);
+}
+.sc-planeta-img.con-imagen {
+    background: var(--astro-img) center / 125% no-repeat;
+}
+
+.sc-cinturon {
+    border-radius: 50%;
+    background: radial-gradient(circle, transparent 52%, #9b8b7a 54% 56%, transparent 58% 64%, #7d6f62 66% 67%, transparent 69%);
+    -webkit-mask-image: repeating-conic-gradient(#000 0 6deg, transparent 6deg 10deg);
+            mask-image: repeating-conic-gradient(#000 0 6deg, transparent 6deg 10deg);
+    box-shadow: none;
+}
+
+.sc-planeta-nombre { margin-top: 4px; color: var(--orn-texto-fuerte); font-family: var(--orn-fuente); font-weight: 600; }
+.sc-planeta-tipo { color: var(--orn-texto-suave); }
+.sc-planeta-dueno { color: var(--marca); font-weight: 600; }
+
+.sc-lunas {
+    display: flex;
+    gap: 6px;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.62rem;
+    color: var(--orn-texto-suave);
+}
+.sc-lunas li { display: flex; }
+/* cada luna es un botón que la elige para la tarjeta, como los planetas */
+.sc-luna-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3px 3px 2px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--orn-texto-suave);
+    font: inherit;
+    cursor: pointer;
+}
+.sc-luna-btn:hover { border-color: color-mix(in srgb, var(--orn) 40%, transparent); color: var(--orn-texto); }
+.sc-luna-btn[aria-pressed="true"] { border-color: var(--orn); color: var(--orn-claro); box-shadow: 0 0 10px color-mix(in srgb, var(--orn) 30%, transparent); }
+.sc-luna-btn:focus-visible { outline: 2px solid var(--orn-claro); outline-offset: 1px; }
+.sc-luna {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff5, #8884 50%, #0006);
+}
+.sc-luna.con-imagen { border-radius: 0; background: var(--astro-img) center / 125% no-repeat; }
+
+.sc-diagrama.niebla .sc-estrella-grande { opacity: 0.75; }
+.sc-sin-explorar {
+    margin: 0 auto;
+    color: var(--orn-texto-suave);
+    font-style: italic;
+    text-align: center;
+    line-height: 1.6;
+}
+
+/* ubicaciones: saltos, flotas e instalaciones */
+.sc-ubicaciones {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+}
+.sc-ubi {
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--orn) 22%, transparent);
+    border-radius: 8px;
+    font-size: 0.82rem;
+}
+.sc-ubi h4 {
+    margin: 0 0 8px;
+    color: var(--orn-2);
+    font: 600 0.72rem system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.sc-ubi li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.sc-ubi li.sc-inst { flex-wrap: nowrap; align-items: baseline; }
+.sc-ubi ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sc-ubi p { margin: 0; }
+.sc-ubi li.tuyo strong { color: var(--orn-claro); }
+.sc-ubi li.otro strong { color: var(--orn-peligro); }
+.sc-ubi li > .sc-tenue:last-child { display: block; font-size: 0.74rem; }
+
+.sc-enlace {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--orn-claro);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+.sc-enlace:hover { text-decoration: underline; }
+.sc-enlace .orn-rombo, .sc-pl-lista .orn-rombo, .sc-ubi .orn-rombo { width: 8px; height: 8px; color: var(--orn-2); flex: none; }
+
+/* ---------- 4. Resumen del planeta (derecha) ---------- */
+
+.sc-planeta-tarjeta {
+    position: sticky;
+    top: 16px;
+    padding: 24px 26px 26px;
+    font-size: 0.86rem;
+}
+
+.sc-pl-vacio { margin: 30px 0; color: var(--orn-texto-suave); font-style: italic; text-align: center; }
+
+.sc-pl-cab { text-align: center; }
+.sc-pl-img {
+    display: block;
+    width: 170px;
+    height: 170px;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff5, #8884 50%, #0006);
+}
+.sc-pl-img.con-imagen { border-radius: 0; background: var(--astro-img) center / 125% no-repeat; }
+.sc-pl-etiqueta {
+    margin: 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.sc-pl-etiqueta .sc-etq { margin-left: 4px; letter-spacing: 0.02em; text-transform: none; }
+.sc-pl-cab h3 {
+    margin: 2px 0 12px;
+    font: 600 1.5rem var(--orn-fuente);
+    color: var(--orn-texto-fuerte);
+    letter-spacing: 0.04em;
+}
+
+.sc-pl-datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+    margin: 0 0 10px;
+}
+.sc-pl-datos div { min-width: 0; }
+.sc-pl-datos dt { color: var(--orn-texto-suave); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.sc-pl-datos dd { margin: 0; color: var(--orn-texto-fuerte); font-variant-numeric: tabular-nums; }
+
+.sc-barra {
+    --valor: 0%;
+    position: relative;
+    height: 6px;
+    margin-bottom: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--orn-texto) 12%, transparent);
+    overflow: hidden;
+}
+.sc-barra::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--valor);
+    background: var(--orn);
+}
+.sc-pl-estimado { margin: 4px 0 0; font-size: 0.76rem; font-style: italic; }
+
+.sc-pl-bloque { margin-top: 16px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--orn) 18%, transparent); }
+.sc-pl-bloque h4 {
+    margin: 0 0 8px;
+    color: var(--orn-2);
+    font: 600 0.72rem system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.sc-pl-bloque h4 .sc-tenue { letter-spacing: 0.02em; text-transform: none; }
+.sc-pl-bloque h5 { margin: 8px 0 4px; color: var(--orn-texto-suave); font-size: 0.72rem; font-weight: 600; }
+
+/* necesidades: un aviso claro arriba y un piloto por necesidad */
+.sc-necesidades-resumen {
+    margin: 0 0 4px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--estado) 16%, transparent);
+    color: var(--estado);
+    font-weight: 600;
+}
+.sc-necesidades { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sc-necesidades li {
+    display: grid;
+    grid-template-columns: 12px 1fr auto;
+    align-items: center;
+    gap: 8px;
+}
+.sc-necesidades .sc-tenue { font-size: 0.76rem; text-align: right; }
+.sc-necesidades li.aviso .sc-tenue, .sc-necesidades li.peligro .sc-tenue { color: var(--estado); }
+.sc-led {
+    width: 10px;
+    height: 10px;
+    border: 1px solid color-mix(in srgb, var(--estado) 60%, #000);
+    border-radius: 50%;
+    background: var(--estado);
+    box-shadow: 0 0 6px var(--estado);
+}
+
+.sc-distritos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sc-distritos li {
+    --d: var(--orn);
+    padding: 2px 9px;
+    border: 1px solid color-mix(in srgb, var(--d) 55%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--d) 12%, transparent);
+    font-size: 0.78rem;
+}
+.sc-distritos strong { color: var(--orn-texto-fuerte); }
+.sc-distritos .d-habitable  { --d: var(--orn-ok); }
+.sc-distritos .d-fertil     { --d: oklch(0.8 0.15 125); }
+.sc-distritos .d-yacimiento { --d: var(--orn-aviso); }
+.sc-distritos .d-yermo      { --d: var(--orn-texto-suave); }
+.sc-distritos .d-orbital    { --d: var(--orn-info); }
+
+.sc-pl-lista { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sc-pl-lista li { display: flex; align-items: center; gap: 8px; }
+
+/* botón para entrar en la página del planeta */
+.sc-boton {
+    display: block;
+    margin-top: 20px;
+    padding: 10px 14px;
+    border: 1px solid var(--orn);
+    border-radius: 6px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--orn) 34%, var(--orn-superficie-alta)), color-mix(in srgb, var(--orn) 14%, var(--orn-superficie)));
+    color: var(--orn-texto-fuerte);
+    font: 600 0.95rem var(--orn-fuente);
+    letter-spacing: 0.06em;
+    text-align: center;
+    text-decoration: none;
+    box-shadow: 0 2px 10px #0006;
+    transition: filter 0.15s;
+}
+.sc-boton:hover { filter: brightness(1.15); }
+.sc-boton:focus-visible { outline: 2px solid var(--orn-claro); outline-offset: 2px; }
+
+@media (max-width: 1180px) {
+    .sc-cuerpo { grid-template-columns: 1fr; }
+    .sc-planeta-tarjeta { position: static; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sc-sis-btn, .sc-planeta, .sc-boton { transition: none; }
+}

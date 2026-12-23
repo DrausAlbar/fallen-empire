@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Adornos de tamaño fijo, set científico. Mismos ids y viewBox que los demás sets, para que sean
+       intercambiables. Todo el color es currentColor: lo pone la regla `color` de la página (el tema). No poner
+       colores fijos aquí. Clases en static/css/fe-ornaments.css. -->
+
+  <!-- "Medallón": astrolabio, esfera graduada con una órbita y un planeta. -->
+  <symbol id="orn-medallon" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <path d="M34.5 20 H37 M32.56 27.25 L34.72 28.5 M27.25 32.56 L28.5 34.72 M20 34.5 V37 M12.75 32.56 L11.5 34.72 M7.44 27.25 L5.28 28.5 M5.5 20 H3 M7.44 12.75 L5.28 11.5 M12.75 7.44 L11.5 5.28 M20 5.5 V3 M27.25 7.44 L28.5 5.28 M32.56 12.75 L34.72 11.5" fill="none" stroke="currentColor" stroke-width="1"/>
+    <circle cx="20" cy="20" r="10.5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="0.9" stroke-dasharray="1.5 2"/>
+    <circle cx="20" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="0.7" opacity="0.6"/>
+    <circle cx="20" cy="20" r="3.5" fill="currentColor"/>
+    <circle cx="32" cy="8" r="2.5" fill="currentColor"/>
+  </symbol>
+
+  <!-- "Ala" de título: escala graduada con una señal; la derecha es la misma reflejada. -->
+  <symbol id="orn-ala" viewBox="0 0 80 20">
+    <circle cx="75" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <circle cx="75" cy="10" r="1" fill="currentColor"/>
+    <path d="M70 10 H20" fill="none" stroke="currentColor" stroke-width="1.2"/>
+    <path d="M25 10 V12 M30 10 V14 M35 10 V12 M40 10 V14 M45 10 V12 M50 10 V14 M55 10 V12 M60 10 V14 M65 10 V12" fill="none" stroke="currentColor" stroke-width="0.8"/>
+    <path d="M28 7 Q32 1.5 36 7 T44 7 T52 7" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.7"/>
+    <circle cx="16" cy="10" r="2" fill="none" stroke="currentColor" stroke-width="1"/>
+  </symbol>
+
+  <!-- "Rombo": órbita pequeña con su cuerpo, para viñetas o separar enlaces -->
+  <symbol id="orn-rombo" viewBox="0 0 12 12">
+    <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="0.9"/>
+    <circle cx="6" cy="6" r="1.4" fill="currentColor"/>
+    <circle cx="9.2" cy="2.8" r="1.3" fill="currentColor"/>
+  </symbol>
+</svg>

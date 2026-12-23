@@ -1,61 +1,79 @@
 <!DOCTYPE html>
+<!-- Mis colonias (web de colonias, docs/web-colonias.md): marco común de fragments/colonias_fr.html, una tarjeta por
+     colonia y la clasificación. page = ColoniesView.Page, frame = su DomainFrame, standings = clasificación. -->
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
-
-<head th:replace="~{fragments/fe_fr.html :: fe_head}">
-    Error: Head -fe
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Mis colonias', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/colonias-lista.css}">
 </head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
 
-<body>
-<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
+<div class="cw-principal">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
 
-<main class="co-page">
-<link rel="stylesheet" th:href="@{/css/colony.css}">
-    <div th:replace="~{fragments/colony_fr.html :: coHead(${page.head()}, 'Imperio')}"></div>
-    <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Mis colonias')}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
 
-    <p class="co-note">Sector natal: <b th:text="${page.homeSector()}"></b> · planeta natal:
-        <b th:text="${page.homePlanet()}"></b></p>
+        <p class="cl-resumen">
+            <span th:each="x : ${page.figures()}"><strong th:text="${x.value()}">0</strong> <th:block
+                    th:text="${x.label()}"></th:block></span>
+        </p>
 
-    <table class="co-table">
-        <thead>
-        <tr><th>Colonia</th><th>Planeta</th><th>Sistema</th><th class="text-end">Edificios</th>
-            <th class="text-end">Obras</th><th class="text-end">Energía</th><th class="text-end">Almacén</th></tr>
-        </thead>
-        <tbody>
-        <tr th:each="c : ${page.colonies()}">
-            <td><a th:href="@{/games/{id}/colonies/{c}(id=${page.head().gameId()},c=${c.id()})}" th:text="${c.name()}"></a>
-                <span class="co-tag" th:if="${c.moon()}">Luna</span></td>
-            <td th:text="${c.planet()}"></td>
-            <td th:text="${c.system()}"></td>
-            <td class="text-end" th:text="${c.buildings()}"></td>
-            <td class="text-end" th:text="${c.queue()}"></td>
-            <td class="text-end" th:classappend="${c.energyNet() < 0 ? 'co-bad' : ''}"
-                th:text="${(c.energyNet() > 0 ? '+' : '') + c.energyNet()}"></td>
-            <td class="text-end" th:text="${c.stored() + ' / ' + c.capacity()}"></td>
-        </tr>
-        </tbody>
-    </table>
+        <section class="orn-panel cw-franja seccion cl-marco" aria-label="Colonias">
+            <div class="cl-lista">
+                <article th:each="c : ${page.colonies()}" class="cw-franja cl-colonia" th:data-brillo="${c.brillo()}">
+                    <header>
+                        <span class="cl-planeta" aria-hidden="true" th:data-planeta-tipo="${c.model()}"
+                              th:data-planeta-semilla="${c.seed()}"></span>
+                        <h3><a th:href="@{/games/{id}/colonies/{c}(id=${frame.gameId()},c=${c.id()})}"
+                               th:text="${c.name()}">Colonia</a></h3>
+                        <span th:each="t : ${c.tags()}" class="cl-estado" th:classappend="${t.kind()}"
+                              th:text="${t.text()}"></span>
+                    </header>
+                    <p class="cl-lugar" th:text="${c.place()}">Sistema · Sector</p>
+                    <dl class="cl-datos">
+                        <div><dt>Planeta</dt><dd th:text="${c.planet()}"></dd></div>
+                        <div><dt>Población</dt><dd th:text="${c.population()}"></dd></div>
+                        <div><dt>Distritos en uso</dt><dd th:text="${c.districts()}"></dd></div>
+                        <div><dt>Poder político</dt><dd th:text="${c.power()}"></dd></div>
+                        <div><dt>Energía</dt><dd th:classappend="${c.energyShort()} ? 'mal'" th:text="${c.energy()}"></dd></div>
+                        <div><dt>Almacén</dt><dd th:text="${c.store()}"></dd></div>
+                        <div><dt>Edificios</dt><dd th:text="${c.buildings()}"></dd></div>
+                        <div><dt>Obras en cola</dt><dd th:text="${c.queue()}"></dd></div>
+                    </dl>
+                </article>
+            </div>
+        </section>
 
-    <h5 class="co-subtitle">Clasificación</h5>
-    <table class="co-table">
-        <thead>
-        <tr><th>#</th><th>Jugador</th><th>Alianza</th><th class="text-end">Puntos</th><th class="text-end">Sectores</th></tr>
-        </thead>
-        <tbody>
-        <tr th:each="s : ${standings}" th:classappend="${s.me() ? 'co-me' : ''}">
-            <td th:text="${s.rank()}"></td>
-            <td><span th:text="${s.player()}"></span>
-                <span class="co-tag" th:if="${s.inactive()}">Inactivo</span></td>
-            <td th:text="${s.alliance()}"></td>
-            <td class="text-end" th:text="${s.points()}"></td>
-            <td class="text-end" th:text="${s.sectors()}"></td>
-        </tr>
-        </tbody>
-    </table>
-    <p class="co-small">Cada sector dominado da puntos en cada pulso. Gana quien llegue a la meta o tenga más puntos
-        al acabar la partida; los puntos de los miembros de una alianza se suman y ganan juntos.</p>
-</main>
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Clasificación')}"></h2>
+        <section class="orn-panel cw-franja seccion cl-clasificacion" aria-label="Clasificación">
+            <div class="cl-tabla-envoltura">
+                <table class="cw-tabla">
+                    <thead>
+                    <tr><th class="num">#</th><th>Jugador</th><th>Alianza</th><th class="num">Puntos</th>
+                        <th class="num">Sectores</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="s : ${standings}" th:classappend="${s.me()} ? 'yo'">
+                        <td class="num" th:text="${s.rank()}"></td>
+                        <td><span th:text="${s.player()}"></span>
+                            <span class="cl-estado inactivo" th:if="${s.inactive()}">Inactivo</span></td>
+                        <td th:text="${s.alliance()}"></td>
+                        <td class="num" th:text="${s.points()}"></td>
+                        <td class="num" th:text="${s.sectors()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="cl-nota">Cada sector que dominas te da puntos mientras lo dominas. Gana quien llegue a la meta o
+                tenga más puntos al acabar la partida; los puntos de los miembros de una alianza se suman y ganan
+                juntos.</p>
+        </section>
+    </main>
+</div>
 
-<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
 </body>
 </html>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12">
+  <!-- Una pieza de greca (meandro) que se repite en horizontal: el borde inferior de la barra de enlaces
+       (.orn-nav). Máscara: el color lo pone el tema. -->
+  <path d="M0 10.6 H12 M1.6 10.6 V1.4 H10.4 V7.6 H4.6 V4.6 H7.4" fill="none" stroke="#000" stroke-width="1.2"/>
+</svg>

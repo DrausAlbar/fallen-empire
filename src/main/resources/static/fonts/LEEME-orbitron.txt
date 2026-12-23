@@ -1,0 +1,6 @@
+Orbitron (orbitron.woff2)
+Autor: Matt McInerney. Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron).
+Licencia: SIL Open Font License 1.1 (https://openfontlicense.org): se puede usar, incrustar y redistribuir con el
+juego; no se puede vender la letra sola.
+Archivo: fuente variable (pesos 400 a 900), subconjunto latino, descargado de Google Fonts el 23-12-2026.
+Uso: letra de títulos del set de adornos imperial (css/fe-ornaments.css, --orn-fuente).

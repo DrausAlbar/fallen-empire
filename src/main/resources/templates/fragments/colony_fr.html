@@ -8,7 +8,8 @@
         <span class="co-credits" title="Créditos del imperio"><i class="fa-solid fa-coins"></i>
             <span th:text="${h.credits()}"></span> cr</span>
         <span class="ms-auto co-date"><i class="fa-regular fa-calendar"></i> <span th:text="${h.date()}"></span></span>
-        <a th:href="@{/games/{id}/empire(id=${h.gameId()})}">Imperio</a>
+        <a th:href="@{/games/{id}/empire(id=${h.gameId()})}">Mis colonias</a>
+        <a th:href="@{/games/{id}/domain(id=${h.gameId()})}">Dominio</a>
         <a th:href="@{/games/{id}/fleets(id=${h.gameId()})}">Flotas</a>
         <a th:href="@{/games/{id}/logistics(id=${h.gameId()})}">Logística</a>
         <a th:href="@{/games/{id}/diplomacy(id=${h.gameId()})}">Diplomacia</a>

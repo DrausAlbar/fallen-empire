@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<!-- Página de un sistema (web de colonias, docs/web-colonias.md): gestión de lo que el jugador tiene en él. En un solo
+     marco: la estrella, los planetas en orden con sus lunas y lo de alrededor (saltos, flotas, instalaciones); tras una
+     línea vertical, la ficha del planeta elegido (js/sistema-vista.js cambia cuál se ve), con el enlace para gestionar
+     la colonia. Estilos de las piezas en sector.css; los propios, en sistema.css. page = SystemView.Page. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head(${page.head().name()}, ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/sector.css}">
+    <link rel="stylesheet" th:href="@{/css/sistema.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal" th:with="h=${page.head()}, g=${frame.gameId()}">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo(${'Sistema ' + h.name()})}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+
+        <p class="si-migas"><a th:href="@{/games/{g}/domain(g=${g})}" th:text="${frame.domainName()}">Dominio</a>
+            <span aria-hidden="true">›</span> <th:block th:text="${'Sector ' + h.sectorName()}"></th:block>
+            <span aria-hidden="true">›</span> <strong th:text="${h.name()}">Sistema</strong></p>
+
+        <section class="orn-panel cw-franja seccion si-marco" aria-labelledby="si-nombre">
+            <div class="si-cuerpo">
+                <div class="si-sistema">
+                    <header class="sc-sistema-cab">
+                        <h3 id="si-nombre"><th:block th:text="${h.name()}"></th:block><span th:if="${h.natal()}"
+                                class="sc-etq">Sistema natal</span></h3>
+                        <p><th:block th:text="${h.starName() + ' · energía solar ' + h.solar() + ' %'}"></th:block>
+                            <th:block th:if="${page.visible()}"
+                                      th:text="${' · ' + #lists.size(page.planets()) + ' planetas'}"></th:block>
+                            <th:block th:unless="${page.visible()}"> · planetas desconocidos</th:block>
+                            <th:block th:unless="${#strings.isEmpty(h.control())}"> · controla
+                                <strong th:classappend="${h.controlMine()} ? '' : 'sc-rival'"
+                                        th:text="${h.control()}"></strong></th:block>
+                            <th:block th:if="${h.myColonies() > 0}"
+                                      th:text="${' · ' + h.myColonies() + (h.myColonies() == 1 ? ' colonia tuya' : ' colonias tuyas')}"></th:block>
+                        </p>
+                        <nav class="si-acciones" aria-label="Acciones del sistema">
+                            <a class="dr-accion" th:href="@{/games/{g}/map(g=${g})}">Ver en el mapa</a>
+                            <a class="dr-accion" th:href="@{/games/{g}/fleets(g=${g})}">Mis flotas</a>
+                            <a class="dr-accion" th:href="@{/games/{g}/logistics(g=${g})}">Logística</a>
+                        </nav>
+                    </header>
+                    <p class="sc-alerta peligro" th:unless="${#strings.isEmpty(page.combat())}"
+                       th:text="${page.combat()}"></p>
+
+                    <div class="sc-diagrama" th:classappend="${page.visible()} ? '' : 'niebla'" th:data-brillo="${h.visual()}">
+                        <span class="sc-estrella-grande" aria-hidden="true" th:data-estrella-tipo="${h.visual()}"
+                              th:data-estrella-semilla="${h.seed()}"></span>
+                        <ol class="sc-orbitas" th:if="${page.visible()}" aria-label="Planetas en orden desde la estrella">
+                            <li th:each="p : ${page.planets()}" class="sc-orbita" th:classappend="${p.owner()}">
+                                <button type="button" class="sc-planeta cw-franja centro" th:data-brillo="${p.brillo()}"
+                                        th:data-cuerpo="${p.key()}" aria-pressed="false" th:style="${'--t: ' + p.scale()}"
+                                        th:aria-label="${p.name() + ', ' + p.typeName() + (#strings.isEmpty(p.ownerName()) ? '' : ', ' + p.ownerName())}">
+                                    <span th:if="${p.belt()}" class="sc-planeta-img sc-cinturon" aria-hidden="true"></span>
+                                    <span th:unless="${p.belt()}" class="sc-planeta-img" aria-hidden="true"
+                                          th:data-planeta-tipo="${p.model()}" th:data-planeta-semilla="${p.seed()}"></span>
+                                    <span class="sc-planeta-nombre" th:text="${p.numeral()}">I</span>
+                                    <span class="sc-planeta-tipo" th:text="${p.typeName()}">Tipo</span>
+                                    <span class="sc-planeta-dueno" th:unless="${#strings.isEmpty(p.ownerName())}"
+                                          th:text="${p.ownerName()}"></span>
+                                </button>
+                                <ul class="sc-lunas" th:unless="${p.moons().isEmpty()}" aria-label="Lunas">
+                                    <li th:each="l : ${p.moons()}">
+                                        <button type="button" class="sc-luna-btn" th:data-cuerpo="${l.key()}"
+                                                aria-pressed="false" th:title="${'Luna ' + l.numeral() + ' · ' + l.typeName()}"
+                                                th:aria-label="${'Luna ' + l.name()}"><span class="sc-luna" aria-hidden="true"
+                                                th:data-planeta-tipo="${l.model()}" th:data-planeta-semilla="${l.seed()}"></span><span
+                                                th:text="${l.numeral()}"></span></button>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ol>
+                        <p class="sc-sin-explorar" th:unless="${page.visible()}">Sin visión: se conocen sus puntos de
+                            salto, no sus planetas.<br>Envía una flota para verlos.</p>
+                    </div>
+
+                    <div class="sc-ubicaciones">
+                        <section class="sc-ubi cw-franja">
+                            <h4>Puntos de salto</h4>
+                            <ul>
+                                <li th:each="j : ${page.jumps()}"><a class="sc-enlace" th:href="@{${j.href()}}"><svg
+                                        th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><th:block
+                                        th:text="${j.name()}"></th:block><th:block th:unless="${#strings.isEmpty(j.sector())}">
+                                    <span class="sc-tenue" th:text="${'(' + j.sector() + ')'}"></span></th:block></a></li>
+                            </ul>
+                        </section>
+                        <section class="sc-ubi cw-franja">
+                            <h4>Flotas</h4>
+                            <ul th:unless="${page.fleets().isEmpty()}">
+                                <li th:each="f : ${page.fleets()}" th:class="${f.mine()} ? 'tuyo' : 'otro'">
+                                    <strong th:text="${f.name()}">Flota</strong><th:block th:unless="${f.mine()}">
+                                    <span class="sc-tenue" th:text="${'(' + f.owner() + ')'}"></span></th:block>
+                                    <span class="sc-tenue" th:text="${f.where() + ' · ' + f.detail()}"></span>
+                                </li>
+                            </ul>
+                            <p class="sc-tenue" th:if="${page.fleets().isEmpty()}"
+                               th:text="${page.visible()} ? 'Ninguna a la vista.' : 'Sin visión: solo se ven las tuyas.'"></p>
+                        </section>
+                        <section class="sc-ubi cw-franja">
+                            <h4>Instalaciones</h4>
+                            <ul th:unless="${page.facilities().isEmpty()}">
+                                <li th:each="i : ${page.facilities()}" class="sc-inst"><svg
+                                        th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><span th:text="${i}"></span></li>
+                            </ul>
+                            <p class="sc-tenue" th:if="${page.facilities().isEmpty()}"
+                               th:text="${page.visible()} ? 'Ninguna conocida.' : 'Sin visión.'"></p>
+                        </section>
+                    </div>
+                </div>
+
+                <div th:replace="~{fragments/ornaments_fr.html :: separador_v}"></div>
+
+                <!-- Columna derecha: la ficha del planeta o luna elegido (una por cuerpo; js/sistema-vista.js enseña
+                     la elegida) y el separador que la cierra -->
+                <div class="si-lateral">
+                    <aside class="sc-planeta-tarjeta" id="si-ficha" aria-label="Planeta elegido" aria-live="polite">
+                        <p class="sc-pl-vacio" th:if="${page.planets().isEmpty()}"
+                           th:text="${page.visible()} ? 'El sistema no tiene planetas.' : 'No se conocen sus planetas.'"></p>
+                        <th:block th:each="p : ${page.planets()}">
+                            <section th:replace="~{fragments/sistema_fr.html :: ficha(${p}, ${page.head().name()})}"></section>
+                            <th:block th:each="l : ${p.moons()}">
+                                <section th:replace="~{fragments/sistema_fr.html :: ficha(${l}, ${page.head().name()})}"></section>
+                            </th:block>
+                        </th:block>
+                    </aside>
+                    <div th:replace="~{fragments/ornaments_fr.html :: separador}"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+<script th:src="@{/js/sistema-vista.js}" defer></script>
+</body>
+</html>

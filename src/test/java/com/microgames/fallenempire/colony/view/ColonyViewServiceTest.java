@@ -71,12 +71,9 @@ class ColonyViewServiceTest {
     }
 
     @Test
-    void theEmpireListsItsColoniesAndOnlyForItsOwner() {
-        var page = views.empire(ColonyFixture.GAME_ID, 100).orElseThrow();
+    void theColonyIsOnlyForItsOwner() {
+        var page = views.colony(ColonyFixture.GAME_ID, 100, home.getId()).orElseThrow();
         assertEquals(ColonyRules.STANDARD_STARTING_CREDITS, page.head().credits());
-        assertEquals(1, page.colonies().size());
-        assertEquals(home.getId(), page.colonies().get(0).id());
-        assertTrue(views.empire(ColonyFixture.GAME_ID, 999).isEmpty());
         assertTrue(views.colony(ColonyFixture.GAME_ID, 999, home.getId()).isEmpty());
     }
 

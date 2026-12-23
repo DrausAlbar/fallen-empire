@@ -12,15 +12,6 @@ public final class ColonyViews {
     public record EmpireHead(long gameId, String gameName, String date, long credits, long points, boolean running) {
     }
 
-    /** Resumen del imperio: sus colonias, la natal primero. */
-    public record EmpirePage(EmpireHead head, String homeSector, String homePlanet, List<ColonyRow> colonies) {
-    }
-
-    /** Una colonia en el resumen. */
-    public record ColonyRow(long id, String name, String planet, String system, boolean moon, int buildings,
-                            int queue, int energyNet, long stored, long capacity) {
-    }
-
     /** Pantalla de una colonia. */
     public record ColonyPage(EmpireHead head, long colonyId, String name, String planet, String planetType,
                              String size, String system, String star, int solarPercent, int habitability,

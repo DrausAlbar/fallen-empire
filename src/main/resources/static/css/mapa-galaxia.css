@@ -1,0 +1,677 @@
+/* Mapa de la galaxia (js/mapa-galaxia.js): lienzo con las capas del mapa y, encima, la capa HTML con los nombres de
+   sectores y estrellas, la ficha corta, la barra (zoom y capas), la rosa de los vientos y el minimapa. Al lado, el panel
+   de información (js/mapa-galaxia-panel.js). La pantalla del mapa ocupa el alto de la ventana, sin desplazamiento.
+   Los colores del lienzo salen de estas variables (las lee el JS), así siguen al tema de la web. */
+
+/* fondo del espacio y colores de cada dueño de territorio (también en la leyenda, fuera del mapa) */
+.mp-mapa,
+.mp-leyenda,
+.mp-panel {
+    --mp-fondo: color-mix(in srgb, var(--mg-base, #000) 28%, #010208);
+    --mp-tuyo: var(--orn);
+    --mp-rival: var(--orn-peligro);
+    --mp-aliado: #62d8e8;
+    --mp-imperio: #dfe6f5;
+    --mp-legitimistas: #6f9dff;
+    --mp-constitucionalistas: #4fd1a0;
+    --mp-autonomistas: #d68bff;
+    --mp-faccion: #a9b4c8;
+    --mp-estacion: #e9eefb;
+}
+
+.mp-mapa {
+    position: relative;
+    overflow: hidden;
+    height: min(78vh, 860px);
+    min-height: 460px;
+    border-radius: 6px;
+    background: var(--mp-fondo);
+    font-family: var(--orn-fuente);
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+}
+
+.mp-mapa.mp-arrastrando { cursor: grabbing; }
+
+/* viñeta: los bordes, más oscuros */
+.mp-mapa::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.55));
+    pointer-events: none;
+}
+
+.mp-lienzo { position: absolute; inset: 0; display: block; }
+
+.mp-capa { position: absolute; inset: 0; z-index: 1; }
+
+/* ---------- Nombres de los sectores ---------- */
+
+.mp-sector-nombre {
+    --tam: 16px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2px 6px;
+    border: 0;
+    background: none;
+    color: color-mix(in srgb, var(--orn-texto-fuerte) 80%, transparent);
+    font: inherit;
+    line-height: 1.15;
+    text-shadow: 0 0 6px #000, 0 0 12px #000;
+    cursor: pointer;
+    transition: opacity 0.25s;
+}
+
+.mp-sector-nombre .nombre {
+    font-size: var(--tam);
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+}
+
+.mp-sector-nombre .tipo {
+    font-family: system-ui, sans-serif;
+    font-size: calc(var(--tam) * 0.5 + 3px);
+    letter-spacing: 0.08em;
+    color: var(--orn-texto-suave);
+}
+
+/* el nombre del sector, en el color de quien lo controla */
+.mp-sector-nombre.ctl-tuyo .nombre { color: var(--mp-tuyo); }
+.mp-sector-nombre.ctl-rival .nombre { color: var(--mp-rival); }
+.mp-sector-nombre.ctl-imperio .nombre { color: var(--mp-imperio); }
+.mp-sector-nombre.ctl-legitimistas .nombre { color: var(--mp-legitimistas); }
+.mp-sector-nombre.ctl-constitucionalistas .nombre { color: var(--mp-constitucionalistas); }
+.mp-sector-nombre.ctl-aliado .nombre { color: var(--mp-aliado); }
+.mp-sector-nombre.ctl-autonomistas .nombre { color: var(--mp-autonomistas); }
+.mp-sector-nombre.ctl-faccion .nombre { color: var(--mp-faccion); }
+
+.mp-sector-nombre:hover,
+.mp-sector-nombre:focus-visible { color: var(--orn-texto-fuerte); outline: none; }
+
+.mp-sector-nombre:focus-visible .nombre { text-decoration: underline; text-underline-offset: 4px; }
+
+.mp-mapa.mp-cerca .mp-sector-nombre { opacity: 0.4; }
+
+/* ---------- Estrellas: el botón es la zona que se pulsa; el nombre va debajo ---------- */
+
+.mp-sis {
+    --r: 10px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) * 2);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+}
+
+.mp-sis:focus-visible { outline: 2px solid var(--orn); outline-offset: 3px; }
+
+.mp-sis-nombre {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 2px;
+    color: color-mix(in srgb, var(--orn-texto) 85%, transparent);
+    font-family: system-ui, sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    text-shadow: 0 0 4px #000, 0 0 8px #000;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+}
+
+/* de lejos solo se leen las importantes (tus colonias, estaciones); de cerca, todas */
+.mp-sis.importante .mp-sis-nombre,
+.mp-mapa.mp-nombres-todos .mp-sis-nombre,
+.mp-sis:hover .mp-sis-nombre,
+.mp-sis:focus-visible .mp-sis-nombre { opacity: 1; }
+
+.mp-sis.importante .mp-sis-nombre { font-weight: 600; }
+.mp-sis.col-tuyo .mp-sis-nombre { color: var(--mp-tuyo); }
+.mp-sis.col-rival .mp-sis-nombre { color: var(--mp-rival); }
+.mp-sis.col-aliado .mp-sis-nombre { color: var(--mp-aliado); }
+.mp-sis.sin-vision .mp-sis-nombre { color: color-mix(in srgb, var(--orn-texto-suave) 80%, transparent); font-style: italic; }
+
+.mp-mapa.mp-sin-nombres .mp-sis-nombre,
+.mp-mapa.mp-sin-nombres .mp-sector-nombre { opacity: 0; }
+
+/* nombre de sector que pisaría a otro a esta distancia (js/mapa-galaxia.js): se oculta hasta acercar la vista */
+.mp-sector-nombre.mp-tapado { opacity: 0; pointer-events: none; }
+
+.mp-mapa.mp-sin-nombres .mp-sis:hover .mp-sis-nombre { opacity: 1; }
+
+/* ---------- Ficha de una estrella ---------- */
+
+.mp-ficha {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 3;
+    width: 210px;
+    padding: 9px 12px;
+    border: 1px solid color-mix(in srgb, var(--orn) 45%, transparent);
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--orn-superficie) 92%, transparent);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 0.55);
+    color: var(--orn-texto);
+    font-family: system-ui, sans-serif;
+    font-size: 0.82rem;
+    pointer-events: none;
+    backdrop-filter: blur(3px);
+}
+
+.mp-ficha-cab {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    align-items: center;
+    gap: 0 10px;
+}
+
+.mp-ficha-ctl { margin: 6px 0 0; padding-top: 5px; border-top: 1px dotted color-mix(in srgb, var(--orn) 30%, transparent); }
+
+.mp-ficha-img {
+    grid-row: 1 / span 2;
+    width: 48px;
+    height: 48px;
+    background: center / 160% no-repeat;
+}
+
+.mp-ficha-cab strong {
+    font-family: var(--orn-fuente);
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+    color: var(--orn-texto-fuerte);
+}
+
+.mp-ficha-cab span:last-child { color: var(--orn-texto-suave); font-size: 0.76rem; }
+
+.mp-ficha-ctl.ctl-tuyo { color: var(--mp-tuyo); }
+.mp-ficha-ctl.ctl-rival { color: var(--mp-rival); }
+.mp-ficha-ctl.ctl-imperio { color: var(--mp-imperio); }
+.mp-ficha-ctl.ctl-legitimistas { color: var(--mp-legitimistas); }
+.mp-ficha-ctl.ctl-constitucionalistas { color: var(--mp-constitucionalistas); }
+.mp-ficha-ctl.ctl-aliado { color: var(--mp-aliado); }
+.mp-ficha-ctl.ctl-autonomistas { color: var(--mp-autonomistas); }
+.mp-ficha-ctl.ctl-faccion { color: var(--mp-faccion); }
+
+/* ---------- Barra: zoom y capas ---------- */
+
+.mp-barra {
+    position: absolute;
+    top: 30px;
+    left: 34px;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: calc(100% - 140px);
+    cursor: default;
+}
+
+.mp-grupo {
+    display: flex;
+    flex-wrap: wrap;
+    border: 1px solid color-mix(in srgb, var(--orn) 40%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--orn-superficie) 85%, transparent);
+    overflow: hidden;
+    backdrop-filter: blur(3px);
+}
+
+.mp-boton,
+.mp-capa-btn {
+    padding: 5px 10px;
+    border: 0;
+    border-right: 1px solid color-mix(in srgb, var(--orn) 22%, transparent);
+    background: none;
+    color: var(--orn-texto);
+    font: inherit;
+    font-family: system-ui, sans-serif;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.mp-grupo > :last-child { border-right: 0; }
+
+.mp-boton { min-width: 32px; font-size: 1rem; line-height: 1; }
+
+.mp-boton:hover, .mp-capa-btn:hover,
+.mp-boton:focus-visible, .mp-capa-btn:focus-visible { background: color-mix(in srgb, var(--orn) 18%, transparent); color: var(--orn-texto-fuerte); outline: none; }
+
+.mp-capa-btn[aria-pressed="false"] { color: var(--orn-texto-suave); text-decoration: line-through; opacity: 0.75; }
+
+.mp-capa-btn[aria-pressed="true"] { color: var(--orn-claro); }
+
+/* ---------- Rosa de los vientos y minimapa ---------- */
+
+.mp-rosa {
+    position: absolute;
+    top: 26px;
+    right: 30px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--orn);
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.mp-rosa span { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em; }
+
+.mp-rosa svg { width: 54px; height: 54px; }
+
+.mp-minimapa {
+    position: absolute;
+    right: 30px;
+    bottom: 30px;
+    z-index: 2;
+    width: 168px;
+    height: 168px;
+    border: 1px solid color-mix(in srgb, var(--orn) 50%, transparent);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--orn) 12%, transparent), 0 6px 18px rgb(0 0 0 / 0.5);
+    cursor: crosshair;
+}
+
+/* ---------- Leyenda (fuera del mapa) ---------- */
+
+.mp-leyenda {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--orn-texto-suave);
+    font-size: 0.8rem;
+}
+
+.mp-leyenda li { display: inline-flex; align-items: center; gap: 7px; }
+
+.mp-leyenda i { display: inline-block; flex: none; }
+
+.mp-leyenda .zona { width: 14px; height: 10px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); border-radius: 2px; }
+.mp-leyenda .linea { width: 22px; height: 0; border-top: 1px solid #b8c4ff; }
+.mp-leyenda .linea.gruesa { border-top-width: 3px; box-shadow: 0 0 6px #b8c4ffaa; }
+.mp-leyenda .linea.flujo { border-top: 2px dotted var(--orn); }
+.mp-leyenda .linea.piratas { border-top: 3px dashed var(--orn-peligro); }
+.mp-leyenda .aro { width: 11px; height: 11px; border: 2px solid var(--c); border-radius: 50%; }
+.mp-leyenda .rombo { width: 9px; height: 9px; border: 1.5px solid var(--mp-estacion); transform: rotate(45deg); }
+
+/* ---------- Pantalla del mapa: mapa a la izquierda, panel de información a la derecha, todo el alto ---------- */
+
+body.mp-cuerpo {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;     /* en el juego, la barra fija de arriba deja su hueco con padding-top */
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+/* avisos tras una acción (elegir el sector inicial), entre la barra de enlaces y el mapa */
+.mp-avisos-pagina { padding: 10px 16px 0; }
+.mp-avisos-pagina .cw-aviso { margin: 0; }
+
+.mp-pantalla {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 14px;
+    padding: 12px 16px 16px;
+}
+
+.mp-marco {
+    display: flex;
+    min-height: 0;
+    padding: 8px;
+}
+
+.mp-marco .mp-mapa { flex: 1; height: auto; min-height: 0; }
+
+/* ---------- Panel de información ---------- */
+
+.mp-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 26px 10px 18px 28px;   /* deja sitio a los adornos de las esquinas del marco */
+    background: var(--orn-superficie);
+}
+
+.mp-panel-titulo {
+    margin: 0 12px 10px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid color-mix(in srgb, var(--orn) 35%, transparent);
+    font-family: var(--orn-fuente);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--orn);
+}
+
+.mp-panel-cuerpo {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 12px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--orn) 45%, transparent) transparent;
+    font-size: 0.86rem;
+    color: var(--orn-texto);
+}
+
+.mp-panel-h {
+    margin: 0;
+    font-family: var(--orn-fuente);
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--orn-texto-fuerte);
+}
+
+.mp-panel-etiqueta {
+    margin: 0;
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--orn-2);
+}
+
+.mp-panel-seccion { margin-top: 18px; }
+
+.mp-panel-seccion > h3,
+.mp-panel-seccion > summary {
+    margin: 0 0 8px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--orn-2);
+}
+
+.mp-panel-seccion > summary { cursor: pointer; }
+
+.mp-volver {
+    margin: 0 0 12px;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--orn) 45%, transparent);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--orn) 8%, transparent);
+    color: var(--orn-claro);
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.mp-volver:hover, .mp-volver:focus-visible { background: color-mix(in srgb, var(--orn) 20%, transparent); }
+
+/* cabecera de sistema (imagen de la estrella a la izquierda) o de sector (imagen de fondo, ancha) */
+.mp-panel-cab {
+    position: relative;
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.mp-panel-cab p { margin: 2px 0 0; color: var(--orn-texto-suave); font-size: 0.8rem; }
+
+.mp-panel-cab .mp-panel-etiqueta { margin: 0; color: var(--orn-2); font-size: 0.66rem; }
+
+.mp-panel-cab.estrella .mp-panel-img {
+    width: 92px;
+    height: 92px;
+    background: radial-gradient(circle, #fff 0 12%, var(--c, #fff) 25%, transparent 60%) center / contain no-repeat;
+    background-size: 150%;
+}
+
+.mp-panel-cab.sector { grid-template-columns: 1fr; min-height: 110px; padding: 14px; overflow: hidden; border-radius: 6px; }
+
+.mp-panel-cab.sector .mp-panel-img {
+    position: absolute;
+    inset: 0;
+    background: center / cover no-repeat;
+    filter: brightness(1.5) saturate(1.2);
+    -webkit-mask-image: linear-gradient(to right, #000 45%, transparent);
+            mask-image: linear-gradient(to right, #000 45%, transparent);
+}
+
+.mp-panel-cab.sector > div { position: relative; text-shadow: 0 0 6px #000, 0 0 10px #000; }
+
+/* cifras: número grande y texto debajo, en rejilla */
+.mp-cifras {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 10px 0 0;
+}
+
+.mp-cifras div {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: 6px 4px;
+    border: 1px solid color-mix(in srgb, var(--orn) 22%, transparent);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--orn) 6%, transparent);
+    text-align: center;
+}
+
+.mp-cifras dd { margin: 0; color: var(--orn-texto-fuerte); font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.mp-cifras dt { color: var(--orn-texto-suave); font-size: 0.66rem; }
+
+/* datos de un sistema o sector: etiqueta y valor en dos columnas */
+.mp-datos { display: grid; gap: 5px; margin: 0; }
+
+.mp-datos div { display: grid; grid-template-columns: 84px 1fr; gap: 8px; }
+
+.mp-datos dt { color: var(--orn-texto-suave); }
+
+.mp-datos dd { margin: 0; color: var(--orn-texto-fuerte); }
+
+.mp-panel .suave { color: var(--orn-texto-suave); font-style: italic; }
+
+.mp-panel .alianza { color: var(--orn-2); }
+
+.mp-panel .estacion { color: var(--mp-estacion); }
+
+.mp-panel .ctl-tuyo { color: var(--mp-tuyo); }
+.mp-panel .ctl-rival { color: var(--mp-rival); }
+.mp-panel .ctl-imperio { color: var(--mp-imperio); }
+.mp-panel .ctl-legitimistas { color: var(--mp-legitimistas); }
+.mp-panel .ctl-constitucionalistas { color: var(--mp-constitucionalistas); }
+.mp-panel .ctl-aliado { color: var(--mp-aliado); }
+.mp-panel .ctl-autonomistas { color: var(--mp-autonomistas); }
+.mp-panel .ctl-faccion { color: var(--mp-faccion); }
+
+/* enlaces a sistemas y sectores: eligen en el mapa */
+.mp-enlace {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--orn-claro);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mp-enlace:hover, .mp-enlace:focus-visible { text-decoration: underline; text-underline-offset: 3px; outline: none; }
+
+.mp-punto {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c, #fff);
+    box-shadow: 0 0 6px var(--c, #fff);
+}
+
+.mp-enlaces { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; }
+
+.mp-lista, .mp-avisos, .mp-flujos, .mp-control { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+
+.mp-lista li, .mp-avisos li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 4px 0;
+    border-bottom: 1px dotted color-mix(in srgb, var(--orn) 18%, transparent);
+}
+
+.mp-lista li > span:last-child { color: var(--orn-texto-suave); font-size: 0.8rem; }
+
+.mp-lista li.peligro > span:last-child, .mp-avisos li.peligro { color: var(--orn-peligro); }
+
+.mp-avisos li { gap: 2px 6px; }
+
+/* control de la galaxia: dueño, cifras y barra con su parte de los sistemas */
+.mp-control li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+
+.mp-control small { color: var(--orn-texto-suave); }
+
+.mp-control .mp-enlaces { grid-column: 1 / -1; margin: 2px 0 0; }
+
+.mp-barra-control {
+    --valor: 0%;
+    grid-column: 1 / -1;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--c) var(--valor), color-mix(in srgb, var(--orn-texto) 10%, transparent) var(--valor));
+}
+
+.mp-flujos li { display: grid; gap: 2px; padding: 4px 0; border-bottom: 1px dotted color-mix(in srgb, var(--orn) 18%, transparent); }
+
+.mp-camino { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+
+.mp-camino .flecha { color: var(--orn); }
+
+.mp-aviso {
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    border-left: 3px solid var(--orn-peligro);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--orn-peligro) 12%, transparent);
+    color: var(--orn-peligro);
+}
+
+.mp-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
+.mp-acciones .mp-accion { padding: 7px 14px; font-size: 0.72rem; }
+
+.mp-ayuda { margin: 16px 0 4px; color: var(--orn-texto-suave); font-size: 0.76rem; line-height: 1.45; }
+
+/* ---------- Lo que añade el juego al panel ---------- */
+
+/* partida y fecha, bajo el título */
+.mp-panel-fecha { margin: -4px 12px 10px 0; color: var(--orn-texto-suave); font-size: 0.78rem; }
+
+.mp-cargando, .mp-nota { color: var(--orn-texto-suave); font-size: 0.8rem; line-height: 1.45; }
+.mp-nota { margin: 14px 0 0; font-style: italic; }
+
+/* elección del sector inicial: encima del cuerpo del panel mientras el jugador no tiene sector */
+.mp-inicio {
+    margin: 0 12px 12px 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--orn) 45%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--orn) 8%, transparent);
+    font-size: 0.82rem;
+    color: var(--orn-texto);
+}
+
+.mp-inicio h2 {
+    margin: 0 0 6px;
+    font-family: var(--orn-fuente);
+    font-size: 0.9rem;
+    letter-spacing: 0.08em;
+    color: var(--orn);
+}
+
+.mp-inicio p { margin: 0 0 8px; color: var(--orn-texto-suave); font-size: 0.76rem; line-height: 1.4; }
+.mp-inicio ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mp-inicio li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.mp-inicio li.ocupado .mp-enlace { color: var(--orn-texto-suave); }
+.mp-inicio form { margin: 0; }
+.mp-inicio .cw-boton { padding: 5px 12px; font-size: 0.7rem; }
+
+/* flotas: en la ficha corta, en la lista del sistema y en la leyenda (triángulo del color de su dueño) */
+.mp-ficha-flotas { margin: 6px 0 0; color: var(--orn-texto-suave); font-size: 0.76rem; }
+
+.mp-flota-icono,
+.mp-leyenda .flota {
+    width: 10px;
+    height: 10px;
+    background: var(--c, var(--mp-tuyo));
+    clip-path: polygon(50% 0, 90% 88%, 50% 68%, 10% 88%);
+    flex: none;
+}
+
+.mp-flotas li.propia { --c: var(--mp-tuyo); }
+.mp-flotas li.ajena { --c: var(--orn-peligro); }
+.mp-flotas li { align-items: center; }
+
+/* planetas de un sistema con visión: uno por fila, se despliega con sus rasgos, distritos y lunas */
+.mp-planetas { display: grid; gap: 6px; }
+
+.mp-cuerpo-celeste {
+    border: 1px solid color-mix(in srgb, var(--orn) 22%, transparent);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--orn) 4%, transparent);
+}
+
+.mp-cuerpo-celeste > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 5px 8px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.mp-cuerpo-celeste > summary::-webkit-details-marker { display: none; }
+.mp-cuerpo-celeste > summary::before { content: "\25B8"; color: var(--orn-dim); }
+.mp-cuerpo-celeste[open] > summary::before { content: "\25BE"; }
+.mp-cuerpo-celeste > summary:focus-visible { outline: 1px solid var(--orn); outline-offset: 1px; }
+.mp-cuerpo-celeste strong { color: var(--orn-texto-fuerte); }
+.mp-cuerpo-celeste summary > span { color: var(--orn-texto-suave); font-size: 0.76rem; }
+.mp-cuerpo-celeste summary > .natal { color: var(--mp-tuyo); }
+.mp-cuerpo-celeste .rasgos { margin: 0 8px 4px; font-size: 0.78rem; }
+.mp-cuerpo-celeste .distritos { margin: 0; padding: 0 8px 6px; list-style: none; font-size: 0.78rem; }
+.mp-cuerpo-celeste .distritos li { padding: 2px 0; border-top: 1px dotted color-mix(in srgb, var(--orn) 16%, transparent); }
+.mp-cuerpo-celeste .fuente { margin-left: 8px; color: var(--orn-texto-fuerte); }
+.mp-cuerpo-celeste .estrellas { color: var(--orn); letter-spacing: -0.05em; }
+.mp-cuerpo-celeste.luna { margin: 0 8px 6px; }
+
+@media (max-width: 1000px) {
+    body.mp-cuerpo { height: auto; overflow: auto; }
+    .mp-pantalla { grid-template-columns: 1fr; }
+    .mp-marco { height: 72vh; }
+    .mp-panel { max-height: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mp-sector-nombre, .mp-sis-nombre { transition: none; }
+}

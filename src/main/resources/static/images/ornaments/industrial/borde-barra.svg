@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12">
+  <!-- Set industrial. Pieza que se repite en horizontal en el borde inferior de la barra de enlaces (.orn-nav):
+       cinta de peligro entre dos líneas. Máscara: el color lo pone el tema. -->
+  <path d="M0 1.4 H12" fill="none" stroke="#000" stroke-width="0.6"/>
+  <path d="M2 9 L6 3 H10 L6 9 Z" fill="#000"/>
+  <path d="M0 10.6 H12" fill="none" stroke="#000" stroke-width="1.2"/>
+</svg>

@@ -1,0 +1,142 @@
+/* Página de colonias de la web de colonias: lista de las colonias del jugador en el centro de .cw-principal.
+   Provisional: se rehará en el siguiente paso. La plantilla común está en colonias-web.css. */
+
+.cl-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 22px;
+    margin: -4px 0 22px;
+    color: var(--orn-dim);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.cl-resumen strong { color: var(--orn-texto); font-weight: 600; }
+
+.cl-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+}
+
+/* todas las colonias en un solo marco (.cl-marco, orn-panel); cada colonia es una franja con el brillo de su planeta,
+   como los sistemas de Dominio */
+.cl-marco { padding: 26px 28px; }
+
+.cl-colonia {
+    padding: 18px 22px;
+    border: 1px solid color-mix(in srgb, var(--brillo) 26%, transparent);
+    border-radius: 8px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.cl-colonia:hover {
+    border-color: color-mix(in srgb, var(--brillo) 55%, transparent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--brillo) 18%, transparent);
+}
+
+.cl-colonia header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* bola del planeta en el color de su tipo (style="--planeta: #…") */
+.cl-planeta {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, color-mix(in srgb, var(--planeta) 45%, #fff), var(--planeta) 45%, color-mix(in srgb, var(--planeta) 35%, #000));
+    box-shadow: 0 0 10px color-mix(in srgb, var(--planeta) 45%, transparent);
+}
+
+/* con el planeta generado en 3D (js/planetas-miniaturas.js): la imagen es algo mayor que la bola, por el halo */
+.cl-planeta.con-imagen {
+    width: 46px;
+    height: 46px;
+    margin: -8px -4px -8px -8px;
+    border-radius: 0;
+    background: var(--planeta-img) center / contain no-repeat;
+    box-shadow: none;
+}
+
+.cl-colonia h3 {
+    flex: 1;
+    margin: 0;
+    font-family: var(--orn-fuente);
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--orn);
+}
+
+/* estado de la colonia, con su color: capital (acento), en crecimiento (bien), recién fundada (información) */
+.cl-estado {
+    --estado: var(--orn);
+    padding: 2px 8px;
+    border: 1px solid color-mix(in srgb, var(--estado) 60%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--estado) 14%, transparent);
+    color: var(--estado);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.cl-estado.crece { --estado: var(--orn-ok); }
+.cl-estado.nueva,
+.cl-estado.info { --estado: var(--orn-info); }
+.cl-estado.peligro { --estado: var(--orn-peligro); }
+.cl-estado.inactivo { --estado: var(--orn-texto-suave); margin-left: 6px; }
+
+.cl-lugar {
+    margin: 4px 0 14px 42px;
+    color: var(--orn-dim);
+    font-size: 0.82rem;
+}
+
+.cl-datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
+    margin: 0;
+}
+
+.cl-datos div { border-top: 1px dotted color-mix(in srgb, var(--orn) 25%, transparent); padding-top: 4px; }
+
+.cl-datos dt {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--orn-dim);
+}
+
+.cl-datos dd {
+    margin: 0;
+    color: var(--orn-texto-fuerte);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- En el juego (empire.html) ---------- */
+
+/* toda la tarjeta lleva a la colonia: el enlace del nombre se estira sobre ella */
+.cl-colonia { position: relative; }
+.cl-colonia h3 a { color: inherit; text-decoration: none; }
+.cl-colonia h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+.cl-colonia h3 a:focus-visible { outline: none; }
+.cl-colonia:has(h3 a:focus-visible) { outline: 2px solid var(--brillo); outline-offset: 2px; }
+.cl-colonia:hover h3 a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* la energía no llega a la demanda */
+.cl-datos dd.mal { color: var(--orn-peligro); }
+
+/* clasificación de la partida */
+.cl-clasificacion { padding: 22px 28px; }
+.cl-tabla-envoltura { overflow-x: auto; }
+.cl-nota {
+    margin: 14px 0 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}

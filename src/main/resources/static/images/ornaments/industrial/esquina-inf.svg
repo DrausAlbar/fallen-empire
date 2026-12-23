@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Set industrial. Esquina inferior izquierda: la superior (esquina.svg) reflejada en vertical. Si cambias una,
+       cambia la otra igual. -->
+  <g transform="matrix(1 0 0 -1 0 64)">
+    <path d="M0 0 H27 L20 7 H7 V20 L0 27 Z M3.8 2.3 A1.5 1.5 0 1 0 3.8 5.3 A1.5 1.5 0 1 0 3.8 2.3 Z" fill="#000" fill-rule="evenodd"/>
+    <path d="M31 6 L34 3 M35 6 L38 3 M39 6 L42 3 M6 31 L3 34 M6 35 L3 38 M6 39 L3 42" fill="none" stroke="#000" stroke-width="1"/>
+    <path d="M12 42 V20 L20 12 H42" fill="none" stroke="#000" stroke-width="1.5"/>
+    <path d="M42 9.5 V14.5 M9.5 42 H14.5" fill="none" stroke="#000" stroke-width="1.5"/>
+    <path d="M28 12 V16 M34 12 V15 M12 28 H16 M12 34 H15" fill="none" stroke="#000" stroke-width="1"/>
+    <circle cx="24" cy="24" r="3.2" fill="none" stroke="#000" stroke-width="1"/>
+    <circle cx="24" cy="24" r="1.4" fill="#000"/>
+  </g>
+</svg>

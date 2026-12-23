@@ -120,4 +120,13 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
    girado como los inicios) y dar a cada inicio las mismas rutas hacia el núcleo y sus vecinos; o generar varios mapas
    con semillas seguidas y quedarse con el de menor diferencia. Un test con MapMetrics.fairness puede fijar un máximo.
    Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------8. Textos del registro que aún dicen "imperio" en vez de "dominio"
+   Visto: 2026-12-23, al pasar el mapa a la web de colonias (allí se cambió el aviso de elegir sector).
+   Qué pasa: el jugador lee "imperio" para su conjunto de colonias y flotas, que en la UI es "Dominio". Quedan al menos
+   EmpireFounding ("Nace tu imperio", "Tu imperio empieza en el sector…") e InactivityStep ("Tu imperio vuelve a estar
+   activo…"). Las entradas ya guardadas en el registro no cambian.
+   Cómo comprobarlo: buscar "imperio" en los textos de LogKind/EmpireLog.add y en las plantillas.
+   Cómo arreglarlo (cuando se decida): cambiar los textos por "dominio" (con el nombre de DomainFrameService.domainName
+   cuando haya políticas).
+   Estado: pendiente.
 --------------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<!-- Resumen (web de colonias, docs/web-colonias.md): lo que pide atención en todo el dominio, una sección por pestaña
+     (js/colonias-pestanas.js): combates y ataques, comercio y rutas, y avisos de los sectores. Lo que el juego aún no
+     tiene va como hueco (.cw-pendiente). page = SummaryView.Page, frame = su DomainFrame. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Resumen', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro" th:with="combat=${page.combat()}, trade=${page.trade()}">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Resumen')}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+
+        <!-- Pestañas: cambian la sección que se ve debajo. El número es de sucesos abiertos. -->
+        <div class="cw-pestanas" role="tablist" aria-label="Secciones del resumen">
+            <button type="button" class="cw-pestana" role="tab" id="pes-combates" aria-controls="combates"
+                    aria-selected="true">
+                Combates y ataques <span class="aviso-num peligro" th:if="${combat.count() > 0}"
+                                         th:text="${combat.count()}"
+                                         th:aria-label="${combat.count() == 1 ? '1 suceso' : combat.count() + ' sucesos'}">0</span>
+            </button>
+            <button type="button" class="cw-pestana" role="tab" id="pes-comercio" aria-controls="comercio"
+                    aria-selected="false">Comercio y rutas</button>
+            <button type="button" class="cw-pestana" role="tab" id="pes-sectores" aria-controls="sectores"
+                    aria-selected="false">Sectores</button>
+        </div>
+
+        <!-- 1. Combates y ataques -->
+        <section class="orn-panel cw-franja seccion dr-seccion" id="combates" role="tabpanel"
+                 aria-labelledby="pes-combates">
+            <header>
+                <h3>Combates y ataques</h3>
+                <ul class="dr-cifras">
+                    <li th:each="x : ${combat.figures()}"><strong th:text="${x.value()}">0</strong> <th:block
+                            th:text="${x.label()}"></th:block></li>
+                    <li><a class="dr-enlace" th:href="@{/games/{id}/fleets(id=${frame.gameId()})}">Ver tus flotas →</a></li>
+                </ul>
+            </header>
+            <p class="dr-nota dr-escudo" th:unless="${#strings.isEmpty(combat.shieldNote())}"
+               th:text="${combat.shieldNote()}"></p>
+
+            <div class="dr-alertas" th:unless="${combat.alerts().isEmpty()}">
+                <article th:each="a : ${combat.alerts()}" class="cw-franja dr-alerta" th:classappend="${a.tone()}">
+                    <h4 th:text="${a.title()}">Combate</h4>
+                    <span class="dr-estado" th:text="${a.kind()}">Estado</span>
+                    <p class="dr-donde" th:text="${a.where()}"></p>
+                    <span class="dr-tiempo" th:unless="${#strings.isEmpty(a.time())}" th:text="${a.time()}"></span>
+                    <dl class="dr-datos">
+                        <div th:each="d : ${a.data()}">
+                            <dt th:text="${d.label()}">Dato:</dt>
+                            <dd th:if="${d.pending()}"><span class="cw-pendiente"
+                                                             title="Este dato aún no existe en el juego">Próximamente</span></dd>
+                            <dd th:unless="${d.pending()}"><span th:classappend="${d.rival()} ? 'dr-rival'"
+                                                                 th:text="${d.value()}"></span><th:block
+                                    th:unless="${#strings.isEmpty(d.alliance())}"> <span class="dr-alianza"
+                                                                                       th:text="${d.alliance()}"></span></th:block></dd>
+                        </div>
+                    </dl>
+                    <p class="dr-nota" th:unless="${#strings.isEmpty(a.note())}" th:text="${a.note()}"></p>
+                    <div class="dr-acciones">
+                        <a th:each="b : ${a.actions()}" class="dr-accion" th:classappend="${b.main()} ? 'principal'"
+                           th:href="@{${b.href()}}" th:text="${b.label()}">Ver</a>
+                    </div>
+                </article>
+            </div>
+            <p class="dr-vacio" th:if="${combat.alerts().isEmpty()}">Sin combates, ataques ni asedios: tu
+                <th:block th:text="${#strings.toLowerCase(frame.domainName())}"></th:block> está en calma.</p>
+        </section>
+
+        <!-- 2. Comercio y rutas -->
+        <section class="orn-panel cw-franja seccion dr-seccion" id="comercio" role="tabpanel"
+                 aria-labelledby="pes-comercio" hidden>
+            <header>
+                <h3>Comercio y rutas</h3>
+                <ul class="dr-cifras">
+                    <li th:each="x : ${trade.figures()}"><strong th:text="${x.value()}">0</strong> <th:block
+                            th:text="${x.label()}"></th:block></li>
+                    <li>mercado, 7 ciclos: <span class="cw-pendiente"
+                                                 title="El juego aún no guarda las operaciones de mercado">Próximamente</span></li>
+                </ul>
+            </header>
+
+            <h4 class="dr-sub">Órdenes logísticas</h4>
+            <div class="dr-tabla-envoltura" th:unless="${trade.orders().isEmpty()}">
+                <table class="cw-tabla">
+                    <thead>
+                        <tr><th>Mercancía</th><th>Ruta</th><th class="num">Por ciclo</th><th>Cumplimiento</th><th>Flota</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="r : ${trade.orders()}">
+                            <td class="mercancia" th:text="${r.resource()}">Mercancía</td>
+                            <td class="dr-ruta"><th:block th:text="${r.origin()}"></th:block><span class="flecha">→</span><th:block
+                                    th:text="${r.destination()}"></th:block><small th:text="${r.path()}"></small></td>
+                            <td class="num" th:text="${r.perCycle()}">0</td>
+                            <td th:classappend="${r.tone()}">
+                                <div class="dr-cumple">
+                                    <div class="dr-barra" th:style="${'--valor: ' + r.percent() + '%'}"></div>
+                                    <span th:text="${r.percent() + ' %'}">0 %</span>
+                                </div>
+                                <span class="dr-motivo" th:unless="${#strings.isEmpty(r.reason())}"
+                                      th:text="${r.reason()}"></span>
+                            </td>
+                            <td th:text="${r.fleet()}">—</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="dr-vacio" th:if="${trade.orders().isEmpty()}">Sin órdenes logísticas.</p>
+            <p class="dr-pie"><a class="dr-enlace" th:href="@{/games/{id}/logistics(id=${frame.gameId()})}">Gestionar
+                las órdenes en Logística →</a></p>
+
+            <h4 class="dr-sub">Operaciones de mercado recientes</h4>
+            <p class="cw-pendiente bloque"><span class="etiqueta">Próximamente</span> El juego aún no guarda las compras
+                y ventas en los mercados de las estaciones.</p>
+
+            <h4 class="dr-sub">Contratos con otros jugadores</h4>
+            <p class="cw-pendiente bloque"><span class="etiqueta">Próximamente</span> Los contratos entre jugadores aún
+                no existen en el juego.</p>
+        </section>
+
+        <!-- 3. Avisos de los sectores con colonias -->
+        <section class="orn-panel cw-franja seccion dr-seccion" id="sectores" role="tabpanel"
+                 aria-labelledby="pes-sectores" hidden>
+            <header>
+                <h3>Avisos de los sectores</h3>
+                <ul class="dr-cifras">
+                    <li><a class="dr-enlace" th:href="@{/games/{id}/domain(id=${frame.gameId()})}">Ver los sectores en
+                        <th:block th:text="${frame.domainName()}"></th:block> →</a></li>
+                    <li><a class="dr-enlace" th:href="@{/games/{id}/log(id=${frame.gameId()})}">Ver el registro →</a></li>
+                </ul>
+            </header>
+            <p class="cw-pendiente bloque"><span class="etiqueta">Próximamente</span> Los avisos por sector (suministros
+                cortados, almacenes llenos, obras terminadas, flotas desconocidas, cambios de poder político) aún no
+                existen en el juego. Mientras tanto, esos sucesos llegan al registro.</p>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+<script th:src="@{/js/colonias-pestanas.js}" defer></script>
+</body>
+</html>

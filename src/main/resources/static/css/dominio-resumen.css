@@ -1,0 +1,638 @@
+/* Páginas Resumen y Dominio de la web de colonias (centro de .cw-principal).
+   Resumen, una sección por pestaña:
+     1. Combates y ataques: combates en curso, ataques en camino y asedios propios (tarjetas de aviso).
+     2. Comercio y rutas: cifras, órdenes logísticas con su cumplimiento y operaciones de mercado.
+     3. Avisos de los sectores: edificios terminados, almacenes, suministros… agrupados por sector.
+   Dominio: los sectores donde el jugador tiene colonias, con sus sistemas y los planetas de cada uno.
+   La plantilla común está en colonias-web.css; la paleta, en fe-ornaments.css. */
+
+/* ---------- Piezas comunes de la página ---------- */
+
+.dr-seccion {
+    margin-bottom: 34px;
+    padding: 22px 28px 26px;
+}
+
+.dr-seccion > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 18px;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--orn) 30%, transparent);
+}
+
+.dr-seccion > header h3 {
+    flex: 1;
+    margin: 0;
+    font-family: var(--orn-fuente);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--orn);
+}
+
+/* cifras de la cabecera de cada sección ("1 combate · 2 ataques…") */
+.dr-cifras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--orn-texto-suave);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.dr-cifras strong { color: var(--orn-texto-fuerte); font-weight: 600; }
+
+.dr-sub {
+    margin: 22px 0 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--orn-2);
+}
+
+/* etiqueta de estado con el color de su estado (--estado, que pone .peligro/.aviso/.ok/.info en ella o en un
+   antepasado; sin estado, el acento) */
+.dr-estado {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px solid color-mix(in srgb, var(--estado, var(--orn)) 60%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--estado, var(--orn)) 14%, transparent);
+    color: var(--estado, var(--orn));
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+}
+
+.peligro { --estado: var(--orn-peligro); }
+.aviso { --estado: var(--orn-aviso); }
+.ok { --estado: var(--orn-ok); }
+.info { --estado: var(--orn-info); }
+
+.dr-alianza { color: var(--orn-2); }
+
+.dr-rival { color: var(--orn-peligro); }
+
+/* botones pequeños de acción */
+.dr-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.dr-accion {
+    padding: 5px 12px;
+    border: 1px solid color-mix(in srgb, var(--orn) 55%, transparent);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--orn) 10%, transparent);
+    color: var(--orn-claro);
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.dr-accion:hover,
+.dr-accion:focus-visible { background: color-mix(in srgb, var(--orn) 24%, transparent); color: var(--orn-texto-fuerte); }
+
+.dr-accion.principal { border-color: var(--estado, var(--orn)); color: var(--estado, var(--orn-claro)); }
+
+/* barra de progreso (cumplimiento, duración de un asedio…): style="--valor: 64%" */
+.dr-barra {
+    --valor: 0%;
+    position: relative;
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--orn-texto) 12%, transparent);
+    overflow: hidden;
+}
+
+.dr-barra::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--valor);
+    border-radius: inherit;
+    background: var(--estado, var(--orn));
+}
+
+/* ---------- 1. Combates y ataques ---------- */
+
+.dr-alertas {
+    display: grid;
+    gap: 14px;
+}
+
+.dr-alerta {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 18px;
+    padding: 14px 18px 14px 20px;
+    border: 1px solid color-mix(in srgb, var(--estado, var(--orn)) 35%, transparent);
+    border-left: 4px solid var(--estado, var(--orn));
+    border-radius: 6px;
+}
+.dr-alerta.cw-franja, .dr-aviso.cw-franja { --brillo: var(--estado, var(--orn)); }
+
+.dr-alerta h4 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--orn-texto-fuerte);
+}
+
+.dr-alerta .dr-donde {
+    margin: 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.82rem;
+}
+
+.dr-alerta .dr-estado { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
+
+.dr-alerta .dr-tiempo {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    color: var(--estado, var(--orn));
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.dr-alerta > .dr-datos,
+.dr-alerta > .dr-fuerzas,
+.dr-alerta > .dr-acciones,
+.dr-alerta > .dr-nota { grid-column: 1 / -1; }
+
+.dr-datos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 22px;
+    margin: 8px 0 0;
+    font-size: 0.85rem;
+}
+
+.dr-datos div { display: flex; gap: 6px; }
+
+.dr-datos dt { color: var(--orn-texto-suave); }
+
+.dr-datos dd { margin: 0; color: var(--orn-texto-fuerte); }
+
+.dr-nota {
+    margin: 8px 0 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.8rem;
+    font-style: italic;
+}
+
+/* fuerzas de los dos bandos de un combate: la barra se reparte según su valor estimado */
+.dr-fuerzas {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 0.8rem;
+}
+
+.dr-fuerzas .tuyo { color: var(--orn-ok); }
+
+.dr-fuerzas .suyo { color: var(--orn-peligro); text-align: right; }
+
+.dr-fuerzas-barra {
+    --tuyo: 50%;
+    display: flex;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.dr-fuerzas-barra::before,
+.dr-fuerzas-barra::after { content: ""; }
+
+.dr-fuerzas-barra::before { width: var(--tuyo); background: var(--orn-ok); }
+
+.dr-fuerzas-barra::after { flex: 1; margin-left: 2px; background: var(--orn-peligro); }
+
+/* ---------- 2. Comercio y rutas ---------- */
+
+/* tablas: pieza común .cw-tabla de colonias-web.css */
+.cw-tabla .mercancia { color: var(--orn-texto-fuerte); font-weight: 600; }
+
+/* ruta de una orden: origen → destino, con los saltos debajo */
+.dr-ruta { white-space: nowrap; }
+
+.dr-ruta .flecha { margin: 0 6px; color: var(--orn); }
+
+.dr-ruta small { display: block; color: var(--orn-texto-suave); font-size: 0.74rem; white-space: normal; }
+
+.dr-cumple {
+    display: grid;
+    grid-template-columns: 1fr 3.2em;
+    align-items: center;
+    gap: 8px;
+    min-width: 120px;
+}
+
+.dr-cumple span { text-align: right; color: var(--estado, var(--orn)); }
+
+.dr-motivo { display: block; margin-top: 3px; color: var(--estado, var(--orn)); font-size: 0.74rem; }
+
+.dr-saldo.ingreso { color: var(--orn-ok); }
+
+.dr-saldo.gasto { color: var(--orn-peligro); }
+
+.dr-vacio {
+    margin: 0;
+    padding: 12px;
+    border: 1px dashed color-mix(in srgb, var(--orn) 30%, transparent);
+    border-radius: 6px;
+    color: var(--orn-texto-suave);
+    font-size: 0.84rem;
+    text-align: center;
+}
+
+/* ---------- Resumen · 3. Avisos de los sectores ---------- */
+
+.dr-enlace { color: var(--orn); text-decoration: none; }
+
+.dr-enlace:hover,
+.dr-enlace:focus-visible { text-decoration: underline; }
+
+.dr-avisos-sector + .dr-avisos-sector { margin-top: 8px; }
+
+.dr-avisos-sector:first-of-type .dr-sub { margin-top: 0; }
+
+.dr-avisos {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* un aviso: tipo (con el color de su estado), texto, hace cuánto y una acción */
+.dr-aviso {
+    display: grid;
+    grid-template-columns: 110px 1fr 6em 8.5em;   /* columnas fijas: la hora y el botón quedan alineados */
+    align-items: center;
+    gap: 4px 16px;
+    padding: 9px 14px;
+    border: 1px solid color-mix(in srgb, var(--estado, var(--orn)) 25%, transparent);
+    border-left: 3px solid var(--estado, var(--orn));
+    border-radius: 5px;
+}
+
+.dr-aviso-tipo {
+    justify-self: start;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--estado, var(--orn)) 16%, transparent);
+    color: var(--estado, var(--orn));
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.dr-aviso-texto { display: flex; flex-direction: column; min-width: 0; }
+
+.dr-aviso-texto strong { color: var(--orn-texto-fuerte); font-weight: 600; font-size: 0.9rem; }
+
+.dr-aviso-texto span { color: var(--orn-texto-suave); font-size: 0.78rem; }
+
+.dr-aviso-hace {
+    grid-column: 3;
+    justify-self: end;
+    color: var(--orn-texto-suave);
+    font-size: 0.76rem;
+    white-space: nowrap;
+}
+
+.dr-aviso .dr-accion { grid-column: 4; justify-self: stretch; }
+
+/* ---------- Dominio: sectores ---------- */
+
+.dr-entradilla {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 22px;
+    margin: -4px 0 22px;
+    color: var(--orn-texto-suave);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.dr-entradilla strong { color: var(--orn-texto-fuerte); font-family: var(--orn-fuente); font-weight: 600; }
+
+.dr-sector {
+    margin-top: 14px;
+    border: 1px solid color-mix(in srgb, var(--orn) 28%, transparent);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.dr-sector + .dr-sector { margin-top: 18px; }
+
+/* cabecera del sector: imagen del sector de fondo, desvanecida hacia la derecha */
+.dr-sector > summary {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 18px;
+    padding: 16px 20px 16px 22px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.dr-sector > summary::-webkit-details-marker { display: none; }
+
+.dr-sector-img {
+    position: absolute;
+    inset: 0;
+    background: var(--astro-img) center / cover no-repeat;
+    opacity: 0.55;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, transparent 75%);
+            mask-image: linear-gradient(to right, #000 0%, transparent 75%);
+    pointer-events: none;
+}
+
+.dr-sector > summary > :not(.dr-sector-img) { position: relative; }
+
+.dr-sector h4 {
+    margin: 0;
+    font-family: var(--orn-fuente);
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--orn-texto-fuerte);
+}
+
+.dr-sector h4::before {
+    content: "▸";
+    display: inline-block;
+    margin-right: 8px;
+    color: var(--orn);
+    transition: transform 0.15s;
+}
+
+.dr-sector[open] h4::before { transform: rotate(90deg); }
+
+.dr-sector-tipo { color: var(--orn-texto-suave); font-size: 0.82rem; }
+
+.dr-sector-domina {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    text-align: right;
+    font-size: 0.82rem;
+    color: var(--orn-texto-suave);
+}
+
+.dr-sector-domina strong { color: var(--orn-texto-fuerte); font-weight: 600; }
+
+.dr-sector-domina .dr-barra { width: 180px; margin: 6px 0 2px auto; }
+
+.dr-sistemas { margin: 0; padding: 0 0 6px; list-style: none; }
+
+/* un sistema: estrella a la izquierda, sus planetas en orden sobre una línea de órbita */
+.dr-sistema {
+    display: grid;
+    grid-template-columns: 210px 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px;
+    border-top: 1px dotted color-mix(in srgb, var(--orn) 22%, transparent);
+}
+
+.dr-sistema-estrella {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    align-items: center;
+    gap: 2px 10px;
+}
+
+.dr-estrella {
+    grid-row: 1 / span 2;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff6 0 30%, transparent 60%);
+}
+
+.dr-estrella.con-imagen { border-radius: 0; background: var(--astro-img) center / 150% no-repeat; }
+
+.dr-sistema-nombre { color: var(--orn-texto-fuerte); font-weight: 600; }
+
+/* Cada sistema es una franja propia, distinta del sector que la contiene: fondo oscuro con el brillo de su estrella
+   (.cw-franja con data-brillo = tipo de estrella, colonias-web.css) entrando por la izquierda, y el nombre en la letra del set.
+   Pulsarla (o Intro / espacio con el foco) la elige y cambia la tarjeta de la estrella. */
+.dr-sistemas { display: grid; gap: 8px; padding: 10px 12px 12px; }
+.dr-sistema {
+    position: relative;
+    border: 1px solid color-mix(in srgb, var(--brillo) 22%, transparent);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.dr-sistema:hover { border-color: color-mix(in srgb, var(--brillo) 50%, transparent); }
+.dr-sistema:focus-visible { outline: 2px solid var(--orn-claro); outline-offset: 2px; }
+.dr-sistema.senalado {
+    border-color: var(--orn);
+    box-shadow: 0 0 0 1px var(--orn), 0 0 18px color-mix(in srgb, var(--orn) 28%, transparent);
+}
+.dr-sistema .dr-sistema-nombre {
+    font: 600 1.3rem var(--orn-fuente);
+    letter-spacing: 0.06em;
+    color: color-mix(in srgb, var(--brillo) 45%, var(--orn-texto-fuerte));
+}
+.dr-sistema.senalado .dr-sistema-nombre { color: var(--orn-claro); }
+
+.dr-sistema-tipo { color: var(--orn-texto-suave); font-size: 0.74rem; }
+
+.dr-planetas {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* línea de órbita por detrás de los planetas, a la altura de su centro */
+.dr-planetas::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 28px;
+    border-top: 1px dashed color-mix(in srgb, var(--orn) 22%, transparent);
+}
+
+.dr-planeta {
+    position: relative;
+    padding: 6px 2px 7px;
+    border: 1px solid color-mix(in srgb, var(--brillo, var(--orn)) 18%, transparent);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 86px;
+    text-align: center;
+    font-size: 0.72rem;
+    line-height: 1.25;
+}
+
+/* la imagen del planeta, de 56 px de alto; el tamaño del planeta va en --t (pequeño 0.6 … gigante 1) */
+.dr-planeta-img {
+    --t: 0.8;
+    width: calc(56px * var(--t));
+    height: calc(56px * var(--t));
+    margin: calc(28px * (1 - var(--t))) 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff5, #8884 50%, #0006);
+}
+
+.dr-planeta-img.con-imagen {
+    border-radius: 0;
+    background: var(--astro-img) center / 125% no-repeat;
+}
+
+/* cinturón de asteroides: no es una esfera; anillo de puntos */
+.dr-planeta-img.cinturon {
+    border-radius: 50%;
+    background: radial-gradient(circle, transparent 52%, #9b8b7a 54% 56%, transparent 58% 64%, #7d6f62 66% 67%, transparent 69%);
+    -webkit-mask-image: repeating-conic-gradient(#000 0 6deg, transparent 6deg 10deg);
+            mask-image: repeating-conic-gradient(#000 0 6deg, transparent 6deg 10deg);
+}
+
+.dr-planeta-nombre { margin-top: 2px; color: var(--orn-texto); }
+
+.dr-planeta-tipo { color: var(--orn-texto-suave); }
+
+/* de quién es: tu colonia (acento), la de otro (peligro) */
+.dr-planeta.tuyo .dr-planeta-img,
+.dr-planeta.otro .dr-planeta-img { box-shadow: 0 0 0 2px var(--marca), 0 0 12px var(--marca); border-radius: 50%; }
+
+.dr-planeta.tuyo { --marca: color-mix(in srgb, var(--orn) 80%, transparent); }
+
+.dr-planeta.otro { --marca: color-mix(in srgb, var(--orn-peligro) 75%, transparent); }
+
+.dr-planeta-dueno {
+    margin-top: 2px;
+    padding: 0 5px;
+    border-radius: 3px;
+    font-size: 0.66rem;
+    white-space: nowrap;
+}
+
+.dr-planeta.tuyo .dr-planeta-dueno { background: color-mix(in srgb, var(--orn) 22%, transparent); color: var(--orn-claro); }
+
+.dr-planeta.otro .dr-planeta-dueno { background: color-mix(in srgb, var(--orn-peligro) 20%, transparent); color: var(--orn-peligro); }
+
+/* sistema sin explorar: no se conocen sus planetas */
+.dr-sin-explorar {
+    margin: 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.82rem;
+    font-style: italic;
+}
+
+.dr-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 0 0 4px;
+    padding: 0;
+    list-style: none;
+    font-size: 0.76rem;
+    color: var(--orn-texto-suave);
+}
+
+.dr-leyenda li::before {
+    content: "";
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    border-radius: 50%;
+    vertical-align: -1px;
+    box-shadow: 0 0 0 2px var(--marca);
+}
+
+.dr-leyenda .tuyo { --marca: var(--orn); }
+
+.dr-leyenda .otro { --marca: var(--orn-peligro); }
+
+.dr-leyenda .libre { --marca: color-mix(in srgb, var(--orn-texto) 35%, transparent); }
+
+@media (max-width: 860px) {
+    .dr-seccion { padding: 18px 16px 20px; }
+    .dr-sistema { grid-template-columns: 1fr; }
+    .dr-sector > summary { grid-template-columns: 1fr; }
+    .dr-sector-domina { grid-column: 1; grid-row: auto; text-align: left; }
+    .dr-sector-domina .dr-barra { margin-left: 0; }
+    .dr-tabla-envoltura { overflow-x: auto; }
+    .dr-aviso { grid-template-columns: 1fr auto; }
+    .dr-aviso-tipo { grid-column: 1 / -1; }
+    .dr-aviso-hace { grid-column: 1; }
+    .dr-aviso .dr-accion { grid-column: 2; grid-row: 2 / span 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dr-sector h4::before { transition: none; }
+}
+
+/* enlace a la página del sector, dentro de la cabecera plegable */
+.dr-ver-sector { color: var(--orn-claro); font-weight: 600; text-decoration: none; }
+.dr-ver-sector:hover { text-decoration: underline; }
+
+/* Dominio: dentro del mismo marco, los sectores a la izquierda y la tarjeta de la estrella señalada a la derecha,
+   separados por una línea vertical con el medallón (.orn-sep-v, fe-ornaments.css). Estilos de la tarjeta en
+   sector.css; lógica en js/dominio-estrella.js. */
+.dr-cuerpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 330px;
+    gap: 22px;
+    align-items: start;
+}
+/* columna derecha: la tarjeta y el separador que la cierra, a la vista al desplazarse */
+.dr-lateral { position: sticky; top: 16px; }
+.dr-lateral > .sc-planeta-tarjeta { position: static; padding: 4px 0 0; }
+.dr-lateral > .orn-sep { margin: 18px 0 4px; }
+.sc-pl-img.de-estrella.con-imagen { background-size: 150%; }
+.de-texto { margin: 0 0 12px; color: var(--orn-texto); font-style: italic; text-align: center; line-height: 1.45; }
+.de-nota { margin: 4px 0 0; font-size: 0.76rem; }
+/* estrecho: la tarjeta pasa debajo y la línea se tumba (un filete encima de la tarjeta) */
+@media (max-width: 1180px) {
+    .dr-cuerpo { grid-template-columns: 1fr; }
+    .dr-cuerpo > .orn-sep-v { display: none; }
+    .dr-lateral {
+        position: static;
+        padding-top: 22px;
+        border-top: 1px solid color-mix(in srgb, var(--orn) 30%, transparent);
+    }
+}
+
+/* ---------- Resumen: piezas del juego ---------- */
+
+/* periodo de paz o protección de novato, bajo la cabecera de Combates */
+.dr-escudo { margin: -6px 0 14px; }
+
+/* enlace al pie de una tabla ("Gestionar las órdenes en Logística →") */
+.dr-pie { margin: 10px 0 0; font-size: 0.84rem; text-align: right; }
+
+/* los botones de las tarjetas también son enlaces */
+a.dr-accion { display: inline-block; text-decoration: none; }

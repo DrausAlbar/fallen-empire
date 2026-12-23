@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="12" height="12">
+  <!-- Set militar. Pieza que se repite en horizontal en el borde inferior de la barra de enlaces (.orn-nav): fila de
+       flechas de avance. Máscara: el color lo pone el tema. -->
+  <path d="M0 1.4 H12" fill="none" stroke="#000" stroke-width="0.6"/>
+  <path d="M1.5 3 H5.5 L8.5 6 L5.5 9 H1.5 L4.5 6 Z" fill="#000"/>
+  <path d="M0 10.6 H12" fill="none" stroke="#000" stroke-width="1.2"/>
+</svg>

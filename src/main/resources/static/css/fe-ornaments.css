@@ -1,0 +1,270 @@
+/* Adornos de la web de colonias. Todo el color sale de --orn, que por defecto es el acento del tema del jugador
+   (--mg-accent): al cambiar de tema cambian los adornos.
+
+   Sets de adornos intercambiables: images/ornaments/<set>/, con los mismos nombres de archivo, ids y medidas.
+   Se elige con una clase en un contenedor (o en <body>): .orn-imperial (por defecto), .orn-industrial,
+   .orn-cientifico u .orn-militar. Las piezas
+   de <use> eligen su sprite con la variable ornSet de la plantilla (fragments/ornaments_fr.html): debe coincidir.
+   Un set nuevo: su carpeta con los cinco archivos y un bloque de variables aquí abajo.
+
+   Dos formas de pintar los SVG, según si el adorno se estira o no:
+   - Marcos y bordes que se estiran (.orn-panel, .orn-nav): el SVG es una máscara (mask-image) y el color lo pone
+     el fondo del pseudoelemento: esquina.svg, esquina-inf.svg, borde-barra.svg, remate.svg.
+   - Piezas de tamaño fijo (medallón, alas, rombo): <use> sobre ornamentos.svg, en currentColor. */
+
+/* Paleta. El tema del perfil de la web solo trae dos colores (--mg-accent y --mg-base); el resto se deriva de ellos,
+   así que cada tema tiene su paleta completa sin tocar la web:
+   - acento y sus tonos; dos acentos secundarios (--orn-2 vecino en el círculo de color, --orn-3 opuesto y más
+     apagado) para dar variedad sin salirse del tema;
+   - superficies (fondo de la página, tarjetas y piezas elevadas) y textos;
+   - estados (bien, aviso, peligro, información) e identidad de cada recurso global: tonos fijos, teñidos un poco
+     del acento para que casen con todos los temas. */
+:root {
+    --orn: var(--mg-accent, #c9a227);
+    --orn-claro: color-mix(in srgb, var(--orn) 65%, #fff);
+    --orn-oscuro: color-mix(in srgb, var(--orn) 55%, #000);
+    --orn-dim: color-mix(in srgb, var(--orn) 55%, transparent);
+    --orn-tenue: color-mix(in srgb, var(--orn) 14%, transparent);
+    --orn-2: oklch(from var(--orn) l calc(c * 0.9) calc(h + 40));
+    --orn-3: oklch(from var(--orn) calc(l - 0.04) calc(c * 0.65) calc(h + 180));
+
+    --orn-fondo: color-mix(in srgb, var(--mg-base, #0f172a) 85%, #000);
+    --orn-superficie: color-mix(in srgb, var(--orn) 6%, var(--orn-fondo));
+    --orn-superficie-alta: color-mix(in srgb, var(--orn) 12%, var(--orn-fondo));
+    /* fondo de los paneles con marco: translúcido, deja ver el fondo de la página */
+    --orn-panel-fondo: color-mix(in srgb, var(--orn-superficie) 58%, transparent);
+
+    --orn-texto: color-mix(in srgb, var(--orn) 35%, #f1ece0);
+    --orn-texto-fuerte: color-mix(in srgb, var(--orn) 8%, #f8f4ea);
+    --orn-texto-suave: color-mix(in srgb, var(--orn-texto) 62%, transparent);
+
+    --orn-ok: color-mix(in srgb, oklch(0.78 0.15 150) 85%, var(--orn));
+    --orn-aviso: color-mix(in srgb, oklch(0.83 0.15 85) 85%, var(--orn));
+    --orn-peligro: color-mix(in srgb, oklch(0.68 0.19 25) 85%, var(--orn));
+    --orn-info: color-mix(in srgb, oklch(0.76 0.12 235) 85%, var(--orn));
+
+    --rec-creditos: color-mix(in srgb, oklch(0.84 0.14 88) 80%, var(--orn));
+    --rec-investigacion: color-mix(in srgb, oklch(0.78 0.12 220) 80%, var(--orn));
+    --rec-politico: color-mix(in srgb, oklch(0.72 0.14 305) 80%, var(--orn));
+    --rec-diplomatico: color-mix(in srgb, oklch(0.78 0.13 165) 80%, var(--orn));
+    /* Tiers de mercancías: colores FIJOS, sin mezcla con el tema, para que se distingan igual en los 11 temas.
+       Misma luz y saturación (legibles sobre cualquier fondo oscuro) y tonos repartidos por el círculo. */
+    --tier-0: oklch(0.80 0.11 205);   /* Infraestructura: cian */
+    --tier-1: oklch(0.76 0.11 55);    /* Materias primas: terracota */
+    --tier-2: oklch(0.78 0.11 285);   /* Materiales refinados: violeta */
+    --tier-3: oklch(0.78 0.12 345);   /* Componentes industriales: rosa */
+    --tier-4: oklch(0.82 0.12 115);   /* Productos manufacturados: lima */
+    /* Tamaño de todos los adornos (1 = el tamaño al que están dibujados los SVG). Escala también los bordes del
+       marco, para que las esquinas sigan encajando con sus líneas. */
+    --orn-escala: 0.8;
+}
+
+/* Orbitron (Matt McInerney, licencia SIL OFL 1.1; fonts/LEEME-orbitron.txt): letra de títulos del set imperial.
+   Variable, pesos 400 a 900; solo el juego de caracteres latino (incluye acentos, ñ y ¿¡). */
+@font-face {
+    font-family: "Orbitron";
+    src: url(../fonts/orbitron.woff2) format("woff2");
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* Cada set lleva sus cuatro máscaras y su letra de títulos y enlaces (--orn-fuente).
+   Las rutas son relativas a este archivo: declararlas en otro CSS de otra carpeta las rompería. */
+:root,
+.orn-imperial {
+    --orn-esquina: url(../images/ornaments/imperial/esquina.svg);
+    --orn-esquina-inf: url(../images/ornaments/imperial/esquina-inf.svg);
+    --orn-borde-barra: url(../images/ornaments/imperial/borde-barra.svg);
+    --orn-remate: url(../images/ornaments/imperial/remate.svg);
+    --orn-fuente: "Orbitron", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+.orn-industrial {
+    --orn-esquina: url(../images/ornaments/industrial/esquina.svg);
+    --orn-esquina-inf: url(../images/ornaments/industrial/esquina-inf.svg);
+    --orn-borde-barra: url(../images/ornaments/industrial/borde-barra.svg);
+    --orn-remate: url(../images/ornaments/industrial/remate.svg);
+    --orn-fuente: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+}
+
+.orn-cientifico {
+    --orn-esquina: url(../images/ornaments/cientifico/esquina.svg);
+    --orn-esquina-inf: url(../images/ornaments/cientifico/esquina-inf.svg);
+    --orn-borde-barra: url(../images/ornaments/cientifico/borde-barra.svg);
+    --orn-remate: url(../images/ornaments/cientifico/remate.svg);
+    --orn-fuente: "Segoe UI", system-ui, sans-serif;
+}
+
+.orn-militar {
+    --orn-esquina: url(../images/ornaments/militar/esquina.svg);
+    --orn-esquina-inf: url(../images/ornaments/militar/esquina-inf.svg);
+    --orn-borde-barra: url(../images/ornaments/militar/borde-barra.svg);
+    --orn-remate: url(../images/ornaments/militar/remate.svg);
+    --orn-fuente: Georgia, "Times New Roman", serif;
+}
+
+/* ---------- Marco de panel: doble línea (CSS) y cuatro esquinas (máscaras) ---------- */
+/* Las esquinas de todos los sets están dibujadas para un borde de 2 y una línea interior a 8, sobre 64 (todo por
+   --orn-escala): si se cambian esas proporciones, hay que retocar esquina*.svg de cada set. */
+.orn-panel {
+    position: relative;
+    border: calc(2px * var(--orn-escala)) solid var(--orn);
+    outline: 1px solid var(--orn-dim);
+    outline-offset: calc(-8px * var(--orn-escala));
+    background: var(--orn-panel-fondo);
+    color: var(--orn-texto);
+    padding: 32px 40px;
+}
+
+.orn-panel::before,
+.orn-panel::after {
+    content: "";
+    position: absolute;
+    inset: calc(-2px * var(--orn-escala));
+    pointer-events: none;
+    background: var(--orn);
+    --t: calc(64px * var(--orn-escala));
+    -webkit-mask: var(--orn-esquina) top left / var(--t) var(--t) no-repeat,
+                  var(--orn-esquina-inf) bottom left / var(--t) var(--t) no-repeat;
+            mask: var(--orn-esquina) top left / var(--t) var(--t) no-repeat,
+                  var(--orn-esquina-inf) bottom left / var(--t) var(--t) no-repeat;
+}
+
+/* las dos esquinas de la derecha: las mismas, reflejadas */
+.orn-panel::after { transform: scaleX(-1); }
+
+/* ---------- Barra de enlaces: filete arriba, borde del set abajo y remates en los extremos ---------- */
+.orn-nav {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 18px;
+    padding: 12px calc(64px * var(--orn-escala)) calc(14px + 12px * var(--orn-escala));
+    border-top: 1px solid var(--orn-dim);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--orn) 8%, transparent), transparent);
+}
+
+.orn-nav::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(12px * var(--orn-escala));
+    pointer-events: none;
+    background: var(--orn);
+    --t: calc(12px * var(--orn-escala));
+    -webkit-mask: var(--orn-borde-barra) left bottom / var(--t) var(--t);
+            mask: var(--orn-borde-barra) left bottom / var(--t) var(--t);
+    -webkit-mask-repeat: round no-repeat;
+            mask-repeat: round no-repeat;
+}
+
+.orn-nav::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 calc(12px * var(--orn-escala));
+    pointer-events: none;
+    background: var(--orn);
+    --t: calc(32px * var(--orn-escala));
+    -webkit-mask: var(--orn-remate) left 8px center / var(--t) var(--t) no-repeat,
+                  var(--orn-remate) right 8px center / var(--t) var(--t) no-repeat;
+            mask: var(--orn-remate) left 8px center / var(--t) var(--t) no-repeat,
+                  var(--orn-remate) right 8px center / var(--t) var(--t) no-repeat;
+}
+
+.orn-nav a {
+    font-family: var(--orn-fuente);
+    color: var(--orn-texto);
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 0.85rem;
+    padding: 4px 2px;
+    transition: color 0.15s, text-shadow 0.15s;
+}
+
+.orn-nav a:hover,
+.orn-nav a:focus-visible,
+.orn-nav a.activo {
+    color: var(--orn);
+    text-shadow: 0 0 8px color-mix(in srgb, var(--orn) 60%, transparent);
+}
+
+.orn-nav a.activo { border-bottom: 1px solid var(--orn); }
+
+/* rombo entre enlaces (orn-rombo de ornamentos.svg, en el fragmento ornaments_fr :: rombo) */
+.orn-nav .orn-rombo { width: calc(10px * var(--orn-escala)); height: calc(10px * var(--orn-escala)); color: var(--orn-dim); }
+
+/* ---------- Piezas fijas (<use> sobre ornamentos.svg) ---------- */
+.orn-ico { color: var(--orn); flex: none; }
+
+/* Separador de secciones: líneas que se desvanecen a los lados y medallón en medio */
+.orn-sep {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 28px 0;
+    color: var(--orn);
+}
+
+.orn-sep::before,
+.orn-sep::after {
+    content: "";
+    flex: 1;
+    height: calc(6px * var(--orn-escala));
+    background: linear-gradient(to right, transparent, var(--orn)) top / 100% calc(2px * var(--orn-escala)) no-repeat,
+                linear-gradient(to right, transparent, var(--orn-dim)) bottom / 100% 1px no-repeat;
+}
+
+.orn-sep::after { transform: scaleX(-1); }
+
+.orn-sep .orn-ico { width: calc(36px * var(--orn-escala)); height: calc(36px * var(--orn-escala)); }
+
+/* Separador vertical entre dos columnas de un mismo marco (fragmento separador_v): la doble línea de .orn-sep, de
+   pie y desvanecida arriba y abajo. Va como celda de una rejilla: ocupa todo su alto. */
+.orn-sep-v {
+    position: relative;
+    align-self: stretch;
+    width: calc(14px * var(--orn-escala));
+}
+
+.orn-sep-v::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: calc(6px * var(--orn-escala));
+    transform: translateX(-50%);
+    background:
+        linear-gradient(to bottom, transparent, var(--orn) 8%, var(--orn) 92%, transparent)
+            left / calc(2px * var(--orn-escala)) 100% no-repeat,
+        linear-gradient(to bottom, transparent, var(--orn-dim) 8%, var(--orn-dim) 92%, transparent)
+            right / 1px 100% no-repeat;
+}
+
+/* Título de sección con alas a los lados */
+.orn-titulo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: var(--orn);
+    font-family: var(--orn-fuente);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-weight: 600;
+}
+
+.orn-titulo .orn-ala { width: calc(80px * var(--orn-escala)); height: calc(20px * var(--orn-escala)); }
+.orn-titulo .orn-ala.der { transform: scaleX(-1); }
+
+@media (max-width: 576px) {
+    .orn-panel { padding: 28px 22px; }
+    .orn-nav { padding-inline: calc(48px * var(--orn-escala)); }
+    .orn-titulo .orn-ala { width: calc(48px * var(--orn-escala)); }
+}

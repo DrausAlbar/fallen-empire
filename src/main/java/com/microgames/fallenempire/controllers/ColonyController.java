@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.colony.ConstructionService;
+import com.microgames.fallenempire.colony.view.ColoniesView;
+import com.microgames.fallenempire.colony.view.ColoniesViewService;
 import com.microgames.fallenempire.colony.view.ColonyViewService;
 import com.microgames.fallenempire.colony.view.ColonyViews;
 import com.microgames.fallenempire.fleet.ShipyardService;
@@ -21,21 +23,23 @@ import com.microgames.fallenempire.security.GamePrincipal;
 import com.microgames.fallenempire.victory.view.StandingsViewService;
 
 /**
- * Resumen del imperio (empire.html) y pantalla de colonia (colony.html) de una partida de colonias, con encargar y
- * cancelar obras y naves del astillero. Solo para el dueño.
+ * Mis colonias (empire.html, ya con el diseño de la web de colonias) y pantalla de colonia (colony.html) de una
+ * partida de colonias, con encargar y cancelar obras y naves del astillero. Solo para el dueño.
  */
 @Controller
 public class ColonyController {
 
     private final ColonyViewService views;
+    private final ColoniesViewService coloniesViews;
     private final ConstructionService constructions;
     private final ShipyardViewService shipyardViews;
     private final ShipyardService shipyards;
     private final StandingsViewService standings;
 
-    public ColonyController(ColonyViewService views, ConstructionService constructions,
-                            ShipyardViewService shipyardViews, ShipyardService shipyards,
-                            StandingsViewService standings) {
+    public ColonyController(ColonyViewService views, ColoniesViewService coloniesViews,
+                            ConstructionService constructions, ShipyardViewService shipyardViews,
+                            ShipyardService shipyards, StandingsViewService standings) {
+        this.coloniesViews = coloniesViews;
         this.standings = standings;
         this.views = views;
         this.constructions = constructions;
@@ -43,15 +47,17 @@ public class ColonyController {
         this.shipyards = shipyards;
     }
 
+    /** Mis colonias (web de colonias): el marco común y una tarjeta por colonia, con la clasificación debajo. */
     @GetMapping("/games/{id}/empire")
     public String empire(@PathVariable Long id, @AuthenticationPrincipal GamePrincipal principal,
                          RedirectAttributes flash, Model model) {
-        Optional<ColonyViews.EmpirePage> page = views.empire(id, principal.getUserId());
+        Optional<ColoniesView.Page> page = coloniesViews.page(id, principal.getUserId());
         if (page.isEmpty()) {
-            flash.addFlashAttribute("errors", List.of("No tienes imperio en esa partida."));
+            flash.addFlashAttribute("errors", List.of("No tienes colonias en esa partida."));
             return "redirect:/games/" + id;
         }
         model.addAttribute("page", page.get());
+        model.addAttribute("frame", page.get().frame());
         model.addAttribute("standings", standings.standings(id, principal.getUserId()));
         return "empire";
     }

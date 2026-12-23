@@ -1,0 +1,22 @@
+<!-- Adornos de tamaño fijo de la web de colonias. Pintan images/ornaments/<set>/ornamentos.svg con <use>, en el color
+     del tema; estilos en static/css/fe-ornaments.css (enlazarlo en la página). El set sale de la variable ornSet de
+     la plantilla ('imperial' si no hay) y debe coincidir con la clase .orn-<set> del contenedor, que elige los marcos.
+     Los marcos que se estiran no necesitan fragmento: basta la clase (.orn-panel, .orn-nav). -->
+
+<!-- Separador de secciones con el medallón -->
+<div th:fragment="separador" class="orn-sep" aria-hidden="true">
+    <svg class="orn-ico"><use th:href="@{/images/ornaments/{s}/ornamentos.svg(s=${ornSet ?: 'imperial'})} + '#orn-medallon'"/></svg>
+</div>
+
+<!-- Separador vertical entre dos columnas de un mismo marco: una celda más de la rejilla -->
+<div th:fragment="separador_v" class="orn-sep-v" aria-hidden="true"></div>
+
+<!-- Título de sección entre dos alas: ~{fragments/ornaments_fr.html :: titulo('Colonias')} -->
+<h2 th:fragment="titulo(texto)" class="orn-titulo">
+    <svg class="orn-ala" aria-hidden="true"><use th:href="@{/images/ornaments/{s}/ornamentos.svg(s=${ornSet ?: 'imperial'})} + '#orn-ala'"/></svg>
+    <span th:text="${texto}">Título</span>
+    <svg class="orn-ala der" aria-hidden="true"><use th:href="@{/images/ornaments/{s}/ornamentos.svg(s=${ornSet ?: 'imperial'})} + '#orn-ala'"/></svg>
+</h2>
+
+<!-- Rombo pequeño: entre enlaces de la barra o como viñeta -->
+<svg th:fragment="rombo" class="orn-rombo" aria-hidden="true"><use th:href="@{/images/ornaments/{s}/ornamentos.svg(s=${ornSet ?: 'imperial'})} + '#orn-rombo'"/></svg>

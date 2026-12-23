@@ -89,27 +89,6 @@ public class ColonyViewService {
         this.catalogs = catalogs;
     }
 
-    /** El resumen del imperio del jugador, o vacío si no tiene imperio en la partida. */
-    @Transactional(readOnly = true)
-    public Optional<ColonyViews.EmpirePage> empire(long gameId, long userId) {
-        Optional<Owner> owner = owner(gameId, userId);
-        if (owner.isEmpty()) {
-            return Optional.empty();
-        }
-        ColonyEconomy.Catalog eco = economy.catalog();
-        List<ColonyViews.ColonyRow> rows = new ArrayList<>();
-        for (Colony c : colonies.findByOwnerIdOrderById(owner.get().player().getId())) {
-            Planet p = c.getPlanet();
-            rows.add(new ColonyViews.ColonyRow(c.getId(), c.getName(), p.getName(), p.getSystem().getName(),
-                    p.isMoon(), buildings.findByColonyIdOrderById(c.getId()).size(),
-                    constructions.findByColonyIdOrderById(c.getId()).size(), economy.status(c, eco).energy().net(),
-                    Math.round(stocks.stored(c)), stocks.capacity(c)));
-        }
-        Empire e = owner.get().empire();
-        return Optional.of(new ColonyViews.EmpirePage(head(owner.get()), e.getHomeSector().getName(),
-                e.getHomePlanet().getName(), rows));
-    }
-
     /** La pantalla de una colonia del jugador, o vacío si no es suya. */
     @Transactional(readOnly = true)
     public Optional<ColonyViews.ColonyPage> colony(long gameId, long userId, long colonyId) {

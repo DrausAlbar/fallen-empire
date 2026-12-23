@@ -1,0 +1,47 @@
+<!-- Piezas de la página de un sistema (system.html). frame (para las direcciones) y ornSet vienen de la página. -->
+
+<!-- Ficha de un planeta o luna (SystemView.Body), oculta hasta que se elige (js/sistema-vista.js); sistema = su nombre -->
+<section th:fragment="ficha(b, sistema)" class="si-ficha" th:data-cuerpo="${b.key()}" th:data-tuyo="${b.colonyId() > 0}" hidden>
+    <header class="sc-pl-cab">
+        <span th:if="${b.belt()}" class="sc-pl-img sc-cinturon" aria-hidden="true"></span>
+        <span th:unless="${b.belt()}" class="sc-pl-img" aria-hidden="true" th:data-planeta-tipo="${b.model()}"
+              th:data-planeta-semilla="${b.seed()}"></span>
+        <p class="sc-pl-etiqueta"><th:block th:text="${b.moon()} ? ${'Luna de ' + sistema + ' ' + b.parent()} : 'Planeta'"></th:block>
+            <span th:if="${b.owner() == 'tuyo'}" class="sc-etq" th:text="${b.ownerName()}"></span>
+            <span th:if="${b.owner() == 'otro'}" class="sc-etq peligro" th:text="${b.ownerName()}"></span>
+            <span th:if="${#strings.isEmpty(b.owner())}" class="sc-etq libre">Sin colonizar</span></p>
+        <h3 th:text="${b.name()}">Planeta</h3>
+    </header>
+    <dl class="sc-pl-datos">
+        <div><dt>Tipo</dt><dd th:text="${b.typeName() + ' · ' + b.sizeName()}"></dd></div>
+        <div><dt>Habitabilidad</dt><dd th:text="${b.habitability() + ' %'}"></dd></div>
+        <div th:unless="${#strings.isEmpty(b.population())}"><dt>Población</dt><dd th:text="${b.population()}"></dd></div>
+    </dl>
+    <section class="sc-pl-bloque" th:unless="${b.traits().isEmpty()}">
+        <h4>Rasgos</h4>
+        <ul class="sc-pl-lista"><li th:each="t : ${b.traits()}"><svg
+                th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><th:block th:text="${t}"></th:block></li></ul>
+    </section>
+    <section class="sc-pl-bloque">
+        <h4>Distritos</h4>
+        <ul class="sc-distritos" th:unless="${b.districts().isEmpty()}">
+            <li th:each="d : ${b.districts()}" th:text="${d}"></li>
+        </ul>
+        <p class="sc-tenue" th:if="${b.districts().isEmpty()}">Sin distritos.</p>
+    </section>
+    <section class="sc-pl-bloque" th:unless="${b.sources().isEmpty()}">
+        <h4>Yacimientos</h4>
+        <ul class="sc-pl-lista"><li th:each="s : ${b.sources()}"><svg
+                th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><th:block th:text="${s}"></th:block></li></ul>
+    </section>
+    <section class="sc-pl-bloque" th:unless="${b.moons().isEmpty()}">
+        <h4>Lunas</h4>
+        <ul class="sc-pl-lista"><li th:each="l : ${b.moons()}"><svg
+                th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><th:block
+                th:text="${l.name() + ' · ' + l.typeName()}"></th:block></li></ul>
+    </section>
+    <a th:if="${b.colonyId() > 0}" class="sc-boton"
+       th:href="@{/games/{g}/colonies/{c}(g=${frame.gameId()},c=${b.colonyId()})}">Gestionar la colonia →</a>
+    <a th:if="${#strings.isEmpty(b.owner())}" class="sc-boton secundario"
+       th:href="@{/games/{g}/fleets(g=${frame.gameId()})}">Colonizar con una flota →</a>
+</section>

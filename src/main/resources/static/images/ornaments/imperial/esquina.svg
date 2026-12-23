@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Esquina superior izquierda del marco imperial (.orn-panel). Se usa como máscara: solo cuenta la opacidad,
+       el color lo pone el tema. Medidas a escala 1:1 con el borde de 2 px y la línea interior a 8 px. -->
+  <!-- remache de la esquina, con hueco en rombo -->
+  <path d="M0 0 H11 V11 H0 Z M5.5 2.5 L8.5 5.5 L5.5 8.5 L2.5 5.5 Z" fill="#000" fill-rule="evenodd"/>
+  <!-- clavos en la franja entre las dos líneas -->
+  <circle cx="22" cy="4.5" r="1.3" fill="#000"/>
+  <circle cx="4.5" cy="22" r="1.3" fill="#000"/>
+  <!-- escuadra interior, rota (huecos de desgaste) -->
+  <path d="M15 42 V26 M15 22 V15 H30 M34 15 H42" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M11 11 L15 15" fill="none" stroke="#000" stroke-width="1.5"/>
+  <!-- volutas en los extremos de la escuadra -->
+  <path d="M42 15 C48 15 50 20 46 22 C43 23 42 20 44 19" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M15 42 C15 48 20 50 22 46 C23 43 20 42 19 44" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"/>
+  <!-- gema -->
+  <path d="M23 18 L28 23 L23 28 L18 23 Z" fill="#000" fill-opacity="0.85"/>
+</svg>
