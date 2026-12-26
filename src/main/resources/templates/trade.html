@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!-- Comercio (web de colonias, docs/web-colonias.md): las rutas comerciales del jugador y los formularios para comprar y
+     vender al Imperio Caído desde una colonia. comercio.js dice cuánto cuesta y cuánto cabe; las reglas las aplica el
+     servidor. Piezas comunes en dominio-resumen.css y colonias-web.css; las propias, en comercio.css.
+     page = TradeView.Page, frame = DomainFrame. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Comercio', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+    <link rel="stylesheet" th:href="@{/css/comercio.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal" th:with="g=${frame.gameId()},c=${page.colonyId()}">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Comercio')}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="cm-rutas">
+            <header>
+                <h3 id="cm-rutas">Rutas comerciales</h3>
+                <ul class="dr-cifras">
+                    <li>Libres <strong th:text="${page.free()}">3</strong> de <strong th:text="${page.total()}">3</strong></li>
+                </ul>
+            </header>
+            <p class="cm-nota">Cada compra o venta ocupa una ruta, con un solo recurso y hasta
+                <strong th:text="${page.capacity()}">1000</strong> unidades, y tarda
+                <strong th:text="${page.duration()}">1 jornada</strong>. Las rutas son de todo tu dominio. Una operación
+                encargada no se puede cancelar.</p>
+            <ul class="cm-rutas">
+                <li class="cm-ruta" th:each="r : ${page.routes()}" th:classappend="${r.buying()} ? 'compra' : 'venta'">
+                    <div class="cm-cabecera">
+                        <h4><img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.code()})}"><th:block th:text="${r.amount() + ' de ' + r.resource()}"></th:block></h4>
+                        <span class="dr-estado" th:text="${r.kind()}">Compra</span>
+                    </div>
+                    <p class="dr-ruta"><th:block th:text="${r.buying() ? 'Imperio Caído' : r.colony()}"></th:block><span class="flecha"
+                            aria-hidden="true">→</span><th:block th:text="${r.buying() ? r.colony() : 'Imperio Caído'}"></th:block></p>
+                    <div class="dr-barra" th:style="${'--valor: ' + r.percent() + '%'}" role="progressbar" aria-valuemin="0"
+                         aria-valuemax="100" th:aria-valuenow="${r.percent()}" th:aria-label="${r.kind() + ' de ' + r.resource()}"></div>
+                    <p class="cm-pie"><span th:text="${'Termina: ' + r.ends()}"></span>
+                        <strong th:text="${r.buying() ? 'Pagado: ' + r.credits() + ' cr' : 'Cobrarás ' + r.credits() + ' cr'}"></strong></p>
+                </li>
+                <li class="cm-ruta libre" th:if="${page.free() > 0}" th:each="n : ${#numbers.sequence(1, page.free())}">Ruta libre</li>
+            </ul>
+        </section>
+
+        <div class="cm-formas">
+            <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="cm-comprar">
+                <header><h3 id="cm-comprar">Comprar</h3></header>
+                <p class="cm-nota">Pagas al encargar. El sitio en el almacén de <strong th:text="${page.colonyName()}"></strong>
+                    queda bloqueado hasta que llegue la mercancía.</p>
+                <p class="dr-vacio" th:if="${#lists.isEmpty(page.buy())}">El Imperio Caído no vende nada ahora.</p>
+                <form method="post" class="cw-form" data-comercio="compra" th:unless="${#lists.isEmpty(page.buy())}"
+                      th:data-creditos="${page.credits()}" th:data-capacidad="${page.capacity()}"
+                      th:action="@{/games/{g}/trade/{c}/buy(g=${g},c=${c})}">
+                    <th:block th:replace="~{:: cm_campos(${page.buy()}, 'Encargar compra')}"></th:block>
+                </form>
+                <p class="cm-nota"><a class="dr-enlace" th:href="@{/games/{g}/storage/{c}(g=${g},c=${c})}">Repartir el espacio del almacén →</a></p>
+            </section>
+
+            <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="cm-vender">
+                <header><h3 id="cm-vender">Vender</h3></header>
+                <p class="cm-nota">La mercancía sale del almacén al encargar. Cobras cuando termina, al precio de ahora.</p>
+                <p class="dr-vacio" th:if="${#lists.isEmpty(page.sell())}">En este almacén no hay nada que compre el Imperio Caído.</p>
+                <form method="post" class="cw-form" data-comercio="venta" th:unless="${#lists.isEmpty(page.sell())}"
+                      th:data-capacidad="${page.capacity()}" th:action="@{/games/{g}/trade/{c}/sell(g=${g},c=${c})}">
+                    <th:block th:replace="~{:: cm_campos(${page.sell()}, 'Encargar venta')}"></th:block>
+                </form>
+            </section>
+        </div>
+
+        <!-- Los campos de los dos formularios (grupos = List<TradeView.Group>); solo se usa como fragmento -->
+        <th:block th:if="${false}"><th:block th:fragment="cm_campos(grupos, boton)">
+            <label class="cw-campo">Recurso
+                <select name="resource" class="cw-control">
+                    <optgroup th:each="gr : ${grupos}" th:label="${gr.type()}">
+                        <option th:each="b : ${gr.goods()}" th:value="${b.code()}" th:data-precio="${b.price()}"
+                                th:data-max="${b.max()}" th:text="${b.name() + ' · ' + b.priceText() + ' cr'}"></option>
+                    </optgroup>
+                </select></label>
+            <label class="cw-campo">Cantidad
+                <input class="cw-control corto" type="number" name="amount" min="1" th:max="${page.capacity()}" step="1"
+                       value="100" required></label>
+            <button type="button" class="dr-accion" data-maximo hidden>Máximo</button>
+            <button type="submit" class="dr-accion principal" th:disabled="${page.free() == 0 or !page.running()}"
+                    th:text="${boton}">Encargar</button>
+            <p class="cm-cuenta" aria-live="polite" hidden></p>
+            <p class="cm-cuenta aviso" th:if="${page.free() == 0}">No te quedan rutas libres.</p>
+            <p class="cm-cuenta aviso" th:unless="${page.running()}">El comercio empieza cuando empiece la partida.</p>
+        </th:block></th:block>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+<script th:src="@{/js/comercio.js}" defer></script>
+</body>
+</html>

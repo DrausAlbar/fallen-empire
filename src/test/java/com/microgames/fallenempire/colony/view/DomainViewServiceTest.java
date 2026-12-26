@@ -47,6 +47,17 @@ class DomainViewServiceTest {
     }
 
     @Test
+    void theSystemsPageListsOnlyTheOnesWithOwnColonies() {
+        d.seen = Set.of(home.getId());
+        var page = d.domains.systems(ColonyFixture.GAME_ID, DomainViewFixture.ANA).orElseThrow();
+        assertEquals(1, page.systems().size());
+        assertEquals(home.getId(), page.systems().get(0).system().id());
+        assertEquals("Sector " + home.getSector().getName(), page.systems().get(0).sector());
+        assertEquals("1", page.figures().get(0).value());
+        assertTrue(d.domains.systems(ColonyFixture.GAME_ID, 999).isEmpty());
+    }
+
+    @Test
     void whoeverHasNoDomainGetsNothing() {
         assertTrue(d.domains.page(ColonyFixture.GAME_ID, 999).isEmpty());
     }

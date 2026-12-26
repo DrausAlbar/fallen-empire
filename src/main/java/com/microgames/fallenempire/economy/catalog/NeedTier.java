@@ -1,8 +1,9 @@
 package com.microgames.fallenempire.economy.catalog;
 
 /**
- * Nivel de necesidad de la población que cubre un recurso (docs/plan-colonias.md, P5f): sin las básicas la población
- * no crece y luego baja; el confort da estabilidad y rendimiento; el lujo, impuestos y poder político.
+ * Nivel de necesidad de la población que cubre un recurso (docs/plan-colonias.md, P5f): sin las básicas la
+ * estabilidad cae y la población acaba marchándose; el confort la sube, y con ella el rendimiento y el crecimiento; el
+ * lujo la lleva a la zona de bonificación y sube los impuestos.
  */
 public enum NeedTier {
 

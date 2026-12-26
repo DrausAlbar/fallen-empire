@@ -19,8 +19,8 @@
     <div th:if="${plcView == 'summary'}">
         <p class="adm-note mb-3">El mapa se genera en cascada: la <b>plantilla de galaxia</b> decide cuántos sectores
             de cada clase; cada <b>tipo de sector</b>, sus estrellas, sistemas y riqueza; cada <b>tipo de estrella</b>,
-            sus planetas; cada <b>tipo de planeta</b>, su tamaño, sus distritos, los recursos de sus fuentes y sus
-            rasgos. Estas tablas cuentan lo que saldría en promedio con los números de cada página.</p>
+            sus planetas; cada <b>tipo de planeta</b>, si es habitable, su tamaño, los climas de sus distritos, los recursos de sus
+            yacimientos y sus rasgos; cada <b>clima</b>, sus terrenos; y cada <b>terreno</b>, sus cupos y sus yacimientos. Estas tablas cuentan lo que saldría en promedio con los números de cada página.</p>
         <div class="adm-stats mb-3">
             <div th:each="s : ${plcSummary.stats()}"><span th:text="${s.label()}"></span><b th:text="${s.value()}"></b></div>
         </div>
@@ -178,7 +178,7 @@
                    th:value="${e.name()}">
         </div>
         <div th:each="f : ${e.fields()}" class="col-md-6 col-xl-4"
-             th:classappend="${f.type() == 'CODES' ? 'col-xl-8' : ''}">
+             th:classappend="${f.type() == 'CODES' ? 'col-xl-8' : (f.type() == 'TEXT' ? 'col-md-12 col-xl-12' : '')}">
             <th:block th:switch="${f.type()}">
                 <th:block th:case="'NUMBER'">
                     <label th:for="${f.key() + '-' + e.code()}" th:text="${f.label()}"></label>
@@ -205,6 +205,11 @@
                         <option th:each="o : ${f.options()}" th:value="${o.value()}" th:text="${o.label()}"
                                 th:selected="${o.value() == f.value()}"></option>
                     </select>
+                </th:block>
+                <th:block th:case="'TEXT'">
+                    <label th:for="${f.key() + '-' + e.code()}" th:text="${f.label()}"></label>
+                    <input th:id="${f.key() + '-' + e.code()}" type="text" th:name="${f.key()}" th:value="${f.value()}"
+                           th:maxlength="${f.max()}" class="form-control form-control-sm font-monospace">
                 </th:block>
                 <th:block th:case="'CODES'">
                     <span class="plc-label" th:text="${f.label()}"></span>

@@ -19,9 +19,12 @@ public final class ShipCostDraft {
     /** Lo mínimo que tarda una nave. */
     public static final int MIN_BUILD_SECONDS = 3600;
     /** Créditos por punto de valor. */
-    public static final double CREDITS_PER_VALUE = 0.5;
+    public static final double CREDITS_PER_VALUE = 5;
     /** Mantenimiento en créditos por punto de valor y pulso. */
-    public static final double UPKEEP_PER_VALUE = 0.0002;
+    public static final double UPKEEP_PER_VALUE = 0.002;
+    /** Los del borrador anterior a la subida de créditos × 10 (24-12-2026): con ellos se reconoce lo no editado. */
+    static final double OLD_CREDITS_PER_VALUE = 0.5;
+    static final double OLD_UPKEEP_PER_VALUE = 0.0002;
 
     /** Reparto de las mercancías de una nave militar (suma 1). */
     public static final Map<String, Double> MILITARY = shares(
@@ -53,8 +56,25 @@ public final class ShipCostDraft {
         (civil ? CIVIL : MILITARY).forEach((code, share) ->
                 inputs.put(code, (int) Math.max(1, Math.round(v * GOODS_PER_VALUE * share))));
         int seconds = (int) Math.max(MIN_BUILD_SECONDS, Math.round(v * SECONDS_PER_VALUE));
-        double upkeep = Math.round(v * UPKEEP_PER_VALUE * 100) / 100.0;
-        return new Draft(seconds, (int) Math.round(v * CREDITS_PER_VALUE), upkeep, inputs);
+        return new Draft(seconds, credits(v, CREDITS_PER_VALUE), upkeep(v, UPKEEP_PER_VALUE), inputs);
+    }
+
+    /** Créditos del borrador anterior de una nave de ese valor. */
+    public static int oldCredits(double value) {
+        return credits(Math.max(0, value), OLD_CREDITS_PER_VALUE);
+    }
+
+    /** Mantenimiento del borrador anterior de una nave de ese valor. */
+    public static double oldUpkeep(double value) {
+        return upkeep(Math.max(0, value), OLD_UPKEEP_PER_VALUE);
+    }
+
+    private static int credits(double value, double perValue) {
+        return (int) Math.round(value * perValue);
+    }
+
+    private static double upkeep(double value, double perValue) {
+        return Math.round(value * perValue * 100) / 100.0;
     }
 
     private static Map<String, Double> shares(Object... pairs) {

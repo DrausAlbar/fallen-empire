@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Módulo de guiado -->
+  <rect x="12" y="4" width="3" height="40" rx="1" fill="#d8ae45"/>
+  <rect x="19" y="4" width="3" height="40" rx="1" fill="#d8ae45"/>
+  <rect x="26" y="4" width="3" height="40" rx="1" fill="#d8ae45"/>
+  <rect x="33" y="4" width="3" height="40" rx="1" fill="#d8ae45"/>
+  <rect x="5" y="8" width="38" height="32" rx="3" fill="#46566a"/>
+  <rect x="5" y="8" width="38" height="7" rx="3" fill="#6d8098"/>
+  <circle cx="24" cy="25" r="12.5" fill="#132c33"/>
+  <g fill="none" stroke="#4df0a0" stroke-width="1.8">
+  <circle cx="24" cy="25" r="9.5"/>
+  <circle cx="24" cy="25" r="4.8"/>
+  </g>
+  <path d="M24 13 V18 M24 32 V37 M12 25 H17 M31 25 H36" fill="none" stroke="#4df0a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24" cy="25" r="2.2" fill="#ff4b45"/>
+  <circle cx="39" cy="12" r="1.5" fill="#ff4b45"/>
+</svg>

@@ -27,10 +27,14 @@ public final class LogisticsDoc {
                 List.of(
                         rule("Carga de un viaje", "mín(bodega, cupo que falta, origen − mínimo)", "La bodega es la "
                                 + "suma de la carga de sus naves. El cupo vuelve a 0 al empezar cada ciclo."),
-                        rule("En cada pulso", "cargar → viajar → descargar → volver", "En la etapa de logística, "
+                        rule("En cada turno de trabajo", "cargar → viajar → descargar → volver", "En la etapa de "
+                                + "logística, "
                                 + "las órdenes de más prioridad primero (de " + LogisticsRules.MIN_PRIORITY + " a "
                                 + LogisticsRules.MAX_PRIORITY + "); con poca mercancía en un origen, cargan antes."),
                         rule("Destino lleno", "lo que no cabe sigue a bordo", "Se descarga cuando haya sitio."),
+                        rule("Sitio en el destino", "obligatorio para crear la orden", "Si la mercancía no tiene límite en "
+                                + "el almacén de destino, la orden no se crea hasta que se le asigne espacio, y eso se puede "
+                                + "hacer en el mismo formulario."),
                         rule("Bloqueo", "ni carga ni descarga", "Si el origen o el destino está bloqueado (asedio), la "
                                 + "flota espera hasta que acabe el bloqueo."),
                         rule("Flota asignada", "ocupada y en postura Evitar combate", "No se le pueden dar otras "

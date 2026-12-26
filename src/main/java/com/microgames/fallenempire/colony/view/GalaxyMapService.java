@@ -116,7 +116,7 @@ public class GalaxyMapService {
         if (galaxies.findByGameId(gameId).isEmpty()) {
             return Optional.empty();
         }
-        DomainNav.Nav nav = DomainNav.of(gameId, DomainNav.Page.MAP, domainName(gameId, userId));
+        DomainNav.Nav nav = DomainNav.of(gameId, DomainNav.Page.MAP, domainName(gameId, userId), List.of());
         return Optional.of(new GalaxyMap.Page(gameId, gameName, date == null ? "" : date,
                 DomainFrameService.DEFAULT_ORN_SET, nav, starts.startChoice(gameId, userId).orElse(null), staff));
     }
@@ -330,8 +330,8 @@ public class GalaxyMapService {
                 List<Long> camino = new ArrayList<>();
                 camino.add(from);
                 camino.addAll(path);
-                out.add(new GalaxyMap.Flow(resourceNames.getOrDefault(o.getResourceCode(), o.getResourceCode()),
-                        List.copyOf(camino)));
+                out.add(new GalaxyMap.Flow(o.getResourceCode(),
+                        resourceNames.getOrDefault(o.getResourceCode(), o.getResourceCode()), List.copyOf(camino)));
             }
         }
         return List.copyOf(out);

@@ -28,8 +28,14 @@ import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.map.catalog.DistrictKind;
 import com.microgames.fallenempire.map.catalog.DistrictKindRepository;
+import com.microgames.fallenempire.map.catalog.DistrictRules;
+import com.microgames.fallenempire.map.catalog.DistrictZone;
+import com.microgames.fallenempire.map.catalog.DistrictZoneRepository;
 import com.microgames.fallenempire.map.catalog.GalaxyTemplate;
 import com.microgames.fallenempire.map.catalog.GalaxyTemplateRepository;
+import com.microgames.fallenempire.map.catalog.HomeLayout;
+import com.microgames.fallenempire.map.catalog.OrbitBand;
+import com.microgames.fallenempire.map.catalog.OrbitBandRepository;
 import com.microgames.fallenempire.map.catalog.PlaceCatalog;
 import com.microgames.fallenempire.map.catalog.PlaceCatalogCheck;
 import com.microgames.fallenempire.map.catalog.PlaceEntry;
@@ -70,8 +76,10 @@ public class AdminPlaceService {
     private final Map<PlaceKind, Kind<?>> kinds = new EnumMap<>(PlaceKind.class);
 
     public AdminPlaceService(GalaxyTemplateRepository galaxies, SectorTypeRepository sectors,
-                             StarTypeRepository stars, PlanetTypeRepository planets, PlanetSizeRepository sizes,
-                             DistrictKindRepository districts, TraitTypeRepository traits,
+                             StarTypeRepository stars, OrbitBandRepository orbits, PlanetTypeRepository planets,
+                             PlanetSizeRepository sizes, DistrictKindRepository districts,
+                             DistrictZoneRepository zones,
+                             TraitTypeRepository traits,
                              RichnessLevelRepository richness, PlaceWeightRepository weights,
                              ResourceFamilyRepository families, ResourceRepository resources) {
         this.weights = weights;
@@ -83,13 +91,24 @@ public class AdminPlaceService {
         entry(PlaceKind.SECTOR, sectors, SectorType::new, PlaceFields.SECTOR, PlaceFields.SECTOR_RANGES,
                 "Cada tipo de sector decide qué estrellas tiene, cuántos sistemas y su riqueza por familia.");
         entry(PlaceKind.STAR, stars, StarType::new, PlaceFields.STAR, PlaceFields.STAR_RANGES,
-                "Cada tipo de estrella decide qué planetas tiene su sistema, cuántos y su energía solar.");
+                "Cada tipo de estrella decide qué planetas tiene su sistema, cuántos, su energía solar y su franja "
+                        + "habitable (las órbitas templadas).");
+        entry(PlaceKind.ORBIT, orbits, OrbitBand::new, PlaceFields.ORBIT, List.of(),
+                "Zona de cada órbita según su distancia a la franja habitable de la estrella: cambia cuántos planetas "
+                        + "son habitables, qué planetas salen y qué climas tienen.");
         entry(PlaceKind.PLANET, planets, PlanetType::new, PlaceFields.PLANET, PlaceFields.PLANET_RANGES,
-                "Cada tipo de planeta decide sus tamaños, sus distritos, los recursos de sus fuentes y sus rasgos.");
+                "Cada tipo de planeta decide si puede ser habitable, sus tamaños, sus climas, qué terrenos le son "
+                        + "típicos, los recursos de sus yacimientos y sus rasgos.");
         entry(PlaceKind.SIZE, sizes, PlanetSize::new, PlaceFields.SIZE, List.of(),
-                "El tamaño fija cuántos distritos genera el planeta.");
-        entry(PlaceKind.DISTRICT, districts, DistrictKind::new, PlaceFields.DISTRICT, List.of(),
-                "Tipos naturales de un distrito. Lo que se construye en él depende de sus tipos.");
+                "El tamaño fija la base de distritos del planeta.");
+        entry(PlaceKind.DISTRICT, districts, DistrictKind::new, PlaceFields.DISTRICT, PlaceFields.DISTRICT_RANGES,
+                "Terreno de un distrito: fija sus cupos, cambia su urbanizabilidad, dice qué edificios admite (en la "
+                        + "ficha de cada edificio) y qué yacimientos trae. Cuántos salen: los pesos de cada clima y lo "
+                        + "típico que es en cada tipo de planeta.");
+        entry(PlaceKind.ZONE, zones, DistrictZone::new, PlaceFields.ZONE, List.of(),
+                "Cada distrito tiene un clima, que decide sus terrenos y pone su urbanizabilidad de partida, y hasta "
+                        + DistrictRules.MAX_FEATURES + " características (costa, suelo fértil…). Desbloquean, bloquean o "
+                        + "cambian edificios.");
         entry(PlaceKind.TRAIT, traits, TraitType::new, PlaceFields.TRAIT, List.of(),
                 "Rasgos que pueden salir en un planeta; su probabilidad está en la página de cada tipo de planeta.");
         entry(PlaceKind.RICHNESS, richness, RichnessLevel::new, PlaceFields.RICHNESS, List.of(),
@@ -97,7 +116,7 @@ public class AdminPlaceService {
         kinds.put(PlaceKind.FAMILY, new Kind<>(PlaceKind.FAMILY, families, ResourceFamily::new,
                 ResourceFamily::getCode, ResourceFamily::getName, ResourceFamily::setName, ResourceFamily::getNotes,
                 ResourceFamily::setNotes, List.<Field<ResourceFamily>>of(), List.of(),
-                "La riqueza de los sectores va por familia y cada tipo de distrito dice de qué familias es su fuente. "
+                "La riqueza de los sectores va por familia y cada terreno dice de qué familias son sus yacimientos. "
                         + "La familia de cada recurso se elige en su ficha (Recursos y recetas)."));
     }
 
@@ -105,11 +124,13 @@ public class AdminPlaceService {
 
     @Transactional(readOnly = true)
     public PlaceCatalog catalog() {
-        return PlaceCatalog.of(rows(PlaceKind.GALAXY, GalaxyTemplate.class), rows(PlaceKind.SECTOR, SectorType.class),
-                rows(PlaceKind.STAR, StarType.class), rows(PlaceKind.PLANET, PlanetType.class),
-                rows(PlaceKind.SIZE, PlanetSize.class), rows(PlaceKind.DISTRICT, DistrictKind.class),
-                rows(PlaceKind.TRAIT, TraitType.class), rows(PlaceKind.RICHNESS, RichnessLevel.class),
-                families.findAll(), resources.findAll(), weights.findAll());
+        return PlaceCatalog.builder().galaxies(rows(PlaceKind.GALAXY, GalaxyTemplate.class))
+                .sectors(rows(PlaceKind.SECTOR, SectorType.class)).stars(rows(PlaceKind.STAR, StarType.class))
+                .orbits(rows(PlaceKind.ORBIT, OrbitBand.class)).planets(rows(PlaceKind.PLANET, PlanetType.class))
+                .sizes(rows(PlaceKind.SIZE, PlanetSize.class)).districts(rows(PlaceKind.DISTRICT, DistrictKind.class))
+                .zones(rows(PlaceKind.ZONE, DistrictZone.class)).traits(rows(PlaceKind.TRAIT, TraitType.class))
+                .richness(rows(PlaceKind.RICHNESS, RichnessLevel.class)).families(families.findAll())
+                .resources(resources.findAll()).weights(weights.findAll()).build();
     }
 
     /**
@@ -191,12 +212,17 @@ public class AdminPlaceService {
     public List<String> saveWeights(WeightTable table, Map<String, String> form) {
         PlaceCatalog c = catalog();
         List<String> errors = new ArrayList<>();
+        boolean factor = table.getMode() == WeightTable.Mode.FACTOR;
         Map<String, Double> values = new LinkedHashMap<>();
         for (String row : c.rows(table)) {
             for (String col : c.columns(table)) {
                 String key = PlaceCatalogViews.cellKey(row, col);
                 String raw = form.getOrDefault(key, "").trim().replace(',', '.');
                 double v = 0;
+                if (raw.isEmpty() && factor) {
+                    values.put(row + "|" + col, null); // sin dato: ×1
+                    continue;
+                }
                 if (!raw.isEmpty()) {
                     try {
                         v = Double.parseDouble(raw);
@@ -220,13 +246,19 @@ public class AdminPlaceService {
                 .forEach(w -> existing.put(w.getRowCode() + "|" + w.getColumnCode(), w));
         for (Map.Entry<String, Double> e : values.entrySet()) {
             PlaceWeight w = existing.get(e.getKey());
+            if (e.getValue() == null) {
+                if (w != null) {
+                    weights.delete(w);
+                }
+                continue;
+            }
             double v = e.getValue();
-            if (w != null && v == 0) {
+            if (w != null && v == 0 && !factor) {
                 weights.delete(w);
             } else if (w != null && w.getValue() != v) {
                 w.setValue(v);
                 weights.save(w);
-            } else if (w == null && v != 0) {
+            } else if (w == null && (v != 0 || factor)) {
                 String[] rc = e.getKey().split("\\|", 2);
                 weights.save(new PlaceWeight(table, rc[0], rc[1], v));
             }
@@ -262,9 +294,11 @@ public class AdminPlaceService {
             case GALAXY -> "fa-solid fa-hurricane";
             case SECTOR -> "fa-solid fa-border-all";
             case STAR -> "fa-solid fa-sun";
+            case ORBIT -> "fa-solid fa-circle-notch";
             case PLANET -> "fa-solid fa-earth-americas";
             case SIZE -> "fa-solid fa-up-right-and-down-left-from-center";
-            case DISTRICT -> "fa-solid fa-map";
+            case DISTRICT -> "fa-solid fa-mountain-sun";
+            case ZONE -> "fa-solid fa-cloud-sun";
             case TRAIT -> "fa-solid fa-tags";
             case RICHNESS -> "fa-solid fa-star";
             case FAMILY -> "fa-solid fa-gem";
@@ -432,6 +466,13 @@ public class AdminPlaceService {
                 }
                 return String.join(",", chosen);
             }
+            case TEXT -> {
+                if (raw.length() > f.max()) {
+                    errors.add(f.label() + ": como mucho " + f.max() + " letras.");
+                    return null;
+                }
+                return raw;
+            }
             default -> {
                 return raw;
             }
@@ -445,12 +486,33 @@ public class AdminPlaceService {
                 && (v.get("family") == null || v.get("family").isEmpty())) {
             out.add("Un rasgo que cambia la riqueza de una familia tiene que decir cuál.");
         }
-        if (kind == PlaceKind.DISTRICT && "true".equals(v.get("fallback"))) {
-            c.districts().stream().filter(d -> d.isFallback() && !d.getCode().equals(code)).findFirst()
-                    .ifPresent(d -> out.add("Ya hay un tipo de distrito de reserva: " + d.getName()
-                            + ". Quítaselo antes."));
+        if (kind == PlaceKind.TRAIT && TraitTarget.ZONE_CHANCE.name().equals(v.get("target"))
+                && (v.get("zone") == null || v.get("zone").isEmpty())) {
+            out.add("Un rasgo que cambia la probabilidad de una característica tiene que decir cuál.");
+        }
+        if (kind == PlaceKind.DISTRICT && v.get("fixedClimate") != null && !v.get("fixedClimate").isEmpty()
+                && !c.zone(v.get("fixedClimate")).map(DistrictZone::isClimate).orElse(false)) {
+            out.add("El clima fijo de un terreno tiene que ser un clima, no una característica.");
+        }
+        if (kind == PlaceKind.DISTRICT && v.get("fixedFeature") != null && !v.get("fixedFeature").isEmpty()
+                && c.zone(v.get("fixedFeature")).map(DistrictZone::isClimate).orElse(true)) {
+            out.add("La característica fija de un terreno no puede ser un clima.");
+        }
+        if (kind == PlaceKind.GALAXY && v.get("homeDistricts") != null) {
+            HomeLayout.problems(c, v.get("homeDistricts")).forEach(p -> out.add("Distritos del natal: " + p + "."));
+        }
+        if (kind == PlaceKind.STAR && isInt(v.get("habitableFrom")) && isInt(v.get("habitableTo"))) {
+            int from = Integer.parseInt(v.get("habitableFrom"));
+            int to = Integer.parseInt(v.get("habitableTo"));
+            if ((from == 0) != (to == 0) || from > to) {
+                out.add("La franja habitable va de una órbita a otra igual o mayor (0 y 0 = sin franja).");
+            }
         }
         return out;
+    }
+
+    private static boolean isInt(String s) {
+        return s != null && s.matches("-?\\d+");
     }
 
     private <T> List<String> delete(Kind<T> k, String code) {

@@ -156,7 +156,7 @@ public class ControlStep implements PulseStep {
         if (now != null) {
             player(now).ifPresent(p -> log.add(context.game(), p, at, LogKind.REPORT,
                     "Dominas el sector " + sector.getName(), "Tienes más de la mitad de su poder político: el sector "
-                            + "te da puntos en cada pulso."));
+                            + "te da puntos en cada turno de trabajo."));
         }
     }
 

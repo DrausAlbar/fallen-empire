@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Alimentos enriquecidos -->
+  <circle cx="15" cy="18" r="8" fill="#58b947"/>
+  <circle cx="12" cy="15" r="4" fill="#8bdc66"/>
+  <circle cx="33" cy="18" r="7.5" fill="#e8483d"/>
+  <circle cx="31" cy="15.5" r="2.3" fill="#ffb0a4"/>
+  <path d="M20 23 C18 14 21 7 25 5 C29 8 30 16 28 23 Z" fill="#ff9838"/>
+  <path d="M25 5 C24 2 21 1 19 1.5 C20 4 22 5 25 5 C26 2 28 1.5 30 2 C30 4 28 5.5 25 5 Z" fill="#4faa42"/>
+  <path d="M3 23 H45 C45 34 38 42 30 43 H18 C10 42 3 34 3 23 Z" fill="#4a90d9"/>
+  <path d="M34 23 H45 C45 34 38 42 30 43 H24 C31 39 34 32 34 23 Z" fill="#2f69ab"/>
+  <rect x="2" y="21" width="44" height="4" rx="2" fill="#9cccf5"/>
+  <path d="M19 27.5 L20.4 32.1 L25 33.5 L20.4 34.9 L19 39.5 L17.6 34.9 L13 33.5 L17.6 32.1 Z" fill="#fff0a8"/>
+</svg>

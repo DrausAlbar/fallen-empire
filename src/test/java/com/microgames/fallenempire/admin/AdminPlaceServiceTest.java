@@ -13,19 +13,10 @@ import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
-import com.microgames.fallenempire.map.catalog.DistrictKind;
-import com.microgames.fallenempire.map.catalog.DistrictKindRepository;
-import com.microgames.fallenempire.map.catalog.GalaxyTemplateRepository;
+import com.microgames.fallenempire.map.catalog.DistrictZone;
 import com.microgames.fallenempire.map.catalog.PlaceCatalog;
 import com.microgames.fallenempire.map.catalog.PlaceKind;
-import com.microgames.fallenempire.map.catalog.PlaceWeightRepository;
-import com.microgames.fallenempire.map.catalog.PlanetSizeRepository;
-import com.microgames.fallenempire.map.catalog.PlanetTypeRepository;
-import com.microgames.fallenempire.map.catalog.RichnessLevelRepository;
-import com.microgames.fallenempire.map.catalog.SectorTypeRepository;
 import com.microgames.fallenempire.map.catalog.StarType;
-import com.microgames.fallenempire.map.catalog.StarTypeRepository;
-import com.microgames.fallenempire.map.catalog.TraitTypeRepository;
 import com.microgames.fallenempire.map.catalog.WeightTable;
 import com.microgames.fallenempire.map.catalog.seed.PlaceCatalogFixture;
 
@@ -33,14 +24,7 @@ import com.microgames.fallenempire.map.catalog.seed.PlaceCatalogFixture;
 class AdminPlaceServiceTest {
 
     private final PlaceCatalogFixture f = PlaceCatalogFixture.seeded();
-    private final AdminPlaceService service = new AdminPlaceService(
-            f.galaxies.repository(GalaxyTemplateRepository.class), f.sectors.repository(SectorTypeRepository.class),
-            f.stars.repository(StarTypeRepository.class), f.planets.repository(PlanetTypeRepository.class),
-            f.sizes.repository(PlanetSizeRepository.class), f.districts.repository(DistrictKindRepository.class),
-            f.traits.repository(TraitTypeRepository.class), f.richness.repository(RichnessLevelRepository.class),
-            f.weights.repository(PlaceWeightRepository.class),
-            f.economy.families.repository(ResourceFamilyRepository.class),
-            f.economy.resources.repository(ResourceRepository.class));
+    private final AdminPlaceService service = service(f);
 
     // ---------- Consulta ----------
 
@@ -52,7 +36,7 @@ class AdminPlaceServiceTest {
         assertEquals(6, p.players(), "por defecto, el máximo de la plantilla");
         assertEquals(5, p.tables().size());
         assertEquals(6 + 1, p.tables().get(0).rows().size(), "un inicio por jugador y la diferencia");
-        assertEquals(14, p.tables().get(1).rows().size(), "un recurso extraíble por fila");
+        assertEquals(11, p.tables().get(1).rows().size(), "un recurso extraíble por fila");
         assertEquals(6, p.map().systems().stream().filter(PlaceViews.MapSystem::home).count());
         assertFalse(p.map().lanes().isEmpty());
     }
@@ -79,7 +63,8 @@ class AdminPlaceServiceTest {
         PlaceViews.KindPage p = service.page(PlaceKind.PLANET);
         assertEquals(9, p.entries().size());
         assertEquals("PLA10", p.blank().code());
-        assertEquals(List.of("PLANET_SIZES", "PLANET_DISTRICTS", "PLANET_RESOURCES", "PLANET_TRAITS"),
+        assertEquals(List.of("PLANET_SIZES", "PLANET_DISTRICTS", "PLANET_TERRAINS", "PLANET_CLIMATES", "PLANET_ZONES",
+                "PLANET_RESOURCES", "PLANET_TRAITS"),
                 p.matrices().stream().map(PlaceViews.Matrix::table).toList());
         PlaceViews.Matrix sizes = p.matrices().get(0);
         PlaceViews.MatrixRow continental = sizes.rows().get(0);
@@ -87,7 +72,7 @@ class AdminPlaceServiceTest {
         assertEquals("40 %", continental.cells().get(2).share(), "pesos 0/15/40/35/10 suman 100");
         assertEquals("", continental.cells().get(0).value(), "los ceros se ven vacíos");
         assertNull(service.page(PlaceKind.RESOURCE), "los recursos se editan en su pestaña");
-        assertEquals(9, service.nav().size());
+        assertEquals(11, service.nav().size());
     }
 
     @Test
@@ -124,26 +109,47 @@ class AdminPlaceServiceTest {
     @Test
     void cambiaUnaFichaYLeeCasillasYListas() {
         Map<String, String> form = new HashMap<>();
-        form.put("name", "Habitable");
-        form.put("notes", "Viviendas.");
-        form.put("excludes|DIS04", "true");
-        form.put("excludes|DIS01", "true"); // a sí mismo: se ignora
-        assertEquals(List.of(), service.save(PlaceKind.DISTRICT, "DIS01", form));
-        DistrictKind d = f.districts.rows().get(0);
-        assertEquals("DIS04", d.getExcludes());
-        assertEquals("", d.getSourceFamilies());
-        assertFalse(d.isFallback());
-        assertEquals("Viviendas.", d.getNotes());
+        form.put("name", "Costa");
+        form.put("notes", "Agua de mar.");
+        form.put("urbanizability", "MEDIUM");
+        form.put("urbanSteps", "-1");
+        form.put("slotsDelta", "0");
+        form.put("depositResource", "RES000");
+        form.put("excludes|ZON03", "true");
+        form.put("excludes|ZON04", "true"); // a sí misma: se ignora
+        assertEquals(List.of(), service.save(PlaceKind.ZONE, "ZON04", form));
+        DistrictZone z = f.zones.rows().stream().filter(x -> x.getCode().equals("ZON04")).findFirst().orElseThrow();
+        assertEquals("ZON03", z.getExcludes());
+        assertEquals(-1, z.getUrbanSteps());
+        assertEquals("RES000", z.getDepositResource());
+        assertFalse(z.isClimate());
+        assertEquals("Agua de mar.", z.getNotes());
     }
 
     @Test
     void reglasEntreCampos() {
-        Map<String, String> fallback = new HashMap<>(Map.of("name", "Fértil", "fallback", "true",
-                "sourceFamilies|FAM05", "true"));
-        assertEquals(List.of("Ya hay un tipo de distrito de reserva: Yermo. Quítaselo antes."),
-                service.save(PlaceKind.DISTRICT, "DIS02", fallback));
+        Map<String, String> terrain = new HashMap<>(Map.of("name", "Montaña", "slots", "3", "urbanSteps", "-1",
+                "minDeposits", "1", "maxDeposits", "2", "fixedClimate", "ZON04", "sourceFamilies|FAM01", "true"));
+        assertEquals(List.of("El clima fijo de un terreno tiene que ser un clima, no una característica."),
+                service.save(PlaceKind.DISTRICT, "TER03", terrain));
+        terrain.put("fixedClimate", "");
+        assertEquals(List.of(), service.save(PlaceKind.DISTRICT, "TER03", terrain));
+        Map<String, String> chance = new HashMap<>(Map.of("name", "Fértil", "target", "ZONE_CHANCE", "family", "",
+                "zone", "", "modifierPercent", "50"));
+        assertEquals(List.of("Un rasgo que cambia la probabilidad de una característica tiene que decir cuál."),
+                service.save(PlaceKind.TRAIT, "RAS01", chance));
+        Map<String, String> home = galaxyForm();
+        home.put("homeDistricts", "TER99/ZON01/;TER03/ZON01///");
+        assertEquals(List.of("Distritos del natal: código desconocido (terreno): TER99.",
+                "Distritos del natal: distrito mal escrito: \"TER03/ZON01///\" (terreno/zonas/yacimientos)."),
+                service.save(PlaceKind.GALAXY, "GAL01", home));
+        Map<String, String> band = starForm("Púlsar", "1", "3");
+        band.put("habitableFrom", "3");
+        band.put("habitableTo", "2");
+        assertEquals(List.of("La franja habitable va de una órbita a otra igual o mayor (0 y 0 = sin franja)."),
+                service.save(PlaceKind.STAR, "EST08", band));
         Map<String, String> trait = new HashMap<>(Map.of("name", "Fértil", "target", "FAMILY_RICHNESS",
-                "family", "", "modifierPercent", "50"));
+                "family", "", "zone", "", "modifierPercent", "50"));
         assertEquals(List.of("Un rasgo que cambia la riqueza de una familia tiene que decir cuál."),
                 service.save(PlaceKind.TRAIT, "RAS01", trait));
     }
@@ -162,9 +168,9 @@ class AdminPlaceServiceTest {
     void lasFamiliasSeEditanAquiYNoSeBorranSiTienenRecursos() {
         assertFalse(service.delete(PlaceKind.FAMILY, "FAM01").isEmpty());
         assertEquals(List.of(), service.create(PlaceKind.FAMILY, new HashMap<>(Map.of("name", "Exóticos"))));
-        assertEquals("FAM06", f.economy.families.rows().get(5).getCode());
-        assertEquals(List.of(), service.delete(PlaceKind.FAMILY, "FAM06"));
-        assertEquals(5, f.economy.families.rows().size());
+        assertEquals("FAM05", f.economy.families.rows().get(4).getCode());
+        assertEquals(List.of(), service.delete(PlaceKind.FAMILY, "FAM05"));
+        assertEquals(4, f.economy.families.rows().size());
     }
 
     // ---------- Tablas de porcentajes ----------
@@ -187,18 +193,39 @@ class AdminPlaceServiceTest {
     @Test
     void unaCeldaMalaNoGuardaNada() {
         int before = f.weights.rows().size();
-        Map<String, String> form = matrixForm(WeightTable.PLANET_DISTRICTS);
-        form.put("w|PLA01|DIS01", "abc");
-        form.put("w|PLA02|DIS01", "120");
-        form.put("w|PLA03|DIS01", "0");
-        assertEquals(List.of("Continental / Habitable: \"abc\" no es un número.",
-                "Oceánico / Habitable: tiene que ir de 0 a 100."),
-                service.saveWeights(WeightTable.PLANET_DISTRICTS, form));
+        Map<String, String> form = matrixForm(WeightTable.PLANET_ZONES);
+        form.put("w|PLA01|ZON04", "abc");
+        form.put("w|PLA02|ZON04", "120");
+        form.put("w|PLA03|ZON05", "0");
+        assertEquals(List.of("Continental / Costa: \"abc\" no es un número.",
+                "Oceánico / Costa: tiene que ir de 0 a 100."),
+                service.saveWeights(WeightTable.PLANET_ZONES, form));
         assertEquals(before, f.weights.rows().size());
-        assertEquals(35, service.catalog().weight(WeightTable.PLANET_DISTRICTS, "PLA03", "DIS01"));
+        assertEquals(3, service.catalog().weight(WeightTable.PLANET_ZONES, "PLA03", "ZON05"));
+    }
+
+    @Test
+    void enLasTablasDeFactoresElCeroSeGuardaYVacioEsPorUno() {
+        Map<String, String> form = matrixForm(WeightTable.ORBIT_ZONES);
+        assertEquals("0.0", form.get("w|ZOR4|ZON06"), "un 0 guardado se ve");
+        form.put("w|ZOR4|ZON06", "");
+        form.put("w|ZOR3|ZON02", "0");
+        assertEquals(List.of(), service.saveWeights(WeightTable.ORBIT_ZONES, form));
+        PlaceCatalog c = service.catalog();
+        assertEquals(1.0, c.factor(WeightTable.ORBIT_ZONES, "ZOR4", "ZON06"), "vacío = sin dato = ×1");
+        assertTrue(c.has(WeightTable.ORBIT_ZONES, "ZOR3", "ZON02"));
+        assertEquals(0.0, c.factor(WeightTable.ORBIT_ZONES, "ZOR3", "ZON02"), "el 0 prohíbe");
     }
 
     // ---------- Piezas ----------
+
+    private static AdminPlaceService service(PlaceCatalogFixture f) {
+        var r = f.repos();
+        return new AdminPlaceService(r.galaxies(), r.sectors(), r.stars(), r.orbits(), r.planets(), r.sizes(),
+                r.districts(), r.zones(), r.traits(), r.richness(), r.weights(),
+                f.economy.families.repository(ResourceFamilyRepository.class),
+                f.economy.resources.repository(ResourceRepository.class));
+    }
 
     private static Map<String, String> starForm(String name, String min, String max) {
         Map<String, String> form = new HashMap<>();
@@ -206,7 +233,29 @@ class AdminPlaceServiceTest {
         form.put("minPlanets", min);
         form.put("maxPlanets", max);
         form.put("solarEnergyPercent", "160");
+        form.put("habitableFrom", "0");
+        form.put("habitableTo", "0");
         form.put("color", "#aabbcc");
+        return form;
+    }
+
+    /** La plantilla pequeña tal como la manda el formulario. */
+    private static Map<String, String> galaxyForm() {
+        Map<String, String> form = new HashMap<>();
+        form.put("name", "Galaxia pequeña (2–6 jugadores)");
+        form.put("shape", "SPIRAL");
+        form.put("minPlayers", "2");
+        form.put("maxPlayers", "6");
+        form.put("minNeutralSectors", "2");
+        form.put("maxNeutralSectors", "4");
+        form.put("factionZones", "3");
+        form.put("imperialCore", "true");
+        form.put("extraRoutesPercent", "30");
+        form.put("minInterSectorRoutes", "1");
+        form.put("maxInterSectorRoutes", "2");
+        form.put("homePlanetType", "PLA01");
+        form.put("homePlanetSize", "TAM4");
+        form.put("homeRichness", "RIQ3");
         return form;
     }
 
@@ -217,7 +266,8 @@ class AdminPlaceServiceTest {
         for (String row : c.rows(table)) {
             for (String col : c.columns(table)) {
                 double v = c.weight(table, row, col);
-                form.put("w|" + row + "|" + col, v == 0 ? "" : String.valueOf(v));
+                boolean blank = table.getMode() == WeightTable.Mode.FACTOR ? !c.has(table, row, col) : v == 0;
+                form.put("w|" + row + "|" + col, blank ? "" : String.valueOf(v));
             }
         }
         return form;

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyRepository;
 import com.microgames.fallenempire.colony.ColonyStocks;
+import com.microgames.fallenempire.colony.ColonyStore;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
@@ -51,9 +52,10 @@ public class LogisticsOrders {
         this.resources = resources;
     }
 
-    /** Datos de una orden nueva o cambiada (los ids, de la partida; se validan aquí). */
+    /** Datos de una orden nueva o cambiada (los ids, de la partida; se validan aquí). {@code assign}: el espacio de almacén
+     * que se le asigna de paso a la mercancía en el destino ({@link LogisticsRules#ASSIGN_STEPS}; 0 = ninguno). */
     public record Form(long originId, long destinationId, String resourceCode, double perCycle, double keepAtOrigin,
-                       int priority, long fleetId) {
+                       int priority, long fleetId, int assign) {
     }
 
     public List<String> create(Game game, GamePlayer player, Form f) {
@@ -87,6 +89,12 @@ public class LogisticsOrders {
         if (fleetOrders.cargoCapacity(fleet.get()) <= 0) {
             return List.of("Esa flota no lleva naves de carga.");
         }
+        ColonyStore store = stocks.open(destination.get());
+        problem = spaceProblem(store, r.get(), destination.get(), f.assign());
+        if (problem != null) {
+            return List.of(problem);
+        }
+        store.ledger().increase(f.resourceCode(), f.assign());
         fleet.get().setTask(TASK);
         fleet.get().setStance(FleetStance.AVOID);
         orders.save(new LogisticsOrder(game, player, origin.get(), destination.get(), f.resourceCode(), f.perCycle(),
@@ -94,12 +102,25 @@ public class LogisticsOrders {
         return List.of();
     }
 
+    /** Si la mercancía no cabría nunca en el destino, o no queda allí el espacio que se le quiere asignar. */
+    private static String spaceProblem(ColonyStore store, Resource r, Colony destination, int assign) {
+        if (assign != 0 && !LogisticsRules.ASSIGN_STEPS.contains(assign)) {
+            return "El espacio en destino: elige una de las cantidades de la lista.";
+        }
+        if (assign > store.ledger().assignable(r.getCode())) {
+            return destination.getName() + " solo tiene " + store.ledger().assignable(r.getCode())
+                    + " de espacio sin repartir para " + r.getName() + ".";
+        }
+        return assign == 0 && store.capacity(r.getCode()) == 0 ? r.getName() + " no tiene sitio en el almacén de "
+                + destination.getName() + ": elige cuánto espacio asignarle en «Espacio en destino»." : null;
+    }
+
     /** Cambia cantidad por ciclo, mínimo en origen y prioridad. */
     public List<String> update(GamePlayer player, LogisticsOrder o, double perCycle, double keep, int priority) {
         if (!o.getOwner().getId().equals(player.getId())) {
             return List.of("No es tu orden.");
         }
-        String problem = numbersProblem(new Form(0, 0, "", perCycle, keep, priority, 0));
+        String problem = numbersProblem(new Form(0, 0, "", perCycle, keep, priority, 0, 0));
         if (problem != null) {
             return List.of(problem);
         }

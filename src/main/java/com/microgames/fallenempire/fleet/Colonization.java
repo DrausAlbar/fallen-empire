@@ -7,6 +7,11 @@ import org.springframework.stereotype.Component;
 
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.colony.ColonyStart;
+import com.microgames.fallenempire.colony.ColonyStocks;
+import com.microgames.fallenempire.colony.ColonyStore;
+import com.microgames.fallenempire.colony.StarterColony;
+import com.microgames.fallenempire.colony.rules.BuildCosts;
 import com.microgames.fallenempire.fleet.rules.ColonizationRules;
 import com.microgames.fallenempire.game.engine.EmpireLog;
 import com.microgames.fallenempire.game.engine.LogKind;
@@ -18,7 +23,7 @@ import com.microgames.fallenempire.map.catalog.SectorRole;
 
 /**
  * Colonizar (paso 9.1, {@link ColonizationRules}), con la partida ya bloqueada por quien llama: gasta una nave colonia
- * de la flota (si se queda sin naves, la flota desaparece) y funda la colonia con sus colonos.
+ * de la flota (si se queda sin naves, la flota desaparece) y funda la colonia con sus colonos y algo de metal.
  */
 @Component
 public class Colonization {
@@ -28,9 +33,14 @@ public class Colonization {
     private final PlanetRepository planets;
     private final ColonyRepository colonies;
     private final EmpireLog log;
+    private final ColonyStart start;
+    private final ColonyStocks stocks;
 
     public Colonization(MapFleetRepository fleets, MapFleetShipRepository ships, PlanetRepository planets,
-                        ColonyRepository colonies, EmpireLog log) {
+                        ColonyRepository colonies, EmpireLog log, ColonyStart start,
+                        ColonyStocks stocks) {
+        this.stocks = stocks;
+        this.start = start;
         this.fleets = fleets;
         this.ships = ships;
         this.planets = planets;
@@ -67,7 +77,11 @@ public class Colonization {
         }
         Planet p = planet.get();
         Colony colony = colonies.save(new Colony(game, player, p, null, p.getName(), now));
-        colony.setPopulation(ColonizationRules.settlers(p.getHabitabilityPercent()));
+        colony.setPopulation(ColonizationRules.settlers(p.isHabitable()));
+        start.found(colony);
+        ColonyStore store = stocks.open(colony);
+        StarterColony.limits(store);
+        store.ledger().shelve(BuildCosts.METAL, ColonizationRules.START_METAL);
         String fleetName = fleet.getName();
         if (ships.findByFleetIdOrderByClassCode(fleet.getId()).isEmpty()) {
             fleets.delete(fleet);

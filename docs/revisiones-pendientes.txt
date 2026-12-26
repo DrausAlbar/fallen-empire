@@ -130,3 +130,50 @@ Formato: número, fecha en que se vio, dónde, qué pasa, cómo comprobarlo, est
    cuando haya políticas).
    Estado: pendiente.
 --------------------------------------------------------------------------------------------------------------------
+9. El almacén y los créditos se pueden pisar si dos acciones coinciden
+   Visto: 2026-12-25, al hacer las rutas comerciales (esas sí bloquean la partida).
+   Qué pasa: StorageService (límites, reparto, objetivo, quitar) y TradeOrders (comprar y vender con una flota) cambian el
+   almacén o los créditos sin bloquear la partida (usan findById, no findByIdForUpdate), y las entidades no llevan versión.
+   Si coinciden con el pulso, una obra o una compra, la que guarda la última escribe la fila entera con sus valores viejos:
+   se perdería, por ejemplo, lo producido en ese turno, o volvería mercancía ya vendida.
+   Cómo comprobarlo: leído en el código; no se ha visto pasar. Hace falta que coincidan en milisegundos.
+   Cómo arreglarlo (cuando se decida): leer la partida con games.findByIdForUpdate al empezar, como ConstructionService.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------
+10. Elegir sector justo cuando el tick arranca la partida puede dar un error en el registro
+   Visto: 2026-12-25, con el código anterior a los climas nuevos, al elegir el último jugador su sector.
+   Qué pasa: "Tick: fallo al arrancar partidas", Duplicate entry en fe_empire (clave del planeta natal o del jugador): la
+   petición web y el tick fundan el dominio a la vez. La partida quedó bien, porque una de las dos transacciones gana y el
+   tick lo reintenta.
+   Cómo comprobarlo: una partida con retraso 0 y dos jugadores; elegir los dos sectores seguidos y mirar el registro.
+   Cómo arreglarlo (cuando se decida): que el arranque del tick bloquee la partida (findByIdForUpdate) antes de fundar.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------
+11. En una base de datos vacía, el catálogo de recursos queda incompleto hasta el segundo arranque
+   Visto: 2026-12-25, al comparar un catálogo nuevo con uno actualizado.
+   Qué pasa: tras el primer arranque faltan BLD018–BLD020 (granja hidropónica, planta atmosférica y criadero) y la clase de
+   almacén de los recursos, porque esos pasos esperan un catálogo que ya exista. La base de datos actual no lo sufre.
+   Cómo comprobarlo: arrancar contra una base vacía y contar fe_production_building (17 en vez de 20).
+   Cómo arreglarlo (cuando se decida): que el seeder ejecute los pasos ensure* también justo después de sembrar.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------
+12. En una base de datos vacía, la aplicación puede no arrancar según el orden de los sembradores
+   Visto: 2026-12-25, al probar contra una base vacía (varios arranques seguidos).
+   Qué pasa: Spring no garantiza el orden de los CommandLineRunner sin @Order distinto, y el @Order(LOWEST_PRECEDENCE) de
+   ShipCostSeeder es el mismo que tienen los demás por defecto. Si crea los cargueros antes de que SeederBattleCatalog siembre
+   las naves, este ve el catálogo con naves, no siembra las de combate y falla ("No value present" en
+   CatalogBaseline.loadout). La base de datos actual no lo sufre.
+   Cómo comprobarlo: arrancar contra una base vacía; si falla, fe_ship_class solo tiene los tres cargueros y la nave colonia.
+   Cómo arreglarlo (cuando se decida): poner un @Order explícito menor a los sembradores de los que dependen otros.
+   Estado: pendiente.
+--------------------------------------------------------------------------------------------------------------------
+13. El carguero pesado se quedó con los créditos de antes de la subida × 10
+   Visto: 2026-12-26, en la base local, al planificar la receta de la nave de carga pequeña.
+   Qué pasa: en fe_ship_cost, HAULER_HEAVY cuesta 2096 créditos (su borrador es de unos 20.955): menos que el mediano
+   (7578) y que el ligero (2247). El mantenimiento sí subió (8,38). Causa probable: el coste se guardó con valor 4191,0
+   (0,5 × 4191 = 2095,5 → 2096) y la clase vale ahora 4190,9 (→ 2095), así que ShipCosts.ensureCreditScale no reconoce
+   los créditos como los del borrador anterior y no los cambia.
+   Cómo comprobarlo: herramienta, Flotas → Coste de naves, o SELECT credits FROM fe_ship_cost WHERE class_code='HAULER_HEAVY'.
+   Cómo arreglarlo (cuando se decida): volver al borrador esa clase en la herramienta, o admitir ±1 crédito al comparar.
+   Estado: pendiente, sin efecto por ahora: desde el 26-12-2026 los astilleros solo ofrecen el carguero ligero.
+--------------------------------------------------------------------------------------------------------------------

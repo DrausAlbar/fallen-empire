@@ -56,10 +56,13 @@ public class DomainViewService {
     private final MapSight sight;
     private final MapControl control;
     private final ControlStep power;
+    private final DomainSides sides;
 
     public DomainViewService(DomainFrameService frames, ColonyRepository colonies, GalaxyRepository galaxies,
                              StarSystemRepository systems, PlanetRepository planets, HyperlaneRepository lanes,
-                             PlaceCatalogLoader catalogs, MapSight sight, MapControl control, ControlStep power) {
+                             PlaceCatalogLoader catalogs, MapSight sight, MapControl control, ControlStep power,
+                             DomainSides sides) {
+        this.sides = sides;
         this.frames = frames;
         this.colonies = colonies;
         this.galaxies = galaxies;
@@ -79,25 +82,36 @@ public class DomainViewService {
                          List<String> sizeOrder) {
     }
 
-    /** La página del jugador, o vacío si no tiene dominio en la partida. */
-    @Transactional(readOnly = true)
-    public Optional<DomainView.Page> page(long gameId, long userId) {
+    /** Lo del jugador en una partida: su dueño, la galaxia, lo que sabe y sus colonias. */
+    private record Scope(DomainFrameService.Owner owner, Galaxy galaxy, Known known, List<Colony> mine) {
+    }
+
+    private Optional<Scope> scope(long gameId, long userId) {
         Optional<DomainFrameService.Owner> owner = frames.owner(gameId, userId);
         Optional<Galaxy> galaxy = galaxies.findByGameId(gameId);
         if (owner.isEmpty() || galaxy.isEmpty()) {
             return Optional.empty();
         }
-        DomainFrameService.Owner o = owner.get();
-        Known k = known(o, galaxy.get(), userId);
-        List<Colony> mine = colonies.findByOwnerIdOrderById(o.player().getId());
+        return Optional.of(new Scope(owner.get(), galaxy.get(), known(owner.get(), galaxy.get(), userId),
+                colonies.findByOwnerIdOrderById(owner.get().player().getId())));
+    }
+
+    /** Los sectores con colonias del jugador, con todos sus sistemas; vacío si no tiene dominio en la partida. */
+    @Transactional(readOnly = true)
+    public Optional<DomainView.Page> page(long gameId, long userId) {
+        return scope(gameId, userId).map(this::sectorsPage);
+    }
+
+    private DomainView.Page sectorsPage(Scope x) {
+        Known k = x.known();
         Map<Long, Sector> sectors = new LinkedHashMap<>();
-        for (Colony c : mine) {
+        for (Colony c : x.mine()) {
             Sector s = c.getPlanet().getSystem().getSector();
             sectors.putIfAbsent(s.getId(), s);
         }
         Map<Long, List<StarSystem>> bySector = new HashMap<>();
-        for (StarSystem s : systems.findByGalaxyIdOrderById(galaxy.get().getId())) {
-            bySector.computeIfAbsent(s.getSector().getId(), x -> new ArrayList<>()).add(s);
+        for (StarSystem s : systems.findByGalaxyIdOrderById(x.galaxy().getId())) {
+            bySector.computeIfAbsent(s.getSector().getId(), id -> new ArrayList<>()).add(s);
         }
         List<DomainView.SectorCard> cards = new ArrayList<>();
         int systemCount = 0;
@@ -106,12 +120,46 @@ public class DomainViewService {
             List<StarSystem> its = bySector.getOrDefault(s.getId(), List.of());
             systemCount += its.size();
             ruled += Long.valueOf(k.viewer()).equals(s.getControllerId()) ? 1 : 0;
-            cards.add(sector(s, its, mine, k));
+            cards.add(sector(s, its, x.mine(), k));
         }
-        int maxSolar = k.catalog().stars().stream().mapToInt(StarType::getSolarEnergyPercent).max().orElse(100);
-        DomainFrame frame = frames.frame(o, DomainNav.Page.DOMAIN, frames.domainPlace(o));
-        return Optional.of(new DomainView.Page(frame, figures(sectors.size(), systemCount, mine.size(), ruled), cards,
-                maxSolar));
+        return new DomainView.Page(frame(x, DomainNav.Page.SECTORS),
+                figures(sectors.size(), systemCount, x.mine().size(), ruled), cards, maxSolar(k));
+    }
+
+    /** Los sistemas donde el jugador tiene colonias, en el orden en que las fundó; vacío si no tiene dominio. */
+    @Transactional(readOnly = true)
+    public Optional<DomainView.SystemsPage> systems(long gameId, long userId) {
+        return scope(gameId, userId).map(this::systemsPage);
+    }
+
+    private DomainView.SystemsPage systemsPage(Scope x) {
+        Known k = x.known();
+        Map<Long, StarSystem> own = new LinkedHashMap<>();
+        x.mine().forEach(c -> own.putIfAbsent(c.getPlanet().getSystem().getId(), c.getPlanet().getSystem()));
+        List<DomainView.SystemLine> lines = own.values().stream()
+                .map(s -> new DomainView.SystemLine("Sector " + s.getSector().getName(), system(s, k))).toList();
+        int controlled = (int) own.values().stream()
+                .filter(s -> Long.valueOf(k.viewer()).equals(s.getControllerId())).count();
+        return new DomainView.SystemsPage(frame(x, DomainNav.Page.SYSTEMS),
+                systemFigures(lines.size(), x.mine().size(), controlled), lines, maxSolar(k));
+    }
+
+    /** Sistemas con colonias, colonias y cuántos de esos sistemas controla. Pura. */
+    static List<ColoniesView.Figure> systemFigures(int systems, int colonyCount, int controlled) {
+        return List.of(
+                new ColoniesView.Figure(DomainText.number(systems), systems == 1 ? "sistema" : "sistemas"),
+                new ColoniesView.Figure(DomainText.number(colonyCount), colonyCount == 1 ? "colonia" : "colonias"),
+                new ColoniesView.Figure(DomainText.number(controlled),
+                        controlled == 1 ? "sistema controlado" : "sistemas controlados"));
+    }
+
+    private DomainFrame frame(Scope x, DomainNav.Page page) {
+        return frames.general(x.owner(), page, sides.domain(x.owner(), page));
+    }
+
+    /** La estrella más fuerte del catálogo: la escala de la barra de energía. */
+    private static int maxSolar(Known k) {
+        return k.catalog().stars().stream().mapToInt(StarType::getSolarEnergyPercent).max().orElse(100);
     }
 
     private Known known(DomainFrameService.Owner o, Galaxy galaxy, long userId) {

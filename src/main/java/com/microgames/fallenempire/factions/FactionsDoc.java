@@ -12,7 +12,7 @@ public final class FactionsDoc {
 
     public static DocSection doc() {
         return ModuleRegistryDoc.section("col-facciones", "fa-flag", "Facciones no jugadoras",
-                "Cada facción del mapa tiene un comportamiento que decide qué hace en cada pulso.",
+                "Cada facción del mapa tiene un comportamiento que decide qué hace en cada turno de trabajo.",
                 FactionBehaviors.REGISTRY);
     }
 }

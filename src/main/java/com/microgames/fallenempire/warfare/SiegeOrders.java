@@ -35,7 +35,7 @@ import com.microgames.fallenempire.warfare.rules.SiegeRules;
 @Service
 public class SiegeOrders {
 
-    static final String NO_EMPIRE = "No tienes imperio en esa partida.";
+    static final String NO_EMPIRE = "No tienes un Dominio en esa partida.";
     static final String NO_FLEET = "Esa flota no existe o no es tuya.";
     static final String NO_OBJECTIVE = "Ese objetivo de asedio no existe.";
     static final String NO_COLONY = "Esa colonia no existe.";
@@ -139,7 +139,7 @@ public class SiegeOrders {
         if (empire.isPresent() && empire.get().getProtectedUntilGameSeconds() > now) {
             empire.get().setProtectedUntilGameSeconds(now);
             log.add(game, player, now, LogKind.ALERT, "Pierdes la protección de novato",
-                    "Has declarado un asedio: tu imperio ya no está protegido.");
+                    "Has declarado un asedio: tu Dominio ya no está protegido.");
         }
     }
 

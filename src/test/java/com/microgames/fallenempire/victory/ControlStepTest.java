@@ -84,7 +84,7 @@ class ControlStepTest {
         assertEquals(1L, ControlRules.majority(Map.of(1L, 6.0, 2L, 4.0)));
         assertNull(ControlRules.majority(new java.util.TreeMap<>(Map.of(1L, 5.0, 2L, 5.0))));
         assertNull(ControlRules.majority(new java.util.TreeMap<>(Map.of(1L, 4.0, 2L, 3.0, 3L, 3.0))));
-        assertEquals(10 + 3 + 2, ControlRules.colonyPower(300, 2), 1e-9);
+        assertEquals(10 + 3 + 2, ControlRules.colonyPower(1500, 2), 1e-9);
         assertEquals(2, ControlRules.fleetPower(2000), 1e-9);
     }
 }

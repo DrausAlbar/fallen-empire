@@ -14,6 +14,7 @@ import com.microgames.fallenempire.economy.catalog.ResourceGroup;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
 import com.microgames.fallenempire.economy.catalog.ResourceTier;
 import com.microgames.fallenempire.economy.catalog.ResourceUnit;
+import com.microgames.fallenempire.economy.catalog.StorageType;
 
 /**
  * Formulario de un recurso de la pestaña Recursos: lee lo enviado, lo valida contra el catálogo actual y devuelve un
@@ -27,6 +28,8 @@ final class ResourceForms {
 
     /** Filas de ingrediente del formulario (las recetas del catálogo tienen de 2 a 5). */
     static final int MAX_INGREDIENTS = 8;
+    /** Filas de coproducto del formulario. */
+    static final int MAX_COPRODUCTS = 3;
 
     private ResourceForms() {
     }
@@ -38,8 +41,8 @@ final class ResourceForms {
     /** Recurso leído y válido; los grupos de mercado y edificios van por código. */
     record Draft(String name, ResourceTier tier, ResourceGroup group, String subcategory, ResourceUnit unit,
                  ResourceScope scope, String marketGroup, Rating volatility, Rating strategicValue,
-                 String extractionBuilding, String family, String notes, boolean hasRecipe, String building, String recipeNotes,
-                 List<DraftInput> inputs) {
+                 String extractionBuilding, String family, StorageType storageType, String notes, boolean hasRecipe,
+                 String building, String recipeNotes, List<DraftInput> inputs, List<DraftInput> coproducts) {
     }
 
     record Result(Draft draft, List<String> errors) {
@@ -94,10 +97,14 @@ final class ResourceForms {
             errors.add("Esa familia de recursos no existe.");
         }
 
+        StorageType storage = text(form, "storageType").isEmpty() ? null
+                : parse(StorageType.class, form.get("storageType"), "Almacén", errors);
+
         boolean hasRecipe = "true".equals(form.get("hasRecipe"));
         String building = null;
         String recipeNotes = "";
         List<DraftInput> inputs = List.of();
+        List<DraftInput> coproducts = List.of();
         if (hasRecipe) {
             building = text(form, "building");
             if (building.isEmpty()) {
@@ -107,11 +114,13 @@ final class ResourceForms {
             }
             recipeNotes = limited(form, "recipeNotes", "Las notas de la receta", Resource.MAX_NOTES, errors);
             inputs = ingredients(form, code, catalog, errors);
+            coproducts = coproducts(form, code, catalog, inputs, errors);
         }
 
         Draft draft = errors.isEmpty()
                 ? new Draft(name, tier, group, subcategory, unit, scope, market, volatility, strategic,
-                        extraction.isEmpty() ? null : extraction, family.isEmpty() ? null : family, notes, hasRecipe, building, recipeNotes, inputs)
+                        extraction.isEmpty() ? null : extraction, family.isEmpty() ? null : family, storage, notes, hasRecipe, building, recipeNotes, inputs,
+                        coproducts)
                 : null;
         return new Result(draft, List.copyOf(errors));
     }
@@ -122,11 +131,15 @@ final class ResourceForms {
         for (int i = 1; i <= MAX_INGREDIENTS; i++) {
             rows.add(new ResourceViews.IngredientRow(text(form, "ing" + i), text(form, "qty" + i)));
         }
+        List<ResourceViews.IngredientRow> cops = new ArrayList<>();
+        for (int i = 1; i <= MAX_COPRODUCTS; i++) {
+            cops.add(new ResourceViews.IngredientRow(text(form, "cop" + i), text(form, "copqty" + i)));
+        }
         return new ResourceViews.Form(code, isNew, text(form, "name"), text(form, "tier"), text(form, "group"),
                 text(form, "subcategory"), text(form, "unit"), text(form, "scope"), text(form, "marketGroup"),
                 text(form, "volatility"), text(form, "strategicValue"), text(form, "extractionBuilding"),
-                text(form, "family"), "true".equals(form.get("hasRecipe")), recipeCode, text(form, "building"), text(form, "recipeNotes"),
-                text(form, "notes"), rows);
+                text(form, "family"), text(form, "storageType"), "true".equals(form.get("hasRecipe")), recipeCode, text(form, "building"), text(form, "recipeNotes"),
+                text(form, "notes"), rows, cops);
     }
 
     // ---------- Piezas ----------
@@ -161,7 +174,7 @@ final class ResourceForms {
                 errors.add("\"" + r.getName() + "\" es de progreso: no puede ser ingrediente.");
                 continue;
             }
-            inputs.add(new DraftInput(ing, quantity(qty, i, errors)));
+            inputs.add(new DraftInput(ing, quantity(qty, "Ingrediente " + i, true, errors)));
         }
         if (inputs.isEmpty()) {
             errors.add("La receta necesita al menos un ingrediente.");
@@ -171,7 +184,48 @@ final class ResourceForms {
         return inputs;
     }
 
-    private static Double quantity(String raw, int row, List<String> errors) {
+    /**
+     * Coproductos: otro recurso, no el producto ni un ingrediente, sin repetir, que no sea de progreso, con cantidad
+     * por lote (obligatoria) y que no necesite el producto para fabricarse (su precio se descuenta del producto).
+     */
+    private static List<DraftInput> coproducts(Map<String, String> form, String code, Catalog catalog,
+                                               List<DraftInput> inputs, List<String> errors) {
+        List<DraftInput> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        inputs.forEach(i -> seen.add(i.code()));
+        for (int i = 1; i <= MAX_COPRODUCTS; i++) {
+            String cop = text(form, "cop" + i);
+            String qty = text(form, "copqty" + i);
+            if (cop.isEmpty()) {
+                if (!qty.isEmpty()) {
+                    errors.add("Coproducto " + i + ": tiene cantidad pero no recurso.");
+                }
+                continue;
+            }
+            Resource r = catalog.graph().find(cop).orElse(null);
+            if (r == null) {
+                errors.add("Coproducto " + i + ": ese recurso no existe.");
+            } else if (cop.equals(code)) {
+                errors.add("Un recurso no puede ser coproducto de su propia receta.");
+            } else if (!seen.add(cop)) {
+                errors.add("\"" + r.getName() + "\" ya está en la receta: un coproducto no puede ser ingrediente ni repetirse.");
+            } else if (r.getScope() == ResourceScope.PROGRESS) {
+                errors.add("\"" + r.getName() + "\" es de progreso: no puede ser coproducto.");
+            } else if (catalog.graph().wouldCreateCycle(code, List.of(cop))) {
+                errors.add("\"" + r.getName() + "\" necesita este recurso para fabricarse: no puede ser su coproducto.");
+            } else {
+                Double q = quantity(qty, "Coproducto " + i, false, errors);
+                if (q == null && qty.isEmpty()) {
+                    errors.add("Coproducto " + i + ": necesita su cantidad por lote.");
+                } else if (q != null) {
+                    out.add(new DraftInput(cop, q));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static Double quantity(String raw, String label, boolean optional, List<String> errors) {
         if (raw.isEmpty()) {
             return null;
         }
@@ -183,7 +237,7 @@ final class ResourceForms {
         } catch (NumberFormatException e) {
             // cae al error de abajo
         }
-        errors.add("Ingrediente " + row + ": la cantidad debe ser un número mayor que 0 (o vacía, por definir).");
+        errors.add(label + ": la cantidad debe ser un número mayor que 0" + (optional ? " (o vacía, por definir)." : "."));
         return null;
     }
 

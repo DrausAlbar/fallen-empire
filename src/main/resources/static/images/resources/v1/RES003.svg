@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Bauxita -->
+  <path d="M4 31 C4 20 12 12 22 10 C34 8 44 18 44 28 C44 38 35 42 24 42 C13 42 4 40 4 31 Z" fill="#b5673a"/>
+  <path d="M7 28 C8 19 14 14 23 12.5 C31 11 37 15 39 21 C32 17 25 19 20 23 C15 27 11 26 7 28 Z" fill="#dd9360"/>
+  <circle cx="17" cy="20" r="3" fill="#f3cfa6"/>
+  <circle cx="17.7" cy="20.7" r="1.9" fill="#d08146"/>
+  <circle cx="28" cy="17" r="2.5" fill="#f3cfa6"/>
+  <circle cx="28.7" cy="17.7" r="1.6" fill="#d08146"/>
+  <circle cx="26" cy="27" r="4" fill="#f3cfa6"/>
+  <circle cx="26.7" cy="27.7" r="2.5" fill="#d08146"/>
+  <circle cx="36" cy="26" r="3" fill="#f3cfa6"/>
+  <circle cx="36.7" cy="26.7" r="1.9" fill="#d08146"/>
+  <circle cx="14" cy="31" r="3.5" fill="#f3cfa6"/>
+  <circle cx="14.7" cy="31.7" r="2.2" fill="#d08146"/>
+  <circle cx="24" cy="37" r="2.6" fill="#f3cfa6"/>
+  <circle cx="24.7" cy="37.7" r="1.6" fill="#d08146"/>
+  <circle cx="34" cy="35" r="3" fill="#f3cfa6"/>
+  <circle cx="34.7" cy="35.7" r="1.9" fill="#d08146"/>
+</svg>

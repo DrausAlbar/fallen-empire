@@ -16,9 +16,10 @@ public final class ControlDoc {
 
     public static DocSection doc() {
         return section("col-control", "fa-landmark-flag", "Poder político y control",
-                "En la etapa de control de cada pulso se suma el poder político de cada jugador en cada sistema.",
+                "En la etapa de control de cada turno de trabajo se suma el poder político de cada jugador en cada "
+                        + "sistema.",
                 List.of(
-                        rule("Colonia", (long) ControlRules.COLONY_POWER + " + 1 por cada 100 habitantes + "
+                        rule("Colonia", (long) ControlRules.COLONY_POWER + " + " + ControlRules.POWER_PER_GROUP + " por grupo de población + "
                                 + (long) ControlRules.POWER_PER_BUILDING_LEVEL + " por nivel de edificio",
                                 "Las subcolonias de las lunas cuentan como colonias."),
                         rule("Base estelar", (long) ControlRules.BASE_POWER_PER_LEVEL + " por nivel", ""),

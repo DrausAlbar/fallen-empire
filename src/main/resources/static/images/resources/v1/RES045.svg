@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Bienes de consumo -->
+  <path d="M16 17 V12 A8 8 0 0 1 32 12 V17" fill="none" stroke="#ffc2dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M7 15 H41 L44 45 H4 Z" fill="#ee5a96"/>
+  <path d="M33 15 H41 L44 45 H33 Z" fill="#b93a70"/>
+  <circle cx="16" cy="19" r="1.8" fill="#8f2653"/>
+  <circle cx="32" cy="19" r="1.8" fill="#8f2653"/>
+  <path d="M23 23.5 L25.2 28.9 L31.1 29.4 L26.6 33.2 L28 38.9 L23 35.8 L18 38.9 L19.4 33.2 L14.9 29.4 L20.8 28.9 Z" fill="#ffe066"/>
+</svg>

@@ -19,6 +19,8 @@ import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
 import com.microgames.fallenempire.economy.catalog.Recipe;
 import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutput;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceFamily;
@@ -28,7 +30,7 @@ import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 /**
  * Pestaña Recursos de la herramienta: consulta y edición del catálogo de economía (recursos con su receta, edificios
  * de producción y grupos de mercado). Valida con ResourceForms, monta las vistas con ResourceCatalogViews y guarda
- * todo o nada. No se borra nada que otra pieza use: un recurso que es ingrediente, un edificio con recetas o
+ * todo o nada. No se borra nada que otra pieza use: un recurso que es ingrediente o coproducto, un edificio con recetas o
  * extracciones, un grupo con recursos.
  */
 @Service
@@ -44,10 +46,12 @@ public class AdminResourceService {
     private final ProductionBuildingRepository buildings;
     private final MarketGroupRepository marketGroups;
     private final ResourceFamilyRepository families;
+    private final RecipeOutputRepository outputs;
 
     public AdminResourceService(ResourceRepository resources, RecipeRepository recipes, RecipeInputRepository inputs,
                                 ProductionBuildingRepository buildings, MarketGroupRepository marketGroups,
-                                ResourceFamilyRepository families) {
+                                ResourceFamilyRepository families, RecipeOutputRepository outputs) {
+        this.outputs = outputs;
         this.resources = resources;
         this.recipes = recipes;
         this.inputs = inputs;
@@ -138,6 +142,7 @@ public class AdminResourceService {
         r.setStrategicValue(d.strategicValue());
         r.setExtractionBuilding(d.extractionBuilding() == null ? null : buildingsByCode.get(d.extractionBuilding()));
         r.setFamily(d.family() == null ? null : byCode(s.families(), ResourceFamily::getCode).get(d.family()));
+        r.setStorageType(d.storageType());
         r.setNotes(d.notes());
         r = resources.save(r);
 
@@ -150,6 +155,7 @@ public class AdminResourceService {
             recipe.setNotes(d.recipeNotes());
             recipe = recipes.save(recipe);
             replaceInputs(recipe, d.inputs(), byCode(s.resources(), Resource::getCode));
+            replaceOutputs(recipe, d.coproducts(), byCode(s.resources(), Resource::getCode));
         } else if (recipe != null) {
             deleteRecipe(recipe);
         }
@@ -167,6 +173,11 @@ public class AdminResourceService {
         List<Resource> users = s.graph().usedIn(code);
         if (!users.isEmpty()) {
             return List.of("\"" + r.getName() + "\" es ingrediente de: " + names(users)
+                    + ". Quítalo de esas recetas antes de borrarlo.");
+        }
+        List<Resource> makers = s.graph().coproductOf(code);
+        if (!makers.isEmpty()) {
+            return List.of("\"" + r.getName() + "\" sale como coproducto de: " + names(makers)
                     + ". Quítalo de esas recetas antes de borrarlo.");
         }
         s.graph().recipeOf(code).ifPresent(this::deleteRecipe);
@@ -280,7 +291,7 @@ public class AdminResourceService {
 
     private ResourceCatalogViews.Snapshot snapshot() {
         return ResourceCatalogViews.Snapshot.of(resources.findAll(), recipes.findAll(), inputs.findAll(),
-                buildings.findAll(), marketGroups.findAll(), families.findAll());
+                outputs.findAll(), buildings.findAll(), marketGroups.findAll(), families.findAll());
     }
 
     private void replaceInputs(Recipe recipe, List<ResourceForms.DraftInput> draft, Map<String, Resource> byCode) {
@@ -291,7 +302,16 @@ public class AdminResourceService {
         }
     }
 
+    private void replaceOutputs(Recipe recipe, List<ResourceForms.DraftInput> draft, Map<String, Resource> byCode) {
+        outputs.deleteAll(outputs.findByRecipeId(recipe.getId()));
+        int position = 1;
+        for (ResourceForms.DraftInput c : draft) {
+            outputs.save(new RecipeOutput(recipe, byCode.get(c.code()), position++, c.quantity()));
+        }
+    }
+
     private void deleteRecipe(Recipe recipe) {
+        outputs.deleteAll(outputs.findByRecipeId(recipe.getId()));
         inputs.deleteAll(inputs.findByRecipeId(recipe.getId()));
         recipes.delete(recipe);
     }

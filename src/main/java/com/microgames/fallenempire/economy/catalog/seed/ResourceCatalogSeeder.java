@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import com.microgames.fallenempire.economy.catalog.MarketGroupRepository;
 import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
@@ -21,7 +22,8 @@ public class ResourceCatalogSeeder {
     @Bean
     CommandLineRunner seedResourceCatalog(ProductionBuildingRepository buildings, MarketGroupRepository groups,
                                           ResourceRepository resources, RecipeRepository recipes,
-                                          RecipeInputRepository inputs, ResourceFamilyRepository families) {
-        return args -> ResourceCatalogBaseline.seed(buildings, groups, resources, recipes, inputs, families);
+                                          RecipeInputRepository inputs, ResourceFamilyRepository families,
+                                          RecipeOutputRepository outputs) {
+        return args -> ResourceCatalogBaseline.seed(buildings, groups, resources, recipes, inputs, families, outputs);
     }
 }

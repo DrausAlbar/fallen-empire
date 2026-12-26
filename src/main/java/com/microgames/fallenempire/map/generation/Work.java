@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import com.microgames.fallenempire.map.catalog.SectorRole;
 import com.microgames.fallenempire.map.generation.GeneratedGalaxy.Source;
@@ -72,7 +73,9 @@ final class Work {
     static final class Body {
         final String typeCode;
         final String sizeCode;
-        int habitabilityPercent;
+        /** Zona orbital (código; vacío si el catálogo no tiene). */
+        String orbitBand = "";
+        boolean habitable;
         boolean home;
         final List<String> traits = new ArrayList<>();
         final List<District> districts = new ArrayList<>();
@@ -85,7 +88,8 @@ final class Work {
 
         Body copy() {
             Body b = new Body(typeCode, sizeCode);
-            b.habitabilityPercent = habitabilityPercent;
+            b.orbitBand = orbitBand;
+            b.habitable = habitable;
             b.home = home;
             b.traits.addAll(traits);
             districts.forEach(d -> b.districts.add(d.copy()));
@@ -94,13 +98,24 @@ final class Work {
         }
     }
 
+    /** Distrito: su terreno y cupos, su clima y sus características (el clima primero) y sus yacimientos, uno por cupo. */
     static final class District {
-        final List<String> kinds = new ArrayList<>();
+        String kindCode;
+        int slots;
+        final List<String> zones = new ArrayList<>();
         final List<Source> sources = new ArrayList<>();
+
+        /** Los cupos sin yacimiento, en orden. */
+        List<Integer> freeSlots() {
+            return IntStream.rangeClosed(1, slots).filter(n -> sources.stream().noneMatch(s -> s.slot() == n)).boxed()
+                    .toList();
+        }
 
         District copy() {
             District d = new District();
-            d.kinds.addAll(kinds);
+            d.kindCode = kindCode;
+            d.slots = slots;
+            d.zones.addAll(zones);
             d.sources.addAll(sources);
             return d;
         }

@@ -5,7 +5,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.microgames.fallenempire.map.catalog.DistrictKindRepository;
+import com.microgames.fallenempire.map.catalog.DistrictZoneRepository;
 import com.microgames.fallenempire.map.catalog.GalaxyTemplateRepository;
+import com.microgames.fallenempire.map.catalog.OrbitBandRepository;
+import com.microgames.fallenempire.map.catalog.PlaceCatalogLoader;
 import com.microgames.fallenempire.map.catalog.PlaceWeightRepository;
 import com.microgames.fallenempire.map.catalog.PlanetSizeRepository;
 import com.microgames.fallenempire.map.catalog.PlanetTypeRepository;
@@ -23,11 +26,12 @@ public class PlaceCatalogSeeder {
 
     @Bean
     CommandLineRunner seedPlaceCatalog(GalaxyTemplateRepository galaxies, SectorTypeRepository sectors,
-                                       StarTypeRepository stars, PlanetTypeRepository planets,
-                                       PlanetSizeRepository sizes, DistrictKindRepository districts,
-                                       TraitTypeRepository traits, RichnessLevelRepository richness,
-                                       PlaceWeightRepository weights) {
-        return args -> PlaceCatalogBaseline.seed(new PlaceCatalogBaseline.Repos(galaxies, sectors, stars, planets,
-                sizes, districts, traits, richness, weights));
+                                       StarTypeRepository stars, OrbitBandRepository orbits,
+                                       PlanetTypeRepository planets, PlanetSizeRepository sizes,
+                                       DistrictKindRepository districts,
+                                       DistrictZoneRepository zones, TraitTypeRepository traits,
+                                       RichnessLevelRepository richness, PlaceWeightRepository weights) {
+        return args -> PlaceCatalogBaseline.seed(new PlaceCatalogLoader.Repos(galaxies, sectors, stars, orbits,
+                planets, sizes, districts, zones, traits, richness, weights));
     }
 }

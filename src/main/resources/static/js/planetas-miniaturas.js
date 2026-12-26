@@ -1,15 +1,18 @@
-// Miniaturas de astros en la página, generadas una vez con static/js/planeta-3d.js (un solo lienzo para todas):
+// Miniaturas de astros en la página, generadas una vez con static/js/astros.js:
 //   data-planeta-tipo + data-planeta-semilla → planeta;  data-estrella-tipo + data-estrella-semilla → estrella.
-// Cada una se genera cuando su elemento se ve (IntersectionObserver). El elemento recibe la imagen en la variable CSS
+// Cada una se genera cuando su elemento se ve (IntersectionObserver), de una en una y en los ratos libres, y se guarda
+// para las siguientes páginas (js/imagenes-guardadas.js). El elemento recibe la imagen en la variable CSS
 // --astro-img y la clase con-imagen. Sin WebGL se queda como está (el CSS pone un dibujo de reserva).
 // Lo que una página pinta después de cargar se añade con Miniaturas.observar(raiz).
 (() => {
-    if (typeof PlanetaMotor === 'undefined') return;
+    if (typeof Astros === 'undefined') return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const poner = (el, p) => {
+    const poner = async (el, p) => {
         el.classList.add('con-imagen');   // antes de medir: la clase puede cambiar el tamaño
-        const px = Math.round((el.clientWidth || 230) * dpr * 1.5);
-        const url = `url("${PlanetaMotor.instantanea(p, Math.min(px, 1024), 3)}")`;
+        const px = ImagenesGuardadas.medida((el.clientWidth || 230) * dpr * 1.5);
+        el.classList.remove('con-imagen');   // hasta que llega la imagen, el dibujo de reserva
+        const url = `url("${await Astros.imagen(p, Math.min(px, 1024), 3)}")`;
+        el.classList.add('con-imagen');
         el.style.setProperty('--astro-img', url);
         el.style.setProperty('--planeta-img', url);   // nombre antiguo, usado por colonias-lista.css
     };
@@ -17,10 +20,12 @@
         ? PlanetaMotor.parametros(el.dataset.planetaTipo, Number(el.dataset.planetaSemilla) || 0)
         : PlanetaMotor.parametrosEstrella(el.dataset.estrellaTipo, Number(el.dataset.estrellaSemilla) || 0);
     let sin3d = false;
-    const generar = el => {
-        if (sin3d) return;
+    const vistos = new WeakSet();   // elementos con su imagen ya pedida
+    const generar = async el => {
+        if (sin3d || vistos.has(el)) return;
+        vistos.add(el);
         try {
-            poner(el, parametrosDe(el));
+            await poner(el, parametrosDe(el));
         } catch (e) {
             sin3d = true;
             console.warn('Miniaturas de astros sin 3D:', e.message);

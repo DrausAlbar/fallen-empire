@@ -22,6 +22,16 @@ public class StarType extends PlaceEntry {
     @Column(nullable = false)
     private int solarEnergyPercent = 100;
 
+    /**
+     * Franja habitable: primera y última órbita (1 = la más cercana). 0 = sin franja (púlsar): todas sus órbitas
+     * cuentan como las más alejadas de la franja.
+     */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int habitableFrom;
+
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int habitableTo;
+
     /** Color en el mapa (#RRGGBB). */
     @Column(nullable = false, length = 7)
     private String color = "#FFFFFF";
@@ -39,6 +49,15 @@ public class StarType extends PlaceEntry {
     public void setMaxPlanets(int maxPlanets) { this.maxPlanets = maxPlanets; }
     public int getSolarEnergyPercent() { return solarEnergyPercent; }
     public void setSolarEnergyPercent(int solarEnergyPercent) { this.solarEnergyPercent = solarEnergyPercent; }
+    public int getHabitableFrom() { return habitableFrom; }
+    public void setHabitableFrom(int habitableFrom) { this.habitableFrom = habitableFrom; }
+    public int getHabitableTo() { return habitableTo; }
+    public void setHabitableTo(int habitableTo) { this.habitableTo = habitableTo; }
+
+    /** Si tiene franja habitable. */
+    public boolean hasHabitableZone() {
+        return habitableFrom > 0 && habitableTo >= habitableFrom;
+    }
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
 }

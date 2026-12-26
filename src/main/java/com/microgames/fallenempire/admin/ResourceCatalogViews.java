@@ -1,6 +1,7 @@
 package com.microgames.fallenempire.admin;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,6 +13,7 @@ import com.microgames.fallenempire.economy.catalog.ProductionBuilding;
 import com.microgames.fallenempire.economy.catalog.Rating;
 import com.microgames.fallenempire.economy.catalog.Recipe;
 import com.microgames.fallenempire.economy.catalog.RecipeInput;
+import com.microgames.fallenempire.economy.catalog.RecipeOutput;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceFamily;
 import com.microgames.fallenempire.economy.catalog.ResourceGraph;
@@ -19,6 +21,7 @@ import com.microgames.fallenempire.economy.catalog.ResourceGroup;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
 import com.microgames.fallenempire.economy.catalog.ResourceTier;
 import com.microgames.fallenempire.economy.catalog.ResourceUnit;
+import com.microgames.fallenempire.economy.catalog.StorageType;
 
 /**
  * Vistas de la pestaña Recursos a partir de una foto del catálogo de economía (sin base de datos): listado por nivel
@@ -38,9 +41,15 @@ final class ResourceCatalogViews {
         static Snapshot of(List<Resource> resources, List<Recipe> recipes, List<RecipeInput> inputs,
                            List<ProductionBuilding> buildings, List<MarketGroup> marketGroups,
                            List<ResourceFamily> families) {
+            return of(resources, recipes, inputs, List.of(), buildings, marketGroups, families);
+        }
+
+        static Snapshot of(List<Resource> resources, List<Recipe> recipes, List<RecipeInput> inputs,
+                           List<RecipeOutput> outputs, List<ProductionBuilding> buildings,
+                           List<MarketGroup> marketGroups, List<ResourceFamily> families) {
             return new Snapshot(sorted(resources, Resource::getCode), recipes, inputs,
                     sorted(buildings, ProductionBuilding::getCode), sorted(marketGroups, MarketGroup::getCode),
-                    sorted(families, ResourceFamily::getCode), ResourceGraph.of(resources, recipes, inputs));
+                    sorted(families, ResourceFamily::getCode), ResourceGraph.of(resources, recipes, inputs, outputs));
         }
 
         private static <T> List<T> sorted(List<T> list, java.util.function.Function<T, String> code) {
@@ -91,8 +100,9 @@ final class ResourceCatalogViews {
     static List<String> problems(ResourceGraph g, Resource r) {
         List<String> out = new ArrayList<>();
         boolean recipe = g.recipeOf(r.getCode()).isPresent();
-        if (r.getScope() != ResourceScope.PROGRESS && !recipe && r.getExtractionBuilding() == null) {
-            out.add("No tiene origen: ni receta ni edificio que lo extraiga o lo genere.");
+        if (r.getScope() != ResourceScope.PROGRESS && !recipe && r.getExtractionBuilding() == null
+                && g.coproductOf(r.getCode()).isEmpty()) {
+            out.add("No tiene origen: ni receta, ni edificio que lo extraiga o lo genere, ni sale como coproducto.");
         }
         if (recipe && g.inputsOf(r.getCode()).isEmpty()) {
             out.add("Su receta no tiene ingredientes.");
@@ -109,7 +119,11 @@ final class ResourceCatalogViews {
             return "Receta · " + recipe.getBuilding().getName();
         }
         if (r.getExtractionBuilding() != null) {
-            return "Extracción · " + r.getExtractionBuilding().getName();
+            return (r.isCultivated() ? "Cultivo · " : "Extracción · ") + r.getExtractionBuilding().getName();
+        }
+        if (!g.coproductOf(r.getCode()).isEmpty()) {
+            return "Coproducto · " + g.coproductOf(r.getCode()).stream().map(Resource::getName)
+                    .collect(java.util.stream.Collectors.joining(", "));
         }
         return r.getScope() == ResourceScope.PROGRESS ? "—" : "Sin origen";
     }
@@ -144,6 +158,7 @@ final class ResourceCatalogViews {
                 new AdminView.Stat("Volatilidad", r.getVolatility() == null ? "—" : r.getVolatility().getLabel()),
                 new AdminView.Stat("Valor estratégico", r.getStrategicValue().getLabel()),
                 new AdminView.Stat("Familia", r.getFamily() == null ? "No se extrae de fuentes" : r.getFamily().getName()),
+                new AdminView.Stat("Almacén", r.getStorageType().getLabel()),
                 new AdminView.Stat("Profundidad", String.valueOf(depth)));
 
         Recipe recipe = g.recipeOf(code).orElse(null);
@@ -161,7 +176,11 @@ final class ResourceCatalogViews {
                 r.getExtractionBuilding() == null ? null : r.getExtractionBuilding().getName(),
                 uses, layers(g, g.upstream(code)),
                 g.rawMaterials(code).stream().map(x -> link(g, x, "")).toList(),
-                layers(g, g.downstream(code)));
+                layers(g, g.downstream(code)),
+                g.coproductsOf(code).stream().map(c -> link(g, c.resource(), EditFields.plain(c.quantity()) + " "
+                        + c.resource().getUnit().getLabel() + " por lote")).toList(),
+                g.coproductOf(code).stream().map(p -> link(g, p, g.recipeOf(p.getCode())
+                        .map(x -> x.getBuilding().getName()).orElse(""))).toList());
         return new ResourceViews.Detail(r.getCode(), r.getName(), r.getTier().getLabel(), r.getScope().getLabel(),
                 depth, facts, r.getNotes(), chain);
     }
@@ -191,23 +210,31 @@ final class ResourceCatalogViews {
                     in.quantity() == null ? "" : EditFields.plain(in.quantity())));
         }
         pad(rows);
+        List<ResourceViews.IngredientRow> cops = new ArrayList<>();
+        for (ResourceGraph.Output c : g.coproductsOf(code)) {
+            cops.add(new ResourceViews.IngredientRow(c.resource().getCode(), EditFields.plain(c.quantity())));
+        }
+        padCoproducts(cops);
         return new ResourceViews.Form(r.getCode(), false, r.getName(), r.getTier().name(), r.getGroup().name(),
                 r.getSubcategory(), r.getUnit().name(), r.getScope().name(),
                 r.getMarketGroup() == null ? "" : r.getMarketGroup().getCode(),
                 r.getVolatility() == null ? "" : r.getVolatility().name(), r.getStrategicValue().name(),
                 r.getExtractionBuilding() == null ? "" : r.getExtractionBuilding().getCode(),
-                r.getFamily() == null ? "" : r.getFamily().getCode(), recipe != null, recipe == null ? null : recipe.getCode(),
+                r.getFamily() == null ? "" : r.getFamily().getCode(),
+                r.getChosenStorageType() == null ? "" : r.getChosenStorageType().name(), recipe != null, recipe == null ? null : recipe.getCode(),
                 recipe == null ? "" : recipe.getBuilding().getCode(), recipe == null ? "" : recipe.getNotes(),
-                r.getNotes(), rows);
+                r.getNotes(), rows, cops);
     }
 
     /** Formulario vacío para un recurso nuevo, con el siguiente código libre. */
     static ResourceViews.Form newForm(Snapshot s) {
         List<ResourceViews.IngredientRow> rows = new ArrayList<>();
         pad(rows);
+        List<ResourceViews.IngredientRow> cops = new ArrayList<>();
+        padCoproducts(cops);
         return new ResourceViews.Form(nextResourceCode(s), true, "", ResourceTier.T1.name(),
                 ResourceGroup.RAW_MATERIAL.name(), "", ResourceUnit.UNIT.name(), ResourceScope.GOOD.name(), "",
-                Rating.MEDIUM.name(), Rating.MEDIUM.name(), "", "", false, null, "", "", "", rows);
+                Rating.MEDIUM.name(), Rating.MEDIUM.name(), "", "", "", false, null, "", "", "", rows, cops);
     }
 
     static String nextResourceCode(Snapshot s) {
@@ -231,6 +258,12 @@ final class ResourceCatalogViews {
             }
         }
         return prefix + String.format("%0" + width + "d", max + 1);
+    }
+
+    private static void padCoproducts(List<ResourceViews.IngredientRow> rows) {
+        while (rows.size() < ResourceForms.MAX_COPRODUCTS) {
+            rows.add(new ResourceViews.IngredientRow("", ""));
+        }
     }
 
     private static void pad(List<ResourceViews.IngredientRow> rows) {
@@ -270,6 +303,8 @@ final class ResourceCatalogViews {
                 .map(b -> new ResourceViews.Choice(b.getCode(), b.getName() + " (" + b.getCode() + ")")).toList();
         List<ResourceViews.Choice> families = s.families().stream()
                 .map(f -> new ResourceViews.Choice(f.getCode(), f.getName())).toList();
+        List<ResourceViews.Choice> storage = StorageType.choices().stream()
+                .map(t -> new ResourceViews.Choice(t.name(), t.getLabel())).toList();
         List<ResourceViews.ChoiceGroup> resources = new ArrayList<>();
         for (ResourceTier t : ResourceTier.values()) {
             List<ResourceViews.Choice> list = s.resources().stream().filter(r -> r.getTier() == t)
@@ -279,7 +314,7 @@ final class ResourceCatalogViews {
             }
         }
         return new ResourceViews.Choices(tiers, groups, units, scopes, markets, volatilities, strategic, buildings,
-                families, resources, ResourceForms.MAX_INGREDIENTS);
+                families, storage, resources, ResourceForms.MAX_INGREDIENTS, ResourceForms.MAX_COPRODUCTS);
     }
 
     // ---------- Edificios y grupos de mercado ----------

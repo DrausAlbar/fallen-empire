@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Nitrógeno -->
+  <path d="M14 18.5 H34" fill="none" stroke="#8fa6e8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14 24 H34" fill="none" stroke="#8fa6e8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14 29.5 H34" fill="none" stroke="#8fa6e8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="12.5" cy="24" r="10.5" fill="#2c43ae"/>
+  <circle cx="11.6" cy="22.8" r="9" fill="#4668e8"/>
+  <ellipse cx="8.8" cy="19.6" rx="3.1" ry="2.1" fill="#c3d0ff" transform="rotate(-40 8.8 19.6)"/>
+  <circle cx="35.5" cy="24" r="10.5" fill="#2c43ae"/>
+  <circle cx="34.6" cy="22.8" r="9" fill="#4668e8"/>
+  <ellipse cx="31.8" cy="19.6" rx="3.1" ry="2.1" fill="#c3d0ff" transform="rotate(-40 31.8 19.6)"/>
+</svg>

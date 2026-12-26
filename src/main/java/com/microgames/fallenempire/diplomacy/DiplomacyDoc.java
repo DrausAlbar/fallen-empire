@@ -36,7 +36,8 @@ public final class DiplomacyDoc {
                         "Las acepta o rechaza el otro jugador; quien propone la puede retirar."),
                 rule("Protectorado", "tributo " + DiplomacyRules.MIN_TRIBUTE_PERCENT + "–"
                                 + DiplomacyRules.MAX_TRIBUTE_PERCENT + " % de los impuestos",
-                        "El vasallo paga en cada pulso esa parte de sus impuestos al protector, que lo defiende; el "
+                        "El vasallo paga en cada turno de trabajo esa parte de sus impuestos al protector, que lo "
+                                + "defiende; el "
                                 + "vasallo no puede declarar guerras."),
                 rule("Alianza", "grupo de jugadores con líder",
                         "Sus miembros no se combaten, comparten visión, pasan libremente, se defienden y ganan juntos "
@@ -51,7 +52,8 @@ public final class DiplomacyDoc {
         }
         return section("col-diplomacia", "fa-handshake", "Diplomacia",
                 "Cada jugador gestiona sus tratados y su alianza en la pantalla de diplomacia. La etapa de diplomacia "
-                        + "del pulso hace caducar las propuestas, termina los tratados avisados y anuncia las guerras "
+                        + "del turno de trabajo hace caducar las propuestas, termina los tratados avisados y "
+                        + "anuncia las guerras "
                         + "cuando empiezan.",
                 rules, List.of());
     }

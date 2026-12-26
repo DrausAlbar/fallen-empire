@@ -5,16 +5,17 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * Tipo de planeta: habitabilidad, probabilidad de tener lunas y cuántas, y por sus tablas de pesos, sus tamaños, los tipos de sus distritos,
- * los recursos de sus fuentes y sus rasgos. Un tipo de luna ({@code moon}) solo sale como satélite de un planeta.
+ * Tipo de planeta: con qué probabilidad es habitable (sí o no: {@link DistrictRules#habitableChance}), con cuál tiene
+ * lunas y cuántas, y por sus tablas de pesos, sus tamaños, los climas de sus distritos (unos si es habitable y otros si
+ * no), los recursos de sus yacimientos y sus rasgos. Un tipo de luna ({@code moon}) solo sale como satélite de un planeta.
  */
 @Entity
 @Table(name = "fe_planet_type")
 public class PlanetType extends PlaceEntry {
 
-    /** 0 = sin habitabilidad (la población vive en el distrito orbital y en los hábitats). */
-    @Column(nullable = false)
-    private int habitabilityPercent;
+    /** Probabilidad (%) de que un planeta de este tipo sea habitable en la órbita templada (0 = nunca). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int habitableChancePercent;
 
     /** % de que un planeta de este tipo tenga lunas; si las tiene, entre mín. (al menos 1) y máx. */
     @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
@@ -34,6 +35,11 @@ public class PlanetType extends PlaceEntry {
     @Column(nullable = false, length = 7)
     private String color = "#FFFFFF";
 
+    /** % de los distritos de su tamaño que genera (oceánico 80: mucho mar; cinturón 120). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 100")
+    private int districtFactorPercent = 100;
+
+
     protected PlanetType() {
     }
 
@@ -41,8 +47,8 @@ public class PlanetType extends PlaceEntry {
         super(code, name);
     }
 
-    public int getHabitabilityPercent() { return habitabilityPercent; }
-    public void setHabitabilityPercent(int habitabilityPercent) { this.habitabilityPercent = habitabilityPercent; }
+    public int getHabitableChancePercent() { return habitableChancePercent; }
+    public void setHabitableChancePercent(int percent) { this.habitableChancePercent = percent; }
     public int getMoonChancePercent() { return moonChancePercent; }
     public void setMoonChancePercent(int moonChancePercent) { this.moonChancePercent = moonChancePercent; }
     public int getMinMoons() { return minMoons; }
@@ -53,4 +59,6 @@ public class PlanetType extends PlaceEntry {
     public void setMoon(boolean moon) { this.moon = moon; }
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
+    public int getDistrictFactorPercent() { return districtFactorPercent; }
+    public void setDistrictFactorPercent(int districtFactorPercent) { this.districtFactorPercent = districtFactorPercent; }
 }

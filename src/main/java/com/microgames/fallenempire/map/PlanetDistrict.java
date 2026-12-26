@@ -16,15 +16,16 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * Distrito natural de un planeta: una zona con uno o varios tipos (Habitable, Fértil, Yacimiento, Yermo…). Lo que se
- * construye en él depende de sus tipos; los que traen fuente (Fértil, Yacimiento) tienen una cada uno en
- * {@link DistrictSource}.
+ * Distrito natural de un planeta (docs/diseno-distritos.md): un clima, un terreno (Llanura, Montaña…) que fija sus
+ * cupos de edificio, sus características (Costa, Suelo fértil…) y sus yacimientos, cada uno en uno de sus cupos ({@link DistrictSource}).
+ * Lo que se construye en él depende de todo ello y de su urbanizabilidad, que no se guarda: la calcula
+ * {@link com.microgames.fallenempire.map.catalog.DistrictRules#urbanizability}.
  */
 @Entity
 @Table(name = "fe_planet_district", uniqueConstraints = @UniqueConstraint(columnNames = { "planet_id", "position" }))
 public class PlanetDistrict {
 
-    static final int MAX_KINDS = 100;
+    static final int MAX_ZONES = 100;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,25 +39,43 @@ public class PlanetDistrict {
     @Column(nullable = false)
     private int position;
 
-    /** Códigos de sus tipos de distrito, separados por comas (DIS01,DIS02). */
-    @Column(nullable = false, length = MAX_KINDS)
-    private String kinds = "";
+    /** Código de su terreno (TER01…). */
+    @Column(name = "kind_code", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String kindCode = "";
+
+    /** Cupos de edificio, copiados del terreno (y sus características) al generar. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 3")
+    private int slots = 3;
+
+    /** Códigos de su clima y sus características, separados por comas, el clima primero (ZON01,ZON04). */
+    @Column(nullable = false, columnDefinition = "VARCHAR(" + MAX_ZONES + ") NOT NULL DEFAULT ''")
+    private String zones = "";
 
     protected PlanetDistrict() {
     }
 
-    public PlanetDistrict(Planet planet, int position, String kinds) {
+    public PlanetDistrict(Planet planet, int position, String kindCode, int slots, String zones) {
         this.planet = planet;
         this.position = position;
-        this.kinds = kinds;
+        this.kindCode = kindCode;
+        this.slots = slots;
+        this.zones = zones == null ? "" : zones;
     }
 
     public Long getId() { return id; }
     public Planet getPlanet() { return planet; }
     public int getPosition() { return position; }
-    public String getKinds() { return kinds; }
+    public String getKindCode() { return kindCode; }
+    public int getSlots() { return slots; }
+    public String getZones() { return zones; }
 
-    public List<String> kindCodes() {
-        return DistrictKind.codes(kinds);
+    /** Cambia su terreno, su clima y sus características (paso de los mapas del modelo anterior). */
+    void redesign(String kindCode, List<String> zones) {
+        this.kindCode = kindCode;
+        this.zones = String.join(",", zones);
+    }
+
+    public List<String> zoneCodes() {
+        return DistrictKind.codes(zones);
     }
 }

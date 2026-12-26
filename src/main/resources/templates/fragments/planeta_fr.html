@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<!-- Piezas de la página del planeta (colony.html, web de colonias): balance por pulso (necesidades coloniales y
+     producción), el planeta en 3D con sus datos, la barra de edificios y los distritos que se abren al pulsarlos.
+     page = ColonyViews.ColonyPage, o = page.overview(). Estilos en colony.css; el planeta que gira, planeta-vivo.js;
+     las tarjetas flotantes, flotantes_fr.html; los distritos, colonia-distritos.js; construir en un espacio libre, colonia-construir.js; los trabajadores, colonia-trabajadores.js (cambia solo los trozos data-pieza). -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+
+<!-- Un recurso: su icono y, debajo, lo que hay / lo que cabe (los créditos, solo lo que hay). El nombre y su producción,
+     consumo y balance, en la tarjeta que sale al señalarlo o enfocarlo (flotantes_fr.html); el aviso, en plAvisosRecursos. -->
+<li th:fragment="plFlujo(r)" th:with="f=${r.flow()}, cabe=${!#strings.isEmpty(r.capacity())}, aviso=${!#strings.isEmpty(r.note())}">
+    <div class="co-flujo" data-flotante="si" th:data-tier="${f.tier()}" th:classappend="${aviso} ? 'con-aviso'" tabindex="0" role="img"
+         th:aria-label="${f.name() + ': ' + r.amount() + (cabe ? ' de ' + r.capacity() : '') + '; producción ' + f.produced() + ', consumo ' + f.consumed() + ', balance ' + f.balance() + ' por turno de trabajo' + (aviso ? '; ' + r.note() : '')}">
+        <img th:replace="~{fragments/fe_fr.html :: fe_rec(${f.code()})}">
+        <span class="co-flujo-cifras"><strong th:text="${r.amount()}">120</strong><th:block th:if="${cabe}"><span
+                class="barra">/</span><span th:text="${r.capacity()}">300</span></th:block></span>
+        <span th:replace="~{fragments/flotantes_fr.html :: flRecurso(${f}, 'por turno de trabajo')}"></span>
+    </div>
+</li>
+
+<!-- Avisos de los recursos (se agota, faltan ingredientes…), en una línea bajo ellos; el trozo está siempre, aunque vacío,
+     para que se pueda cambiar sin recargar -->
+<div th:fragment="plAvisosRecursos(o)" class="co-avisos" data-pieza="avisos-recursos" th:with="avisos=${o.notices()}">
+    <th:block th:unless="${#lists.isEmpty(avisos)}"><svg th:replace="~{fragments/fe_fr.html :: fe_ico('aviso')}"></svg>
+    <ul aria-label="Avisos de los recursos">
+        <li th:each="r : ${avisos}"><strong th:text="${r.flow().name()}">Agua</strong> <span th:text="${r.note()}">se agota en 3 días</span></li>
+    </ul></th:block>
+</div>
+
+<!-- Necesidades coloniales: un grupo por nivel, uno al lado de otro -->
+<section th:fragment="plNecesidades(o)" class="co-necesidades" data-pieza="necesidades" aria-label="Necesidades coloniales">
+    <th:block th:each="g, st : ${o.needs()}">
+        <div class="co-grupo">
+            <h3><span th:text="${g.label()}">Básicas</span>
+                <span class="cw-suave" title="Cubierto en el último turno de trabajo" th:text="${g.metPercent() + ' %'}"></span></h3>
+            <ul class="co-flujos"><th:block th:each="r : ${g.rows()}"><li
+                    th:replace="~{fragments/planeta_fr.html :: plFlujo(${r})}"></li></th:block></ul>
+        </div>
+        <th:block th:unless="${st.last}"><div th:replace="~{fragments/ornaments_fr.html :: separador_v}"></div></th:block>
+    </th:block>
+</section>
+
+<!-- Producción: las demás mercancías que se producen o se gastan -->
+<section th:fragment="plProduccion(o)" class="co-grupo co-produccion" data-pieza="produccion" aria-labelledby="co-produccion">
+    <h3 id="co-produccion">Producción</h3>
+    <ul class="co-flujos" th:unless="${#lists.isEmpty(o.production())}"><th:block th:each="r : ${o.production()}"><li
+            th:replace="~{fragments/planeta_fr.html :: plFlujo(${r})}"></li></th:block></ul>
+    <p class="cw-suave" th:if="${#lists.isEmpty(o.production())}">La colonia aún no produce nada.</p>
+</section>
+
+<!-- El planeta girando (no se puede tocar) y, a su derecha, sus datos básicos -->
+<aside th:fragment="plPlaneta(page, o, g)" class="co-planeta" th:data-brillo="${o.model().glow()}" aria-labelledby="co-planeta-nombre">
+    <div class="co-astro">
+    <div class="co-globo" aria-hidden="true"><canvas th:data-planeta-vivo="${o.model().model()}"
+            th:data-semilla="${o.model().seed()}" th:data-estrella="${o.model().star()}"></canvas></div>
+    <h3 id="co-planeta-nombre" th:text="${page.planet()}">Planeta</h3>
+    <p class="cw-suave" th:text="${page.planetType() + ' · ' + page.size() + ' · ' + page.star()}"></p>
+    </div>
+    <dl class="co-lineas" data-pieza="datos" th:with="p=${page.population()}, t=${o.totals()}, s=${page.store()}">
+        <div th:title="${p.people() + ' de ' + p.capacity() + ' habitantes; 1 grupo son 100. Faltan ' + p.nextGroupIn() + ' para otro grupo'}">
+            <dt>Población</dt><dd th:text="${p.groups() + ' / ' + p.maxGroups() + ' grupos'}"></dd></div>
+        <div title="Grupos de población con trabajo y espacios de trabajo de todos los edificios"><dt>Trabajadores</dt>
+            <dd th:text="${p.workers() + ' / ' + p.spaces() + ' espacios'}"></dd></div>
+        <div><dt>Sin trabajo</dt><dd th:text="${p.idle() == 1 ? '1 grupo' : p.idle() + ' grupos'}"></dd></div>
+        <div><dt>Edificios</dt><dd th:text="${t.buildings() + ' / ' + t.slots()}"></dd></div>
+        <div title="Distritos con algún edificio, sin contar el orbital"><dt>Distritos en uso</dt>
+            <dd th:text="${t.districtsUsed() + ' / ' + t.districts()}"></dd></div>
+        <div><dt>Habitable</dt><dd th:text="${page.habitable() ? 'Sí' : 'No'}"></dd></div>
+        <div><dt>Energía solar</dt><dd th:text="${page.solarPercent() + ' %'}"></dd></div>
+        <div th:title="${p.stability().note()}"><dt>Estabilidad</dt>
+            <dd th:classappend="${p.stability().low()} ? 'mal'" th:text="${p.stability().value() + ' / 100'}"></dd></div>
+        <div th:title="${'Impuestos ' + p.taxesPerPulse() + '; edificios y mantenimiento ' + p.buildings()}"><dt>Créditos por turno</dt>
+            <dd th:classappend="${o.losing()} ? 'mal'" th:text="${o.income()}"></dd></div>
+        <div th:if="${page.parent() != null}"><dt>Luna de</dt><dd><a class="dr-enlace"
+                th:href="@{/games/{g}/colonies/{p}(g=${g},p=${page.parent().id()})}" th:text="${page.parent().name()}"></a></dd></div>
+        <div th:each="m : ${page.moons()}"><dt>Luna</dt><dd><a class="dr-enlace"
+                th:href="@{/games/{g}/colonies/{m}(g=${g},m=${m.id()})}" th:text="${m.name()}"></a></dd></div>
+    </dl>
+</aside>
+
+<!-- Edificios construidos con su nivel (llevan a su distrito), obras en marcha y almacén; a la derecha de los datos -->
+<section th:fragment="plEdificios(page, o, g, c)" class="dr-seccion co-barra" aria-labelledby="co-edificios">
+    <header>
+        <h3 id="co-edificios">Edificios</h3>
+        <ul class="dr-cifras">
+            <li>construidos <strong th:text="${o.totals().buildings() + ' / ' + o.totals().slots()}"></strong></li>
+            <li>obras <strong th:text="${page.queue().size() + ' / ' + page.queueMax()}"></strong></li>
+        </ul>
+    </header>
+    <ul class="co-chips" data-pieza="edificios" th:unless="${#lists.isEmpty(o.buildings())}">
+        <li th:each="b : ${o.buildings()}"><a class="co-chip" data-flotante="si" th:href="${'#co-d-' + b.position()}"
+                th:classappend="${!#lists.isEmpty(b.stops())} ? 'parado'"><svg th:replace="~{fragments/fe_fr.html :: fe_edi(${b.icon()})}"></svg><span th:text="${b.name()}"></span>
+            <strong th:text="${b.level()}"></strong><i th:if="${b.upgrading()}" class="fa-solid fa-hammer" title="En obras"></i>
+            <span class="co-flotante" popover="manual">
+                <strong th:text="${b.name()}">Mina</strong>
+                <span>Nivel <b th:text="${b.level() + ' de ' + b.maxLevel()}"></b></span>
+                <span th:text="${b.where()}">Distrito 1</span>
+                <th:block th:replace="~{fragments/planeta_fr.html :: plLineas('Produce', ${b.balance().produces()})}"></th:block>
+                <th:block th:replace="~{fragments/planeta_fr.html :: plLineas('Consume', ${b.balance().consumes()})}"></th:block>
+                <em th:if="${b.balance().lacking() and #lists.isEmpty(b.stops())}">Le faltan ingredientes</em>
+                <em th:each="p : ${b.stops()}" th:text="${p}"></em>
+                <small>por turno de trabajo</small>
+            </span></a></li>
+    </ul>
+    <p class="cw-suave" th:if="${#lists.isEmpty(o.buildings())}">Aún no hay edificios: abre un distrito para construir el primero.</p>
+    <ol class="co-cola co-obras" th:unless="${#lists.isEmpty(page.queue())}" aria-label="Obras">
+        <li th:each="q : ${page.queue()}" th:classappend="${q.running()} ? 'activa'">
+            <strong th:text="${q.label()}"></strong> <span class="cw-suave" th:text="${q.where()}"></span>
+            <span class="co-cola-pie"><span class="cw-suave" th:text="${q.running() ? 'Termina en ' + q.remaining() : 'En espera'}"></span>
+                <form method="post" th:action="@{/games/{g}/colonies/{c}/cancel/{q}(g=${g},c=${c},q=${q.id()})}">
+                    <button type="submit" class="co-enlace-boton" th:title="${#strings.isEmpty(q.cost()) ? 'Cancelar la demolición' : 'Cancelar y recuperar ' + q.cost()}"
+                            th:attr="data-confirmar=${#strings.isEmpty(q.loss()) ? null : q.loss()}"
+                            onclick="return !this.dataset.confirmar || confirm(this.dataset.confirmar)">Cancelar</button>
+                </form></span>
+        </li>
+    </ol>
+    <details class="co-almacen" th:with="s=${page.store()}">
+        <summary>Almacén <strong th:text="${s.stored() + ' / ' + s.capacity()}"></strong>
+            <span class="cw-suave" th:if="${s.shared()}">compartido con la colonia del planeta</span></summary>
+        <dl class="co-lineas" th:unless="${#lists.isEmpty(s.lines())}">
+            <div th:each="l : ${s.lines()}" data-flotante="si" tabindex="0"><dt><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.flow().code()})}"><th:block th:text="${l.flow().name()}"></th:block></dt><dd><th:block
+                    th:text="${l.amount() + ' / ' + l.capacity()}"></th:block><span th:replace="~{fragments/flotantes_fr.html :: flRecurso(${l.flow()}, 'por turno de trabajo')}"></span></dd></div>
+        </dl>
+        <p class="cw-suave" th:if="${#lists.isEmpty(s.lines())}">Vacío.</p>
+        <p><a class="dr-enlace" th:href="@{/games/{g}/storage/{c}(g=${g},c=${c})}">Repartir el espacio →</a></p>
+    </details>
+</section>
+
+<!-- Lo que produce o consume un edificio, en su tarjeta flotante: una línea por cosa, con icono y nombre -->
+<th:block th:fragment="plLineas(titulo, lista)"><th:block th:unless="${#lists.isEmpty(lista)}">
+    <span class="co-flotante-titulo" th:text="${titulo}">Produce</span>
+    <span th:each="i : ${lista}"><span><img th:replace="~{fragments/fe_fr.html :: fe_rec(${i.code()})}"><th:block th:if="${#strings.isEmpty(i.code())}"><svg
+            th:replace="~{fragments/fe_fr.html :: fe_ico(${i.icon()})}"></svg></th:block><th:block th:text="${i.name()}"></th:block></span>
+        <b th:classappend="${i.state()}" th:text="${i.amount()}"></b></span>
+</th:block></th:block>
+
+<!-- Un distrito: cerrado, su resumen; al pulsarlo se abren sus edificios y sus espacios libres -->
+<details th:fragment="plDistrito(s, g, c, running)" class="cw-franja co-distrito" th:id="${'co-d-' + s.position()}"
+         th:data-distrito="${s.position()}" th:data-clima="${#strings.isEmpty(s.climate()) ? null : s.climate()}"
+         th:data-terreno="${#strings.isEmpty(s.terrain()) ? null : s.terrain()}" th:classappend="${s.position() == 0} ? 'orbital'">
+    <summary>
+        <span class="co-distrito-nombre" th:text="${s.title()}">Distrito</span>
+        <span class="co-distrito-cuenta" th:text="${s.built() + ' / ' + s.slots().size()}"></span>
+        <span class="co-distrito-datos"><span class="dr-estado" th:each="k, st : ${s.kinds()}" th:text="${k}"
+                th:with="iTerreno=${#strings.isEmpty(s.climate()) ? 0 : 1}"
+                th:classappend="${st.index == iTerreno ? 'terreno' : (st.index < iTerreno ? 'clima' : '')}"></span>
+            <span class="co-fuentes" th:unless="${#lists.isEmpty(s.deposits())}"><th:block th:each="y : ${s.deposits()}"><span
+                    th:replace="~{fragments/planeta_fr.html :: plYacimiento(${y})}"></span></th:block></span></span>
+        <span class="co-huecos" aria-hidden="true"><span th:each="sl : ${s.slots()}"
+                th:classappend="${!#strings.isEmpty(sl.queued()) ? 'obra' : (#strings.isEmpty(sl.building()) ? '' : 'lleno')}"></span></span>
+        <span class="co-en-cola" th:if="${s.working() > 0}"><i class="fa-solid fa-hammer" aria-hidden="true"></i>
+            <th:block th:text="${s.working() == 1 ? '1 obra' : s.working() + ' obras'}"></th:block></span>
+    </summary>
+    <ul class="co-ranuras">
+        <li th:each="sl : ${s.slots()}" th:classappend="${#strings.isEmpty(sl.building())} ? 'libre'"
+            th:id="${#strings.isEmpty(sl.building())} ? null : ${'co-e-' + sl.buildingId()}"
+            th:data-pieza="${#strings.isEmpty(sl.building())} ? null : ${'edificio-' + sl.buildingId()}">
+            <th:block th:replace="~{fragments/planeta_fr.html :: plRanura(${sl}, ${s}, ${g}, ${c}, ${running})}"></th:block>
+        </li>
+    </ul>
+    <th:block th:each="m : ${s.menus()}"><template th:replace="~{fragments/planeta_fr.html :: plMenu(${s}, ${m}, ${g}, ${c}, ${running})}"></template></th:block>
+</details>
+
+<!-- Un yacimiento, con el icono de su recurso y sus estrellas; tapado, si encima hay un edificio que no lo saca -->
+<span th:fragment="plYacimiento(y)" class="co-fuente" th:classappend="${y.covered()} ? 'tapado'"
+      th:title="${'Yacimiento de ' + y.resource() + ' · ' + y.richness() + (y.covered() ? ' (tapado por un edificio que no lo saca)' : '')}"><img
+        th:replace="~{fragments/fe_fr.html :: fe_rec(${y.code()})}"><th:block th:text="${y.resource()}"></th:block><span class="co-estrellas"
+        th:if="${y.stars() > 0}" aria-hidden="true" th:text="${#strings.repeat('★', y.stars())}"></span></span>
+
+<!-- Una ranura: la tarjeta de su edificio o el espacio libre -->
+<th:block th:fragment="plRanura(sl, s, g, c, running)">
+    <th:block th:unless="${#strings.isEmpty(sl.building())}">
+        <th:block th:replace="~{fragments/planeta_fr.html :: plTarjeta(${sl}, ${s}, ${g}, ${c}, ${running})}"></th:block></th:block>
+    <th:block th:if="${#strings.isEmpty(sl.building())}">
+        <th:block th:replace="~{fragments/planeta_fr.html :: plLibre(${sl}, ${s})}"></th:block></th:block>
+</th:block>
+
+<!-- Un espacio libre: la parcela dibujada, que ocupa lo mismo que los edificios de su fila. Al pulsarla,
+     colonia-construir.js pone encima el menú que le toca por su yacimiento (plMenu). Con una obra encargada, solo la dice. -->
+<th:block th:fragment="plLibre(sl, s)" th:with="obra=${!#strings.isEmpty(sl.queued())}">
+    <div class="co-parcela en-obra" th:if="${obra}">
+        <svg class="co-parcela-dibujo" aria-hidden="true"><use th:href="@{/images/districts/parcela.svg} + '#parcela'"/></svg>
+        <p class="co-en-cola"><i class="fa-solid fa-hammer" aria-hidden="true"></i> <span th:text="${sl.queued()}"></span></p>
+        <th:block th:if="${sl.deposit() != null}"><span th:replace="~{fragments/planeta_fr.html :: plYacimiento(${sl.deposit()})}"></span></th:block>
+    </div>
+    <button type="button" class="co-parcela" th:unless="${obra}" data-parcela th:data-ranura="${sl.slot()}"
+            th:data-menu="${'menu-' + sl.menu()}" th:disabled="${!s.buildable(sl)}"
+            th:aria-label="${'Construir en ' + s.title() + ', espacio ' + sl.slot() + (sl.deposit() == null ? '' : ', con un yacimiento de ' + sl.deposit().resource())}">
+        <svg class="co-parcela-dibujo" aria-hidden="true"><use th:href="@{/images/districts/parcela.svg} + '#parcela'"/></svg>
+        <span class="co-parcela-texto"><svg th:replace="~{fragments/fe_fr.html :: fe_ico('anadir')}"></svg>Construir</span>
+        <th:block th:if="${sl.deposit() != null}"><span th:replace="~{fragments/planeta_fr.html :: plYacimiento(${sl.deposit()})}"></span></th:block>
+    </button>
+</th:block>
+
+<!-- El menú de construir de un distrito, el mismo para los espacios libres con el mismo yacimiento (m = ColonyViews.Menu;
+     colonia-construir.js lo copia en el que se pulsa y le pone su ranura): primero las categorías y, al elegir una, sus edificios.
+     La clave lleva «menu-» delante porque sin yacimiento es vacía, y Thymeleaf quita los atributos th:data-* vacíos -->
+<template th:fragment="plMenu(s, m, g, c, running)" th:data-menu-construir="${'menu-' + m.key()}">
+    <form method="post" class="co-menu" th:action="@{/games/{g}/colonies/{c}/build(g=${g},c=${c})}" aria-label="Construir">
+        <input type="hidden" name="position" th:value="${s.position()}">
+        <input type="hidden" name="slot" value="">
+        <header class="co-menu-cabeza">
+            <button type="button" class="co-menu-boton" data-volver hidden aria-label="Volver a las categorías"><svg
+                    th:replace="~{fragments/fe_fr.html :: fe_ico('anterior')}"></svg></button>
+            <h4 data-titulo>Construir</h4>
+            <button type="button" class="co-menu-boton" data-cerrar aria-label="Cerrar"><svg
+                    th:replace="~{fragments/fe_fr.html :: fe_ico('cerrar')}"></svg></button>
+        </header>
+        <p class="cw-suave co-menu-aviso" th:unless="${#strings.isEmpty(m.key())}">Aquí hay un yacimiento: un edificio que no lo saque lo tapa.</p>
+        <ul class="co-menu-lista co-categorias" data-categorias>
+            <li th:each="k : ${m.categories()}"><button type="button" th:data-categoria="${k.code()}" th:data-nombre="${k.label()}">
+                <svg th:replace="~{fragments/fe_fr.html :: fe_edi(${k.icon()})}"></svg><span th:text="${k.label()}">Refinado</span>
+                <strong th:text="${#lists.size(k.options())}" title="Edificios que se pueden construir aquí"></strong></button></li>
+        </ul>
+        <ul class="co-menu-lista co-construibles" th:each="k : ${m.categories()}" th:data-edificios="${k.code()}" hidden>
+            <li th:each="o : ${k.options()}">
+                <p class="co-construible-nombre"><svg th:replace="~{fragments/fe_fr.html :: fe_edi(${o.icon()})}"></svg><strong
+                        th:text="${o.name()}">Mina</strong>
+                    <span class="cw-suave" title="Tiempo de obra" th:text="${o.time()}"></span></p>
+                <ul class="co-cifras" aria-label="Coste">
+                    <th:block th:each="i : ${o.costs()}"><li th:replace="~{fragments/planeta_fr.html :: plCifra(${i})}"></li></th:block>
+                </ul>
+                <button type="submit" class="dr-accion" name="type" th:value="${o.code()}" th:disabled="${!running}"
+                        th:aria-label="${'Construir ' + o.name()}">Construir</button>
+                <p class="cw-suave co-construible-zona" th:unless="${#strings.isEmpty(o.effects())}" th:text="${'Aquí: ' + o.effects()}"></p>
+            </li>
+        </ul>
+    </form>
+</template>
+
+<!-- Tarjeta de un edificio: icono, nombre, nivel y especialidad; trabajadores; lo que produce y consume por turno; un mando
+     por producción; y lo que cuesta subirlo -->
+<th:block th:fragment="plTarjeta(sl, s, g, c, running)">
+    <header class="co-cabeza">
+        <span class="co-cabeza-icono"><svg th:replace="~{fragments/fe_fr.html :: fe_edi(${sl.icon()})}"></svg></span>
+        <h4 th:text="${sl.building()}">Edificio</h4>
+        <span class="co-nivel" th:title="${'Nivel ' + sl.level() + ' de ' + sl.maxLevel()}" th:text="${'nivel ' + sl.level()}"></span>
+        <th:block th:if="${sl.specialization() != null}"><th:block
+                th:replace="~{fragments/planeta_fr.html :: plEspecialidad(${sl}, ${sl.specialization()}, ${g}, ${c}, ${running})}"></th:block></th:block>
+    </header>
+
+    <form th:if="${sl.workers() != null}" method="post" class="co-trabajo" data-trabajadores
+          th:with="w=${sl.workers()}, varias=${#lists.size(sl.recipes()) > 1}" th:id="${'co-t-' + sl.buildingId()}"
+          th:action="@{/games/{g}/colonies/{c}/buildings/{b}/{que}(g=${g},c=${c},b=${sl.buildingId()},que=${varias ? 'crews' : 'workers'})}">
+        <span class="co-trabajo-cuenta" title="Grupos de trabajadores / espacios de trabajo del edificio">Trabajadores
+            <strong th:text="${w.assigned() + ' / ' + w.spaces()}" th:classappend="${w.assigned() < w.spaces()} ? 'falta'"></strong></span>
+        <button type="submit" class="co-auto" name="groups" data-foco="auto" aria-label="Trabajadores automáticos"
+                th:value="${w.automatic() ? w.assigned() : 'auto'}" th:aria-pressed="${w.automatic()}"
+                th:formaction="${w.automatic()} ? null : @{/games/{g}/colonies/{c}/buildings/{b}/workers(g=${g},c=${c},b=${sl.buildingId()})}"
+                th:title="${w.automatic() ? 'La colonia reparte los grupos libres. Pulsa para fijar los que hay ahora' : 'Pulsa para que la colonia reparta los grupos libres'}">Automáticos</button>
+    </form>
+
+    <div class="co-cuentas" th:with="b=${sl.balance()}">
+        <th:block th:replace="~{fragments/planeta_fr.html :: plCifras('Produce', ${b.produces()})}"></th:block>
+        <th:block th:replace="~{fragments/planeta_fr.html :: plCifras('Consume', ${b.consumes()})}"></th:block>
+        <p class="co-aviso-parado" th:if="${sl.workers() != null and sl.workers().assigned() == 0}">Parado: sin trabajadores</p>
+        <p class="co-aviso-parado" th:if="${b.lacking() and #lists.isEmpty(sl.stops())}">Le faltan ingredientes</p>
+        <p class="co-aviso-parado" th:each="p : ${sl.stops()}"><svg th:replace="~{fragments/fe_fr.html :: fe_ico('aviso')}"></svg><span
+                th:text="${p}"></span></p>
+        <p class="cw-suave co-linea" th:unless="${#strings.isEmpty(sl.note())}" th:text="${sl.note()}"></p>
+        <p class="co-linea" th:if="${sl.deposit() != null}"><span th:replace="~{fragments/planeta_fr.html :: plYacimiento(${sl.deposit()})}"></span></p>
+    </div>
+
+    <ul class="co-recetas" th:if="${sl.workers() != null}" th:with="w=${sl.workers()}, f=${'co-t-' + sl.buildingId()}">
+        <!-- varias recetas: el formulario manda los grupos de todas, para fijar lo que el jugador está viendo -->
+        <th:block th:if="${#lists.size(sl.recipes()) > 1}"><li th:each="r : ${sl.recipes()}" th:classappend="${r.groups() == 0} ? 'parada'">
+            <input type="hidden" th:attr="form=${f}" th:name="${'crew_' + r.code()}" th:value="${r.groups()}">
+            <span class="co-receta-nombre" th:title="${'Lote en curso: ' + r.batchPercent() + ' %'}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.productCode()})}"><th:block th:text="${r.product()}"></th:block></span>
+            <strong class="co-receta-grupos" th:text="${r.groups()}"></strong>
+            <span class="co-mando">
+                <button type="submit" class="dr-accion" name="more" th:attr="form=${f}" th:value="${r.code()}" th:data-foco="${'mas-' + r.code()}"
+                        th:disabled="${w.assigned() >= w.spaces()}"
+                        th:aria-label="${'Añadir un grupo a ' + r.product() + ' (ahora ' + r.groups() + ')'}">+</button>
+                <button type="submit" class="dr-accion" name="less" th:attr="form=${f}" th:value="${r.code()}" th:data-foco="${'menos-' + r.code()}"
+                        th:disabled="${r.groups() <= 0}"
+                        th:aria-label="${'Quitar un grupo de ' + r.product() + ' (ahora ' + r.groups() + ')'}">−</button>
+            </span>
+        </li></th:block>
+        <!-- una sola producción (o ninguna: solo los trabajadores) -->
+        <li th:if="${#lists.size(sl.recipes()) <= 1}" th:with="r=${#lists.isEmpty(sl.recipes()) ? null : sl.recipes()[0]}"
+            th:classappend="${w.assigned() == 0} ? 'parada'">
+            <span class="co-receta-nombre" th:if="${r != null}"
+                  th:title="${#strings.isEmpty(r.code()) ? null : 'Lote en curso: ' + r.batchPercent() + ' %'}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.productCode()})}"><th:block th:text="${r.product()}"></th:block></span>
+            <span class="co-receta-nombre" th:if="${r == null}">Grupos de trabajadores</span>
+            <strong class="co-receta-grupos" th:text="${w.assigned()}"></strong>
+            <span class="co-mando">
+                <button type="submit" class="dr-accion" name="groups" data-foco="mas" th:attr="form=${f}" th:value="${w.assigned() + 1}"
+                        th:disabled="${w.assigned() >= w.spaces()}"
+                        th:aria-label="${'Añadir un grupo a ' + sl.building() + ' (' + w.assigned() + ' de ' + w.spaces() + ')'}">+</button>
+                <button type="submit" class="dr-accion" name="groups" data-foco="menos" th:attr="form=${f}" th:value="${w.assigned() - 1}"
+                        th:disabled="${w.assigned() <= 0}"
+                        th:aria-label="${'Quitar un grupo de ' + sl.building() + ' (' + w.assigned() + ' de ' + w.spaces() + ')'}">−</button>
+            </span>
+        </li>
+    </ul>
+
+    <footer class="co-mejora">
+        <p class="co-en-cola" th:unless="${#strings.isEmpty(sl.queued())}">
+            <i class="fa-solid fa-hammer" aria-hidden="true"></i> <span th:text="${sl.queued()}"></span></p>
+        <p class="cw-suave co-linea" th:unless="${#strings.isEmpty(sl.limit())}" th:text="${sl.limit()}"></p>
+        <p class="cw-suave co-linea" th:if="${sl.level() >= sl.maxLevel()}">Nivel máximo</p>
+        <form method="post" th:unless="${#lists.isEmpty(sl.options())}" th:with="up=${sl.options()[0]}"
+              th:action="@{/games/{g}/colonies/{c}/build(g=${g},c=${c})}">
+            <input type="hidden" name="position" th:value="${s.position()}">
+            <input type="hidden" name="slot" th:value="${sl.slot()}">
+            <input type="hidden" name="type" th:value="${up.code()}">
+            <ul class="co-cifras" aria-label="Coste">
+                <th:block th:each="i : ${up.costs()}"><li th:replace="~{fragments/planeta_fr.html :: plCifra(${i})}"></li></th:block>
+            </ul>
+            <button type="submit" class="dr-accion" th:disabled="${!running}"
+                    th:title="${'Tarda ' + up.time()}" th:text="${'Subir a nivel ' + up.level()}"></button>
+        </form>
+        <form method="post" class="co-demoler" th:if="${sl.demolition() != null}" th:with="d=${sl.demolition()}"
+              th:action="@{/games/{g}/colonies/{c}/buildings/{b}/demolish(g=${g},c=${c},b=${sl.buildingId()})}">
+            <button type="submit" class="co-enlace-boton" th:disabled="${!running}"
+                    th:title="${'Tarda ' + d.time() + ' y no devuelve lo que costó'}"
+                    th:text="${d.level() > 0 ? 'Demoler un nivel' : 'Demoler'}"
+                    th:data-confirmar="${(d.level() > 0 ? '¿Bajar ' + sl.building() + ' al nivel ' + d.level() + '?' : '¿Demoler ' + sl.building() + '?') + ' Tarda ' + d.time() + ' y no devuelve lo que costó.'}"
+                    onclick="return confirm(this.dataset.confirmar)"></button>
+        </form>
+    </footer>
+</th:block>
+
+<!-- Una cantidad con su icono. Al señalarla, la tarjeta del recurso con lo de toda la colonia o, si no la lleva (costes,
+     habitantes…), la frase entera, que es también la de los lectores de pantalla -->
+<li th:fragment="plCifra(i)" class="co-cifra" th:classappend="${i.state()}" th:with="ficha=${i.flow() != null}"
+    th:data-flotante="${ficha} ? 'si'" th:tabindex="${ficha} ? '0'" th:title="${ficha} ? null : ${i.note()}"><img
+        th:replace="~{fragments/fe_fr.html :: fe_rec(${i.code()})}"><th:block th:if="${#strings.isEmpty(i.code())}"><svg
+        th:replace="~{fragments/fe_fr.html :: fe_ico(${i.icon()})}"></svg></th:block><span aria-hidden="true" th:text="${i.amount()}"></span><span class="co-lector" th:text="${i.note()}"></span><th:block th:if="${ficha}"><span th:replace="~{fragments/flotantes_fr.html :: flRecurso(${i.flow()}, 'en toda la colonia, por turno de trabajo')}"></span></th:block></li>
+
+<!-- Lo que produce o consume por turno, en una línea; nada si no hay -->
+<div th:fragment="plCifras(titulo, lista)" th:unless="${#lists.isEmpty(lista)}" class="co-cuenta">
+    <span class="co-cuenta-titulo" title="Por turno de trabajo" th:text="${titulo}">Produce</span>
+    <ul class="co-cifras"><th:block th:each="i : ${lista}"><li th:replace="~{fragments/planeta_fr.html :: plCifra(${i})}"></li></th:block></ul>
+</div>
+
+<!-- Especialidad, a la derecha de la cabecera: al pulsarla se abre debajo para elegirla o cambiarla -->
+<th:block th:fragment="plEspecialidad(sl, e, g, c, running)" th:with="ninguna=${#strings.isEmpty(e.label())}">
+    <span class="co-especialidad cerrada" th:unless="${e.open()}" th:title="${e.note()}" th:text="${ninguna ? 'Especialidad' : e.label()}">Especialidad</span>
+    <details class="co-especialidad" th:if="${e.open()}">
+        <summary th:title="${e.note()}"><th:block th:each="r : ${sl.recipes()}" th:if="${!ninguna and r.code() == e.chosen()}"><img
+                th:replace="~{fragments/fe_fr.html :: fe_rec(${r.productCode()})}"></th:block><th:block
+                th:text="${ninguna ? 'Especialidad' : e.label()}"></th:block></summary>
+        <form method="post" class="co-obra"
+              th:action="@{/games/{g}/colonies/{c}/buildings/{b}/specialization(g=${g},c=${c},b=${sl.buildingId()})}">
+            <select name="choice" class="cw-control" th:aria-label="${'Especializar ' + sl.building()}">
+                <option th:each="o : ${e.choices()}" th:value="${o.code()}" th:text="${o.label()}"
+                        th:selected="${o.code() == e.chosen()}"></option>
+            </select>
+            <button type="submit" class="dr-accion" th:disabled="${!running}">Especializar</button>
+        </form>
+        <p class="cw-suave co-linea" th:text="${e.note()}"></p>
+    </details>
+</th:block>
+
+</body>
+</html>

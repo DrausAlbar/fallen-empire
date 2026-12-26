@@ -20,6 +20,8 @@ import com.microgames.fallenempire.economy.catalog.Rating;
 import com.microgames.fallenempire.economy.catalog.Recipe;
 import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutput;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceFamily;
@@ -43,10 +45,11 @@ class AdminResourceServiceTest {
     private final MemoryTable<Recipe> recipes = new MemoryTable<>("fe_recipe", 1);
     private final MemoryTable<RecipeInput> inputs = new MemoryTable<>("fe_recipe_input", 1);
     private final MemoryTable<ResourceFamily> families = new MemoryTable<>("fe_resource_family", 1);
+    private final MemoryTable<RecipeOutput> outputs = new MemoryTable<>("fe_recipe_output", 1);
     private final AdminResourceService service = new AdminResourceService(resources.repository(ResourceRepository.class),
             recipes.repository(RecipeRepository.class), inputs.repository(RecipeInputRepository.class),
             buildings.repository(ProductionBuildingRepository.class), groups.repository(MarketGroupRepository.class),
-            families.repository(ResourceFamilyRepository.class));
+            families.repository(ResourceFamilyRepository.class), outputs.repository(RecipeOutputRepository.class));
 
     private ProductionBuilding mine;
     private ProductionBuilding foundry;
@@ -121,6 +124,58 @@ class AdminResourceServiceTest {
         assertEquals(2.5, rows.get(0).getQuantity());
         assertNull(rows.get(1).getQuantity(), "vacía = por definir");
         assertEquals(3, service.detail("RES004").depth());
+    }
+
+    @Test
+    void unaRecetaConCoproductosSeGuardaSeVeYProtegeAlCoproducto() {
+        assertEquals("RES004", service.save(null, goodForm("Escoria")).code());
+        assertFalse(service.index().warnings().stream().noneMatch(w -> "RES004".equals(w.code())),
+                "sin receta ni extracción, la escoria no tiene origen");
+        Map<String, String> form = goodForm("Engranaje");
+        form.put("hasRecipe", "true");
+        form.put("building", "BLD002");
+        form.put("ing1", "RES003");
+        form.put("cop1", "RES004");
+        form.put("copqty1", "0,5");
+        assertTrue(service.save(null, form).errors().isEmpty());
+        List<RecipeOutput> cops = outputs.rows().stream().filter(o -> o.getRecipe().getProduct().getCode().equals("RES005"))
+                .toList();
+        assertEquals(1, cops.size());
+        assertEquals("RES004", cops.get(0).getResource().getCode());
+        assertEquals(0.5, cops.get(0).getQuantity());
+        assertEquals(List.of("RES004"), service.detail("RES005").chain().coproducts().stream()
+                .map(ResourceViews.Link::code).toList());
+        assertEquals(List.of("RES005"), service.detail("RES004").chain().alsoFrom().stream()
+                .map(ResourceViews.Link::code).toList());
+        assertTrue(service.index().warnings().stream().noneMatch(w -> "RES004".equals(w.code())),
+                "como coproducto ya tiene origen");
+        assertEquals("RES004", service.form("RES005").coproducts().get(0).resource());
+        assertTrue(service.delete("RES004").get(0).contains("coproducto"), "no se borra un coproducto en uso");
+        assertEquals(List.of(), service.delete("RES005"));
+        assertTrue(outputs.rows().isEmpty(), "borrar la receta borra sus coproductos");
+    }
+
+    @Test
+    void unCoproductoNecesitaCantidadYNoPuedeSerIngredienteNiElMismo() {
+        Map<String, String> form = goodForm("Engranaje");
+        form.put("hasRecipe", "true");
+        form.put("building", "BLD002");
+        form.put("ing1", "RES003");
+        form.put("cop1", "RES003");
+        form.put("copqty1", "1");
+        form.put("cop2", "RES001");
+        List<String> errors = service.save(null, form).errors();
+        assertTrue(errors.stream().anyMatch(e -> e.contains("ya está en la receta")), errors.toString());
+        assertTrue(errors.stream().anyMatch(e -> e.contains("necesita su cantidad")), errors.toString());
+        Map<String, String> metal = goodForm("Metal");
+        metal.put("hasRecipe", "true");
+        metal.put("building", "BLD002");
+        metal.put("ing1", "RES001");
+        metal.put("cop1", "RES003");
+        metal.put("copqty1", "1");
+        assertTrue(service.save("RES002", metal).errors().stream().anyMatch(e -> e.contains("necesita este recurso")),
+                "la pieza se fabrica con metal: no puede salir del metal");
+        assertTrue(outputs.rows().isEmpty());
     }
 
     @Test

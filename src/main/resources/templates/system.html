@@ -19,7 +19,7 @@
         <h2 th:replace="~{fragments/ornaments_fr.html :: titulo(${'Sistema ' + h.name()})}"></h2>
         <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
 
-        <p class="si-migas"><a th:href="@{/games/{g}/domain(g=${g})}" th:text="${frame.domainName()}">Dominio</a>
+        <p class="si-migas"><a th:href="@{/games/{g}/systems(g=${g})}">Sistemas</a>
             <span aria-hidden="true">›</span> <th:block th:text="${'Sector ' + h.sectorName()}"></th:block>
             <span aria-hidden="true">›</span> <strong th:text="${h.name()}">Sistema</strong></p>
 

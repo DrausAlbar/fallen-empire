@@ -2,6 +2,7 @@ package com.microgames.fallenempire.colony.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -32,7 +33,11 @@ class SummaryViewServiceTest {
     private final StarSystem bertoHome = d.berto.getPlanet().getSystem();
 
     private SummaryView.Page page(long user) {
-        return d.summaries.page(ColonyFixture.GAME_ID, user).orElseThrow();
+        return page(user, DomainSides.SummarySection.COMBAT);
+    }
+
+    private SummaryView.Page page(long user, DomainSides.SummarySection section) {
+        return d.summaries.page(ColonyFixture.GAME_ID, user, section).orElseThrow();
     }
 
     private MapFleet fleet(Colony owner, StarSystem at, String name, int ships) {
@@ -52,9 +57,13 @@ class SummaryViewServiceTest {
         assertTrue(p.combat().alerts().isEmpty());
         assertTrue(p.combat().figures().isEmpty());
         assertEquals(0, p.combat().count());
-        assertTrue(p.trade().orders().isEmpty());
-        assertTrue(p.frame().nav().side().get(0).links().get(0).active());
-        assertTrue(d.summaries.page(ColonyFixture.GAME_ID, 999).isEmpty(), "sin dominio, nada");
+        assertNull(p.trade(), "el comercio, solo en su sección");
+        assertTrue(page(DomainViewFixture.ANA, DomainSides.SummarySection.TRADE).trade().orders().isEmpty());
+        DomainNav.Link combat = p.frame().nav().side().get(0).links().get(1);
+        assertTrue(combat.active());
+        assertNull(combat.badge(), "sin sucesos, sin número");
+        assertTrue(d.summaries.page(ColonyFixture.GAME_ID, 999, DomainSides.SummarySection.LOG).isEmpty(),
+                "sin dominio, nada");
     }
 
     @Test
@@ -80,6 +89,7 @@ class SummaryViewServiceTest {
         f.startLeg(anaHome, 0, Long.MAX_VALUE / 4);
         SummaryView.Page p = page(DomainViewFixture.ANA);
         assertEquals(1, p.combat().count());
+        assertEquals("1", p.frame().nav().side().get(0).links().get(1).badge().count(), "se avisa en la barra lateral");
         SummaryView.Alert a = p.combat().alerts().get(0);
         assertEquals(SummaryView.WARNING, a.tone());
         assertTrue(a.time().startsWith("Llega en "));
@@ -119,7 +129,7 @@ class SummaryViewServiceTest {
         LogisticsOrder failing = repo.save(new LogisticsOrder(d.f.game, d.ana.getOwner(), d.ana, d.ana, "R01", 10, 0,
                 1, null));
         failing.setStatus(LogisticsProblem.NO_GOODS);
-        SummaryView.Trade t = page(DomainViewFixture.ANA).trade();
+        SummaryView.Trade t = page(DomainViewFixture.ANA, DomainSides.SummarySection.TRADE).trade();
         assertEquals(2, t.orders().size());
         SummaryView.RouteRow first = t.orders().get(0);
         assertEquals(50, first.percent());

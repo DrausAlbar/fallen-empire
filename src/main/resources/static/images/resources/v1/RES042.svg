@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Combustible -->
+  <path d="M9 13 L17 5 H34 A3 3 0 0 1 37 8 V41 A4 4 0 0 1 33 45 H13 A4 4 0 0 1 9 41 Z" fill="#e2453a"/>
+  <path d="M31 5 H34 A3 3 0 0 1 37 8 V41 A4 4 0 0 1 33 45 H29 C31 32 31 18 31 5 Z" fill="#ab2a28"/>
+  <g transform="translate(12 8) rotate(-45)">
+  <rect x="-4.5" y="-5" width="9" height="6" rx="1" fill="#ffcf4a"/>
+  </g>
+  <rect x="20" y="8.5" width="13" height="3.6" rx="1.8" fill="#7a1c1e"/>
+  <path d="M23 17 C27 23 31 27 31 32 A8 8 0 0 1 15 32 C15 27 19 23 23 17 Z" fill="#ffcf4a"/>
+  <path d="M23 17 C27 23 31 27 31 32 A8 8 0 0 1 22 40 C28 37 27 27 23 17 Z" fill="#f0a01e"/>
+</svg>

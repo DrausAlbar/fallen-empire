@@ -36,7 +36,7 @@ class ColonizationTest {
             f.lanes.repository(HyperlaneRepository.class), f.queue, f.log);
     private final Colonization colonization = new Colonization(fleets.repository(MapFleetRepository.class),
             ships.repository(MapFleetShipRepository.class), f.planets.repository(PlanetRepository.class),
-            f.colonies.repository(ColonyRepository.class), f.log);
+            f.colonies.repository(ColonyRepository.class), f.log, f.start, f.warehouse);
     private final Colony home = f.homeColony(100);
 
     ColonizationTest() {
@@ -67,7 +67,8 @@ class ColonizationTest {
         assertEquals(List.of(), colonization.colonize(f.game, home.getOwner(), fleet, first.getId(), 500));
         Colony colony = f.colonies.repository(ColonyRepository.class).findByPlanetId(first.getId()).orElseThrow();
         assertEquals(home.getOwner().getId(), colony.getOwner().getId());
-        assertEquals(ColonizationRules.settlers(first.getHabitabilityPercent()), colony.getPopulation(), 1e-9);
+        assertEquals(ColonizationRules.settlers(first.isHabitable()), colony.getPopulation(), 1e-9);
+        assertEquals(ColonizationRules.START_METAL, f.warehouse.amount(colony, "RES063"), 1e-9, "metal para empezar");
         assertEquals(1, orders.content(fleet).get(ColonizationRules.COLONY_SHIP));
         assertEquals(List.of(ColonizationRules.TAKEN),
                 colonization.colonize(f.game, home.getOwner(), fleet, first.getId(), 600));
@@ -99,6 +100,7 @@ class ColonizationTest {
                 ColonizationRules.problems(false, false, true, true, false, false, true, false));
         assertEquals(List.of(ColonizationRules.NPC_ZONE),
                 ColonizationRules.problems(false, false, true, true, false, false, false, true));
-        assertEquals(0, ColonizationRules.settlers(0), 1e-9);
+        assertEquals(500, ColonizationRules.settlers(false), 1e-9, "toda colonia tiene al menos 5 grupos");
+        assertEquals(1000, ColonizationRules.settlers(true), 1e-9);
     }
 }

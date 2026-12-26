@@ -10,40 +10,38 @@ import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 @Component
 public class PlaceCatalogLoader {
 
-    private final GalaxyTemplateRepository galaxies;
-    private final SectorTypeRepository sectors;
-    private final StarTypeRepository stars;
-    private final PlanetTypeRepository planets;
-    private final PlanetSizeRepository sizes;
-    private final DistrictKindRepository districts;
-    private final TraitTypeRepository traits;
-    private final RichnessLevelRepository richness;
+    /** Los repositorios del catálogo de lugares (sin los de economía). */
+    public record Repos(GalaxyTemplateRepository galaxies, SectorTypeRepository sectors, StarTypeRepository stars,
+                        OrbitBandRepository orbits, PlanetTypeRepository planets, PlanetSizeRepository sizes,
+                        DistrictKindRepository districts,
+                        DistrictZoneRepository zones, TraitTypeRepository traits, RichnessLevelRepository richness,
+                        PlaceWeightRepository weights) {
+    }
+
+    private final Repos r;
     private final ResourceFamilyRepository families;
     private final ResourceRepository resources;
-    private final PlaceWeightRepository weights;
 
     public PlaceCatalogLoader(GalaxyTemplateRepository galaxies, SectorTypeRepository sectors,
-                              StarTypeRepository stars, PlanetTypeRepository planets, PlanetSizeRepository sizes,
-                              DistrictKindRepository districts, TraitTypeRepository traits,
-                              RichnessLevelRepository richness, ResourceFamilyRepository families,
-                              ResourceRepository resources, PlaceWeightRepository weights) {
-        this.galaxies = galaxies;
-        this.sectors = sectors;
-        this.stars = stars;
-        this.planets = planets;
-        this.sizes = sizes;
-        this.districts = districts;
-        this.traits = traits;
-        this.richness = richness;
+                              StarTypeRepository stars, OrbitBandRepository orbits, PlanetTypeRepository planets,
+                              PlanetSizeRepository sizes, DistrictKindRepository districts,
+                              DistrictZoneRepository zones,
+                              TraitTypeRepository traits, RichnessLevelRepository richness,
+                              ResourceFamilyRepository families, ResourceRepository resources,
+                              PlaceWeightRepository weights) {
+        this.r = new Repos(galaxies, sectors, stars, orbits, planets, sizes, districts, zones, traits,
+                richness, weights);
         this.families = families;
         this.resources = resources;
-        this.weights = weights;
     }
 
     @Transactional(readOnly = true)
     public PlaceCatalog load() {
-        return PlaceCatalog.of(galaxies.findAll(), sectors.findAll(), stars.findAll(), planets.findAll(),
-                sizes.findAll(), districts.findAll(), traits.findAll(), richness.findAll(), families.findAll(),
-                resources.findAll(), weights.findAll());
+        return PlaceCatalog.builder().galaxies(r.galaxies().findAll()).sectors(r.sectors().findAll())
+                .stars(r.stars().findAll()).orbits(r.orbits().findAll()).planets(r.planets().findAll())
+                .sizes(r.sizes().findAll()).districts(r.districts().findAll())
+                .zones(r.zones().findAll()).traits(r.traits().findAll())
+                .richness(r.richness().findAll()).families(families.findAll()).resources(resources.findAll())
+                .weights(r.weights().findAll()).build();
     }
 }

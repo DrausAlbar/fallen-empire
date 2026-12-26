@@ -74,6 +74,7 @@ public class GameDeletionService {
         jdbc.update("DELETE FROM fe_treaty WHERE game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_encounter WHERE game_id = ?", gameId);
         jdbc.update("DELETE FROM fe_logistics_order WHERE game_id = ?", gameId);
+        jdbc.update("DELETE FROM fe_trade_route WHERE game_id = ?", gameId);
         jdbc.update("DELETE s FROM fe_map_fleet_ship s JOIN fe_map_fleet f ON f.id = s.fleet_id WHERE f.game_id = ?",
                 gameId);
         jdbc.update("DELETE FROM fe_map_fleet WHERE game_id = ?", gameId);

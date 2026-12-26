@@ -566,6 +566,7 @@
 
 .sc-pl-lista { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .sc-pl-lista li { display: flex; align-items: center; gap: 8px; }
+.sc-pl-lista .fe-rec { margin-right: 0; }
 
 /* botón para entrar en la página del planeta */
 .sc-boton {

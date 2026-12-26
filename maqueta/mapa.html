@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Maqueta del mapa de la galaxia: mapa (static/js/mapa-galaxia.js) a la izquierda y panel de información
+     (static/js/mapa-galaxia-panel.js) a la derecha, a todo el alto de la ventana; estilos en css/mapa-galaxia.css.
+     Galaxia inventada (maqueta/mapa-datos.js). Servir con node maqueta/servir.js. El mapa, el panel y sus estilos van
+     al juego; los datos no. -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Mapa de la galaxia</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <link rel="stylesheet" href="/css/mapa-galaxia.css">
+    <link rel="stylesheet" href="/herramientas.css">
+</head>
+<body class="cw orn-imperial mp-cuerpo">
+
+<nav class="orn-nav cw-nav" aria-label="Principal">
+    <a href="/">Inicio</a>
+    <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+    <a href="/resumen.html">Resumen</a>
+    <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+    <a href="/colonias.html">Mis colonias</a>
+    <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+    <a href="/dominio.html">Dominio</a>
+    <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+    <a href="/mapa.html" class="activo" aria-current="page">Mapa</a>
+    <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+    <a href="/planetas.html">Planetas (prueba)</a>
+</nav>
+
+<main class="mp-pantalla">
+    <div class="orn-panel mp-marco">
+        <div id="mapa" aria-label="Mapa de la galaxia"></div>
+    </div>
+    <aside class="orn-panel mp-panel" id="mapa-panel" aria-labelledby="mapa-panel-titulo">
+        <h1 class="mp-panel-titulo" id="mapa-panel-titulo">Mapa de la galaxia</h1>
+        <div class="mp-panel-cuerpo" aria-live="polite"></div>
+    </aside>
+</main>
+
+<script src="/js/imagenes-guardadas.js"></script>
+<script src="/js/planeta-3d.js"></script>
+<script src="/js/astros.js"></script>
+<script src="/js/sector-imagen.js"></script>
+<script src="/js/mapa-galaxia.js"></script>
+<script src="/js/mapa-galaxia-panel.js"></script>
+<script src="/mapa-datos.js"></script>
+<script>
+    // el mapa avisa al panel de lo que se elige; el panel elige en el mapa al pulsar sus enlaces
+    let panel = null;
+    const mapa = MapaGalaxia.crear(document.getElementById('mapa'), MapaDatos, {
+        alElegir: seleccion => panel && panel.mostrar(seleccion),
+    });
+    panel = MapaPanel.crear(document.getElementById('mapa-panel'), MapaDatos, mapa);
+</script>
+<script src="/herramientas.js" defer></script>
+</body>
+</html>

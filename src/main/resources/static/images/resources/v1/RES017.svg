@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Aluminio -->
+  <path d="M17 8 H33 A11 16 0 0 1 33 40 H17 Z" fill="#a9b5c0"/>
+  <path d="M17 30 H42 A11 16 0 0 1 33 40 H17 Z" fill="#7e8b98"/>
+  <path d="M17 12 H40 A11 16 0 0 1 42 17 H17 Z" fill="#eef4f8"/>
+  <ellipse cx="17" cy="24" rx="11" ry="16" fill="#dfe7ed"/>
+  <ellipse cx="17" cy="24" rx="8.3" ry="12.3" fill="#b3bfca"/>
+  <ellipse cx="17" cy="24" rx="6.9" ry="10.2" fill="#e9eff4"/>
+  <ellipse cx="17" cy="24" rx="4.4" ry="6.6" fill="#66737f"/>
+</svg>

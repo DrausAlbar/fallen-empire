@@ -65,8 +65,8 @@ public final class GalaxyMap {
     public record Owner(String nombre, String alianza, String tono) {
     }
 
-    /** Un envío de logística de quien mira: la mercancía y el camino (ids de sistema, del origen al destino). */
-    public record Flow(String nombre, List<Long> camino) {
+    /** Un envío de logística de quien mira: la mercancía (código, el de su icono, y nombre) y el camino (ids de sistema, del origen al destino). */
+    public record Flow(String codigo, String nombre, List<Long> camino) {
     }
 
     /**

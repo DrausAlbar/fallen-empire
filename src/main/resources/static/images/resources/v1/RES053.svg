@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Emisores de escudo -->
+  <path d="M3 34 A21 28 0 0 1 45 34 Z" fill="#2f9bff" opacity="0.35"/>
+  <path d="M28.3 13 L26.1 16.4 L21.9 16.4 L19.7 13 L21.8 9.6 L26.1 9.6 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M19.8 18 L17.6 21.4 L13.4 21.4 L11.2 18 L13.3 14.6 L17.6 14.6 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M36.8 18 L34.6 21.4 L30.4 21.4 L28.2 18 L30.3 14.6 L34.6 14.6 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M28.3 23 L26.1 26.4 L21.9 26.4 L19.7 23 L21.8 19.6 L26.1 19.6 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M14.3 27.5 L12.2 30.9 L7.9 30.9 L5.7 27.5 L7.8 24.1 L12.2 24.1 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M42.3 27.5 L40.1 30.9 L35.9 30.9 L33.7 27.5 L35.9 24.1 L40.1 24.1 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M21.3 30 L19.1 33.4 L14.9 33.4 L12.7 30 L14.8 26.6 L19.1 26.6 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M35.3 30 L33.1 33.4 L28.9 33.4 L26.7 30 L28.8 26.6 L33.1 26.6 Z" fill="#6fd0ff" opacity="0.7"/>
+  <path d="M3 34 A21 28 0 0 1 45 34" fill="none" stroke="#a6e6ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 35 L22 24 H26 L28 35 Z" fill="#d4dee8"/>
+  <circle cx="24" cy="23" r="4" fill="#ffffff"/>
+  <path d="M10 35 H38 L43 45 H5 Z" fill="#5c6c80"/>
+  <path d="M10 35 H38 L39.5 38 H8.5 Z" fill="#a3b3c5"/>
+  <rect x="19" y="40" width="10" height="2.5" rx="1.2" fill="#5ce0f0"/>
+</svg>

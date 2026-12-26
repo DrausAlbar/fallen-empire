@@ -18,7 +18,8 @@ public final class AutomaticBattleResolver implements BattleResolver {
 
     @Override
     public String description() {
-        return "Una ronda en cada pulso con las estadísticas del catálogo y la postura de cada flota, hasta que un "
+        return "Una ronda en cada turno de trabajo con las estadísticas del catálogo y la postura de cada flota, "
+                + "hasta que un "
                 + "bando se retire o caiga; entre rondas se puede reforzar o retirar.";
     }
 

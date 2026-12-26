@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="150" viewBox="0 0 900 150">
+  <!-- Casquete de hielo: máscara (solo cuenta la opacidad); el color lo pone css/terrenos.css. Se repite en horizontal. -->
+  <path d="M0 52 L70 46 L130 58 L210 40 L300 50 L360 44 L450 60 L540 42 L620 54 L700 38 L790 50 L850 44 L900 52 L900 150 L0 150 Z" fill-opacity="0.2"/>
+  <path d="M0 52 L70 46 L56 66 L10 66 Z" fill-opacity="0.14"/>
+  <path d="M130 58 L210 40 L196 60 L140 72 Z" fill-opacity="0.14"/>
+  <path d="M300 50 L360 44 L346 64 L310 64 Z" fill-opacity="0.14"/>
+  <path d="M450 60 L540 42 L526 62 L460 74 Z" fill-opacity="0.14"/>
+  <path d="M620 54 L700 38 L686 58 L630 68 Z" fill-opacity="0.14"/>
+  <path d="M790 50 L850 44 L836 64 L800 64 Z" fill-opacity="0.14"/>
+  <path d="M0 84 L60 76 L110 78 L125 92 L210 88 L290 72 L380 75 L395 90 L480 86 L560 70 L650 74 L668 92 L750 88 L830 74 L900 84 L900 150 L0 150 Z" fill-opacity="0.3"/>
+  <path d="M0 84 L60 76 L46 102 L10 102.2 Z" fill-opacity="0.2"/>
+  <path d="M110 78 L125 92 L111 118 L120 96.2 Z" fill-opacity="0.2"/>
+  <path d="M210 88 L290 72 L276 98 L220 106.2 Z" fill-opacity="0.2"/>
+  <path d="M380 75 L395 90 L381 116 L390 93.2 Z" fill-opacity="0.2"/>
+  <path d="M480 86 L560 70 L546 96 L490 104.2 Z" fill-opacity="0.2"/>
+  <path d="M650 74 L668 92 L654 118 L660 92.2 Z" fill-opacity="0.2"/>
+  <path d="M750 88 L830 74 L816 100 L760 106.2 Z" fill-opacity="0.2"/>
+  <path d="M95 80 l5 9 l-7 7.5 l6 13.5 l-3 0 l-6 -13.2 l7 -7.8 l-4 -9 Z" fill-opacity="0.5"/>
+  <path d="M245 84 l5 10.2 l-7 8.5 l6 15.3 l-3 0 l-6 -15 l7 -8.8 l-4 -10.2 Z" fill-opacity="0.5"/>
+  <path d="M340 76 l5 12 l-7 10 l6 18 l-3 0 l-6 -17.6 l7 -10.4 l-4 -12 Z" fill-opacity="0.5"/>
+  <path d="M520 82 l5 9 l-7 7.5 l6 13.5 l-3 0 l-6 -13.2 l7 -7.8 l-4 -9 Z" fill-opacity="0.5"/>
+  <path d="M610 76 l5 11.4 l-7 9.5 l6 17.1 l-3 0 l-6 -16.7 l7 -9.9 l-4 -11.4 Z" fill-opacity="0.5"/>
+  <path d="M790 84 l5 8.4 l-7 7 l6 12.6 l-3 0 l-6 -12.3 l7 -7.3 l-4 -8.4 Z" fill-opacity="0.5"/>
+  <rect y="122" width="900" height="28" fill-opacity="0.3"/>
+  <path d="M26 126 L39.6 112 L56.6 106 L75.3 111 L94 126 Z" fill-opacity="0.45"/>
+  <path d="M56.6 106 L75.3 111 L94 126 L65.1 126 L63.4 116 Z" fill-opacity="0.25"/>
+  <path d="M152 130 L171.2 110.4 L195.2 102 L221.6 109 L248 130 Z" fill-opacity="0.45"/>
+  <path d="M195.2 102 L221.6 109 L248 130 L207.2 130 L204.8 116 Z" fill-opacity="0.25"/>
+  <path d="M355 126 L367 113.4 L382 108 L398.5 112.5 L415 126 Z" fill-opacity="0.45"/>
+  <path d="M382 108 L398.5 112.5 L415 126 L389.5 126 L388 117 Z" fill-opacity="0.25"/>
+  <path d="M444 132 L466.4 109.6 L494.4 100 L525.2 108 L556 132 Z" fill-opacity="0.45"/>
+  <path d="M494.4 100 L525.2 108 L556 132 L508.4 132 L505.6 116 Z" fill-opacity="0.25"/>
+  <path d="M654 127 L668.4 111.6 L686.4 105 L706.2 110.5 L726 127 Z" fill-opacity="0.45"/>
+  <path d="M686.4 105 L706.2 110.5 L726 127 L695.4 127 L693.6 116 Z" fill-opacity="0.25"/>
+  <path d="M784 131 L802.4 112.1 L825.4 104 L850.7 110.8 L876 131 Z" fill-opacity="0.45"/>
+  <path d="M825.4 104 L850.7 110.8 L876 131 L836.9 131 L834.6 117.5 Z" fill-opacity="0.25"/>
+</svg>

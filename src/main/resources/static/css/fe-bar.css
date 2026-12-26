@@ -3,8 +3,7 @@
 :root { --fe-topbar-h: 36px; }
 body:has(#fe-topbar) { padding-top: var(--fe-topbar-h); }
 .fe-topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 1050;
-             background: color-mix(in srgb, var(--mg-accent) 8%, rgba(11, 17, 32, .92));
-             backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+             background: color-mix(in srgb, var(--mg-accent) 8%, rgba(11, 17, 32, .96));
              border-bottom: 2px solid color-mix(in srgb, var(--mg-accent) 55%, transparent);
              box-shadow: 0 4px 14px rgba(0, 0, 0, .45); font-size: .8rem; color: #CBD5E1; }
 .fe-tb-row { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; padding: 4px 12px; min-height: 34px; }

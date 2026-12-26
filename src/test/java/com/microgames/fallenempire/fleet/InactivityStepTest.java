@@ -56,9 +56,9 @@ class InactivityStepTest {
         assertTrue(empire().isInactive());
         assertEquals(InactivityRules.DEFENSIVE, idle.getStance());
         assertEquals(FleetStance.TO_THE_DEATH, hauling.getStance(), "las flotas con tarea siguen con su postura");
-        assertEquals(1, f.logs.rows().stream().filter(l -> l.getTitle().equals("Imperio inactivo")).count());
+        assertEquals(1, f.logs.rows().stream().filter(l -> l.getTitle().equals("Dominio inactivo")).count());
         pulse(LIMIT + 600);
-        assertEquals(1, f.logs.rows().stream().filter(l -> l.getTitle().equals("Imperio inactivo")).count(),
+        assertEquals(1, f.logs.rows().stream().filter(l -> l.getTitle().equals("Dominio inactivo")).count(),
                 "el aviso sale una sola vez");
     }
 

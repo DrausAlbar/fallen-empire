@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.admin;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -14,7 +15,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.microgames.fallenempire.security.GamePrincipal;
 
-/** Pestaña Economía → Construcciones de la herramienta (solo personal). */
+/**
+ * Pestaña Economía → Construcciones de la herramienta (solo personal): el árbol de edificios arriba y, debajo, el elegido
+ * ({@code /{code}}) o la ficha en blanco ({@code /new}).
+ */
 @Controller
 @RequestMapping("/admin/constructions")
 public class AdminConstructionController {
@@ -30,8 +34,29 @@ public class AdminConstructionController {
     @GetMapping({ "", "/" })
     public String index(@AuthenticationPrincipal GamePrincipal principal, Model model) {
         AdminController.requireStaff(principal);
+        AdminConstructionService.Page page = constructions.page();
+        return show(model, page, AdminConstructionService.first(page).orElse(null));
+    }
+
+    @GetMapping("/new")
+    public String blank(@AuthenticationPrincipal GamePrincipal principal, Model model) {
+        AdminController.requireStaff(principal);
+        return show(model, constructions.page(), null);
+    }
+
+    @GetMapping("/{code}")
+    public String detail(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code, Model model) {
+        AdminController.requireStaff(principal);
+        AdminConstructionService.Page page = constructions.page();
+        return page.row(code) == null ? BASE : show(model, page, code);
+    }
+
+    /** La página con esa construcción elegida, o con la ficha en blanco ({@code code} nulo). */
+    private String show(Model model, AdminConstructionService.Page page, String code) {
         model.addAttribute("tab", "constructions");
-        model.addAttribute("conPage", constructions.page());
+        model.addAttribute("conPage", page);
+        model.addAttribute("conRow", code == null ? null : page.row(code));
+        model.addAttribute("conSheet", code == null ? null : constructions.sheet(code).orElse(null));
         return "admin";
     }
 
@@ -39,8 +64,9 @@ public class AdminConstructionController {
     public String create(@AuthenticationPrincipal GamePrincipal principal, @RequestParam Map<String, String> form,
                          RedirectAttributes flash) {
         AdminController.requireStaff(principal);
-        AdminController.report(flash, constructions.save(null, form));
-        return BASE;
+        List<String> errors = constructions.save(null, form);
+        AdminController.report(flash, errors);
+        return errors.isEmpty() ? BASE + "/" + form.getOrDefault("code", "").trim().toUpperCase() : BASE + "/new";
     }
 
     @PostMapping("/{code}")
@@ -48,14 +74,15 @@ public class AdminConstructionController {
                        @RequestParam Map<String, String> form, RedirectAttributes flash) {
         AdminController.requireStaff(principal);
         AdminController.report(flash, constructions.save(code, form));
-        return BASE + "#c-" + code;
+        return BASE + "/" + code;
     }
 
     @PostMapping("/{code}/delete")
     public String delete(@AuthenticationPrincipal GamePrincipal principal, @PathVariable String code,
                          RedirectAttributes flash) {
         AdminController.requireStaff(principal);
-        AdminController.report(flash, constructions.delete(code));
-        return BASE;
+        List<String> errors = constructions.delete(code);
+        AdminController.report(flash, errors);
+        return errors.isEmpty() ? BASE : BASE + "/" + code;
     }
 }

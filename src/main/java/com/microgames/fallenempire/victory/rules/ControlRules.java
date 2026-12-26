@@ -2,6 +2,8 @@ package com.microgames.fallenempire.victory.rules;
 
 import java.util.Map;
 
+import com.microgames.fallenempire.colony.rules.Workforce;
+
 /**
  * Poder político y control (docs/plan-colonias.md 6.8 y paso 9.2): cada sistema suma el poder de las colonias
  * (población y edificios), de la base estelar y de las flotas paradas de cada jugador. El sistema es de quien tenga
@@ -10,7 +12,8 @@ import java.util.Map;
 public final class ControlRules {
 
     public static final double COLONY_POWER = 10;
-    public static final double POWER_PER_100_PEOPLE = 1;
+    /** Por cada grupo de población (colony.rules.Workforce). */
+    public static final double POWER_PER_GROUP = 0.2;
     public static final double POWER_PER_BUILDING_LEVEL = 1;
     public static final double BASE_POWER_PER_LEVEL = 50;
     public static final double POWER_PER_1000_FLEET_VALUE = 1;
@@ -21,7 +24,7 @@ public final class ControlRules {
     }
 
     public static double colonyPower(double population, int buildingLevels) {
-        return COLONY_POWER + Math.max(0, population) / 100 * POWER_PER_100_PEOPLE
+        return COLONY_POWER + Math.max(0, population) / Workforce.GROUP_SIZE * POWER_PER_GROUP
                 + Math.max(0, buildingLevels) * POWER_PER_BUILDING_LEVEL;
     }
 

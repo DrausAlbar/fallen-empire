@@ -3,17 +3,21 @@ package com.microgames.fallenempire.fleet.rules;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.microgames.fallenempire.colony.rules.PopulationRules;
+
 /**
  * Colonización (docs/plan-colonias.md 9.1, P10): una flota parada con una nave colonia la gasta en un planeta libre de
- * su sistema; la colonia nace con su distrito orbital, que es la base de ese planeta, y algunos colonos según la
- * habitabilidad. Las lunas no se colonizan así (colonia lunar, una obra de la colonia del planeta). Puras.
+ * su sistema; la colonia nace con su distrito orbital, que es la base de ese planeta, y sus colonos: todos si es
+ * habitable, el mínimo si no. Las lunas no se colonizan así (colonia lunar, una obra de la colonia del planeta). Puras.
  */
 public final class ColonizationRules {
 
     /** Código de la clase nave colonia en el catálogo de naves. */
     public static final String COLONY_SHIP = "COLONY_SHIP";
-    /** Colonos que lleva una nave colonia a un planeta de habitabilidad 100 %. */
-    public static final double SETTLERS = 200;
+    /** Colonos que lleva una nave colonia a un planeta habitable. */
+    public static final double SETTLERS = 1000;
+    /** Metal que deja la nave colonia en el almacén de la colonia nueva, para sus primeros edificios. */
+    public static final double START_METAL = 100;
 
     public static final String MOVING = "La flota tiene que estar parada en el sistema del planeta.";
     public static final String ENGAGED = "La flota está trabada en combate.";
@@ -54,8 +58,8 @@ public final class ColonizationRules {
         return out;
     }
 
-    /** Colonos de la colonia nueva. */
-    public static double settlers(int habitabilityPercent) {
-        return SETTLERS * Math.max(0, habitabilityPercent) / 100.0;
+    /** Colonos de la colonia nueva; al menos, los que tiene toda colonia ({@link PopulationRules#founders}). */
+    public static double settlers(boolean habitable) {
+        return PopulationRules.founders(SETTLERS, habitable);
     }
 }

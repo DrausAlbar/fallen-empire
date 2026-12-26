@@ -3,7 +3,7 @@ package com.microgames.fallenempire.colony.view;
 import java.util.List;
 
 /**
- * Página "Mis colonias" de la web de colonias (empire.html): el marco común, unas cifras del conjunto y una tarjeta
+ * Página "Colonias" de la web de colonias (empire.html): el marco común, unas cifras del conjunto y una tarjeta
  * por colonia. Records sin entidades.
  */
 public final class ColoniesView {

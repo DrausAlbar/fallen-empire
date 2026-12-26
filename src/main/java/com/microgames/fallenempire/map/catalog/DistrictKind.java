@@ -8,9 +8,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * Tipo de distrito natural (Habitable, Fértil, Yacimiento, Yermo). Un distrito puede tener varios; si dos se excluyen,
- * gana el que va antes por código. Los de {@code sourceFamilies} llevan una fuente (recurso + riqueza) de esas familias.
- * El de reserva ({@code fallback}) es el que queda si a un distrito no le toca ninguno.
+ * Terreno de un distrito natural (docs/diseno-distritos.md 3): Llanura, Colinas, Montaña… Cada distrito tiene uno, según
+ * su clima y el tipo de planeta ({@link DistrictRules#terrains}). El terreno fija sus cupos de edificio, cambia su
+ * urbanizabilidad, dice qué edificios admite (por su código, en cada construcción) y trae entre {@code minDeposits} y
+ * {@code maxDeposits} <b>yacimientos</b> (recurso + riqueza), cada uno en uno de sus cupos y de las familias que diga
+ * {@link WeightTable#TERRAIN_FAMILIES}.
  */
 @Entity
 @Table(name = "fe_district_kind")
@@ -18,16 +20,33 @@ public class DistrictKind extends PlaceEntry {
 
     public static final int MAX_CODES = 100;
 
-    /** Códigos de los tipos de distrito con los que no puede coincidir, separados por comas. */
-    @Column(nullable = false, length = MAX_CODES)
-    private String excludes = "";
+    /** Cupos de edificio de los distritos de este terreno. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 5")
+    private int slots = 5;
 
-    /** Códigos de las familias de recursos de su fuente, separados por comas (vacío: no lleva fuente). */
-    @Column(nullable = false, length = MAX_CODES)
-    private String sourceFamilies = "";
+    /** Niveles de urbanizabilidad que suma o resta a la del clima (Montaña: −1). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int urbanSteps;
 
-    @Column(nullable = false)
-    private boolean fallback;
+    /** Clima que tiene siempre este terreno (Asteroides: Sin atmósfera); vacío: el que salga del planeta. */
+    @Column(nullable = false, length = 10, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String fixedClimate = "";
+
+    /** Característica que tiene siempre este terreno (Archipiélago: Costa); vacío: ninguna. */
+    @Column(nullable = false, length = 10, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String fixedFeature = "";
+
+    /** Códigos de las características que nunca salen en este terreno, separados por comas. */
+    @Column(nullable = false, length = MAX_CODES, columnDefinition = "VARCHAR(100) NOT NULL DEFAULT ''")
+    private String blockedZones = "";
+
+    /** Yacimientos que trae un distrito de este terreno, como poco. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int minDeposits;
+
+    /** Y como mucho (0 = nunca trae; nunca más que cupos tenga el distrito). */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int maxDeposits;
 
     protected DistrictKind() {
     }
@@ -36,19 +55,23 @@ public class DistrictKind extends PlaceEntry {
         super(code, name);
     }
 
-    public String getExcludes() { return excludes; }
-    public void setExcludes(String excludes) { this.excludes = excludes; }
-    public String getSourceFamilies() { return sourceFamilies; }
-    public void setSourceFamilies(String sourceFamilies) { this.sourceFamilies = sourceFamilies; }
-    public boolean isFallback() { return fallback; }
-    public void setFallback(boolean fallback) { this.fallback = fallback; }
+    public int getSlots() { return slots; }
+    public void setSlots(int slots) { this.slots = slots; }
+    public int getUrbanSteps() { return urbanSteps; }
+    public void setUrbanSteps(int urbanSteps) { this.urbanSteps = urbanSteps; }
+    public String getFixedClimate() { return fixedClimate; }
+    public void setFixedClimate(String fixedClimate) { this.fixedClimate = fixedClimate == null ? "" : fixedClimate; }
+    public String getFixedFeature() { return fixedFeature; }
+    public void setFixedFeature(String fixedFeature) { this.fixedFeature = fixedFeature == null ? "" : fixedFeature; }
+    public String getBlockedZones() { return blockedZones; }
+    public void setBlockedZones(String blockedZones) { this.blockedZones = blockedZones == null ? "" : blockedZones; }
+    public int getMinDeposits() { return minDeposits; }
+    public void setMinDeposits(int minDeposits) { this.minDeposits = minDeposits; }
+    public int getMaxDeposits() { return maxDeposits; }
+    public void setMaxDeposits(int maxDeposits) { this.maxDeposits = maxDeposits; }
 
-    public List<String> excludedCodes() {
-        return codes(excludes);
-    }
-
-    public List<String> sourceFamilyCodes() {
-        return codes(sourceFamilies);
+    public List<String> blockedZoneCodes() {
+        return codes(blockedZones);
     }
 
     /** Lista de códigos de un campo separado por comas. */

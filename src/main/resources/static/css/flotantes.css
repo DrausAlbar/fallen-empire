@@ -1,0 +1,51 @@
+/* Tarjetas flotantes (.co-flotante) de la web de colonias: la de un recurso (fragments/flotantes_fr.html) y la de un
+   edificio de la lista (planeta_fr :: plEdificios). Van dentro de lo que las abre, que lleva data-flotante;
+   js/colonia-flotantes.js las abre en la capa de arriba (popover) y las coloca, así ninguna tabla las recorta. */
+[data-flotante] { cursor: help; }
+a[data-flotante] { cursor: pointer; }
+.co-flotante {
+    position: fixed;
+    inset: auto;
+    display: none;
+    gap: 2px;
+    min-width: 170px;
+    margin: 0;
+    padding: 9px 12px;
+    border: 1px solid color-mix(in srgb, var(--tier, var(--orn)) 55%, transparent);
+    border-top: 2px solid var(--tier, var(--orn));
+    border-radius: 5px;
+    background: color-mix(in srgb, #000 45%, var(--orn-fondo));
+    box-shadow: 0 8px 22px rgb(0 0 0 / 55%);
+    color: var(--orn-texto-suave);
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: left;
+    white-space: nowrap;
+    pointer-events: none;
+}
+.co-flotante:popover-open { display: grid; }
+.co-flotante > strong { color: var(--orn-texto-fuerte); font-size: 0.9rem; }
+.co-flotante > span { display: flex; justify-content: space-between; gap: 18px; }
+.co-flotante b { color: var(--orn-texto-fuerte); font-variant-numeric: tabular-nums; }
+.co-flotante b.bien { color: var(--orn-ok); }
+.co-flotante b.mal { color: var(--orn-peligro); }
+.co-flotante em { color: var(--orn-aviso); font-style: normal; }
+.co-flotante small { font-size: 0.7rem; }
+.co-flotante .fe-rec { width: 18px; height: 18px; }
+.co-flotante .fe-ico { width: 18px; height: 18px; margin-right: 0.45em; color: var(--orn); }
+.co-flotante > .co-flotante-total {
+    margin-top: 2px;
+    padding-top: 3px;
+    border-top: 1px solid color-mix(in srgb, var(--tier, var(--orn)) 30%, transparent);
+}
+.co-flotante > .co-flotante-titulo {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid color-mix(in srgb, var(--orn) 25%, transparent);
+    color: var(--orn-2);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}

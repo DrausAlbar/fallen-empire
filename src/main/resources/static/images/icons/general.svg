@@ -244,6 +244,13 @@
     </g>
   </symbol>
 
+  <!-- Cerrar: aspa -->
+  <symbol id="ico-cerrar" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M6.5 6.5 L17.5 17.5 M17.5 6.5 L6.5 17.5"/>
+    </g>
+  </symbol>
+
   <!-- Editar: lápiz -->
   <symbol id="ico-editar" viewBox="0 0 24 24">
     <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">

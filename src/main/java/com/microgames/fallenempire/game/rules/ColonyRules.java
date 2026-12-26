@@ -24,8 +24,10 @@ public class ColonyRules {
     public static final int STANDARD_PULSE_SECONDS = 600;
     public static final ProtectionMode STANDARD_PROTECTION = ProtectionMode.IMPERIAL;
     public static final int STANDARD_POINTS_GOAL = 0;
-    /** Provisional hasta fijar los precios (P5c, paso 4.6b). */
-    public static final int STANDARD_STARTING_CREDITS = 1000;
+    /** Créditos con los que nace un imperio (24-12-2026: × 10, con los precios nuevos de las mercancías). */
+    public static final int STANDARD_STARTING_CREDITS = 10_000;
+    /** Los de antes: un tipo de partida que aún los tiene pasa a los nuevos ({@link #ensureStartingCredits}). */
+    static final int OLD_STARTING_CREDITS = 1000;
     /** Ciclos de paz al empezar la partida: nadie combate ni asedia (si la protección lo da). */
     public static final int STANDARD_PEACE_CYCLES = 1;
     /** Ciclos de protección de novato de quien entra con la partida empezada (si la protección lo da). */
@@ -49,7 +51,7 @@ public class ColonyRules {
     @Column(name = "colony_points_goal", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
     private int pointsGoal = STANDARD_POINTS_GOAL;
 
-    @Column(name = "colony_starting_credits", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 1000")
+    @Column(name = "colony_starting_credits", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 10000")
     private int startingCredits = STANDARD_STARTING_CREDITS;
 
     @Column(name = "colony_peace_cycles", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 1")
@@ -85,6 +87,15 @@ public class ColonyRules {
         r.peaceCycles = peaceCycles;
         r.newcomerCycles = newcomerCycles;
         return r;
+    }
+
+    /** Pone los créditos iniciales nuevos si siguen siendo los de antes; devuelve si cambia algo. */
+    public boolean ensureStartingCredits() {
+        if (startingCredits != OLD_STARTING_CREDITS) {
+            return false;
+        }
+        startingCredits = STANDARD_STARTING_CREDITS;
+        return true;
     }
 
     /** Si la partida tiene mapa (es de colonias). */

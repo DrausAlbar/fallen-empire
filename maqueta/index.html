@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!-- Maqueta del inicio de la web de colonias. Usa los CSS, JS y SVG reales de src/main/resources/static: lo que se
+     cambie ahí se ve al recargar. Se sirve con `node maqueta/servir.js` (no abrir con doble clic: las máscaras SVG
+     no cargan desde file://). Al pasarla a Thymeleaf: rutas con @{...}, el set con ornSet y los fragmentos de
+     fragments/ornaments_fr.html; herramientas.* son solo de la maqueta. -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Colonias</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <link rel="stylesheet" href="/herramientas.css">
+</head>
+<body class="cw orn-imperial">
+
+<header class="cw-banner">
+    <div class="cw-banner-fondo" id="cw-banner-fondo"></div>
+    <span class="cw-banner-hueco">Imagen del banner · 1920 × 680</span>
+
+    <nav class="orn-nav cw-nav" aria-label="Principal">
+        <a href="/" class="activo" aria-current="page">Inicio</a>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-colonias">Colonias</button>
+            <ul class="cw-menu-lista" id="menu-colonias">
+                <li><a href="/resumen.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Resumen</a></li>
+                <li><a href="/colonias.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis colonias</a></li>
+                <li><a href="/dominio.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Dominio</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Recursos</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Construcciones</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-flotas">Flotas</button>
+            <ul class="cw-menu-lista" id="menu-flotas">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis flotas</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Astillero</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Logística</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-diplomacia">Diplomacia</button>
+            <ul class="cw-menu-lista" id="menu-diplomacia">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Facciones</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Tratados</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Alianzas</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-galaxia">Galaxia</button>
+            <ul class="cw-menu-lista" id="menu-galaxia">
+                <li><a href="/mapa.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mapa</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Sectores</a></li>
+                <li><a href="/planetas.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Planetas (prueba)</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Crónica del imperio</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="cw-hero">
+        <p class="cw-hero-antetitulo">Colonias</p>
+        <h1 class="cw-hero-titulo">Fallen Empire</h1>
+        <div class="orn-sep" aria-hidden="true">
+            <svg class="orn-ico"><use href="/images/ornaments/imperial/ornamentos.svg#orn-medallon"/></svg>
+        </div>
+        <p class="cw-hero-lema">Texto de relleno: el lema de la página principal.</p>
+        <a href="/colonias.html" class="cw-boton">Entrar</a>
+    </div>
+</header>
+
+<main class="cw-contenido">
+    <h2 class="orn-titulo">
+        <svg class="orn-ala" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+        <span>Contenido</span>
+        <svg class="orn-ala der" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+    </h2>
+    <div class="cw-rejilla">
+        <section class="orn-panel cw-franja seccion"><p>Hueco de contenido 1.</p></section>
+        <section class="orn-panel cw-franja seccion"><p>Hueco de contenido 2.</p></section>
+        <section class="orn-panel cw-franja seccion"><p>Hueco de contenido 3.</p></section>
+    </div>
+</main>
+
+<script src="/js/colonias-nav.js" defer></script>
+<script src="/herramientas.js" defer></script>
+</body>
+</html>

@@ -13,6 +13,7 @@
 <link rel="stylesheet" th:href="@{/css/admin.css}">
 <link rel="stylesheet" th:href="@{/css/admin-resources.css}">
 <link rel="stylesheet" th:href="@{/css/admin-places.css}">
+<link rel="stylesheet" th:href="@{/css/admin-constructions.css}">
 
 <main>
 <div class="adm-layout">
@@ -80,8 +81,8 @@
         <th:block th:case="'autoCombat'"><h3>Combate automático</h3>
             <p>Calibración del combate automático del modo colonias contra el duelo táctico.</p></th:block>
         <th:block th:case="'constructions'"><h3>Construcciones</h3>
-            <p>Lo que se construye en las colonias: en qué distritos va, hasta qué nivel y lo que cuesta, tarda y
-                aporta cada nivel.</p></th:block>
+            <p>Lo que se construye en las colonias, por familias y por el nivel de lo que producen. Elige un edificio en
+                el árbol para ver y editar sus valores.</p></th:block>
         <th:block th:case="'places'"><h3>Lugares</h3>
             <p>Catálogo del mapa del modo colonias: galaxia, sectores, estrellas, planetas, distritos, rasgos y
                 riqueza, con los porcentajes de cada nivel de la cascada.</p></th:block>

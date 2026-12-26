@@ -101,7 +101,8 @@ public final class GalaxyStore {
 
     private static Planet planet(Galaxy galaxy, List<StarSystem> systems, Planet parent, Body b) {
         Planet e = new Planet(galaxy, systems.get(b.system()), parent, b.orbit(), b.name(), b.typeCode(), b.sizeCode());
-        e.setHabitabilityPercent(b.habitabilityPercent());
+        e.setOrbitBand(b.orbitBand());
+        e.setHabitable(b.habitable());
         e.setDistrictCount(b.districts().size());
         e.setHome(b.home());
         return e;
@@ -112,10 +113,12 @@ public final class GalaxyStore {
         List<DistrictSource> sources = new ArrayList<>();
         for (int i = 0; i < map.bodies().size(); i++) {
             for (District d : map.bodies().get(i).districts()) {
-                PlanetDistrict e = new PlanetDistrict(bodies.get(i), d.position(), String.join(",", d.kinds()));
+                PlanetDistrict e = new PlanetDistrict(bodies.get(i), d.position(), d.kindCode(), d.slots(),
+                        String.join(",", d.zones()));
                 districts.add(e);
                 for (Source s : d.sources()) {
-                    sources.add(new DistrictSource(e, s.kindCode(), s.resourceCode(), s.richnessCode(), s.yieldPercent()));
+                    sources.add(new DistrictSource(e, s.slot(), s.kindCode(), s.resourceCode(), s.richnessCode(),
+                            s.yieldPercent()));
                 }
             }
         }

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Placas metálicas -->
+  <path d="M3 30.5 L24 41 L24 45 L3 34.5 Z" fill="#6a7c8e"/>
+  <path d="M45 30.5 L24 41 L24 45 L45 34.5 Z" fill="#4f5f70"/>
+  <path d="M24 20 L45 30.5 L24 41 L3 30.5 Z" fill="#8fa1b3"/>
+  <path d="M3 22.5 L24 33 L24 37 L3 26.5 Z" fill="#76899b"/>
+  <path d="M45 22.5 L24 33 L24 37 L45 26.5 Z" fill="#566778"/>
+  <path d="M24 12 L45 22.5 L24 33 L3 22.5 Z" fill="#a9bacb"/>
+  <path d="M3 14.5 L24 25 L24 29 L3 18.5 Z" fill="#8395a7"/>
+  <path d="M45 14.5 L24 25 L24 29 L45 18.5 Z" fill="#5f7082"/>
+  <path d="M24 4 L45 14.5 L24 25 L3 14.5 Z" fill="#cbd8e4"/>
+  <ellipse cx="24" cy="8" rx="2" ry="1.1" fill="#6f8092"/>
+  <ellipse cx="10.5" cy="14.5" rx="2" ry="1.1" fill="#6f8092"/>
+  <ellipse cx="37.5" cy="14.5" rx="2" ry="1.1" fill="#6f8092"/>
+  <ellipse cx="24" cy="21.2" rx="2" ry="1.1" fill="#6f8092"/>
+</svg>

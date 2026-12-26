@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="150" viewBox="0 0 900 150">
+  <!-- Campo volcánico: máscara (solo cuenta la opacidad); el color lo pone css/terrenos.css. Se repite en horizontal. -->
+  <ellipse cx="240" cy="30" rx="10.4" ry="5.6" fill-opacity=".16"/>
+  <ellipse cx="249" cy="21" rx="14.3" ry="7.7" fill-opacity=".16"/>
+  <ellipse cx="264" cy="14" rx="18.2" ry="9.8" fill-opacity=".16"/>
+  <ellipse cx="284" cy="9" rx="20.8" ry="11.2" fill-opacity=".16"/>
+  <ellipse cx="308" cy="7" rx="19.5" ry="10.5" fill-opacity=".16"/>
+  <ellipse cx="332" cy="8" rx="14.3" ry="7.7" fill-opacity=".16"/>
+  <ellipse cx="690" cy="36.6" rx="9.4" ry="5" fill-opacity=".16"/>
+  <ellipse cx="698.1" cy="28.5" rx="12.9" ry="6.9" fill-opacity=".16"/>
+  <ellipse cx="711.6" cy="22.2" rx="16.4" ry="8.8" fill-opacity=".16"/>
+  <ellipse cx="729.6" cy="17.7" rx="18.7" ry="10.1" fill-opacity=".16"/>
+  <ellipse cx="751.2" cy="15.9" rx="17.6" ry="9.4" fill-opacity=".16"/>
+  <ellipse cx="772.8" cy="16.8" rx="12.9" ry="6.9" fill-opacity=".16"/>
+  <path d="M-130 150 C-35 125 34.4 82 44 48 L53.6 52 L64.8 51 L76 48 C85.6 82 155 125 250 150 Z" fill-opacity="0.22"/>
+  <path d="M770 150 C865 125 934.4 82 944 48 L953.6 52 L964.8 51 L976 48 C985.6 82 1055 125 1150 150 Z" fill-opacity="0.22"/>
+  <path d="M270 150 C370 125 441.2 78 452 44 L462.8 48 L475.4 47 L488 44 C498.8 78 570 125 670 150 Z" fill-opacity="0.22"/>
+  <path d="M680 150 C770 125 837.6 86 846 52 L854.4 56 L864.2 55 L874 52 C882.4 86 950 125 1040 150 Z" fill-opacity="0.2"/>
+  <path d="M-220 150 C-130 125 -62.4 86 -54 52 L-45.6 56 L-35.8 55 L-26 52 C-17.6 86 50 125 140 150 Z" fill-opacity="0.2"/>
+  <path d="M20 150 C130 125 204.8 66 218 32 L231.2 36 L246.6 35 L262 32 C275.2 66 350 125 460 150 Z" fill-opacity="0.38"/>
+  <path d="M229 36 L248.8 35 L245.5 50 L259.8 66 L251 82 L273 150 L255.4 150 L240 84 L246.6 67 L233.4 52 Z M233.4 52 L218 76 L222.4 94 L215.8 76 Z" fill-opacity="0.6"/>
+  <path d="M490 150 C590 125 659.6 74 671 40 L682.4 44 L695.7 43 L709 40 C720.4 74 790 125 890 150 Z" fill-opacity="0.38"/>
+  <path d="M680.5 44 L697.6 43 L694.8 58 L707.1 74 L699.5 90 L718.5 150 L703.3 150 L690 92 L695.7 75 L684.3 60 Z M684.3 60 L671 84 L674.8 102 L669.1 84 Z" fill-opacity="0.6"/>
+  <path d="M0 112 L60 104 L110 116 L190 108 L260 120 L340 106 L430 118 L500 104 L590 116 L650 110 L740 120 L820 106 L900 112 L900 150 L0 150 Z" fill-opacity="0.35"/>
+  <path d="M30 128 L70 125 L90 130 L135 126 L165 131 L120 132 L90 135 L60 131 Z" fill-opacity="0.6"/>
+  <path d="M270 126 L310 123 L330 128 L375 124 L405 129 L360 130 L330 133 L300 129 Z" fill-opacity="0.6"/>
+  <path d="M480 130 L520 127 L540 132 L585 128 L615 133 L570 134 L540 137 L510 133 Z" fill-opacity="0.6"/>
+  <path d="M740 128 L780 125 L800 130 L845 126 L875 131 L830 132 L800 135 L770 131 Z" fill-opacity="0.6"/>
+</svg>

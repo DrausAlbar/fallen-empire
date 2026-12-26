@@ -40,13 +40,23 @@ public class ColonyBuilding {
     @Column(nullable = false)
     private int level;
 
-    /** Reparto de la producción entre las recetas de su edificio: "REC001=60;REC002=40" (vacío = a partes iguales). */
+    /** Grupos de trabajadores que el jugador ha puesto en cada receta: "REC001=3;REC002=1" (vacío = se reparten solos,
+     * colony.rules.RecipeCrews). Vale como proporción: las partidas antiguas guardan porcentajes. */
     @Column(nullable = false, length = 500, columnDefinition = "VARCHAR(500) NOT NULL DEFAULT ''")
     private String allocation = "";
 
     /** Lo que lleva hecho del lote en curso de cada receta: "REC001=0.4;REC002=0.1". */
     @Column(nullable = false, length = 500, columnDefinition = "VARCHAR(500) NOT NULL DEFAULT ''")
     private String progress = "";
+
+    /** Receta en la que está especializado (colony.rules.SpecializationRules) o, en un gobierno de distrito, el nombre de
+     * la especialización de su distrito (colony.catalog.DistrictSpecialization); o vacío. */
+    @Column(nullable = false, length = 10, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String specialization = "";
+
+    /** Grupos de trabajadores que ha fijado el jugador, o null si se asignan solos (colony.rules.Workforce). */
+    @Column(name = "wanted_workers", columnDefinition = "INT NULL")
+    private Integer wantedWorkers;
 
     /** Defensas (paso 7.4): unidades destruidas en combate que aún no se han reparado. */
     @Column(name = "defense_lost", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
@@ -77,7 +87,11 @@ public class ColonyBuilding {
     public void setAllocation(String allocation) { this.allocation = allocation; }
     public String getProgress() { return progress; }
     public void setProgress(String progress) { this.progress = progress; }
+    public String getSpecialization() { return specialization; }
+    public void setSpecialization(String code) { this.specialization = code == null ? "" : code; }
     public void setLevel(int level) { this.level = level; }
+    public Integer getWantedWorkers() { return wantedWorkers; }
+    public void setWantedWorkers(Integer groups) { this.wantedWorkers = groups; }
     public int getDefenseLost() { return defenseLost; }
     public void setDefenseLost(int defenseLost) { this.defenseLost = Math.max(0, defenseLost); }
     public double getDefenseDamage() { return defenseDamage; }

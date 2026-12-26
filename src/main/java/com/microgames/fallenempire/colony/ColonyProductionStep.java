@@ -2,47 +2,39 @@ package com.microgames.fallenempire.colony;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
-import com.microgames.fallenempire.colony.catalog.ConstructionType;
+import com.microgames.fallenempire.colony.rules.EnergyBalance;
 import com.microgames.fallenempire.colony.rules.ProductionRules;
 import com.microgames.fallenempire.colony.rules.Shares;
-import com.microgames.fallenempire.economy.catalog.ProductionBuilding;
-import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
 import com.microgames.fallenempire.game.engine.PulseContext;
 import com.microgames.fallenempire.game.engine.PulseStage;
 import com.microgames.fallenempire.game.engine.PulseStep;
-import com.microgames.fallenempire.map.DistrictSource;
-import com.microgames.fallenempire.map.DistrictSourceRepository;
-import com.microgames.fallenempire.map.PlanetDistrict;
 
 /**
  * Etapa de producción del pulso (docs/plan-colonias.md 4.5): en cada colonia, por orden de id, sus edificios extraen
- * de la fuente de su distrito o avanzan los lotes de sus recetas ({@link ProductionRules}). Sin azar.
+ * de la fuente de su distrito o avanzan los lotes de sus recetas ({@link ProductionRules}). Lo que rinde cada uno
+ * lo calcula {@link ColonyOutput}; aquí se aplica al almacén ({@link ColonyStore}): solo se
+ * fabrica lo que cabe, y la energía que sobra o falta pasa por la reserva. De lo que se queda parado avisa
+ * {@link StopNotices}. Sin azar.
  */
 @Component
 public class ColonyProductionStep implements PulseStep {
 
     private final ColonyRepository colonies;
-    private final ColonyBuildingRepository buildings;
-    private final ColonySites sites;
-    private final DistrictSourceRepository sources;
-    private final ProductionBuildingRepository productionBuildings;
     private final ColonyStocks stocks;
     private final ColonyEconomy economy;
+    private final ColonyOutput output;
+    private final StopNotices notices;
 
-    public ColonyProductionStep(ColonyRepository colonies, ColonyBuildingRepository buildings, ColonySites sites,
-                                DistrictSourceRepository sources, ProductionBuildingRepository productionBuildings,
-                                ColonyStocks stocks, ColonyEconomy economy) {
+    public ColonyProductionStep(ColonyRepository colonies, ColonyStocks stocks, ColonyEconomy economy,
+                                ColonyOutput output, StopNotices notices) {
+        this.notices = notices;
         this.colonies = colonies;
-        this.buildings = buildings;
-        this.sites = sites;
-        this.sources = sources;
-        this.productionBuildings = productionBuildings;
         this.stocks = stocks;
         this.economy = economy;
+        this.output = output;
     }
 
     @Override
@@ -58,79 +50,65 @@ public class ColonyProductionStep implements PulseStep {
     @Override
     public void run(PulseContext context) {
         ColonyEconomy.Catalog catalog = economy.catalog();
-        Map<String, Double> extractionPerPulse = new java.util.HashMap<>();
-        productionBuildings.findAll().forEach(b -> extractionPerPulse.put(b.getCode(), b.getExtractionPerPulse()));
+        Map<String, Double> extractionPerPulse = output.extractionRates();
         for (Colony colony : colonies.findByGameIdOrderById(context.game().getId())) {
-            produce(colony, catalog, extractionPerPulse);
+            produce(context, colony, catalog, extractionPerPulse);
         }
     }
 
-    void produce(Colony colony, ColonyEconomy.Catalog catalog, Map<String, Double> extractionPerPulse) {
-        ColonyEconomy.Status status = economy.status(colony, catalog);
-        for (ColonyBuilding b : buildings.findByColonyIdOrderById(colony.getId())) {
-            ConstructionType t = catalog.types().get(b.getTypeCode());
-            if (t == null || t.getProductionBuilding() == null || t.getProductionBuilding().isEmpty()) {
-                continue;
-            }
-            double coverage = t.getEnergy() > 0 ? 1 : status.energy().coverage();
-            double rate = ProductionRules.rate(b.getLevel(), status.staffing(), status.stability(), coverage);
-            if (rate <= 0) {
-                continue;
-            }
-            if (t.isExtraction()) {
-                extract(colony, b, rate, extractionPerPulse.getOrDefault(t.getProductionBuilding(),
-                        ProductionBuilding.DEFAULT_EXTRACTION_PER_PULSE));
-            } else {
-                manufacture(colony, b, catalog.lines(t.getProductionBuilding()), rate);
-            }
+    private void produce(PulseContext context, Colony colony, ColonyEconomy.Catalog catalog,
+                         Map<String, Double> extractionPerPulse) {
+        ColonyStore store = stocks.open(colony, catalog);
+        EnergyBalance energy = economy.status(colony, catalog).energy();
+        List<ColonyOutput.Work> plan = output.plan(colony, catalog, extractionPerPulse);
+        for (ColonyOutput.Work w : plan) {
+            w.extracted().forEach(store::add);
+            manufacture(store, w);
         }
+        store.settleEnergy(energy);
+        notices.production(context, colony, store, ColonyStops.of(plan, store), catalog);
     }
 
-    private void extract(Colony colony, ColonyBuilding b, double rate, double perPulse) {
-        Optional<PlanetDistrict> district = sites.districts(colony).stream()
-                .filter(d -> d.getPosition() == b.getPosition()).findFirst();
-        Optional<DistrictSource> source = district.flatMap(d -> sources.findByDistrictIdOrderById(d.getId()).stream()
-                .findFirst());
-        source.ifPresent(s -> stocks.add(colony, s.getResourceCode(),
-                ProductionRules.extraction(perPulse, s.getYieldPercent(), rate)));
-    }
-
-    private void manufacture(Colony colony, ColonyBuilding b, List<ColonyEconomy.Line> lines, double rate) {
-        if (lines.isEmpty()) {
+    private static void manufacture(ColonyStore store, ColonyOutput.Work w) {
+        if (w.batches().isEmpty()) {
             return;
         }
-        Map<String, Double> fractions = Shares.fractions(b.getAllocation(),
-                lines.stream().map(ColonyEconomy.Line::code).toList());
+        ColonyBuilding b = w.building();
         Map<String, Double> progress = Shares.parse(b.getProgress());
-        for (ColonyEconomy.Line line : lines) {
-            double p = ProductionRules.advance(progress.getOrDefault(line.code(), 0.0), rate,
-                    fractions.getOrDefault(line.code(), 0.0), line.pulsesPerBatch());
-            while (p >= 1) {
-                if (!hasIngredients(colony, line)) {
-                    p = 1;
-                    break;
-                }
-                for (ColonyEconomy.Ingredient i : line.ingredients()) {
-                    if (i.stored()) {
-                        stocks.takeUpTo(colony, i.code(), i.quantity());
-                    }
-                }
-                if (line.storedOutput()) {
-                    stocks.add(colony, line.productCode(), line.outputQuantity());
-                }
-                p -= 1;
+        for (ColonyOutput.Batch batch : w.batches()) {
+            ColonyEconomy.Line line = batch.line();
+            double p = batch.advance(progress.getOrDefault(line.code(), 0.0));
+            double finished = Math.floor(p);
+            double made = Math.min(finished,
+                    Math.min(possibleBatches(store, line, w.reserves()), store.batchesThatFit(line)));
+            if (made > 0) {
+                finish(store, line, made, w.reserves());
             }
-            progress.put(line.code(), p);
+            progress.put(line.code(), made < finished ? 1 : p - made); // sin ingredientes o sin sitio espera un lote
         }
         b.setProgress(Shares.format(progress));
     }
 
-    private boolean hasIngredients(Colony colony, ColonyEconomy.Line line) {
+    /** Saca esos lotes: gasta sus ingredientes y guarda el producto y los coproductos (de estos, lo que quepa). */
+    private static void finish(ColonyStore store, ColonyEconomy.Line line, double batches, boolean reserves) {
         for (ColonyEconomy.Ingredient i : line.ingredients()) {
-            if (i.stored() && stocks.amount(colony, i.code()) + 1e-9 < i.quantity()) {
-                return false;
+            if (i.stored()) {
+                store.use(i.code(), i.quantity() * batches, reserves);
             }
         }
-        return true;
+        if (line.storedOutput()) {
+            store.add(line.productCode(), line.outputQuantity() * batches);
+        }
+        for (ColonyEconomy.Ingredient c : line.coproducts()) {
+            if (c.stored()) {
+                store.add(c.code(), c.quantity() * batches);
+            }
+        }
+    }
+
+    /** Lotes enteros para los que hay ingredientes en el almacén y, si puede gastarlas, en las reservas. */
+    private static double possibleBatches(ColonyStore store, ColonyEconomy.Line line, boolean reserves) {
+        return line.ingredients().stream().mapToDouble(i -> store.batchesWith(i, reserves)).min()
+                .orElse(Double.MAX_VALUE);
     }
 }

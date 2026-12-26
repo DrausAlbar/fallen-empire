@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Cobre -->
+  <path d="M10 31 L25 24 A7 7 0 0 1 28 37 L13 44.3 Z" fill="#c4622c"/>
+  <path d="M10 31 L25 24 L29 25.5 L14 33 Z" fill="#ffb27d"/>
+  <circle cx="10" cy="38" r="7" fill="#f08a4b"/>
+  <circle cx="10" cy="38" r="4.2" fill="#7d3714"/>
+  <path d="M25 31 L40 24 A7 7 0 0 1 43 37 L28 44.3 Z" fill="#c4622c"/>
+  <path d="M25 31 L40 24 L44 25.5 L29 33 Z" fill="#ffb27d"/>
+  <circle cx="25" cy="38" r="7" fill="#f08a4b"/>
+  <circle cx="25" cy="38" r="4.2" fill="#7d3714"/>
+  <path d="M17.5 18 L32.5 11 A7 7 0 0 1 35.5 24 L20.5 31.3 Z" fill="#c4622c"/>
+  <path d="M17.5 18 L32.5 11 L36.5 12.5 L21.5 20 Z" fill="#ffb27d"/>
+  <circle cx="17.5" cy="25" r="7" fill="#f08a4b"/>
+  <circle cx="17.5" cy="25" r="4.2" fill="#7d3714"/>
+</svg>

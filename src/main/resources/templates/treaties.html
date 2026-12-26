@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<!-- Tratados (web de colonias, docs/web-colonias.md): marco común de fragments/colonias_fr.html, propuestas recibidas y
+     enviadas, los demás dominios con la relación y los tratados, proponer un tratado y los que están en vigor. La
+     alianza, en diplomacy.html. Piezas comunes en dominio-resumen.css y colonias-web.css (tablas, formularios); las
+     propias, en diplomacy.css. page = DiplomacyViewService.Page, frame = DomainFrame. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Tratados', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+    <link rel="stylesheet" th:href="@{/css/diplomacy.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal" th:with="g=${frame.gameId()}">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Tratados')}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+
+        <p class="cw-explica">Sin tratados, los dominios son neutrales: sus flotas se cruzan sin combatir y nadie puede
+            asediar a otro. Para atacar hay que declarar la guerra, que empieza dentro de
+            <strong th:text="${page.warNotice()}"></strong> y se anuncia a todos. Un tratado roto también avisa a todos
+            y deja de valer pasado ese plazo.</p>
+        <p class="cw-aviso aviso" th:unless="${page.free()}">Tu alianza no permite tratados libres: los tratados con
+            otros dominios los firma su líder.</p>
+
+        <!-- Propuestas recibidas y enviadas -->
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dp-propuestas"
+                 th:unless="${#lists.isEmpty(page.incoming()) and #lists.isEmpty(page.outgoing())}">
+            <header><h3 id="dp-propuestas">Propuestas</h3></header>
+            <th:block th:unless="${#lists.isEmpty(page.incoming())}">
+                <h4 class="dr-sub dp-primero">Recibidas</h4>
+                <div class="dp-tabla">
+                    <table class="cw-tabla">
+                        <thead><tr><th>De</th><th>Tratado</th><th>Detalle</th><th>Caduca en</th><th></th></tr></thead>
+                        <tbody>
+                        <tr th:each="p : ${page.incoming()}">
+                            <td th:text="${p.player()}"></td>
+                            <td class="mercancia" th:text="${p.type()}"></td>
+                            <td class="cw-suave" th:text="${p.detail()}"></td>
+                            <td class="num" th:text="${p.expires()}"></td>
+                            <td><div class="dp-acciones">
+                                <form method="post" th:action="@{/games/{g}/diplomacy/treaties/{t}/accept(g=${g},t=${p.id()})}">
+                                    <button type="submit" class="dr-accion principal">Aceptar</button></form>
+                                <form method="post" th:action="@{/games/{g}/diplomacy/treaties/{t}/reject(g=${g},t=${p.id()})}">
+                                    <button type="submit" class="dr-accion">Rechazar</button></form>
+                            </div></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+            <th:block th:unless="${#lists.isEmpty(page.outgoing())}">
+                <h4 class="dr-sub">Enviadas</h4>
+                <div class="dp-tabla">
+                    <table class="cw-tabla">
+                        <thead><tr><th>A</th><th>Tratado</th><th>Detalle</th><th>Caduca en</th><th></th></tr></thead>
+                        <tbody>
+                        <tr th:each="p : ${page.outgoing()}">
+                            <td th:text="${p.player()}"></td>
+                            <td class="mercancia" th:text="${p.type()}"></td>
+                            <td class="cw-suave" th:text="${p.detail()}"></td>
+                            <td class="num" th:text="${p.expires()}"></td>
+                            <td><div class="dp-acciones">
+                                <form method="post" th:action="@{/games/{g}/diplomacy/treaties/{t}/reject(g=${g},t=${p.id()})}">
+                                    <button type="submit" class="dr-accion">Retirar</button></form>
+                            </div></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+        </section>
+
+        <!-- Los demás dominios de la partida y proponer un tratado -->
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dp-dominios">
+            <header>
+                <h3 id="dp-dominios">Dominios de la partida</h3>
+                <ul class="dr-cifras" th:unless="${#lists.isEmpty(page.others())}">
+                    <li><strong th:text="${#lists.size(page.others())}">0</strong>
+                        <th:block th:text="${#lists.size(page.others()) == 1 ? 'otro jugador' : 'otros jugadores'}"></th:block></li>
+                </ul>
+            </header>
+            <p class="dr-vacio" th:if="${#lists.isEmpty(page.others())}">No hay otros dominios en la partida.</p>
+            <div class="dp-tabla" th:unless="${#lists.isEmpty(page.others())}">
+                <table class="cw-tabla">
+                    <thead><tr><th>Jugador</th><th>Alianza</th><th>Relación</th><th>Tratados</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="o : ${page.others()}">
+                        <td class="mercancia" th:text="${o.name()}"></td>
+                        <td class="dr-alianza" th:text="${o.alliance()}"></td>
+                        <td><span class="dr-estado" th:classappend="${'dp-rel-' + o.relationKind()}" th:text="${o.relation()}"></span></td>
+                        <td class="cw-suave" th:text="${#strings.listJoin(o.treaties(), ', ')}"></td>
+                        <td><div class="dp-acciones">
+                            <form method="post" th:if="${o.invitable()}"
+                                  th:action="@{/games/{g}/diplomacy/alliance/invite(g=${g})}">
+                                <input type="hidden" name="player" th:value="${o.playerId()}">
+                                <button type="submit" class="dr-accion">Invitar a la alianza</button></form>
+                        </div></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <th:block th:unless="${#lists.isEmpty(page.others())}">
+                <h4 class="dr-sub">Proponer un tratado o declarar la guerra</h4>
+                <form method="post" class="cw-form" th:action="@{/games/{g}/diplomacy/propose(g=${g})}">
+                    <label class="cw-campo">Jugador
+                        <select class="cw-control" name="player">
+                            <option th:each="o : ${page.others()}" th:unless="${o.allied()}" th:value="${o.playerId()}"
+                                    th:text="${o.name()}"></option>
+                        </select></label>
+                    <label class="cw-campo">Tratado
+                        <select class="cw-control" name="type">
+                            <option th:each="t : ${page.types()}" th:value="${t.value()}" th:text="${t.label()}"
+                                    th:title="${t.description()}"></option>
+                        </select></label>
+                    <label class="cw-campo">Ciclos (no agresión)
+                        <input class="cw-control" type="number" name="cycles" th:min="${page.minCycles()}"
+                               th:max="${page.maxCycles()}" th:value="${page.defaultCycles()}"></label>
+                    <label class="cw-campo">Tributo % (protectorado)
+                        <input class="cw-control" type="number" name="tribute" th:min="${page.minTribute()}"
+                               th:max="${page.maxTribute()}" th:value="${page.defaultTribute()}"></label>
+                    <label class="cw-campo">Papel (protectorado)
+                        <select class="cw-control" name="role">
+                            <option value="protector">Yo protejo</option>
+                            <option value="vassal">Yo soy el vasallo</option>
+                        </select></label>
+                    <button type="submit" class="dr-accion principal">Enviar</button>
+                </form>
+                <dl class="dp-tipos">
+                    <th:block th:each="t : ${page.types()}">
+                        <dt th:text="${t.label()}"></dt>
+                        <dd th:text="${t.description()}"></dd>
+                    </th:block>
+                </dl>
+            </th:block>
+        </section>
+
+        <!-- Tratados en vigor -->
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dp-tratados">
+            <header><h3 id="dp-tratados">Tus tratados</h3></header>
+            <p class="dr-vacio" th:if="${#lists.isEmpty(page.treaties())}">No tienes tratados en vigor.</p>
+            <div class="dp-tabla" th:unless="${#lists.isEmpty(page.treaties())}">
+                <table class="cw-tabla">
+                    <thead><tr><th>Con</th><th>Tratado</th><th>Detalle</th><th>Estado</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="t : ${page.treaties()}">
+                        <td th:text="${t.player()}"></td>
+                        <td class="mercancia" th:text="${t.type()}"></td>
+                        <td class="cw-suave" th:text="${t.detail()}"></td>
+                        <td th:text="${t.status()}"></td>
+                        <td><div class="dp-acciones">
+                            <form method="post" th:if="${t.breakable()}"
+                                  th:action="@{/games/{g}/diplomacy/treaties/{x}/break(g=${g},x=${t.id()})}">
+                                <button type="submit" class="dr-accion peligro">Romper</button></form>
+                        </div></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+</body>
+</html>

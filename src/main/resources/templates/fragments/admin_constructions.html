@@ -1,85 +1,279 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
 <body>
-<!-- Pestaña Economía → Construcciones (AdminConstructionController): lo que se construye en las colonias. -->
+<!-- Pestaña Economía → Construcciones (AdminConstructionController): arriba, el árbol de edificios (categoría → nivel de lo
+     que producen); debajo, el elegido (conRow, con su ficha calculada conSheet) o la ficha en blanco (conRow nulo).
+     Estilos en admin-constructions.css. -->
 <div th:fragment="constructions">
     <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
-    <p class="adm-note mb-3">Cada construcción va en una ranura de los distritos que se marquen (el orbital, en la base
-        del planeta). Subir al nivel n cuesta y tarda n veces lo del nivel 1. Las de extracción solo van en un distrito
-        cuya fuente saque su edificio. La energía positiva se multiplica por el factor solar de la estrella. Por ahora
-        el coste es solo en créditos.</p>
-
-    <div class="con-grid">
-        <form th:each="r : ${conPage.rows()}" method="post" th:action="@{/admin/constructions/{c}(c=${r.code()})}"
-              class="adm-card con-card" th:id="${'c-' + r.code()}">
-            <th:block th:replace="~{fragments/admin_constructions.html :: conFields(${r}, ${conPage})}"></th:block>
-            <div class="d-flex gap-2 mt-2 align-items-center">
-                <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
-                <span class="adm-note small" th:if="${r.used()}">En uso: no se puede borrar.</span>
-                <button type="submit" class="fe-btn con-delete ms-auto" th:unless="${r.used()}"
-                        th:formaction="@{/admin/constructions/{c}/delete(c=${r.code()})}"
-                        onclick="return confirm('¿Borrar esta construcción?')">
-                    <i class="fa-solid fa-trash"></i> Borrar</button>
-            </div>
-        </form>
-
-        <form method="post" th:action="@{/admin/constructions/new}" class="adm-card con-card con-new">
-            <div class="adm-card-title"><i class="fa-solid fa-plus"></i> Nueva construcción</div>
-            <label class="form-label mb-0 adm-note" for="con-new-code">Código</label>
-            <input class="form-control form-control-sm mb-1" id="con-new-code" name="code"
-                   th:value="${conPage.nextCode()}" required>
-            <th:block th:replace="~{fragments/admin_constructions.html :: conFields(null, ${conPage})}"></th:block>
-            <button type="submit" class="fe-btn mt-2"><i class="fa-solid fa-plus"></i> Crear</button>
-        </form>
-    </div>
+    <th:block th:replace="~{fragments/admin_constructions.html :: conTree(${conPage}, ${conRow})}"></th:block>
+    <th:block th:if="${conRow != null}">
+        <th:block th:replace="~{fragments/admin_constructions.html :: conDetail(${conRow}, ${conSheet}, ${conPage})}"></th:block>
+    </th:block>
+    <th:block th:if="${conRow == null}">
+        <th:block th:replace="~{fragments/admin_constructions.html :: conNew(${conPage})}"></th:block>
+    </th:block>
 </div>
 
-<!-- Campos de una construcción (r = null: ficha nueva, con valores por defecto). -->
-<th:block th:fragment="conFields(r, p)">
-    <div class="adm-card-title" th:if="${r != null}">
-        <span th:text="${r.name()}"></span> <code th:text="${r.code()}"></code>
+<!-- Árbol de enlaces (p = página, sel = construcción elegida o null). -->
+<nav th:fragment="conTree(p, sel)" class="adm-card con-tree" aria-label="Edificios">
+    <div class="con-tree-head">
+        <div class="adm-card-title mb-0"><i class="fa-solid fa-sitemap"></i> Edificios
+            <small class="adm-note" th:text="${#lists.size(p.rows())}"></small></div>
+        <a class="fe-btn" th:href="@{/admin/constructions/new}" th:attr="aria-current=${sel == null ? 'page' : null}">
+            <i class="fa-solid fa-plus"></i> Añadir edificio</a>
     </div>
-    <div class="con-fields">
-        <label>Nombre <input class="form-control form-control-sm" name="name" th:value="${r?.name()}" required></label>
-        <label>Clase
-            <select class="form-select form-select-sm" name="kind">
-                <option th:each="k : ${p.kinds()}" th:value="${k.value()}" th:text="${k.label()}"
-                        th:selected="${r != null and r.kind() == k.value()}"></option>
-            </select></label>
-        <label>Edificio de producción
-            <select class="form-select form-select-sm" name="productionBuilding">
-                <option value="">—</option>
-                <option th:each="b : ${p.buildings()}" th:value="${b.value()}" th:text="${b.label()}"
-                        th:selected="${r != null and r.productionBuilding() == b.value()}"></option>
-            </select></label>
-        <label class="con-check"><input type="checkbox" name="extraction" value="true"
-                                        th:checked="${r != null and r.extraction()}"> Extracción (saca la fuente de su distrito)</label>
-        <fieldset class="con-districts">
-            <legend class="adm-note small mb-0">Distritos</legend>
-            <label th:each="d : ${p.districts()}" class="con-check">
-                <input type="checkbox" th:name="${'district_' + d.value()}" value="on"
-                       th:checked="${r != null and #arrays.contains(#strings.arraySplit(r.districts(), ','), d.value())}">
-                <span th:text="${d.label()}"></span></label>
-        </fieldset>
-        <label>Nivel máximo <input class="form-control form-control-sm" name="maxLevel" th:value="${r?.maxLevel() ?: 1}"></label>
-        <label>Tiempo del nivel 1 (s de juego)
-            <input class="form-control form-control-sm" name="buildSeconds" th:value="${r?.buildSeconds() ?: 7200}">
-            <small class="adm-note" th:if="${r != null}" th:text="${r.buildTime()}"></small></label>
-        <label>Coste del nivel 1 (créditos) <input class="form-control form-control-sm" name="costCredits" th:value="${r?.costCredits() ?: 100}"></label>
-        <label>Energía por nivel <input class="form-control form-control-sm" name="energy" th:value="${r?.energy() ?: 0}"></label>
-        <label>Almacén por nivel <input class="form-control form-control-sm" name="storage" th:value="${r?.storage() ?: 0}"></label>
-        <label>Población por nivel <input class="form-control form-control-sm" name="housing" th:value="${r?.housing() ?: 0}"></label>
-        <label>Puestos de trabajo por nivel <input class="form-control form-control-sm" name="jobs" th:value="${r?.jobs() ?: 0}"></label>
-        <label>Clase de defensa (solo defensas)
-            <select class="form-select form-select-sm" name="defenseClass">
-                <option value="">—</option>
-                <option th:each="o : ${conPage.defenseClasses()}" th:value="${o.value()}" th:text="${o.label()}"
-                        th:selected="${r != null and r.defenseClass() == o.value()}"></option>
-            </select></label>
-        <label>Unidades de defensa por nivel <input class="form-control form-control-sm" name="defenseUnits" th:value="${r?.defenseUnits() ?: 0}"></label>
-        <label class="con-notes">Notas <textarea class="form-control form-control-sm" name="notes" rows="1"
-                                                 th:text="${r?.notes()}"></textarea></label>
+    <ul class="con-branches">
+        <li th:each="b : ${p.tree()}">
+            <span class="con-branch-name"><i th:class="${'fa-solid ' + b.icon()}" aria-hidden="true"></i>
+                <span th:text="${b.label()}"></span> <small th:text="${b.count()}"></small></span>
+            <ul class="con-levels">
+                <li th:each="l : ${b.levels()}">
+                    <span class="con-tier" th:unless="${#strings.isEmpty(l.label())}" th:text="${l.label()}"></span>
+                    <span class="con-links">
+                        <a th:each="e : ${l.entries()}" th:href="@{/admin/constructions/{c}(c=${e.code()})}"
+                           th:text="${e.name()}" th:title="${e.code()}"
+                           th:classappend="${sel != null and sel.code() == e.code() ? 'active' : ''}"
+                           th:attr="aria-current=${sel != null and sel.code() == e.code() ? 'page' : null}"></a>
+                    </span>
+                </li>
+            </ul>
+        </li>
+    </ul>
+</nav>
+
+<!-- El edificio elegido: lo calculado (s) y su formulario (r). -->
+<section th:fragment="conDetail(r, s, p)" class="adm-box" aria-labelledby="con-title">
+    <header class="con-head">
+        <h4 id="con-title"><i th:class="${'fa-solid ' + s.icon()}" aria-hidden="true"></i><span th:text="${r.name()}"></span></h4>
+        <code th:text="${r.code()}"></code>
+        <span class="adm-badge" th:text="${s.category()}"></span>
+        <span class="adm-badge" th:unless="${#strings.isEmpty(s.tier())}" th:text="${s.tier()}"></span>
+        <span class="adm-badge" th:if="${s.specializes()}">Se especializa</span>
+    </header>
+    <p class="adm-note" th:unless="${#strings.isEmpty(r.notes())}" th:text="${r.notes()}"></p>
+
+    <th:block th:unless="${#lists.isEmpty(s.products())}">
+        <h6 class="res-section-title" th:text="${s.extracts() ? 'Puede sacar (por nivel y turno, con riqueza 100 %)' : 'Fabrica (por nivel y turno, con toda su producción)'}"></h6>
+        <ul class="con-products">
+            <li th:each="x : ${s.products()}"><a class="res-chip-link" th:href="@{/admin/resources/{c}(c=${x.code()})}"
+                    th:text="${x.name() + ' · ' + x.tier() + ' · ' + x.perPulse()}"></a></li>
+        </ul>
+    </th:block>
+
+    <h6 class="res-section-title">Valores por nivel</h6>
+    <div class="con-scroll">
+        <table class="table table-dark table-sm adm-table con-levels-table">
+            <thead><tr>
+                <th>Nivel</th><th class="text-end">Créditos</th><th>Mercancías</th><th>Tiempo</th>
+                <th class="text-end">Mant./turno</th>
+                <th class="text-end" th:if="${r.energy() != 0}">Energía</th>
+                <th class="text-end" th:if="${r.jobs() != 0}">Espacios de trabajo</th>
+                <th class="text-end" th:if="${r.storage() != 0}">Almacén</th>
+                <th class="text-end" th:if="${r.housing() != 0}">Habitantes</th>
+                <th class="text-end" th:if="${r.creditsPerLevel() != 0}">Da cr/turno</th>
+                <th class="text-end" th:if="${r.defenseUnits() != 0}">Defensas</th>
+                <th class="text-end" th:if="${s.specializes()}">Especialización</th>
+            </tr></thead>
+            <tbody>
+            <tr th:each="l : ${s.levels()}">
+                <td th:text="${l.level()}"></td>
+                <td class="text-end" th:text="${l.credits()}"></td>
+                <td th:text="${l.goods()}"></td>
+                <td th:text="${l.time()}"></td>
+                <td class="text-end" th:text="${l.upkeep()}"></td>
+                <td class="text-end" th:if="${r.energy() != 0}" th:text="${l.energy()}"></td>
+                <td class="text-end" th:if="${r.jobs() != 0}" th:text="${l.jobs()}"></td>
+                <td class="text-end" th:if="${r.storage() != 0}" th:text="${l.storage()}"></td>
+                <td class="text-end" th:if="${r.housing() != 0}" th:text="${l.housing()}"></td>
+                <td class="text-end" th:if="${r.creditsPerLevel() != 0}" th:text="${l.creditsPerPulse()}"></td>
+                <td class="text-end" th:if="${r.defenseUnits() != 0}" th:text="${l.defenseUnits()}"></td>
+                <td class="text-end" th:if="${s.specializes()}" th:text="${l.bonus()}"></td>
+            </tr>
+            </tbody>
+        </table>
     </div>
-</th:block>
+    <p class="adm-note small">Créditos, mercancías y tiempo son los de subir a ese nivel; lo demás, el total del edificio.
+        Salen de los valores del nivel 1 de abajo.</p>
+
+    <form method="post" th:action="@{/admin/constructions/{c}(c=${r.code()})}">
+        <th:block th:replace="~{fragments/admin_constructions.html :: conFields(${r}, ${p}, ${s.automaticUpkeep()})}"></th:block>
+        <div class="con-actions">
+            <button type="submit" class="fe-btn"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+            <span class="adm-note small" th:if="${r.used()}">En uso en alguna colonia: no se puede borrar.</span>
+            <button type="submit" class="fe-btn con-delete" th:unless="${r.used()}" formnovalidate
+                    th:formaction="@{/admin/constructions/{c}/delete(c=${r.code()})}"
+                    onclick="return confirm('¿Borrar este edificio?')"><i class="fa-solid fa-trash"></i> Borrar</button>
+        </div>
+    </form>
+</section>
+
+<!-- Ficha en blanco. -->
+<section th:fragment="conNew(p)" class="adm-box" aria-labelledby="con-new-title">
+    <header class="con-head"><h4 id="con-new-title"><i class="fa-solid fa-plus" aria-hidden="true"></i>Edificio nuevo</h4></header>
+    <form method="post" th:action="@{/admin/constructions/new}">
+        <th:block th:replace="~{fragments/admin_constructions.html :: conFields(null, ${p}, null)}"></th:block>
+        <div class="con-actions">
+            <button type="submit" class="fe-btn"><i class="fa-solid fa-plus"></i> Crear edificio</button>
+        </div>
+    </form>
+</section>
+
+<!-- Campos de una construcción por bloques (r = null: ficha nueva, con valores por defecto; upkeep = el automático). -->
+<div th:fragment="conFields(r, p, upkeep)" class="con-form">
+    <div class="adm-card">
+        <h6>Identidad</h6>
+        <div class="con-fields">
+            <label class="con-row" th:if="${r == null}">Código <input class="form-control form-control-sm" name="code"
+                                                      th:value="${p.nextCode()}" required></label>
+            <label class="con-row">Nombre <input class="form-control form-control-sm" name="name" th:value="${r?.name()}" required></label>
+            <label class="con-row">Clase
+                <select class="form-select form-select-sm" name="kind">
+                    <option th:each="k : ${p.kinds()}" th:value="${k.value()}" th:text="${k.label()}"
+                            th:selected="${r != null and r.kind() == k.value()}"></option>
+                </select></label>
+            <label class="con-row" title="En qué grupo sale al construir en un distrito y en el árbol de esta página">Categoría
+                <select class="form-select form-select-sm" name="category">
+                    <option value="" th:text="${r == null ? 'Automática' : 'Automática (' + r.automaticCategory() + ')'}"></option>
+                    <option th:each="k : ${p.categories()}" th:value="${k.value()}" th:text="${k.label()}"
+                            th:selected="${r != null and r.category() == k.value()}"></option>
+                </select></label>
+            <label class="con-row">Notas <textarea class="form-control form-control-sm" name="notes" rows="2"
+                                                   th:text="${r?.notes()}"></textarea></label>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <h6>Coste del nivel 1</h6>
+        <div class="con-fields">
+            <label>Nivel máximo <input class="form-control form-control-sm" name="maxLevel" th:value="${r?.maxLevel() ?: 5}"></label>
+            <label>Créditos <input class="form-control form-control-sm" name="costCredits" th:value="${r?.costCredits() ?: 1000}"></label>
+            <label>Tiempo (s de juego) <input class="form-control form-control-sm" name="buildSeconds" th:value="${r?.buildSeconds() ?: 7200}"></label>
+            <label>Mantenimiento por nivel y turno
+                <input class="form-control form-control-sm" name="upkeep" th:value="${r?.upkeep()}"
+                       th:placeholder="${upkeep == null ? 'automático' : 'automático: ' + upkeep}"></label>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <h6>Aporta o gasta por nivel</h6>
+        <div class="con-fields">
+            <label>Energía (negativa: consume) <input class="form-control form-control-sm" name="energy" th:value="${r?.energy() ?: 0}"></label>
+            <label title="En cada uno cabe un grupo de trabajadores">Espacios de trabajo <input class="form-control form-control-sm" name="jobs" th:value="${r?.jobs() ?: 0}"></label>
+            <label>Almacén <input class="form-control form-control-sm" name="storage" th:value="${r?.storage() ?: 0}"></label>
+            <label title="Las reservas (agua, alimentos, estratégica y energía) no se reparten: se llenan solas y los edificios no las gastan">Almacén para
+                <select class="form-select form-select-sm" name="storageSpace">
+                    <option th:each="k : ${p.storageSpaces()}" th:value="${k.value()}" th:text="${k.label()}"
+                            th:selected="${r != null and r.storageSpace() == k.value()}"></option>
+                </select></label>
+            <label>Habitantes que aloja <input class="form-control form-control-sm" name="housing" th:value="${r?.housing() ?: 0}"></label>
+            <label>Créditos por turno <input class="form-control form-control-sm" name="creditsPerLevel" th:value="${r?.creditsPerLevel() ?: 0}"></label>
+            <input type="hidden" name="solarShown" value="1">
+            <label class="con-check con-row"><input type="checkbox" name="solar" value="on" th:checked="${r == null or r.solar()}">
+                La energía que genera depende de la estrella</label>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <h6>Producción</h6>
+        <div class="con-fields">
+            <label class="con-row">Edificio de producción (sus recetas o lo que extrae)
+                <select class="form-select form-select-sm" name="productionBuilding">
+                    <option value="">—</option>
+                    <option th:each="b : ${p.buildings()}" th:value="${b.value()}" th:text="${b.label()}"
+                            th:selected="${r != null and r.productionBuilding() == b.value()}"></option>
+                </select></label>
+            <label class="con-check con-row"><input type="checkbox" name="extraction" value="true"
+                    th:checked="${r != null and r.extraction()}"> Extracción (saca el yacimiento de su ranura)</label>
+            <label>Coproducto de extracción
+                <select class="form-select form-select-sm" name="extractionCoproduct">
+                    <option value="">—</option>
+                    <option th:each="g : ${p.goods()}" th:value="${g.value()}" th:text="${g.label()}"
+                            th:selected="${r != null and r.extractionCoproduct() == g.value()}"></option>
+                </select></label>
+            <label>Coproducto por unidad extraída
+                <input class="form-control form-control-sm" name="extractionCoproductRatio"
+                       th:value="${r != null and r.extractionCoproductRatio() > 0 ? r.extractionCoproductRatio() : ''}"></label>
+            <label class="con-row">Extracción sin yacimiento: recurso que saca del entorno (va en un espacio sin yacimiento)
+                <select class="form-select form-select-sm" name="ambientResource">
+                    <option value="">—</option>
+                    <option th:each="g : ${p.goods()}" th:value="${g.value()}" th:text="${g.label()}"
+                            th:selected="${r != null and r.ambientResource() == g.value()}"></option>
+                </select></label>
+            <label class="con-row">Producción que suma a los edificios de su distrito (%, a nivel máximo; a nivel 1, la mitad)
+                <input class="form-control form-control-sm" name="districtProduction" th:value="${r?.districtProduction() ?: 0}"></label>
+        </div>
+    </div>
+
+    <div class="adm-card">
+        <h6>Defensa</h6>
+        <div class="con-fields">
+            <label>Clase estática (solo defensas)
+                <select class="form-select form-select-sm" name="defenseClass">
+                    <option value="">—</option>
+                    <option th:each="o : ${p.defenseClasses()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${r != null and r.defenseClass() == o.value()}"></option>
+                </select></label>
+            <label>Unidades por nivel <input class="form-control form-control-sm" name="defenseUnits" th:value="${r?.defenseUnits() ?: 0}"></label>
+        </div>
+    </div>
+
+    <div class="adm-card con-full">
+        <h6>Dónde se construye</h6>
+        <div class="con-fields">
+            <fieldset class="con-districts">
+                <legend class="adm-note small mb-0">Terrenos</legend>
+                <label th:each="d : ${p.districts()}" class="con-check">
+                    <input type="checkbox" th:name="${'district_' + d.value()}" value="on"
+                           th:checked="${r != null and #arrays.contains(#strings.arraySplit(r.districts(), ','), d.value())}">
+                    <span th:text="${d.label()}"></span></label>
+            </fieldset>
+            <fieldset class="con-districts">
+                <legend class="adm-note small mb-0">Climas, características o terrenos que pide (basta uno; ninguno = cualquiera)</legend>
+                <label th:each="z : ${p.zones()}" class="con-check">
+                    <input type="checkbox" th:name="${'zone_' + z.value()}" value="on"
+                           th:checked="${r != null and #arrays.contains(#strings.arraySplit(r.requiredZones(), ','), z.value())}">
+                    <span th:text="${z.label()}"></span></label>
+            </fieldset>
+            <fieldset class="con-districts">
+                <legend class="adm-note small mb-0">Climas, características o terrenos donde no se construye</legend>
+                <label th:each="z : ${p.zones()}" class="con-check">
+                    <input type="checkbox" th:name="${'exzone_' + z.value()}" value="on"
+                           th:checked="${r != null and #arrays.contains(#strings.arraySplit(r.excludedZones(), ','), z.value())}">
+                    <span th:text="${z.label()}"></span></label>
+            </fieldset>
+            <label class="con-row">Sustituye a (solo va en los distritos donde esa no se puede construir; el orbital no cuenta)
+                <select class="form-select form-select-sm" name="insteadOf">
+                    <option value="">—</option>
+                    <option th:each="o : ${p.rows()}" th:unless="${r != null and o.code() == r.code()}" th:value="${o.code()}"
+                            th:text="${o.code() + ' · ' + o.name()}" th:selected="${r != null and r.insteadOf() == o.code()}"></option>
+                </select></label>
+            <input type="hidden" name="openAirShown" value="1">
+            <label class="con-check con-row"><input type="checkbox" name="openAir" value="on" th:checked="${r != null and r.openAir()}">
+                Al aire libre: solo en climas habitables</label>
+            <input type="hidden" name="usesReservesShown" value="1">
+            <label class="con-check con-row"><input type="checkbox" name="usesReserves" value="on" th:checked="${r != null and r.usesReserves()}">
+                Gasta también las reservas de infraestructura cuando se acaba lo del almacén</label>
+            <p class="adm-note small con-row mb-0">Viviendas, hábitats y edificios políticos piden además una urbanizabilidad
+                mínima (media, baja y alta).</p>
+            <details class="con-row" th:open="${r != null and !r.modifiers().isEmpty()}">
+                <summary class="adm-note small">Modificadores por clima, característica o terreno (% que suma o resta; vacío = sin cambio)</summary>
+                <input type="hidden" name="modifiersShown" value="1">
+                <table class="table table-dark table-sm adm-table con-mod-table">
+                    <thead><tr><th>Distrito con</th><th th:each="e : ${p.effects()}" th:text="${e.label()}"></th></tr></thead>
+                    <tbody>
+                    <tr th:each="z : ${p.zones()}">
+                        <td th:text="${z.label()}"></td>
+                        <td th:each="e : ${p.effects()}">
+                            <input class="form-control form-control-sm" th:name="${'mod_' + e.value() + '_' + z.value()}"
+                                   th:aria-label="${e.label() + ' en ' + z.label() + ' (%)'}"
+                                   th:value="${r != null ? r.modifiers().get(e.value() + '_' + z.value()) : null}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </details>
+        </div>
+    </div>
+</div>
 </body>
 </html>

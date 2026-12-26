@@ -60,12 +60,12 @@ public class InactivityStep implements PulseStep {
                         f.setStance(InactivityRules.DEFENSIVE);
                     }
                 }
-                log.add(game, p, now, LogKind.ALERT, "Imperio inactivo",
+                log.add(game, p, now, LogKind.ALERT, "Dominio inactivo",
                         "Llevas " + InactivityRules.INACTIVE_AFTER_CYCLES + " ciclos sin entrar: tus flotas pasan a "
                                 + InactivityRules.DEFENSIVE.getLabel() + ".");
             } else if (!inactive && e.isInactive()) {
                 e.setInactive(false);
-                log.add(game, p, now, LogKind.REPORT, "Has vuelto", "Tu imperio vuelve a estar activo. Revisa las "
+                log.add(game, p, now, LogKind.REPORT, "Has vuelto", "Tu Dominio vuelve a estar activo. Revisa las "
                         + "posturas de tus flotas.");
             }
         }

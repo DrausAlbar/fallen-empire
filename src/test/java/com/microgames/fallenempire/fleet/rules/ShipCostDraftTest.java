@@ -20,8 +20,8 @@ class ShipCostDraftTest {
         assertEquals(ShipCostDraft.MILITARY.keySet(), d.inputs().keySet());
         assertEquals(29, d.inputs().get("RES031"), "2300 × 0,05 × 0,25");
         assertEquals(18400, d.buildSeconds());
-        assertEquals(1150, d.credits());
-        assertEquals(0.46, d.upkeep(), 1e-9);
+        assertEquals(11500, d.credits());
+        assertEquals(4.6, d.upkeep(), 1e-9);
     }
 
     @Test

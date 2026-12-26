@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Sensores -->
+  <path d="M19 30 L25 30 L33 45 L11 45 Z" fill="#6d7d90"/>
+  <path d="M22 30 L25 30 L33 45 L24 45 Z" fill="#4c5b6d"/>
+  <g transform="rotate(-40 21 21)">
+  <path d="M4 21 H38 A17 14 0 0 1 4 21 Z" fill="#8fa1b4"/>
+  <path d="M25 35 C31 33.5 36.5 29 38 21 H30 C30 27 28 32 25 35 Z" fill="#61728a"/>
+  <ellipse cx="21" cy="21" rx="17" ry="5" fill="#dbe5ee"/>
+  <ellipse cx="21" cy="21" rx="12.5" ry="3.2" fill="#a8b8c8"/>
+  <rect x="20" y="8" width="2" height="13" rx="1" fill="#5b6a7c"/>
+  <circle cx="21" cy="8" r="2.8" fill="#ff5a4a"/>
+  </g>
+  <path d="M33 4 A13 13 0 0 1 44 15" fill="none" stroke="#3fd6c4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 10 A7.5 7.5 0 0 1 38 16" fill="none" stroke="#3fd6c4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

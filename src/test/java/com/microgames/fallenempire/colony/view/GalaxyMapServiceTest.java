@@ -197,8 +197,7 @@ class GalaxyMapServiceTest {
     void laPaginaMarcaElMapaEnLaNavegacion() {
         GalaxyMap.Page p = x.maps.page(game, "Colonias", "Ciclo 1 · Jornada 1", DomainViewFixture.ANA, false)
                 .orElseThrow();
-        assertTrue(p.nav().menus().stream().flatMap(m -> m.links().stream())
-                .anyMatch(l -> l.active() && "Mapa".equals(l.label())));
+        assertTrue(p.nav().menus().stream().anyMatch(m -> m.active() && "Galaxia".equals(m.label())));
         assertNotNull(p.start());
         assertFalse(p.start().mustChoose(), "Ana ya tiene sector");
         assertEquals(DomainFrameService.DEFAULT_ORN_SET, p.ornSet());

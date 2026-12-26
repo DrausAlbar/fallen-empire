@@ -21,6 +21,7 @@ import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.fleet.catalog.ShipCost;
 import com.microgames.fallenempire.fleet.catalog.ShipCostRepository;
+import com.microgames.fallenempire.fleet.rules.ShipRecipes;
 import com.microgames.fallenempire.fleet.rules.ShipyardRules;
 import com.microgames.fallenempire.game.engine.GameEvent;
 import com.microgames.fallenempire.game.engine.PulseContext;
@@ -49,11 +50,11 @@ class ShipyardOrdersTest {
     ShipyardOrdersTest() {
         ShipClass c = new ShipClass();
         ReflectionTestUtils.setField(c, "id", 1L);
-        c.setCode("CORVETTE");
+        c.setCode(ShipRecipes.LIGHT_HAULER);
         c.setName("Corbeta");
         c.setSpeed(100);
         classes.repository(FleetShipClassRepository.class).save(c);
-        costTable.repository(ShipCostRepository.class).save(new ShipCost("CORVETTE", 7200, 100, 0.4, "RES031=5"));
+        costTable.repository(ShipCostRepository.class).save(new ShipCost(ShipRecipes.LIGHT_HAULER, 7200, 100, 0.4, "RES031=5"));
         FleetOrders fleetOrders = new FleetOrders(fleets.repository(MapFleetRepository.class),
                 ships.repository(MapFleetShipRepository.class), classes.repository(FleetShipClassRepository.class),
                 f.galaxies.repository(GalaxyRepository.class), f.systems.repository(StarSystemRepository.class),
@@ -82,15 +83,26 @@ class ShipyardOrdersTest {
     @Test
     void withoutShipyardNothingIsOrdered() {
         assertEquals(List.of("Esta colonia no tiene astillero."),
-                shipyards.order(f.game, home.getOwner(), home, "CORVETTE", 1, 0));
+                shipyards.order(f.game, home.getOwner(), home, ShipRecipes.LIGHT_HAULER, 1, 0));
+    }
+
+    @Test
+    void aClassThatIsNotOfferedCannotBeOrdered() {
+        buildShipyard(1);
+        ShipClass cruiser = new ShipClass();
+        cruiser.setCode("CRUISER");
+        cruiser.setSpeed(55);
+        classes.repository(FleetShipClassRepository.class).save(cruiser);
+        assertEquals(List.of(ShipyardRules.NOT_OFFERED),
+                shipyards.order(f.game, home.getOwner(), home, "CRUISER", 1, 0));
     }
 
     @Test
     void anOrderPaysUpFrontAndDeliversOneShipPerEvent() {
         buildShipyard(2);
-        f.warehouse.add(home, "RES031", 12);
+        f.put(home, "RES031", 12);
         long credits = empire.getCredits();
-        assertEquals(List.of(), shipyards.order(f.game, home.getOwner(), home, "CORVETTE", 2, 0));
+        assertEquals(List.of(), shipyards.order(f.game, home.getOwner(), home, ShipRecipes.LIGHT_HAULER, 2, 0));
         assertEquals(credits - 200, empire.getCredits());
         assertEquals(2, f.warehouse.amount(home, "RES031"), 1e-9);
         ShipOrder o = orderTable.rows().get(0);
@@ -111,21 +123,21 @@ class ShipyardOrdersTest {
     @Test
     void notEnoughGoodsOrCreditsRefuses() {
         buildShipyard(1);
-        f.warehouse.add(home, "RES031", 4);
-        List<String> errors = shipyards.order(f.game, home.getOwner(), home, "CORVETTE", 1, 0);
+        f.put(home, "RES031", 4);
+        List<String> errors = shipyards.order(f.game, home.getOwner(), home, ShipRecipes.LIGHT_HAULER, 1, 0);
         assertEquals(1, errors.size());
         assertTrue(errors.get(0).startsWith("Faltan mercancías"), errors.toString());
         assertTrue(orderTable.rows().isEmpty());
-        assertFalse(shipyards.order(f.game, home.getOwner(), home, "CORVETTE", ShipyardRules.MAX_QUANTITY + 1, 0)
+        assertFalse(shipyards.order(f.game, home.getOwner(), home, ShipRecipes.LIGHT_HAULER, ShipyardRules.MAX_QUANTITY + 1, 0)
                 .isEmpty());
     }
 
     @Test
     void cancellingRefundsTheShipsStillMissing() {
         buildShipyard(1);
-        f.warehouse.add(home, "RES031", 15);
+        f.put(home, "RES031", 15);
         long credits = empire.getCredits();
-        shipyards.order(f.game, home.getOwner(), home, "CORVETTE", 3, 0);
+        shipyards.order(f.game, home.getOwner(), home, ShipRecipes.LIGHT_HAULER, 3, 0);
         handler.handle(f.game, lastEvent());
         shipyards.cancel(f.game, home.getOwner(), orderTable.rows().get(0), 7300);
         assertEquals(credits - 100, empire.getCredits());
@@ -138,8 +150,8 @@ class ShipyardOrdersTest {
     @Test
     void upkeepIsPaidEveryPulseWithFractions() {
         buildShipyard(1);
-        f.warehouse.add(home, "RES031", 25);
-        shipyards.order(f.game, home.getOwner(), home, "CORVETTE", 5, 0);
+        f.put(home, "RES031", 25);
+        shipyards.order(f.game, home.getOwner(), home, ShipRecipes.LIGHT_HAULER, 5, 0);
         for (int i = 0; i < 5; i++) {
             handler.handle(f.game, lastEvent());
         }

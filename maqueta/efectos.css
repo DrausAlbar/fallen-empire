@@ -1,0 +1,313 @@
+/* Muestra de efectos de luz de estrella para el fondo de los sistemas (maqueta/efectos.html). Solo maqueta: el que se
+   elija pasará a colonias-web.css como pieza común. Cada efecto, una clase ef-<nombre> sobre la franja. */
+
+.ef-pagina { max-width: 1240px; margin: 0 auto; padding: 36px 24px 80px; }
+.ef-pagina > header { margin-bottom: 22px; text-align: center; }
+.ef-pagina > header p { margin: 4px 0 0; color: var(--orn-texto-suave); }
+
+.ef-lista { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ef-grupo {
+    margin: 30px 0 10px;
+    color: var(--orn-2);
+    font: 600 0.78rem system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+/* la franja de muestra: misma forma que un sistema de Dominio */
+.ef-franja {
+    --x: 56px;                       /* centro de la estrella */
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 64px 300px 1fr;
+    align-items: center;
+    gap: 18px;
+    min-height: 96px;
+    padding: 14px 24px;
+    border: 1px solid color-mix(in srgb, var(--brillo) 25%, transparent);
+    border-radius: 8px;
+}
+.ef-franja > * { position: relative; z-index: 1; }
+
+.ef-estrella {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 22%, color-mix(in srgb, var(--brillo) 60%, transparent) 40%, transparent 65%);
+}
+.ef-estrella.con-imagen { border-radius: 0; background: var(--astro-img) center / 150% no-repeat; }
+
+.ef-texto h3 { margin: 0; font: 600 1.1rem var(--orn-fuente); color: color-mix(in srgb, var(--brillo) 45%, var(--orn-texto-fuerte)); letter-spacing: 0.04em; }
+.ef-texto p { margin: 3px 0 0; color: var(--orn-texto-suave); font-size: 0.8rem; line-height: 1.4; }
+
+.ef-orbita {
+    position: relative;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    height: 64px;
+}
+.ef-orbita::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--brillo) 45%, transparent), color-mix(in srgb, var(--brillo) 12%, transparent));
+}
+.ef-planeta {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff5, #8884 50%, #0006);
+}
+.ef-planeta.con-imagen { border-radius: 0; background: var(--astro-img) center / 125% no-repeat; }
+
+/* capa de efecto común: debajo del contenido */
+.ef-capa {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+}
+
+/* ---------- 1. Rayos de corona: abanico de haces que gira muy despacio ---------- */
+.ef-rayos .ef-capa {
+    left: calc(var(--x) - 450px);
+    top: 50%;
+    width: 900px;
+    height: 900px;
+    margin-top: -450px;
+    background: repeating-conic-gradient(from 0deg,
+        color-mix(in srgb, var(--brillo) 55%, transparent) 0deg 3deg, transparent 3deg 14deg,
+        color-mix(in srgb, var(--brillo) 30%, transparent) 14deg 16deg, transparent 16deg 26deg);
+    -webkit-mask-image: radial-gradient(circle, #000 4%, transparent 52%);
+            mask-image: radial-gradient(circle, #000 4%, transparent 52%);
+    opacity: 0.45;
+    animation: ef-girar 90s linear infinite;
+}
+
+/* ---------- 2. Ondas de pulso: anillos que nacen en la estrella y se apagan ---------- */
+.ef-ondas .ef-capa {
+    left: var(--x);
+    top: 50%;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    border: 1.5px solid color-mix(in srgb, var(--brillo) 80%, transparent);
+    border-radius: 50%;
+    opacity: 0;
+    animation: ef-onda 6s ease-out infinite;
+}
+.ef-ondas .ef-capa:nth-of-type(2) { animation-delay: 2s; }
+.ef-ondas .ef-capa:nth-of-type(3) { animation-delay: 4s; }
+
+/* ---------- 3. Viento estelar: partículas que se alejan de la estrella ---------- */
+.ef-viento .ef-capa {
+    inset: 0;
+    background-image:
+        radial-gradient(circle 1.2px, color-mix(in srgb, var(--brillo) 90%, #fff) 99%, transparent),
+        radial-gradient(circle 0.8px, color-mix(in srgb, var(--brillo) 70%, #fff) 99%, transparent),
+        radial-gradient(circle 1px, color-mix(in srgb, var(--brillo) 80%, #fff) 99%, transparent);
+    background-size: 97px 37px, 61px 29px, 131px 53px;
+    background-position: 0 4px, 20px 15px, 50px 30px;
+    -webkit-mask-image: radial-gradient(ellipse 75% 140% at var(--x) 50%, #000 0 15%, transparent 75%);
+            mask-image: radial-gradient(ellipse 75% 140% at var(--x) 50%, #000 0 15%, transparent 75%);
+    opacity: 0.7;
+    animation: ef-viento 14s linear infinite;
+}
+.ef-viento .ef-capa:nth-of-type(2) { opacity: 0.4; animation-duration: 22s; background-position: 40px 10px, 5px 22px, 80px 2px; }
+
+/* ---------- 4. Polvo a la deriva: bruma del color de la estrella que se desplaza ---------- */
+.ef-polvo .ef-capa {
+    inset: -40% -10%;
+    background:
+        radial-gradient(ellipse 22% 38% at 20% 40%, color-mix(in srgb, var(--brillo) 22%, transparent), transparent 70%),
+        radial-gradient(ellipse 18% 30% at 48% 65%, color-mix(in srgb, var(--brillo) 16%, transparent), transparent 70%),
+        radial-gradient(ellipse 26% 34% at 75% 35%, color-mix(in srgb, var(--brillo) 12%, transparent), transparent 70%),
+        radial-gradient(ellipse 14% 26% at 92% 70%, color-mix(in srgb, var(--brillo) 10%, transparent), transparent 70%);
+    filter: blur(6px);
+    animation: ef-deriva 40s ease-in-out infinite alternate;
+}
+
+/* ---------- 5. Luz por la órbita: una chispa recorre la órbita hasta el último planeta ---------- */
+.ef-chispa .ef-orbita .ef-capa {
+    top: 50%;
+    left: 0;
+    width: 70px;
+    height: 3px;
+    margin-top: -1.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brillo) 90%, #fff));
+    box-shadow: 0 0 10px var(--brillo);
+    animation: ef-chispa 5s ease-in-out infinite;
+}
+
+/* ---------- 6. Barrido al pasar el ratón: quieto hasta que se pasa por encima ---------- */
+.ef-barrido .ef-capa {
+    inset: 0;
+    background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--brillo) 28%, transparent) 50%, transparent 65%);
+    transform: translateX(-100%);
+}
+.ef-barrido:hover .ef-capa { transform: translateX(100%); transition: transform 1.2s ease-in-out; }
+
+/* ---------- 7. Encendido al elegir: la estrella ilumina la franja y queda algo más brillante ---------- */
+.ef-encendido { cursor: pointer; }
+.ef-encendido .ef-capa {
+    inset: 0;
+    background: radial-gradient(ellipse 70% 160% at var(--x) 50%, color-mix(in srgb, var(--brillo) 40%, transparent), transparent 70%);
+    opacity: 0;
+}
+.ef-encendido.elegido { border-color: var(--brillo); }
+.ef-encendido.elegido .ef-capa { animation: ef-encender 1.4s ease-out forwards; }
+
+/* ---------- 8. Según el tipo de estrella ---------- */
+/* púlsar: haz de faro que barre */
+.ef-tipo-pulsar .ef-capa {
+    left: calc(var(--x) - 600px);
+    top: 50%;
+    width: 1200px;
+    height: 1200px;
+    margin-top: -600px;
+    background: conic-gradient(from 0deg, transparent 0deg 84deg, color-mix(in srgb, var(--brillo) 60%, transparent) 88deg 92deg,
+        transparent 96deg 264deg, color-mix(in srgb, var(--brillo) 60%, transparent) 268deg 272deg, transparent 276deg);
+    -webkit-mask-image: radial-gradient(circle, #000 3%, transparent 50%);
+            mask-image: radial-gradient(circle, #000 3%, transparent 50%);
+    animation: ef-girar 5s linear infinite;
+}
+/* gigante azul: rayos intensos y algo más rápidos */
+.ef-tipo-azul .ef-capa {
+    left: calc(var(--x) - 450px);
+    top: 50%;
+    width: 900px;
+    height: 900px;
+    margin-top: -450px;
+    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--brillo) 70%, transparent) 0deg 4deg, transparent 4deg 12deg);
+    -webkit-mask-image: radial-gradient(circle, #000 5%, transparent 55%);
+            mask-image: radial-gradient(circle, #000 5%, transparent 55%);
+    opacity: 0.55;
+    animation: ef-girar 40s linear infinite;
+}
+/* enana roja: parpadeo leve e irregular */
+.ef-tipo-roja .ef-capa {
+    inset: 0;
+    background: radial-gradient(circle 150px at var(--x) 50%, color-mix(in srgb, var(--brillo) 38%, transparent), transparent 70%);
+    animation: ef-parpadeo 4.3s steps(1, end) infinite;
+}
+/* gigante roja: halo grande que se hincha despacio */
+.ef-tipo-gigante .ef-capa {
+    inset: 0;
+    background: radial-gradient(circle 260px at var(--x) 50%, color-mix(in srgb, var(--brillo) 34%, transparent), transparent 72%);
+    transform-origin: var(--x) 50%;
+    animation: ef-hinchar 12s ease-in-out infinite alternate;
+}
+/* enana blanca: centelleo fino en cruz */
+.ef-tipo-blanca .ef-capa {
+    left: var(--x);
+    top: 50%;
+    width: 120px;
+    height: 120px;
+    margin: -60px 0 0 -60px;
+    background:
+        linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--brillo) 90%, #fff) 50%, transparent 100%) center / 100% 1.5px no-repeat,
+        linear-gradient(0deg, transparent 0%, color-mix(in srgb, var(--brillo) 90%, #fff) 50%, transparent 100%) center / 1.5px 100% no-repeat;
+    animation: ef-centelleo 3s ease-in-out infinite;
+}
+
+/* ---------- 0. La luz que se usó antes (halo que respira y destello), retirada de colonias-web.css el 23-12-2026 ---------- */
+/* Luz de estrella: pequeño efecto en el fondo de un sistema.
+   Con .cw-luz-estrella y --brillo (el color de la estrella, p. ej. con data-brillo): un halo que "respira" despacio
+   alrededor de la estrella y un destello horizontal muy tenue que cruza el fondo desde ella. --luz-x es dónde está el
+   centro de la estrella (desde la izquierda). Debajo del contenido; sin movimiento si el sistema lo pide. */
+.cw-luz-estrella {
+    --luz-x: 46px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+.cw-luz-estrella::before,
+.cw-luz-estrella::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+}
+.cw-luz-estrella::before {
+    inset: 0;
+    background: radial-gradient(circle 130px at var(--luz-x) 50%, color-mix(in srgb, var(--brillo) 26%, transparent), transparent 70%);
+    transform-origin: var(--luz-x) 50%;
+    animation: cw-luz-respira 7s ease-in-out infinite alternate;
+}
+.cw-luz-estrella::after {
+    top: 50%;
+    left: var(--luz-x);
+    width: 70%;
+    height: 1px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--brillo) 70%, transparent), transparent);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--brillo) 50%, transparent);
+    opacity: 0.35;
+    transform-origin: left center;
+    animation: cw-luz-destello 11s ease-in-out infinite;
+}
+/* cada sistema a su ritmo, para que no latan a la vez */
+.cw-luz-estrella:nth-child(3n + 2)::before { animation-delay: -2.5s; animation-duration: 8s; }
+.cw-luz-estrella:nth-child(3n + 3)::before { animation-delay: -5s; animation-duration: 6s; }
+.cw-luz-estrella:nth-child(2n)::after { animation-delay: -4s; }
+
+@keyframes cw-luz-respira {
+    from { opacity: 0.55; transform: scale(0.96); }
+    to   { opacity: 1;    transform: scale(1.04); }
+}
+@keyframes cw-luz-destello {
+    0%, 100% { opacity: 0.15; transform: scaleX(0.6); }
+    50%      { opacity: 0.45; transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cw-luz-estrella::before, .cw-luz-estrella::after { animation: none; }
+}
+
+
+@keyframes ef-girar { to { transform: rotate(360deg); } }
+@keyframes ef-onda {
+    0%   { opacity: 0.7; transform: scale(0.6); }
+    100% { opacity: 0;   transform: scale(14); }
+}
+@keyframes ef-viento {
+    from { background-position: 0 4px, 20px 15px, 50px 30px; }
+    to   { background-position: 970px 4px, 630px 15px, 1360px 30px; }
+}
+@keyframes ef-deriva {
+    from { transform: translate(-4%, 0) scale(1); }
+    to   { transform: translate(4%, 4%) scale(1.08); }
+}
+@keyframes ef-chispa {
+    0%   { left: 0;    opacity: 0; }
+    10%  { opacity: 1; }
+    85%  { opacity: 1; }
+    100% { left: calc(100% - 70px); opacity: 0; }
+}
+@keyframes ef-encender {
+    0%   { opacity: 0; }
+    30%  { opacity: 1; }
+    100% { opacity: 0.45; }
+}
+@keyframes ef-parpadeo {
+    0% { opacity: 0.9; } 12% { opacity: 0.6; } 20% { opacity: 1; } 47% { opacity: 0.7; }
+    55% { opacity: 0.95; } 71% { opacity: 0.55; } 80% { opacity: 0.9; }
+}
+@keyframes ef-hinchar {
+    from { opacity: 0.6; transform: scale(0.9); }
+    to   { opacity: 1;   transform: scale(1.12); }
+}
+@keyframes ef-centelleo {
+    0%, 100% { opacity: 0.25; transform: scale(0.6) rotate(0deg); }
+    50%      { opacity: 1;    transform: scale(1.1) rotate(8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ef-capa { animation: none !important; transition: none !important; }
+}

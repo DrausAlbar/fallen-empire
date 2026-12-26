@@ -1,26 +1,28 @@
 package com.microgames.fallenempire.map.generation;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
-import com.microgames.fallenempire.economy.catalog.Resource;
-import com.microgames.fallenempire.map.catalog.DistrictKind;
+import com.microgames.fallenempire.map.catalog.DistrictRules;
 import com.microgames.fallenempire.map.catalog.GalaxyTemplate;
+import com.microgames.fallenempire.map.catalog.HomeLayout;
+import com.microgames.fallenempire.map.catalog.OrbitBand;
+import com.microgames.fallenempire.map.catalog.OrbitZones;
 import com.microgames.fallenempire.map.catalog.PlaceCatalog;
 import com.microgames.fallenempire.map.catalog.PlanetSize;
 import com.microgames.fallenempire.map.catalog.PlanetType;
 import com.microgames.fallenempire.map.catalog.RichnessLevel;
-import com.microgames.fallenempire.map.catalog.WeightTable;
+import com.microgames.fallenempire.map.catalog.StarType;
 import com.microgames.fallenempire.map.generation.GeneratedGalaxy.Source;
 import com.microgames.fallenempire.map.generation.Work.Body;
 import com.microgames.fallenempire.map.generation.Work.District;
+import com.microgames.fallenempire.map.generation.Work.Sys;
 
 /**
- * Planeta natal de plantilla, igual para todos y sin azar (docs/plan-colonias.md 2.3): el tipo, el tamaño y la riqueza
- * de la plantilla de galaxia, sin rasgos ni lunas y con una fuente de cada recurso extraíble. Cada fuente va en el
- * primer distrito libre de un tipo que la trae (si no caben, el planeta tiene más distritos que su tamaño); los demás
- * tipos se reparten según su % para ese tipo de planeta (los primeros distritos); el de reserva queda en los vacíos.
+ * Planeta natal de plantilla, igual para todos y sin azar (docs/diseno-distritos.md 6): el tipo, el tamaño y la
+ * riqueza de la plantilla de galaxia, en la zona orbital templada, siempre habitable, sin rasgos ni lunas, y con los distritos escritos en
+ * la plantilla ({@link HomeLayout}: terreno, clima, características y yacimientos). Bueno pero no perfecto: lo que no tiene lo saca
+ * de su sistema o lo compra. Si la plantilla no escribe distritos, tiene los de su tamaño, del primer terreno y sin yacimiento
+ * (la herramienta lo avisa).
  */
 final class HomePlanet {
 
@@ -29,62 +31,81 @@ final class HomePlanet {
 
     static Body build(PlaceCatalog c, GalaxyTemplate g) {
         PlanetType type = c.planet(g.getHomePlanetType()).orElseThrow();
-        RichnessLevel level = c.richness().stream().filter(r -> r.getCode().equals(g.getHomeRichness())).findFirst()
-                .orElseThrow();
-        int size = c.size(g.getHomePlanetSize()).map(PlanetSize::getDistricts).orElse(1);
-        Body b = new Body(type.getCode(), g.getHomePlanetSize());
+        PlanetSize size = c.size(g.getHomePlanetSize()).orElseThrow();
+        RichnessLevel base = level(c, g.getHomeRichness());
+        OrbitBand band = OrbitZones.temperate(c).orElse(null);
+        Body b = new Body(type.getCode(), size.getCode());
         b.home = true;
-        b.habitabilityPercent = type.getHabitabilityPercent();
-        List<District> districts = new ArrayList<>();
-        for (int i = 0; i < size; i++) {
-            districts.add(new District());
-        }
-        for (Resource r : c.extractable()) {
-            DistrictKind kind = c.districts().stream()
-                    .filter(k -> k.sourceFamilyCodes().contains(r.getFamily().getCode())).findFirst().orElse(null);
-            if (kind != null) {
-                District d = firstFree(c, districts, kind);
-                d.kinds.add(kind.getCode());
-                d.sources.add(new Source(kind.getCode(), r.getCode(), level.getCode(), level.getYieldPercent()));
+        b.orbitBand = band == null ? "" : band.getCode();
+        b.habitable = true;
+        List<HomeLayout.Entry> layout = HomeLayout.parse(g.getHomeDistricts());
+        if (layout.isEmpty()) {
+            for (int i = 0; i < size.getDistricts(); i++) {
+                b.districts.add(plain(c));
             }
+            return b;
         }
-        for (DistrictKind k : c.districts()) {
-            if (k.isFallback() || !k.sourceFamilyCodes().isEmpty()) {
-                continue;
-            }
-            double chance = c.weight(WeightTable.PLANET_DISTRICTS, type.getCode(), k.getCode());
-            int count = (int) Math.round(districts.size() * chance / 100.0);
-            for (int i = 0, placed = 0; i < districts.size() && placed < count; i++) {
-                if (fits(c, districts.get(i), k)) {
-                    districts.get(i).kinds.add(k.getCode());
-                    placed++;
-                }
-            }
+        for (HomeLayout.Entry e : layout) {
+            b.districts.add(district(c, e, base));
         }
-        c.districts().stream().filter(DistrictKind::isFallback).findFirst().ifPresent(f -> districts.stream()
-                .filter(d -> d.kinds.isEmpty()).forEach(d -> d.kinds.add(f.getCode())));
-        districts.forEach(d -> d.kinds.sort(Comparator.naturalOrder()));
-        b.districts.addAll(districts);
         return b;
     }
 
-    /** Primer distrito que aún no tiene ese tipo y no choca con los suyos; uno nuevo si no hay. */
-    private static District firstFree(PlaceCatalog c, List<District> districts, DistrictKind kind) {
-        for (District d : districts) {
-            if (fits(c, d, kind)) {
-                return d;
+    /**
+     * Dónde va el natal: en el sistema más cercano al centro del sector cuya estrella tiene franja habitable (si
+     * ninguna la tiene, el más cercano), en la primera órbita de la franja (o la central). Sustituye a ese planeta.
+     */
+    static void place(PlaceCatalog c, List<Sys> systems, Body home) {
+        Sys best = null;
+        for (Sys s : systems) {
+            boolean banded = c.star(s.starTypeCode).map(StarType::hasHabitableZone).orElse(false);
+            if (banded && !s.planets.isEmpty() && (best == null || closer(s, best))) {
+                best = s;
             }
         }
-        District extra = new District();
-        districts.add(extra);
-        return extra;
+        if (best == null) {
+            best = systems.get(0);
+            for (Sys s : systems) {
+                if (closer(s, best)) {
+                    best = s;
+                }
+            }
+        }
+        StarType star = c.star(best.starTypeCode).orElse(null);
+        int index = star != null && star.hasHabitableZone()
+                ? Math.min(star.getHabitableFrom(), best.planets.size()) - 1
+                : best.planets.size() / 2;
+        best.planets.set(Math.max(0, index), home);
     }
 
-    private static boolean fits(PlaceCatalog c, District d, DistrictKind kind) {
-        if (d.kinds.contains(kind.getCode())) {
-            return false;
+    // ---------- Piezas ----------
+
+    private static District district(PlaceCatalog c, HomeLayout.Entry e, RichnessLevel base) {
+        District d = new District();
+        d.kindCode = e.kind();
+        d.zones.addAll(e.zones());
+        d.slots = DistrictRules.slots(c, d.kindCode, d.zones);
+        int slot = 1;
+        for (HomeLayout.Deposit deposit : e.deposits()) {
+            RichnessLevel level = deposit.richness().isEmpty() ? base : level(c, deposit.richness());
+            d.sources.add(new Source(slot++, e.kind(), deposit.resource(), level.getCode(), level.getYieldPercent()));
         }
-        return d.kinds.stream().map(code -> c.district(code).orElseThrow())
-                .noneMatch(other -> DistrictRoller.excludes(other, kind));
+        return d;
+    }
+
+    /** Distrito del primer terreno, sin zonas ni yacimiento. */
+    private static District plain(PlaceCatalog c) {
+        District d = new District();
+        d.kindCode = c.districts().get(0).getCode();
+        d.slots = DistrictRules.slots(c, d.kindCode, d.zones);
+        return d;
+    }
+
+    private static RichnessLevel level(PlaceCatalog c, String code) {
+        return c.richness().stream().filter(r -> r.getCode().equals(code)).findFirst().orElseThrow();
+    }
+
+    private static boolean closer(Sys a, Sys b) {
+        return Math.hypot(a.x, a.y) < Math.hypot(b.x, b.y);
     }
 }

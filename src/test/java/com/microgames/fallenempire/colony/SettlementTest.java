@@ -19,6 +19,10 @@ class SettlementTest {
     private final Colony home = f.homeColony(100);
     private final Empire empire = f.empires.rows().get(0);
 
+    SettlementTest() {
+        f.supply(home);
+    }
+
     private ConstructionDoneHandler handler() {
         return new ConstructionDoneHandler(f.constructions.repository(ColonyConstructionRepository.class), f.orders);
     }
@@ -36,7 +40,6 @@ class SettlementTest {
         Planet p = home.getPlanet();
         Planet moon = new Planet(p.getGalaxy(), p.getSystem(), p, p.getOrbit(), p.getName() + " I", "PLA09",
                 "SIZ01");
-        moon.setHabitabilityPercent(50);
         return f.planets.repository(PlanetRepository.class).save(moon);
     }
 
@@ -58,7 +61,7 @@ class SettlementTest {
 
     @Test
     void theSystemBaseIsBuiltOncePerSystem() {
-        empire.setCredits(10_000);
+        empire.setCredits(100_000);
         assertEquals(List.of(), order(home, ConstructionCatalogBaseline.SYSTEM_BASE_CODE));
         finish();
         SystemBase base = f.systemBases.rows().get(0);

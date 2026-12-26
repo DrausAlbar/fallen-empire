@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<!-- Mis colonias (web de colonias, docs/web-colonias.md): marco común de fragments/colonias_fr.html, una tarjeta por
+<!-- Colonias (web de colonias, docs/web-colonias.md): marco común de fragments/colonias_fr.html, una tarjeta por
      colonia y la clasificación. page = ColoniesView.Page, frame = su DomainFrame, standings = clasificación. -->
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
-<head th:replace="~{fragments/colonias_fr.html :: cw_head('Mis colonias', ~{::link})}">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Colonias', ~{::link})}">
     <link rel="stylesheet" th:href="@{/css/colonias-lista.css}">
 </head>
 <body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
@@ -13,7 +13,7 @@
     <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
 
     <main class="cw-centro">
-        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Mis colonias')}"></h2>
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Colonias')}"></h2>
         <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
 
         <p class="cl-resumen">

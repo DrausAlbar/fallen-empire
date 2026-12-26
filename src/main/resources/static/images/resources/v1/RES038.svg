@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Superconductores -->
+  <ellipse cx="24" cy="38" rx="21" ry="7.5" fill="#3f6b9a"/>
+  <ellipse cx="24" cy="34.5" rx="21" ry="7.5" fill="#8fd0f2"/>
+  <ellipse cx="24" cy="34.5" rx="14" ry="4.6" fill="#d4f3ff"/>
+  <path d="M12 28 C9 24 9 20 12 16 M36 28 C39 24 39 20 36 16" fill="none" stroke="#7ae3ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(0 -1)">
+  <path d="M14 10 L24 15 L24 23 L14 18 Z" fill="#e0523f"/>
+  <path d="M34 10 L24 15 L24 23 L34 18 Z" fill="#3f66c9"/>
+  <path d="M24 5 L34 10 L24 15 L14 10 Z" fill="#e3e8ee"/>
+  </g>
+  <path d="M7 41 C4 41 3 43 4 45 M41 41 C44 41 45 43 44 45" fill="none" stroke="#c8efff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+</svg>

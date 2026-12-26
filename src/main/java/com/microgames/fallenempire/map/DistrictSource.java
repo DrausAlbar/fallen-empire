@@ -12,13 +12,13 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * Fuente de un distrito: el recurso que da y su nivel de riqueza. Hay una por cada tipo del distrito que trae fuente
- * (un distrito Fértil y Yacimiento tiene dos). Un edificio de extracción saca solo la fuente de su distrito. El
- * rendimiento del nivel se copia al generar.
+ * Yacimiento de un distrito: el recurso que da, su nivel de riqueza y el cupo donde está (como mucho uno por cupo). Un
+ * edificio de extracción solo va en el cupo de un yacimiento que pueda sacar; cualquier otro edificio puede ir encima y
+ * lo tapa, sin borrarlo. El rendimiento del nivel se copia al generar.
  */
 @Entity
 @Table(name = "fe_district_source",
-        uniqueConstraints = @UniqueConstraint(columnNames = { "district_id", "kind_code" }))
+        uniqueConstraints = @UniqueConstraint(columnNames = { "district_id", "slot" }))
 public class DistrictSource {
 
     @Id
@@ -29,7 +29,11 @@ public class DistrictSource {
     @JoinColumn(name = "district_id", nullable = false)
     private PlanetDistrict district;
 
-    /** Tipo de distrito que trae esta fuente (DIS02, DIS03…). */
+    /** Cupo del distrito (1..n); 0 en los mapas de antes de los yacimientos por cupo, que no se pueden extraer. */
+    @Column(nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+    private int slot;
+
+    /** Terreno del distrito que lo trae (TER02, TER03…). */
     @Column(name = "kind_code", nullable = false, length = 10)
     private String kindCode;
 
@@ -48,9 +52,10 @@ public class DistrictSource {
     protected DistrictSource() {
     }
 
-    public DistrictSource(PlanetDistrict district, String kindCode, String resourceCode, String richnessCode,
-                          int yieldPercent) {
+    public DistrictSource(PlanetDistrict district, int slot, String kindCode, String resourceCode,
+                          String richnessCode, int yieldPercent) {
         this.district = district;
+        this.slot = slot;
         this.kindCode = kindCode;
         this.resourceCode = resourceCode;
         this.richnessCode = richnessCode;
@@ -59,7 +64,9 @@ public class DistrictSource {
 
     public Long getId() { return id; }
     public PlanetDistrict getDistrict() { return district; }
+    public int getSlot() { return slot; }
     public String getKindCode() { return kindCode; }
+    void setKindCode(String kindCode) { this.kindCode = kindCode; }
     public String getResourceCode() { return resourceCode; }
     public String getRichnessCode() { return richnessCode; }
     public int getYieldPercent() { return yieldPercent; }

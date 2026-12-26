@@ -17,7 +17,8 @@ public final class AutoCombatDoc {
 
     public static DocSection doc() {
         return section("col-combate-auto", "fa-explosion", "Combate automático",
-                "En cada pulso, cada encuentro abierto resuelve una ronda con las clases y armas del catálogo de "
+                "En cada turno de trabajo, cada encuentro abierto resuelve una ronda con las clases y armas del "
+                        + "catálogo de "
                         + "batalla, sin zonas ni distancias. Se calibra en Flotas → Combate automático contra el duelo "
                         + "táctico. Números provisionales.",
                 List.of(
@@ -39,7 +40,7 @@ public final class AutoCombatDoc {
                                 + "pasan al casco por el blindaje. Los escudos se llenan al empezar cada ronda; el daño "
                                 + "al casco que no basta para destruir una nave se guarda."),
                         rule("Suerte", "±" + Math.round(AutoCombatFormulas.LUCK_SPREAD * 100) + " % por grupo y paso",
-                                "El único azar, el del pulso."),
+                                "El único azar, el del turno de trabajo."),
                         rule("Evitar el combate", "inferioridad al empezar la ronda", "Se retira sin disparar y "
                                 + "recibe el " + Math.round(AutoCombatFormulas.RETREAT_EXPOSURE * 100) + " % del fuego "
                                 + "que le toca."),
@@ -52,7 +53,7 @@ public final class AutoCombatDoc {
                                 + "aguanta la ronda siguiente sin disparar (" + Math.round(
                                 AutoCombatFormulas.RETREAT_EXPOSURE * 100) + " % del fuego) y sale tras ella."),
                         rule("Refuerzos", "se unen en la ronda siguiente", "Una flota que llega a un combate empezado "
-                                + "combate desde el pulso siguiente; el informe lo avisa a los dos bandos."),
+                                + "combate desde el turno de trabajo siguiente; el informe lo avisa a los dos bandos."),
                         rule("Retirada", "al sistema propio más cercano", "Viaja un salto hacia el sistema con colonia "
                                 + "propia más cercano (si no, al vecino más cercano). Una flota sin naves se pierde con "
                                 + "su carga.")),

@@ -2,6 +2,7 @@ package com.microgames.fallenempire.map.generation;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -128,15 +129,9 @@ public final class GalaxyGenerator {
         return out;
     }
 
-    /** El planeta natal sustituye al de la órbita central del sistema más cercano al centro del sector. */
+    /** El planeta natal sustituye a un planeta de la franja habitable de un sistema céntrico ({@link HomePlanet#place}). */
     private static void addHome(PlaceCatalog c, GalaxyTemplate g, List<Sys> systems) {
-        Sys best = systems.get(0);
-        for (Sys s : systems) {
-            if (Math.hypot(s.x, s.y) < Math.hypot(best.x, best.y)) {
-                best = s;
-            }
-        }
-        best.planets.set(best.planets.size() / 2, HomePlanet.build(c, g));
+        HomePlanet.place(c, systems, HomePlanet.build(c, g));
     }
 
     private static void guarantee(PlaceCatalog c, List<Sys> systems, Map<String, Integer> richness, Random rng) {
@@ -213,9 +208,10 @@ public final class GalaxyGenerator {
         List<District> districts = new ArrayList<>();
         for (int i = 0; i < b.districts.size(); i++) {
             Work.District d = b.districts.get(i);
-            districts.add(new District(i + 1, List.copyOf(d.kinds), List.copyOf(d.sources)));
+            districts.add(new District(i + 1, d.kindCode, d.slots, List.copyOf(d.zones),
+                    d.sources.stream().sorted(Comparator.comparingInt(GeneratedGalaxy.Source::slot)).toList()));
         }
-        return new Body(system, parent, orbit, name, b.typeCode, b.sizeCode, b.habitabilityPercent, b.home,
-                List.copyOf(b.traits), List.copyOf(districts));
+        return new Body(system, parent, orbit, name, b.typeCode, b.sizeCode, b.orbitBand, b.habitable,
+                b.home, List.copyOf(b.traits), List.copyOf(districts));
     }
 }

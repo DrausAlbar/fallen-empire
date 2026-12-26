@@ -14,6 +14,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.colony.rules.Workforce;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyRepository;
 import com.microgames.fallenempire.colony.SystemBase;
@@ -65,12 +66,14 @@ public class SystemViewService {
     private final PlaceCatalogLoader catalogs;
     private final MapControl control;
     private final GalaxyViewService details;
+    private final DomainSides sides;
 
     public SystemViewService(DomainFrameService frames, StarSystemRepository systems, PlanetRepository planets,
                              HyperlaneRepository lanes, ColonyRepository colonies, MapFleetRepository fleets,
                              MapFleetShipRepository ships, EncounterRepository encounters, SystemBaseRepository bases,
                              ColonyDefenses defenses, PlaceCatalogLoader catalogs, MapControl control,
-                             GalaxyViewService details) {
+                             GalaxyViewService details, DomainSides sides) {
+        this.sides = sides;
         this.frames = frames;
         this.systems = systems;
         this.planets = planets;
@@ -115,7 +118,7 @@ public class SystemViewService {
         List<SystemView.Body> bodies = k.visible() ? bodies(s, detail.get(), here, c, k) : List.of();
         SystemView.Head head = head(s, detail.get(), here, k);
         DomainFrame.Place place = place(s, detail.get(), bodies.size(), k);
-        DomainFrame frame = frames.frame(o, DomainNav.Page.DOMAIN, place);
+        DomainFrame frame = frames.frame(o, DomainNav.Page.SYSTEMS, place, sides.system(o, s));
         return Optional.of(new SystemView.Page(frame, head, k.visible(), combat(s, k), bodies, jumps(s, gameId),
                 fleets(s, k), k.visible() ? facilities(s, k) : List.of()));
     }
@@ -174,7 +177,7 @@ public class SystemViewService {
             ownerName = mine ? col.getName() : k.name(col.getOwner().getId());
             if (mine) {
                 colonyId = col.getId();
-                population = DomainText.count(Math.round(col.getPopulation()), "habitante", "habitantes");
+                population = DomainText.count(Workforce.groupsOf(col.getPopulation()), "grupo", "grupos");
             }
         }
         List<SystemView.Body> moons = b.moons().stream().filter(m -> byId.containsKey(m.id()))
@@ -182,25 +185,25 @@ public class SystemViewService {
         String type = p.getTypeCode();
         return new SystemView.Body("p" + b.id(), numeral, b.name(), AstroVisuals.planetModel(type),
                 AstroVisuals.planet(type), b.id(), AstroVisuals.scale(type, sizes.indexOf(p.getSizeCode()),
-                sizes.size()), AstroVisuals.isBelt(type), b.typeName(), b.sizeName(), b.habitabilityPercent(), owner,
+                sizes.size()), AstroVisuals.isBelt(type), b.typeName(), b.sizeName(), b.habitable(), owner,
                 ownerName, colonyId, population, b.traits(), districts(b.districts()), sources(b.districts()), parent,
                 moons);
     }
 
-    /** Distritos por clase, en el orden en que aparecen: "3 Habitable", "1 Fértil / Yacimiento". Pura. */
+    /** Distritos por tipo, en el orden en que aparecen: "3 Habitable", "2 Minero". Pura. */
     static List<String> districts(List<GalaxyViews.DistrictView> list) {
         Map<String, Integer> counts = new LinkedHashMap<>();
-        list.forEach(d -> counts.merge(String.join(" / ", d.kinds()), 1, Integer::sum));
+        list.forEach(d -> counts.merge(d.kind(), 1, Integer::sum));
         List<String> out = new ArrayList<>();
         counts.forEach((kind, n) -> out.add(n + " " + kind));
         return out;
     }
 
     /** Yacimientos sin repetir: "Hematita · Rica ★★". Pura. */
-    static List<String> sources(List<GalaxyViews.DistrictView> list) {
-        Set<String> out = new LinkedHashSet<>();
-        list.forEach(d -> d.sources().forEach(src -> out.add(src.resource() + " · " + src.richness()
-                + (src.stars() > 0 ? " " + "★".repeat(src.stars()) : ""))));
+    static List<SystemView.Source> sources(List<GalaxyViews.DistrictView> list) {
+        Set<SystemView.Source> out = new LinkedHashSet<>();
+        list.forEach(d -> d.sources().forEach(src -> out.add(new SystemView.Source(src.code(), src.resource() + " · " + src.richness()
+                + (src.stars() > 0 ? " " + "★".repeat(src.stars()) : "")))));
         return List.copyOf(out);
     }
 

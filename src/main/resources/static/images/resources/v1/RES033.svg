@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Componentes eléctricos -->
+  <rect x="16" y="3" width="4" height="12" rx="1.5" fill="#d5dde5"/>
+  <rect x="28" y="3" width="4" height="12" rx="1.5" fill="#d5dde5"/>
+  <path d="M9 13 H39 V22 C39 30 33 34 27 34 H21 C15 34 9 30 9 22 Z" fill="#ffb92e"/>
+  <path d="M31 13 H39 V22 C39 30 33 34 27 34 C31 30 31 22 31 13 Z" fill="#d98a12"/>
+  <path d="M24 34 V38 C24 44 32 45 36 42 C39 40 42 40 45 43" fill="none" stroke="#5b6878" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M25.5 15.5 L18 25 L23 25 L21.5 31.5 L29.5 21.5 L24.5 21.5 Z" fill="#fff6d6"/>
+</svg>

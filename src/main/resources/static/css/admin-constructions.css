@@ -1,0 +1,46 @@
+/* Herramienta de administración: pestaña Construcciones (fragments/admin_constructions.html). */
+
+/* ---- Árbol de edificios: familia → nivel → enlaces ---- */
+.con-tree { margin-bottom: 1rem; }
+.con-tree-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.con-tree-head .fe-btn { margin-left: auto; padding: .3rem .8rem; border-radius: 8px; text-decoration: none; }
+.con-branches { columns: 4 235px; column-gap: 1.4rem; margin: 0; padding: 0; list-style: none; }
+.con-branches > li { break-inside: avoid; padding-bottom: .6rem; }
+/* En pantallas estrechas la tabla de niveles se desplaza dentro de su caja, sin ensanchar la página. */
+@media (max-width: 991px) { .adm-layout:has(.con-tree) { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .con-form { grid-template-columns: minmax(0, 1fr); } }
+.con-branch-name { display: flex; align-items: center; gap: .4rem; font-weight: bold; font-size: .88rem; color: #F1F5F9; }
+.con-branch-name i { color: var(--mg-accent); width: 1.1rem; text-align: center; }
+.con-branch-name small { color: #94A3B8; font-weight: normal; }
+.con-levels { list-style: none; margin: .15rem 0 0 .5rem; padding: 0 0 0 .8rem; border-left: 1px solid #334155; }
+.con-levels > li { display: flex; gap: .5rem; padding: .12rem 0; }
+.con-tier { flex: none; width: 1.7rem; font-size: .72rem; color: #94A3B8; padding-top: .22rem; }
+.con-links { display: flex; flex-wrap: wrap; gap: .2rem .3rem; }
+.con-links a { color: #CBD5E1; text-decoration: none; font-size: .84rem; padding: .08rem .45rem; border-radius: 6px;
+    border: 1px solid transparent; }
+.con-links a:hover { background: #1E293B; color: #F1F5F9; }
+.con-links a:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 1px; }
+.con-links a.active { background: color-mix(in srgb, var(--mg-accent) 18%, #0F172A); border-color: var(--mg-accent);
+    color: #F1F5F9; font-weight: bold; }
+
+/* ---- Edificio elegido ---- */
+.con-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .6rem; }
+.con-head h4 { margin: 0; font-size: 1.2rem; color: #F1F5F9; }
+.con-head h4 i { color: var(--mg-accent); margin-right: .35rem; }
+.con-scroll { overflow-x: auto; }
+.con-levels-table td, .con-levels-table th { font-variant-numeric: tabular-nums; }
+.con-products { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0 0 .8rem; padding: 0; list-style: none; }
+
+/* ---- Formulario por bloques ---- */
+.con-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: .8rem; align-items: start; }
+.con-form .con-full { grid-column: 1 / -1; }
+.con-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .7rem; font-size: .82rem; color: #CBD5E1; }
+.con-fields label { display: flex; flex-direction: column; justify-content: flex-end; gap: .1rem; margin: 0; }
+.con-fields .con-check { flex-direction: row; align-items: center; justify-content: flex-start; gap: .35rem; }
+.con-fields .con-row { grid-column: 1 / -1; }
+.con-districts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .2rem .8rem; border: 0; padding: 0; margin: 0; }
+.con-districts legend { width: 100%; }
+.con-mod-table { width: auto; margin: .3rem 0 0; }
+.con-mod-table input { width: 5rem; }
+.con-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .9rem; }
+.con-actions .con-delete { margin-left: auto; }

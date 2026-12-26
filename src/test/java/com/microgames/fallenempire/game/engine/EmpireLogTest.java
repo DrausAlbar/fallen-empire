@@ -40,13 +40,13 @@ class EmpireLogTest {
     void eachPlayerReadsTheirOwnNewestFirstAndTheyBecomeSeen() {
         GamePlayer me = player(100);
         GamePlayer other = player(200);
-        log.add(game, me, 0, LogKind.REPORT, "Nace tu imperio", "En el sector Vela.");
+        log.add(game, me, 0, LogKind.REPORT, "Nace tu Dominio", "En el sector Vela.");
         log.add(game, other, 10, LogKind.REPORT, "Otro", "");
         log.add(game, me, 7200, LogKind.ALERT, "Ataque", "Flotas hostiles en Kesra.");
         assertEquals(2, log.unseen(5L, 100));
 
         List<EmpireLog.Line> lines = log.readAll(5L, 100).orElseThrow();
-        assertEquals(List.of("Ataque", "Nace tu imperio"), lines.stream().map(EmpireLog.Line::title).toList());
+        assertEquals(List.of("Ataque", "Nace tu Dominio"), lines.stream().map(EmpireLog.Line::title).toList());
         assertEquals("Ciclo 1 · Jornada 3", lines.get(0).date());
         assertEquals("alert", lines.get(0).kind());
         assertTrue(lines.get(0).fresh());

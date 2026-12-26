@@ -28,8 +28,8 @@ const SectorImagen = (() => {
         };
     }
 
-    // dibuja el sector y devuelve un data URL (PNG con fondo transparente)
-    function imagen(tipo, semilla, ancho = 256, alto = ancho) {
+    // dibuja el sector en un lienzo nuevo, con el fondo transparente
+    function dibujar(tipo, semilla, ancho = 256, alto = ancho) {
         const t = TIPOS[tipo] || TIPOS.periferia;
         const r = azar(semilla * 2654435761);
         const c = document.createElement('canvas');
@@ -72,15 +72,23 @@ const SectorImagen = (() => {
                 g.fillRect(x - rad * 6, y - rad * 6, rad * 12, rad * 12);
             }
         }
-        return c.toDataURL('image/png');
+        return c;
     }
 
-    function poner(el) {
+    // la imagen, guardada para las siguientes páginas (js/imagenes-guardadas.js, que va antes): promesa con su dirección
+    function imagen(tipo, semilla, ancho, alto) {
+        return ImagenesGuardadas.pedir(JSON.stringify(['sector', tipo, semilla, ancho, alto]),
+            () => ImagenesGuardadas.enRatoLibre(
+                () => ImagenesGuardadas.aBlob(dibujar(tipo, semilla, ancho, alto))));
+    }
+
+    async function poner(el) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         el.classList.add('con-imagen');
-        const w = Math.round((el.clientWidth || 200) * dpr), h = Math.round((el.clientHeight || 200) * dpr);
+        const w = ImagenesGuardadas.medida((el.clientWidth || 200) * dpr);
+        const h = ImagenesGuardadas.medida((el.clientHeight || 200) * dpr);
         el.style.setProperty('--astro-img',
-            `url("${imagen(el.dataset.sectorTipo, Number(el.dataset.sectorSemilla) || 0, w, h)}")`);
+            `url("${await imagen(el.dataset.sectorTipo, Number(el.dataset.sectorSemilla) || 0, w, h)}")`);
     }
 
     // Cada imagen se genera cuando su elemento se ve (no antes): así se mide bien aunque esté en una pestaña o un

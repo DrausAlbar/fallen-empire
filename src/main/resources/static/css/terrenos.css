@@ -1,0 +1,72 @@
+/* Colores de los climas y de los terrenos de los distritos, y el dibujo de cada terreno (images/terrains, un SVG por
+   código que se usa como máscara: aquí se le pone el color). Como los demás colores de la web, llevan una parte del
+   acento del tema para que peguen con él.
+   data-clima="ZON01" pone --clima; data-terreno="TER01" pone --terreno y --terreno-dibujo. Un código nuevo sin color
+   aquí toma el acento. */
+
+/* ---------- Climas ---------- */
+[data-clima] { --clima: color-mix(in srgb, var(--clima-base, var(--orn)) 85%, var(--orn)); }
+[data-clima="ZON01"] { --clima-base: oklch(0.79 0.15 155); }   /* Templado: verde */
+[data-clima="ZON02"] { --clima-base: oklch(0.83 0.13 85); }    /* Árido: arena */
+[data-clima="ZON03"] { --clima-base: oklch(0.86 0.08 220); }   /* Helado: azul hielo */
+[data-clima="ZON13"] { --clima-base: oklch(0.70 0.19 35); }    /* Abrasador: naranja rojizo */
+[data-clima="ZON14"] { --clima-base: oklch(0.76 0.03 270); }   /* Sin atmósfera: gris */
+[data-clima="ZON09"] { --clima-base: oklch(0.75 0.14 305); }   /* Atmósfera densa: violeta */
+[data-clima="ZON15"] { --clima-base: oklch(0.78 0.17 135); }   /* Tropical: verde vivo */
+[data-clima="ZON16"] { --clima-base: oklch(0.74 0.11 250); }   /* Glacial: azul profundo */
+[data-clima="ZON17"] { --clima-base: oklch(0.80 0.16 112); }   /* Tóxico: amarillo verdoso */
+
+/* ---------- Terrenos ---------- */
+[data-terreno] { --terreno: color-mix(in srgb, var(--terreno-base, var(--orn)) 85%, var(--orn)); }
+[data-terreno="TER01"] { --terreno-base: oklch(0.82 0.15 122); --terreno-dibujo: url("../images/terrains/TER01.svg"); } /* Llanura: verde lima */
+[data-terreno="TER02"] { --terreno-base: oklch(0.79 0.12 98); --terreno-dibujo: url("../images/terrains/TER02.svg"); }  /* Colinas: ocre */
+[data-terreno="TER03"] { --terreno-base: oklch(0.77 0.07 255); --terreno-dibujo: url("../images/terrains/TER03.svg"); } /* Montaña: azul pizarra */
+[data-terreno="TER04"] { --terreno-base: oklch(0.78 0.12 200); --terreno-dibujo: url("../images/terrains/TER04.svg"); } /* Cuenca: turquesa */
+[data-terreno="TER05"] { --terreno-base: oklch(0.68 0.20 28); --terreno-dibujo: url("../images/terrains/TER05.svg"); }  /* Campo volcánico: rojo lava */
+[data-terreno="TER06"] { --terreno-base: oklch(0.72 0.08 60); --terreno-dibujo: url("../images/terrains/TER06.svg"); }  /* Asteroides: pardo */
+[data-terreno="TER07"] { --terreno-base: oklch(0.80 0.12 330); --terreno-dibujo: url("../images/terrains/TER07.svg"); } /* Capas de nubes: malva */
+[data-terreno="TER08"] { --terreno-base: oklch(0.72 0.14 148); --terreno-dibujo: url("../images/terrains/TER08.svg"); }  /* Bosque: verde hoja */
+[data-terreno="TER09"] { --terreno-base: oklch(0.80 0.11 215); --terreno-dibujo: url("../images/terrains/TER09.svg"); }  /* Archipiélago: azul mar */
+[data-terreno="TER10"] { --terreno-base: oklch(0.70 0.09 130); --terreno-dibujo: url("../images/terrains/TER10.svg"); }  /* Pantano: verde musgo */
+[data-terreno="TER11"] { --terreno-base: oklch(0.83 0.12 75); --terreno-dibujo: url("../images/terrains/TER11.svg"); }   /* Dunas: arena dorada */
+[data-terreno="TER12"] { --terreno-base: oklch(0.88 0.06 225); --terreno-dibujo: url("../images/terrains/TER12.svg"); }  /* Casquete de hielo: blanco azulado */
+[data-terreno="TER13"] { --terreno-base: oklch(0.80 0.10 180); --terreno-dibujo: url("../images/terrains/TER13.svg"); }  /* Géiseres: verde azulado */
+[data-terreno="TER14"] { --terreno-base: oklch(0.74 0.04 50); --terreno-dibujo: url("../images/terrains/TER14.svg"); }   /* Cráter: gris tierra */
+[data-terreno="ORB"] { --terreno-base: var(--orn); --terreno-dibujo: url("../images/terrains/ORB.svg"); }                /* Distrito orbital: el acento del tema */
+
+/* ---------- Etiquetas de clima y terreno ---------- */
+.dr-estado.clima { --estado: var(--clima, var(--orn)); }
+.dr-estado.terreno { --estado: var(--terreno, var(--orn)); }
+
+/* ---------- Barra de un distrito: borde del color de su clima y paisaje del de su terreno ---------- */
+.co-distrito[data-terreno] {
+    --borde: var(--clima, var(--terreno));
+    --brillo: var(--borde);
+    position: relative;
+    border-color: color-mix(in srgb, var(--borde) 55%, transparent);
+    box-shadow: inset 3px 0 0 var(--borde);
+}
+.co-distrito[data-terreno][open] { border-color: var(--borde); }
+.co-distrito[data-terreno] > * { position: relative; }
+
+/* el paisaje, translúcido y más apagado a la izquierda, donde está el texto */
+.co-distrito[data-terreno]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(to right, transparent, var(--terreno) 45%);
+    opacity: 0.36;
+    pointer-events: none;
+    -webkit-mask: var(--terreno-dibujo, linear-gradient(transparent, transparent)) 0 -20px / 900px 150px repeat-x;
+    mask: var(--terreno-dibujo, linear-gradient(transparent, transparent)) 0 -20px / 900px 150px repeat-x;
+}
+/* abierto: el paisaje entero, más grande y apoyado abajo */
+.co-distrito[data-terreno][open]::before {
+    -webkit-mask-position: 0 100%;
+    mask-position: 0 100%;
+    -webkit-mask-size: 1200px 200px;
+    mask-size: 1200px 200px;
+}
+.co-distrito[data-terreno] .co-ranuras > li { background: color-mix(in srgb, var(--franja-base) 78%, transparent); }
+.co-distrito[data-terreno] .co-ranuras > li.libre { background: color-mix(in srgb, var(--franja-base) 50%, transparent); }

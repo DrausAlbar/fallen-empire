@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- Piezas comunes de las páginas de almacenes (storage-total.html y storage.html); estilos en almacenes.css. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Barra de un espacio (e = StorageView.Space) con lo usado, lo que cabe y lo libre -->
+<th:block th:fragment="alMedidor(e, nombre)">
+    <div class="dr-barra" th:style="${'--valor: ' + e.percent() + '%'}" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+         th:aria-valuenow="${e.percent()}" th:aria-label="${nombre}"></div>
+    <p class="al-cuenta"><strong th:text="${e.used()}"></strong> <span th:text="${'/ ' + e.capacity()}"></span>
+        <span class="libre" th:text="${e.free() + ' libres'}"></span></p>
+</th:block>
+</body>
+</html>

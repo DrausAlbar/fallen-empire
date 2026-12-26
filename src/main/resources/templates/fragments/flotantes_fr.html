@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!-- Tarjetas flotantes de la web de colonias (css/flotantes.css). Salen al señalar o enfocar lo que las contiene, que lleva
+     data-flotante: js/colonia-flotantes.js las abre encima de todo y dentro de la ventana. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+
+<!-- Un recurso en la colonia: producción, consumo y balance. f = ColonyViews.FlowCard; pie = de cuándo son las cifras -->
+<span th:fragment="flRecurso(f, pie)" class="co-flotante" popover="manual" th:data-tier="${f.tier()}">
+    <strong th:text="${f.name()}">Agua</strong>
+    <span>Producción <b th:text="${f.produced()}">36</b></span>
+    <span>Consumo <b th:text="${f.consumed()}">18</b></span>
+    <span class="co-flotante-total">Balance <b th:classappend="${f.state()}" th:text="${f.balance()}">+18</b></span>
+    <small th:text="${pie}">por turno de trabajo</small>
+</span>
+
+</body>
+</html>

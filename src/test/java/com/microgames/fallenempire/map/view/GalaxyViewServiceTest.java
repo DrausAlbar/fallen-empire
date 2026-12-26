@@ -9,6 +9,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.microgames.fallenempire.map.catalog.DistrictRules;
 import com.microgames.fallenempire.economy.catalog.ResourceFamilyRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.game.entities.Game;
@@ -33,6 +34,7 @@ import com.microgames.fallenempire.map.StarSystem;
 import com.microgames.fallenempire.map.StarSystemRepository;
 import com.microgames.fallenempire.map.catalog.DistrictKindRepository;
 import com.microgames.fallenempire.map.catalog.GalaxyTemplateRepository;
+import com.microgames.fallenempire.map.catalog.HomeLayout;
 import com.microgames.fallenempire.map.catalog.PlaceCatalogLoader;
 import com.microgames.fallenempire.map.catalog.PlaceWeightRepository;
 import com.microgames.fallenempire.map.catalog.PlanetSizeRepository;
@@ -75,14 +77,7 @@ class GalaxyViewServiceTest {
                 districts.repository(PlanetDistrictRepository.class), sources.repository(DistrictSourceRepository.class),
                 traits.repository(PlanetTraitRepository.class)))
                 .save(game, GalaxyGenerator.generate(f.catalog(), "GAL01", 4, 3L, GalaxyService.NAMES));
-        PlaceCatalogLoader loader = new PlaceCatalogLoader(f.galaxies.repository(GalaxyTemplateRepository.class),
-                f.sectors.repository(SectorTypeRepository.class), f.stars.repository(StarTypeRepository.class),
-                f.planets.repository(PlanetTypeRepository.class), f.sizes.repository(PlanetSizeRepository.class),
-                f.districts.repository(DistrictKindRepository.class), f.traits.repository(TraitTypeRepository.class),
-                f.richness.repository(RichnessLevelRepository.class),
-                f.economy.families.repository(ResourceFamilyRepository.class),
-                f.economy.resources.repository(ResourceRepository.class),
-                f.weights.repository(PlaceWeightRepository.class));
+        PlaceCatalogLoader loader = f.loader();
         MapSight sight = (gameId, userId) -> seen;
         service = new GalaxyViewService(systems.repository(StarSystemRepository.class),
                 planets.repository(PlanetRepository.class), districts.repository(PlanetDistrictRepository.class),
@@ -97,7 +92,11 @@ class GalaxyViewServiceTest {
         assertTrue(d.visible());
         assertTrue(d.color().startsWith("#") && !d.starName().isBlank());
         GalaxyViews.BodyView natal = d.bodies().stream().filter(GalaxyViews.BodyView::home).findFirst().orElseThrow();
-        assertEquals(14, natal.districts().stream().mapToLong(x -> x.sources().size()).sum(), "una fuente de cada");
+        long deposits = HomeLayout.parse(f.galaxies.rows().get(0).getHomeDistricts()).stream()
+                .mapToLong(e -> e.deposits().size()).sum();
+        assertEquals(deposits, natal.districts().stream().mapToLong(x -> x.sources().size()).sum(),
+                "los yacimientos de su plantilla");
+        assertTrue(natal.orbitalSlots() == DistrictRules.ORBITAL_SLOTS && !natal.orbitBand().isEmpty());
         assertTrue(natal.districts().stream().flatMap(x -> x.sources().stream()).allMatch(s -> s.stars() > 0));
     }
 

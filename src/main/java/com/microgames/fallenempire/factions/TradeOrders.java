@@ -27,7 +27,7 @@ import com.microgames.fallenempire.game.repository.GameRepository;
 @Service
 public class TradeOrders {
 
-    static final String NO_EMPIRE = "No tienes imperio en esa partida.";
+    static final String NO_EMPIRE = "No tienes un Dominio en esa partida.";
     static final String NO_FLEET = "Esa flota no existe o no es tuya.";
 
     private final GameRepository games;

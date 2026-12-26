@@ -60,7 +60,7 @@
                     <tr th:each="r : ${sec.rows()}" class="res-row"
                         th:data-search="${#strings.toLowerCase(r.code() + ' ' + r.name() + ' ' + r.subcategory())}">
                         <td><code th:text="${r.code()}"></code></td>
-                        <td><a th:href="@{/admin/resources/{c}(c=${r.code()})}" th:text="${r.name()}"></a>
+                        <td><img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.code()})}"><a th:href="@{/admin/resources/{c}(c=${r.code()})}" th:text="${r.name()}"></a>
                             <i th:if="${r.warning()}" class="fa-solid fa-triangle-exclamation st-warn"
                                title="Le falta algo: mira los avisos del catálogo"></i></td>
                         <td th:text="${r.group()}"></td>
@@ -80,7 +80,7 @@
     <!-- ================= Ficha de un recurso: su cadena y su formulario ================= -->
     <div th:if="${resView == 'detail'}">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-            <h4 class="mb-0 me-2" th:text="${resDetail.name()}"></h4>
+            <h4 class="mb-0 me-2"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${resDetail.code()})}"><th:block th:text="${resDetail.name()}"></th:block></h4>
             <code th:text="${resDetail.code()}"></code>
             <span class="adm-badge" th:text="${resDetail.tier()}"></span>
             <span class="adm-badge" th:text="${resDetail.scope()}"></span>
@@ -96,7 +96,7 @@
                    th:text="${resDetail.chain().extractedBy() != null ? 'No se fabrica: se extrae o se genera en ' + resDetail.chain().extractedBy() + '.' : 'No se fabrica.'}"></p>
                 <a th:each="l : ${resDetail.chain().inputs()}" class="res-node"
                    th:href="@{/admin/resources/{c}(c=${l.code()})}">
-                    <b th:text="${l.name()}"></b>
+                    <b><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></b>
                     <small th:text="${l.code() + ' · ' + l.tier() + ' · prof. ' + l.depth()}"></small>
                     <span class="res-qty" th:text="${l.detail()}"></span>
                 </a>
@@ -105,7 +105,7 @@
             <div class="res-col">
                 <h6>Recurso consultado</h6>
                 <div class="res-node res-self">
-                    <b th:text="${resDetail.name()}"></b>
+                    <b><img th:replace="~{fragments/fe_fr.html :: fe_rec(${resDetail.code()})}"><th:block th:text="${resDetail.name()}"></th:block></b>
                     <small th:text="${resDetail.code() + ' · ' + resDetail.tier() + ' · prof. ' + resDetail.depth()}"></small>
                     <span th:if="${resDetail.chain().building()}" class="res-qty"
                           th:text="${'Receta ' + resDetail.chain().recipeCode() + ' · ' + resDetail.chain().building()}"></span>
@@ -114,6 +114,24 @@
                 </div>
                 <p th:unless="${#strings.isEmpty(resDetail.chain().recipeNotes())}" class="adm-note small mb-0"
                    th:text="${resDetail.chain().recipeNotes()}"></p>
+                <th:block th:unless="${#lists.isEmpty(resDetail.chain().coproducts())}">
+                    <h6 class="mt-2">Su receta da además</h6>
+                    <a th:each="l : ${resDetail.chain().coproducts()}" class="res-node"
+                       th:href="@{/admin/resources/{c}(c=${l.code()})}">
+                        <b><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></b>
+                        <small th:text="${l.code() + ' · ' + l.tier()}"></small>
+                        <span class="res-qty" th:text="${l.detail()}"></span>
+                    </a>
+                </th:block>
+                <th:block th:unless="${#lists.isEmpty(resDetail.chain().alsoFrom())}">
+                    <h6 class="mt-2">También sale, como coproducto, de</h6>
+                    <a th:each="l : ${resDetail.chain().alsoFrom()}" class="res-node"
+                       th:href="@{/admin/resources/{c}(c=${l.code()})}">
+                        <b><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></b>
+                        <small th:text="${l.code() + ' · ' + l.tier()}"></small>
+                        <span class="res-qty" th:text="${l.detail()}"></span>
+                    </a>
+                </th:block>
             </div>
             <div class="res-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></div>
             <div class="res-col">
@@ -121,7 +139,7 @@
                 <p th:if="${#lists.isEmpty(resDetail.chain().uses())}" class="adm-note small">Ninguna receta lo usa.</p>
                 <a th:each="l : ${resDetail.chain().uses()}" class="res-node"
                    th:href="@{/admin/resources/{c}(c=${l.code()})}">
-                    <b th:text="${l.name()}"></b>
+                    <b><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></b>
                     <small th:text="${l.code() + ' · ' + l.tier() + ' · prof. ' + l.depth()}"></small>
                     <span class="res-qty" th:text="${l.detail()}"></span>
                 </a>
@@ -138,12 +156,12 @@
                     <div th:each="layer : ${resDetail.chain().upstream()}" class="res-layer">
                         <span class="res-depth" th:text="${'Prof. ' + layer.depth()}"></span>
                         <a th:each="l : ${layer.items()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
-                           th:text="${l.name()}" th:title="${l.code()}"></a>
+                           th:title="${l.code()}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></a>
                     </div>
                     <div th:unless="${#lists.isEmpty(resDetail.chain().raw())}" class="res-layer res-raw">
                         <span class="res-depth">Materias primas</span>
                         <a th:each="l : ${resDetail.chain().raw()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
-                           th:text="${l.name()}" th:title="${l.code()}"></a>
+                           th:title="${l.code()}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></a>
                     </div>
                 </div>
             </div>
@@ -155,7 +173,7 @@
                     <div th:each="layer : ${resDetail.chain().downstream()}" class="res-layer">
                         <span class="res-depth" th:text="${'Prof. ' + layer.depth()}"></span>
                         <a th:each="l : ${layer.items()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
-                           th:text="${l.name()}" th:title="${l.code()}"></a>
+                           th:title="${l.code()}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></a>
                     </div>
                 </div>
             </div>
@@ -210,12 +228,12 @@
             <div class="res-layer mt-2" th:unless="${#lists.isEmpty(b.extracts())}">
                 <span class="res-depth">Extrae o genera</span>
                 <a th:each="l : ${b.extracts()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
-                   th:text="${l.name()}" th:title="${l.code()}"></a>
+                   th:title="${l.code()}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></a>
             </div>
             <div class="res-layer" th:unless="${#lists.isEmpty(b.makes())}">
                 <span class="res-depth">Fabrica</span>
                 <a th:each="l : ${b.makes()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
-                   th:text="${l.name()}" th:title="${l.code()}"></a>
+                   th:title="${l.code()}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></a>
             </div>
             <p th:if="${#lists.isEmpty(b.extracts()) and #lists.isEmpty(b.makes())}" class="adm-note small mt-2 mb-0">
                 No produce nada todavía.</p>
@@ -263,7 +281,7 @@
             <div class="res-layer mt-2" th:unless="${#lists.isEmpty(m.members())}">
                 <span class="res-depth" th:text="${m.members().size() + ' recursos'}"></span>
                 <a th:each="l : ${m.members()}" class="res-chip-link" th:href="@{/admin/resources/{c}(c=${l.code()})}"
-                   th:text="${l.name()}" th:title="${l.code()}"></a>
+                   th:title="${l.code()}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${l.code()})}"><th:block th:text="${l.name()}"></th:block></a>
             </div>
             <p th:if="${#lists.isEmpty(m.members())}" class="adm-note small mt-2 mb-0">Sin recursos.</p>
         </div>
@@ -351,6 +369,12 @@
                 </select>
                 <small class="d-block mb-2">La familia decide en qué distritos sale y con qué riqueza de sector
                     (pestaña Lugares).</small>
+                <label for="r-storage">Almacén en el que se guarda</label>
+                <select id="r-storage" name="storageType" class="form-select mb-2">
+                    <option value="">Automático (el de su grupo)</option>
+                    <option th:each="o : ${c.storageTypes()}" th:value="${o.value()}" th:text="${o.label()}"
+                            th:selected="${o.value() == f.storageType()}"></option>
+                </select>
                 <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="r-has-recipe" name="hasRecipe" value="true"
                            th:checked="${f.hasRecipe()}">
@@ -387,6 +411,26 @@
                     <button type="button" class="btn btn-sm btn-outline-secondary mb-2" id="r-add-ing">
                         <i class="fa-solid fa-plus"></i> Añadir ingrediente</button>
                     <small class="d-block mb-2" th:text="${'Hasta ' + c.maxIngredients() + ' ingredientes. No se admiten ciclos (A necesita B y B necesita A).'}"></small>
+                    <table class="table table-dark table-sm res-coproducts mb-1">
+                        <thead><tr><th>#</th><th>Coproducto (sale además en cada lote)</th><th>Cantidad por lote</th></tr></thead>
+                        <tbody>
+                        <tr th:each="row, st : ${f.coproducts()}">
+                            <td th:text="${st.count}"></td>
+                            <td><select class="form-select form-select-sm" th:name="${'cop' + st.count}"
+                                        th:aria-label="${'Coproducto ' + st.count}">
+                                <option value="">—</option>
+                                <optgroup th:each="g : ${c.resources()}" th:label="${g.label()}">
+                                    <option th:each="o : ${g.choices()}" th:value="${o.value()}" th:text="${o.label()}"
+                                            th:selected="${o.value() == row.resource()}"></option>
+                                </optgroup>
+                            </select></td>
+                            <td><input class="form-control form-control-sm" th:name="${'copqty' + st.count}"
+                                       th:value="${row.quantity()}" inputmode="decimal"
+                                       th:aria-label="${'Cantidad del coproducto ' + st.count}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <small class="d-block mb-2" th:text="${'Hasta ' + c.maxCoproducts() + ' coproductos, con su cantidad. Lo que valen se descuenta del precio del producto.'}"></small>
                     <label for="r-recipe-notes">Notas de la receta</label>
                     <textarea id="r-recipe-notes" name="recipeNotes" class="form-control" rows="2" maxlength="300"
                               th:text="${f.recipeNotes()}"></textarea>

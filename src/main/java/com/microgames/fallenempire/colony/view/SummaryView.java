@@ -3,8 +3,8 @@ package com.microgames.fallenempire.colony.view;
 import java.util.List;
 
 /**
- * Página Resumen de la web de colonias (summary.html, docs/web-colonias.md): tres secciones, una por pestaña.
- * Combates y ataques (combates en curso, flotas hostiles en camino a tus colonias, tus asedios y los que sufres),
+ * Página Resumen de la web de colonias (summary.html, docs/web-colonias.md): una dirección por sección, enlazadas en la
+ * barra lateral. Registro (sus líneas las da {@code EmpireLog}), Combates y ataques (combates en curso, flotas hostiles en camino a tus colonias, tus asedios y los que sufres),
  * Comercio y rutas (órdenes logísticas con su cumplimiento) y Avisos de los sectores. Lo que la maqueta enseña y el
  * juego aún no tiene (fuerza de cada bando, intención de un atacante, mercado, contratos, avisos por sector) va como
  * hueco: en su sitio, apagado ("Próximamente"). Records sin entidades.
@@ -20,7 +20,8 @@ public final class SummaryView {
     private SummaryView() {
     }
 
-    public record Page(DomainFrame frame, Combat combat, Trade trade) {
+    /** {@code trade}: solo en su sección (null en las demás). */
+    public record Page(DomainFrame frame, DomainSides.SummarySection section, Combat combat, Trade trade) {
     }
 
     /**
@@ -31,7 +32,7 @@ public final class SummaryView {
      */
     public record Combat(List<ColoniesView.Figure> figures, String shieldNote, List<Alert> alerts) {
 
-        /** Sucesos abiertos: el número de la pestaña. */
+        /** Sucesos abiertos: el número de aviso de su enlace. */
         public int count() {
             return alerts.size();
         }
@@ -87,12 +88,13 @@ public final class SummaryView {
     /**
      * Una orden logística.
      *
+     * @param code     código de la mercancía (el de su icono)
      * @param path     camino por sistemas bajo la ruta ("Vela → Kesra · 1 salto", "Dentro de Vela")
      * @param percent  lo entregado en el ciclo frente al cupo, de 0 a 100
      * @param tone     color del cumplimiento ({@link #OK}, {@link #DANGER} o vacío: en marcha)
      * @param reason   motivo bajo la barra (vacío si va bien)
      */
-    public record RouteRow(String resource, String origin, String destination, String path, String perCycle,
-                           int percent, String tone, String reason, String fleet) {
+    public record RouteRow(String code, String resource, String origin, String destination, String path,
+                           String perCycle, int percent, String tone, String reason, String fleet) {
     }
 }

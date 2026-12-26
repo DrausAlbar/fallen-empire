@@ -54,5 +54,11 @@
             const seccion = seccionDe(p);
             if (seccion) seccion.hidden = !activa;
         });
+
+        // un enlace de la propia página a otra pestaña (href="#ver-<id>")
+        window.addEventListener('hashchange', () => {
+            const otra = pestanas.find(p => PREFIJO + p.getAttribute('aria-controls') === location.hash);
+            if (otra) elegir(grupo, otra, false);
+        });
     });
 })();

@@ -4,6 +4,8 @@
      2. Comercio y rutas: cifras, órdenes logísticas con su cumplimiento y operaciones de mercado.
      3. Avisos de los sectores: edificios terminados, almacenes, suministros… agrupados por sector.
    Dominio: los sectores donde el jugador tiene colonias, con sus sistemas y los planetas de cada uno.
+   Las piezas comunes de abajo (sección, cifras, estado, acciones, barra, datos, nota, vacío) las usan también las
+   páginas de gestión: flotas, logística, diplomacia, registro y colonia.
    La plantilla común está en colonias-web.css; la paleta, en fe-ornaments.css. */
 
 /* ---------- Piezas comunes de la página ---------- */
@@ -105,6 +107,9 @@
 .dr-accion:focus-visible { background: color-mix(in srgb, var(--orn) 24%, transparent); color: var(--orn-texto-fuerte); }
 
 .dr-accion.principal { border-color: var(--estado, var(--orn)); color: var(--estado, var(--orn-claro)); }
+
+/* acción que destruye algo (borrar, romper un tratado, salir de la alianza…) */
+.dr-accion.peligro { border-color: color-mix(in srgb, var(--orn-peligro) 60%, transparent); color: var(--orn-peligro); }
 
 /* barra de progreso (cumplimiento, duración de un asedio…): style="--valor: 64%" */
 .dr-barra {
@@ -438,6 +443,7 @@
    (.cw-franja con data-brillo = tipo de estrella, colonias-web.css) entrando por la izquierda, y el nombre en la letra del set.
    Pulsarla (o Intro / espacio con el foco) la elige y cambia la tarjeta de la estrella. */
 .dr-sistemas { display: grid; gap: 8px; padding: 10px 12px 12px; }
+.dr-lista-sistemas { align-content: start; padding: 0; }
 .dr-sistema {
     position: relative;
     border: 1px solid color-mix(in srgb, var(--brillo) 22%, transparent);
@@ -458,7 +464,10 @@
 }
 .dr-sistema.senalado .dr-sistema-nombre { color: var(--orn-claro); }
 
-.dr-sistema-tipo { color: var(--orn-texto-suave); font-size: 0.74rem; }
+.dr-sistema-tipo,
+.dr-sistema-sector { color: var(--orn-texto-suave); font-size: 0.74rem; }
+.dr-sistema-sector { grid-column: 2; }
+.dr-sistema-estrella:has(.dr-sistema-sector) .dr-estrella { grid-row: 1 / 4; }
 
 .dr-planetas {
     position: relative;

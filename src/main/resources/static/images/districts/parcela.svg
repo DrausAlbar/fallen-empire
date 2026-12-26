@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Espacio libre de un distrito: una losa preparada, con sus balizas, y el volumen proyectado del edificio que aún no
+       está. Todo en currentColor (toma el color del terreno). Vale para suelo, orbital, asteroides y nubes.
+       Uso: <svg><use href=".../parcela.svg#parcela"/></svg> (planeta_fr :: plLibre). -->
+  <symbol id="parcela" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid meet">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+      <!-- losa: canto y cara de arriba -->
+      <path d="M40 124 V135 L160 195 L280 135 V124 L160 184 Z" fill="currentColor" fill-opacity=".28" stroke-opacity=".7"/>
+      <path d="M160 184 V195" stroke-opacity=".7"/>
+      <path d="M160 64 L280 124 L160 184 L40 124 Z" fill="currentColor" fill-opacity=".1"/>
+      <!-- juntas -->
+      <path d="M100 94 L124 106 M196 142 L220 154 M220 94 L196 106 M124 142 L100 154"
+            stroke-width="1.2" stroke-opacity=".45"/>
+      <!-- huella del edificio y sus esquinas -->
+      <path d="M160 88 L232 124 L160 160 L88 124 Z" fill="currentColor" fill-opacity=".16" stroke-opacity=".55"/>
+      <path d="M146 95 L160 88 L174 95 M218 117 L232 124 L218 131 M174 153 L160 160 L146 153 M102 131 L88 124 L102 117"
+            stroke-width="2.6"/>
+      <!-- volumen proyectado -->
+      <path d="M88 124 V62 L160 98 V160 Z" fill="currentColor" fill-opacity=".1" stroke="none"/>
+      <path d="M232 124 V62 L160 98 V160 Z" fill="currentColor" fill-opacity=".05" stroke="none"/>
+      <path d="M160 26 L232 62 L160 98 L88 62 Z" fill="currentColor" fill-opacity=".14" stroke-dasharray="7 5"/>
+      <path d="M88 124 V62 M160 160 V98 M232 124 V62" stroke-dasharray="7 5"/>
+      <path d="M88 93 L160 129 L232 93" stroke-width="1" stroke-opacity=".5" stroke-dasharray="3 5"/>
+      <!-- balizas -->
+      <path d="M40 124 V110 M280 124 V110 M160 184 V173" stroke-width="2"/>
+    </g>
+    <g fill="currentColor">
+      <circle cx="40" cy="107" r="7" fill-opacity=".22"/><circle cx="40" cy="107" r="3"/>
+      <circle cx="280" cy="107" r="7" fill-opacity=".22"/><circle cx="280" cy="107" r="3"/>
+      <circle cx="160" cy="171" r="7" fill-opacity=".22"/><circle cx="160" cy="171" r="3"/>
+    </g>
+  </symbol>
+</svg>

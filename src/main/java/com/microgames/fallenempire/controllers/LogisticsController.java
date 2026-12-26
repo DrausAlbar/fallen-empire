@@ -12,19 +12,34 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.microgames.fallenempire.colony.view.ColonyFrameService;
+import com.microgames.fallenempire.colony.view.DomainFrame;
+import com.microgames.fallenempire.colony.view.DomainFrameService;
+import com.microgames.fallenempire.colony.view.DomainNav;
+import com.microgames.fallenempire.colony.view.DomainSides;
 import com.microgames.fallenempire.logistics.LogisticsOrders;
 import com.microgames.fallenempire.logistics.LogisticsService;
 import com.microgames.fallenempire.logistics.view.LogisticsViewService;
 import com.microgames.fallenempire.security.GamePrincipal;
 
-/** Pantalla de logística de una partida de colonias (logistics.html): órdenes logísticas del jugador. */
+/**
+ * Pantalla de logística de una partida de colonias (logistics.html): las órdenes logísticas de todo el dominio, o las de
+ * una colonia. Los formularios llevan la colonia de su página ({@code colony}) para volver a ella.
+ */
 @Controller
 public class LogisticsController {
 
     private final LogisticsViewService views;
     private final LogisticsService logistics;
+    private final DomainFrameService frames;
+    private final ColonyFrameService colonyFrames;
+    private final DomainSides sides;
 
-    public LogisticsController(LogisticsViewService views, LogisticsService logistics) {
+    public LogisticsController(LogisticsViewService views, LogisticsService logistics, DomainFrameService frames,
+                               ColonyFrameService colonyFrames, DomainSides sides) {
+        this.colonyFrames = colonyFrames;
+        this.sides = sides;
+        this.frames = frames;
         this.views = views;
         this.logistics = logistics;
     }
@@ -33,11 +48,30 @@ public class LogisticsController {
     public String page(@PathVariable Long id, @AuthenticationPrincipal GamePrincipal principal,
                        RedirectAttributes flash, Model model) {
         Optional<LogisticsViewService.Page> page = views.page(id, principal.getUserId());
-        if (page.isEmpty()) {
-            flash.addFlashAttribute("errors", List.of("No tienes imperio en esa partida."));
+        Optional<DomainFrameService.Owner> owner = frames.owner(id, principal.getUserId());
+        if (page.isEmpty() || owner.isEmpty()) {
+            flash.addFlashAttribute("errors", List.of("No tienes colonias en esa partida."));
             return "redirect:/games/" + id;
         }
         model.addAttribute("page", page.get());
+        model.addAttribute("frame", frames.general(owner.get(), DomainNav.Page.LOGISTICS,
+                sides.resources(owner.get(), DomainNav.Page.LOGISTICS)));
+        return "logistics";
+    }
+
+    /** Las órdenes de una colonia. */
+    @GetMapping("/games/{id}/colonies/{colonyId}/logistics")
+    public String colony(@PathVariable Long id, @PathVariable Long colonyId,
+                         @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash, Model model) {
+        Optional<LogisticsViewService.Page> page = views.page(id, principal.getUserId(), colonyId);
+        Optional<DomainFrame> frame = colonyFrames.frame(id, principal.getUserId(), colonyId,
+                DomainSides.ColonySection.LOGISTICS);
+        if (page.isEmpty() || frame.isEmpty()) {
+            flash.addFlashAttribute("errors", List.of("Esa colonia no es tuya."));
+            return "redirect:/games/" + id + "/logistics";
+        }
+        model.addAttribute("page", page.get());
+        model.addAttribute("frame", frame.get());
         return "logistics";
     }
 
@@ -46,40 +80,46 @@ public class LogisticsController {
                          @RequestParam("destination") long destination, @RequestParam("resource") String resource,
                          @RequestParam("perCycle") String perCycle, @RequestParam("keep") String keep,
                          @RequestParam("priority") int priority, @RequestParam("fleet") long fleet,
+                         @RequestParam(name = "assign", defaultValue = "0") int assign,
+                         @RequestParam(name = "colony", required = false) Long colony,
                          @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         LogisticsOrders.Form form = new LogisticsOrders.Form(origin, destination, resource, number(perCycle),
-                number(keep), priority, fleet);
+                number(keep), priority, fleet, assign);
         report(flash, logistics.create(id, principal.getUserId(), form), "Orden logística creada.");
-        return back(id);
+        return back(id, colony);
     }
 
     @PostMapping("/games/{id}/logistics/{orderId}")
     public String update(@PathVariable Long id, @PathVariable Long orderId, @RequestParam("perCycle") String perCycle,
                          @RequestParam("keep") String keep, @RequestParam("priority") int priority,
+                         @RequestParam(name = "colony", required = false) Long colony,
                          @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         report(flash, logistics.update(id, principal.getUserId(), orderId, number(perCycle), number(keep), priority),
                 "Orden cambiada.");
-        return back(id);
+        return back(id, colony);
     }
 
     @PostMapping("/games/{id}/logistics/{orderId}/pause")
     public String pause(@PathVariable Long id, @PathVariable Long orderId, @RequestParam("paused") boolean paused,
+                        @RequestParam(name = "colony", required = false) Long colony,
                         @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         report(flash, logistics.pause(id, principal.getUserId(), orderId, paused),
                 paused ? "Orden en pausa." : "Orden reanudada.");
-        return back(id);
+        return back(id, colony);
     }
 
     @PostMapping("/games/{id}/logistics/{orderId}/delete")
     public String delete(@PathVariable Long id, @PathVariable Long orderId,
+                         @RequestParam(name = "colony", required = false) Long colony,
                          @AuthenticationPrincipal GamePrincipal principal, RedirectAttributes flash) {
         report(flash, logistics.delete(id, principal.getUserId(), orderId),
                 "Orden borrada: la flota queda libre.");
-        return back(id);
+        return back(id, colony);
     }
 
-    private static String back(long id) {
-        return "redirect:/games/" + id + "/logistics";
+    /** A la página desde la que se actuó: la de la colonia, o la de todo el dominio. */
+    private static String back(long id, Long colony) {
+        return "redirect:/games/" + id + (colony == null ? "" : "/colonies/" + colony) + "/logistics";
     }
 
     /** Número escrito por el jugador (admite coma decimal); NaN si no lo es, y la validación lo rechaza. */

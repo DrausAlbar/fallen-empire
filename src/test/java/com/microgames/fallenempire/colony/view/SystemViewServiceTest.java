@@ -63,12 +63,12 @@ class SystemViewServiceTest {
 
     @Test
     void piecesOfThePage() {
-        var source = new GalaxyViews.SourceView("Hematita", "Rica", 2, "Yacimiento");
-        var a = new GalaxyViews.DistrictView(1, List.of("Habitable"), List.of());
-        var b = new GalaxyViews.DistrictView(2, List.of("Yacimiento"), List.of(source));
-        var c = new GalaxyViews.DistrictView(3, List.of("Habitable"), List.of(source));
-        assertEquals(List.of("2 Habitable", "1 Yacimiento"), SystemViewService.districts(List.of(a, b, c)));
-        assertEquals(List.of("Hematita · Rica ★★"), SystemViewService.sources(List.of(a, b, c)));
+        var source = new GalaxyViews.SourceView("RES002", "Hematita", "Rica", 2, "Minero");
+        var a = new GalaxyViews.DistrictView(1, "Llanura", "Alta", 7, List.of("Templado"), List.of());
+        var b = new GalaxyViews.DistrictView(2, "Montaña", "Baja", 3, List.of("Árido"), List.of(source));
+        var c = new GalaxyViews.DistrictView(3, "Llanura", "Media", 5, List.of(), List.of(source));
+        assertEquals(List.of("2 Llanura", "1 Montaña"), SystemViewService.districts(List.of(a, b, c)));
+        assertEquals(List.of(new SystemView.Source("RES002", "Hematita · Rica ★★")), SystemViewService.sources(List.of(a, b, c)));
         assertEquals("/games/5/systems/9", SystemViewService.href(5, 9));
     }
 }

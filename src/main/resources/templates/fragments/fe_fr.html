@@ -26,6 +26,18 @@
      (catálogo: maqueta/iconos/iconos.html). Uso: <svg th:replace="~{fragments/fe_fr.html :: fe_ico('flota')}"></svg> -->
 <svg th:fragment="fe_ico(nombre)" class="fe-ico" aria-hidden="true"><use th:href="@{/images/icons/general.svg} + '#ico-' + ${nombre}"/></svg>
 
+<!-- Icono de un edificio (static/images/icons/edificios.svg y general.svg), en el color del texto. ref = "archivo#símbolo",
+     lo da colony.view.BuildingIcons -->
+<svg th:fragment="fe_edi(ref)" class="fe-ico" aria-hidden="true"><use th:href="@{/images/icons/} + ${ref}"/></svg>
+
+<!-- Icono de un recurso en sus propios colores, iguales en todos los temas (static/images/resources/v1, css/fe-icons.css;
+     catálogo: maqueta/iconos/recursos.html). codigo = RES000… o "creditos". La versión del juego de iconos va aquí y en
+     js/mapa-galaxia-panel.js. Un recurso sin dibujo deja el hueco. Uso:
+     <img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.code()})}"> -->
+<img th:fragment="fe_rec(codigo)" th:unless="${#strings.isEmpty(codigo)}" class="fe-rec" alt=""
+     onerror="this.style.visibility='hidden'"
+     th:src="@{/images/resources/v1/{c}.svg(c=${codigo})}">
+
 
     <!-- Barra fija de arriba: música y, debajo, la línea de emisiones (static/js/fe-bar.js) -->
     <div th:fragment="fe_topbar" id="fe-topbar" class="fe-topbar" th:data-tracks="@{/music/tracks}" th:data-broadcast="@{/broadcast}">

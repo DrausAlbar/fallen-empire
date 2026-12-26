@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -84,8 +85,26 @@ class LogisticsOrdersTest {
     }
 
     private List<String> create(MapFleet fleet, double perCycle, double keep) {
+        return create(fleet, perCycle, keep, 0);
+    }
+
+    private List<String> create(MapFleet fleet, double perCycle, double keep, int assign) {
         return logistics.create(f.game, home.getOwner(), new LogisticsOrders.Form(home.getId(), second.getId(), GOOD,
-                perCycle, keep, 3, fleet.getId()));
+                perCycle, keep, 3, fleet.getId(), assign));
+    }
+
+    @Test
+    void theDestinationNeedsSpaceForTheGoodsAndItCanBeAssignedWithTheOrder() {
+        MapFleet hauler = fleet("HAULER");
+        String problem = create(hauler, 100, 0).get(0);
+        assertTrue(problem.contains("no tiene sitio en el almacén de Segunda"), problem);
+        assertFalse(hauler.busy());
+        assertTrue(create(hauler, 100, 0, 7).get(0).contains("elige una"), "solo las cantidades de la lista");
+        assertTrue(create(hauler, 100, 0, 500).get(0).contains("solo tiene 0"), "aún no tiene almacenes");
+        f.government(second, 1);
+        assertEquals(List.of(), create(hauler, 100, 0, 500));
+        assertEquals(500, f.warehouse.open(second).ledger().limit(GOOD));
+        assertTrue(hauler.busy());
     }
 
     /** Lleva la flota hasta el final de su viaje; devuelve el segundo de llegada. */
@@ -105,6 +124,7 @@ class LogisticsOrdersTest {
 
     @Test
     void creatingNeedsAFleetWithCargoShips() {
+        f.put(second, GOOD, 0); // sitio en el destino
         assertEquals(List.of("Esa flota no lleva naves de carga."), create(fleet("FIGHTER"), 100, 0));
         MapFleet hauler = fleet("HAULER");
         assertEquals(List.of(), create(hauler, 100, 0));
@@ -115,7 +135,8 @@ class LogisticsOrdersTest {
 
     @Test
     void theFleetShuttlesUntilTheCycleQuotaIsMet() {
-        f.warehouse.add(home, GOOD, 1000);
+        f.put(second, GOOD, 0); // sitio en el destino
+        f.put(home, GOOD, 1000);
         MapFleet hauler = fleet("HAULER");
         create(hauler, 700, 100);
         LogisticsOrder o = orderTable.rows().get(0);
@@ -150,7 +171,8 @@ class LogisticsOrdersTest {
 
     @Test
     void withoutGoodsItSaysWhy() {
-        f.warehouse.add(home, GOOD, 50);
+        f.put(second, GOOD, 0); // sitio en el destino
+        f.put(home, GOOD, 50);
         MapFleet hauler = fleet("HAULER");
         create(hauler, 700, 100);
         logistics.pulse(f.game, 0);
@@ -161,7 +183,8 @@ class LogisticsOrdersTest {
 
     @Test
     void anEngagedFleetIsNotMoved() {
-        f.warehouse.add(home, GOOD, 1000);
+        f.put(second, GOOD, 0); // sitio en el destino
+        f.put(home, GOOD, 1000);
         MapFleet hauler = fleet("HAULER");
         create(hauler, 700, 0);
         hauler.setEngaged(true);
@@ -172,7 +195,8 @@ class LogisticsOrdersTest {
 
     @Test
     void aBlockadedOriginLoadsNothing() {
-        f.warehouse.add(home, GOOD, 1000);
+        f.put(second, GOOD, 0); // sitio en el destino
+        f.put(home, GOOD, 1000);
         MapFleet hauler = fleet("HAULER");
         create(hauler, 700, 0);
         home.setBlockaded(true);
@@ -183,7 +207,8 @@ class LogisticsOrdersTest {
     }
     @Test
     void deletingFreesTheFleetAndUnloadsAtAnOwnColony() {
-        f.warehouse.add(home, GOOD, 1000);
+        f.put(second, GOOD, 0);
+        f.put(home, GOOD, 1000);
         MapFleet hauler = fleet("HAULER");
         create(hauler, 700, 0);
         logistics.pulse(f.game, 0);
@@ -203,5 +228,16 @@ class LogisticsOrdersTest {
         assertEquals(300, LogisticsRules.load(500, 1000, 700, 2000, 100), 1e-9);
         assertEquals(50, LogisticsRules.load(500, 1000, 0, 150, 100), 1e-9);
         assertEquals(0, LogisticsRules.load(500, 1000, 0, 80, 100), 1e-9);
+    }
+
+    @Test
+    void theStorageOfTheDestinationExpectsWhatItsOrdersBring() {
+        LogisticsOrderRepository repo = orderTable.repository(LogisticsOrderRepository.class);
+        LogisticsIncoming incoming = new LogisticsIncoming(repo);
+        LogisticsOrder o = repo.save(new LogisticsOrder(f.game, home.getOwner(), home, second, GOOD, 10, 0, 1, null));
+        assertEquals(Set.of(GOOD), incoming.incoming(second));
+        assertEquals(Set.of(), incoming.incoming(home), "de aquí sale");
+        o.setPaused(true);
+        assertEquals(Set.of(), incoming.incoming(second), "en pausa no trae nada");
     }
 }

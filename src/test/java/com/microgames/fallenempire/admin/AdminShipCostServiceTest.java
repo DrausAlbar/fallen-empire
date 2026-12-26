@@ -14,6 +14,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.economy.catalog.seed.ResourceCatalogFixture;
@@ -38,7 +39,7 @@ class AdminShipCostServiceTest {
         shipClass("HAULER", 400, 500);
         AdminEconomyService economy = new AdminEconomyService(f.resources.repository(ResourceRepository.class),
                 f.recipes.repository(RecipeRepository.class), f.inputs.repository(RecipeInputRepository.class),
-                f.buildings.repository(ProductionBuildingRepository.class));
+                f.buildings.repository(ProductionBuildingRepository.class), f.outputs.repository(RecipeOutputRepository.class));
         service = new AdminShipCostService(classes.repository(FleetShipClassRepository.class),
                 costs.repository(ShipCostRepository.class), shipCosts, f.resources.repository(ResourceRepository.class),
                 economy);
@@ -87,9 +88,24 @@ class AdminShipCostServiceTest {
     }
 
     @Test
+    void savedCreditsOfTheOldDraftGoUpAndEditedOnesStay() {
+        shipCosts.ensureAll();
+        ShipCost cruiser = costs.rows().get(0);
+        ShipCost hauler = costs.rows().get(1);
+        cruiser.setCredits(1150);
+        cruiser.setUpkeep(0.46);
+        hauler.setCredits(777);   // editado en la herramienta
+        assertEquals(1, shipCosts.ensureCreditScale());
+        assertEquals(0, shipCosts.ensureCreditScale());
+        assertEquals(11500, cruiser.getCredits());
+        assertEquals(4.6, cruiser.getUpkeep(), 1e-9);
+        assertEquals(777, hauler.getCredits());
+    }
+
+    @Test
     void resetGoesBackToTheDraft() {
         service.save("CRUISER", Map.of("buildSeconds", "7200", "credits", "1", "upkeep", "0"));
         assertEquals(List.of(), service.resetToDraft("CRUISER"));
-        assertEquals(1150, costs.rows().get(0).getCredits());
+        assertEquals(11500, costs.rows().get(0).getCredits());
     }
 }

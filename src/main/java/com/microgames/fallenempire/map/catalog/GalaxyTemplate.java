@@ -15,6 +15,9 @@ import jakarta.persistence.Table;
 @Table(name = "fe_galaxy_template")
 public class GalaxyTemplate extends PlaceEntry {
 
+    /** Largo máximo de los distritos escritos del natal. */
+    public static final int MAX_HOME_DISTRICTS = 600;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "VARCHAR(12) NOT NULL")
     private GalaxyShape shape = GalaxyShape.SPIRAL;
@@ -58,6 +61,15 @@ public class GalaxyTemplate extends PlaceEntry {
     @Column(nullable = false, length = 10)
     private String homeRichness = "";
 
+    /**
+     * Distritos del planeta natal, en orden: {@code tipo/tamaño/zonas/recurso/riqueza} separados por {@code ;} (zonas
+     * separadas por comas; recurso y riqueza vacíos = sin yacimiento; riqueza vacía = la del natal). Lo lee
+     * {@link HomeLayout}. Vacío = los distritos de su tamaño, habitables y sin yacimiento (la herramienta lo avisa).
+     */
+    @Column(nullable = false, length = MAX_HOME_DISTRICTS,
+            columnDefinition = "VARCHAR(" + MAX_HOME_DISTRICTS + ") NOT NULL DEFAULT ''")
+    private String homeDistricts = "";
+
     protected GalaxyTemplate() {
     }
 
@@ -91,4 +103,6 @@ public class GalaxyTemplate extends PlaceEntry {
     public void setHomePlanetSize(String homePlanetSize) { this.homePlanetSize = homePlanetSize; }
     public String getHomeRichness() { return homeRichness; }
     public void setHomeRichness(String homeRichness) { this.homeRichness = homeRichness; }
+    public String getHomeDistricts() { return homeDistricts; }
+    public void setHomeDistricts(String homeDistricts) { this.homeDistricts = homeDistricts == null ? "" : homeDistricts; }
 }

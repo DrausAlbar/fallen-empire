@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<!-- Maqueta de la página Dominio: los sectores donde el jugador tiene colonias, con sus sistemas y los planetas de
+     cada uno (antes era la pestaña Sectores del resumen). Misma plantilla que colonias.html; estilos en
+     css/dominio-resumen.css. Datos de relleno: tipos del catálogo real, nombres y cifras inventados. -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Dominio</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <link rel="stylesheet" href="/css/dominio-resumen.css">
+    <link rel="stylesheet" href="/css/sector.css">
+    <link rel="stylesheet" href="/herramientas.css">
+</head>
+<body class="cw orn-imperial">
+
+<header class="cw-banner corto">
+    <div class="cw-banner-fondo" id="cw-banner-fondo"></div>
+    <span class="cw-banner-hueco">Imagen de cabecera · 1920 × 260</span>
+
+    <nav class="orn-nav cw-nav" aria-label="Principal">
+        <a href="/">Inicio</a>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn activo" aria-expanded="false" aria-controls="menu-colonias">Colonias</button>
+            <ul class="cw-menu-lista" id="menu-colonias">
+                <li><a href="/resumen.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Resumen</a></li>
+                <li><a href="/colonias.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis colonias</a></li>
+                <li><a href="/dominio.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Dominio</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Recursos</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Construcciones</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-flotas">Flotas</button>
+            <ul class="cw-menu-lista" id="menu-flotas">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis flotas</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Astillero</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Logística</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-diplomacia">Diplomacia</button>
+            <ul class="cw-menu-lista" id="menu-diplomacia">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Facciones</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Tratados</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Alianzas</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-galaxia">Galaxia</button>
+            <ul class="cw-menu-lista" id="menu-galaxia">
+                <li><a href="/mapa.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mapa</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Sectores</a></li>
+                <li><a href="/planetas.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Planetas (prueba)</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Crónica del imperio</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Datos del jugador -->
+    <section class="cw-jugador" aria-label="Jugador">
+        <div class="cw-avatar">Avatar</div>
+        <div>
+            <h1 class="cw-jugador-nombre">NombreDeJugador</h1>
+            <p class="cw-jugador-alianza"><span class="etiqueta">[TAG]</span>Nombre de la alianza</p>
+            <ul class="cw-titulos" aria-label="Títulos">
+                <li class="cw-titulo principal"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Título principal</li>
+                <li class="cw-titulo"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Gobernador de sector</li>
+                <li class="cw-titulo"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Fundador</li>
+            </ul>
+        </div>
+
+        <!-- El lugar que se está viendo. En el juego solo va el que toque: dominio en las páginas generales (como esta),
+             sistema, planeta o sector en las suyas. En la maqueta se cambia desde el panel de pruebas. -->
+        <section class="cw-lugar" data-lugar="dominio" aria-label="Tu dominio">
+            <svg class="cw-lugar-emblema" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-medallon"/></svg>
+            <p class="cw-lugar-etiqueta">Tu dominio</p>
+            <h2 class="cw-lugar-nombre">Dominio de NombreDeJugador</h2>
+            <ul class="cw-lugar-datos">
+                <li>3 colonias · 2 sistemas · 2 sectores</li>
+                <li>19 650 habitantes · 4 flotas</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Sectores dominados:</span> Sector 5 (Periferia)</p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="sistema" aria-label="Sistema" hidden>
+            <span class="cw-lugar-imagen" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Sistema</p>
+            <h2 class="cw-lugar-nombre">A-12</h2>
+            <ul class="cw-lugar-datos">
+                <li>Estrella amarilla · energía solar 100 %</li>
+                <li>7 planetas · Sector 4 (Brazo espiral)</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="planeta" aria-label="Planeta" hidden>
+            <span class="cw-lugar-imagen" data-planeta-tipo="continental" data-planeta-semilla="1234" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Planeta</p>
+            <h2 class="cw-lugar-nombre">A-12 III</h2>
+            <ul class="cw-lugar-datos">
+                <li>Continental · Grande · habitabilidad 80 %</li>
+                <li>Colonia natal de NombreDeJugador</li>
+                <li>Sistema A-12 · Sector 4</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="sector" aria-label="Sector" hidden>
+            <span class="cw-lugar-imagen sector" data-sector-tipo="brazo-espiral" data-sector-semilla="4" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Sector</p>
+            <h2 class="cw-lugar-nombre">Sector 4</h2>
+            <ul class="cw-lugar-datos">
+                <li>Brazo espiral · 7 sistemas</li>
+                <li>Tu poder político: 34 de 120</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+    </section>
+</header>
+
+<!-- Recursos globales del dominio (el nombre "Dominio" puede cambiar con las políticas: en el juego saldrá del modelo) -->
+<div class="cw-recursos" aria-label="Recursos del dominio">
+    <ul>
+        <li class="cw-rec creditos" title="Créditos"><img class="fe-rec" src="/images/resources/v1/creditos.svg" alt=""><span class="valor">1 245 300</span><span class="nombre">Créditos</span></li>
+        <li class="cw-rec investigacion" title="Investigación"><img class="fe-rec" src="/images/resources/v1/RES059.svg" alt=""><span class="valor">3480</span><span class="nombre">Investigación</span></li>
+        <li class="cw-rec politico" title="Control político"><img class="fe-rec" src="/images/resources/v1/RES060.svg" alt=""><span class="valor">212</span><span class="nombre">Control político</span></li>
+        <li class="cw-rec diplomatico" title="Influencia diplomática"><img class="fe-rec" src="/images/resources/v1/RES061.svg" alt=""><span class="valor">95</span><span class="nombre">Influencia diplomática</span></li>
+        <li class="cw-rec vacio" title="Hueco para un recurso futuro"><svg aria-hidden="true"><use href="/images/icons/recursos.svg#rec-vacio"/></svg><span class="valor">—</span></li>
+        <li class="cw-rec vacio" title="Hueco para un recurso futuro"><svg aria-hidden="true"><use href="/images/icons/recursos.svg#rec-vacio"/></svg><span class="valor">—</span></li>
+    </ul>
+</div>
+
+
+<div class="cw-principal ancho">
+    <nav class="cw-vnav" aria-label="Secciones">
+        <h3>Colonias</h3>
+        <ul>
+            <li><a href="/resumen.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Resumen</a></li>
+            <li><a href="/colonias.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis colonias</a></li>
+            <li><a href="/dominio.html" class="abierto"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Dominio</a>
+                <ul class="cw-vnav-sub" aria-label="Dominio">
+                    <li><a href="/dominio.html" class="activo" aria-current="page">Sectores</a></li>
+                    <li><a href="/sector.html">Sistemas</a></li>
+                    <li><a href="/colonias.html">Colonias</a></li>
+                </ul>
+            </li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Producción</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Almacenes</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Población</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Construcciones</a></li>
+        </ul>
+        <h3>Dominio</h3>
+        <ul>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Investigación</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Políticas</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Comercio</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Logística</a></li>
+        </ul>
+    </nav>
+
+    <main class="cw-centro">
+        <h2 class="orn-titulo">
+            <svg class="orn-ala" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+            <span>Dominio</span>
+            <svg class="orn-ala der" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+        </h2>
+        <p class="dr-entradilla">
+            <span><strong>2</strong> sectores</span>
+            <span><strong>7</strong> sistemas</span>
+            <span><strong>3</strong> colonias</span>
+            <span>dominas <strong>1</strong> sector</span>
+        </p>
+
+        <div class="dr-cuerpo">
+        <!-- Sectores (por ahora, solo los que tienen colonias del jugador): sus sistemas y los planetas de cada uno -->
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dr-sectores">
+            <header>
+                <h3 id="dr-sectores">Sectores con colonias</h3>
+                <ul class="dr-leyenda">
+                    <li class="tuyo">Tu colonia</li>
+                    <li class="otro">Colonia de otro jugador</li>
+                    <li class="libre">Sin colonizar</li>
+                </ul>
+            </header>
+
+            <details class="dr-sector cw-franja" open>
+                <summary>
+                    <span class="dr-sector-img" data-sector-tipo="brazo-espiral" data-sector-semilla="4" aria-hidden="true"></span>
+                    <h4>Sector 4</h4>
+                    <span class="dr-sector-tipo">Brazo espiral · 4 sistemas · 2 colonias tuyas · <a class="dr-ver-sector" href="/sector.html">Ver sector →</a></span>
+                    <div class="dr-sector-domina">
+                        Domina <strong class="dr-rival">OtroJugador</strong> <span class="dr-alianza">[ALI]</span>
+                        <div class="dr-barra" style="--valor: 38%" role="img" aria-label="Tu poder político en el sector: 46 de 120"></div>
+                        Tu poder político: <strong>46</strong> de 120
+                    </div>
+                </summary>
+                <ul class="dr-sistemas">
+                    <li class="dr-sistema cw-franja" data-brillo="amarilla" tabindex="0" data-control="tuyo" data-saltos="A-05, A-15, I-23 (Sector 9)">
+                        <div class="dr-sistema-estrella">
+                            <span class="dr-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+                            <span class="dr-sistema-nombre" data-enlace="/sector.html#sis-A-12">A-12</span>
+                            <span class="dr-sistema-tipo">Estrella amarilla · energía 100 %</span>
+                        </div>
+                        <ul class="dr-planetas">
+                            <li class="dr-planeta cw-franja centro" data-brillo="volcanico"><span class="dr-planeta-img" style="--t: 0.55" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="dr-planeta-nombre">I</span><span class="dr-planeta-tipo">Volcánico</span></li>
+                            <li class="dr-planeta tuyo cw-franja centro" data-brillo="desertico"><span class="dr-planeta-img" style="--t: 0.75" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="dr-planeta-nombre">II</span><span class="dr-planeta-tipo">Desértico</span><span class="dr-planeta-dueno">Colonia 2</span></li>
+                            <li class="dr-planeta tuyo cw-franja centro" data-brillo="continental"><span class="dr-planeta-img" style="--t: 0.9" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="dr-planeta-nombre">III</span><span class="dr-planeta-tipo">Continental</span><span class="dr-planeta-dueno">Colonia natal</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="cinturon"><span class="dr-planeta-img cinturon" style="--t: 0.95"></span><span class="dr-planeta-nombre">IV</span><span class="dr-planeta-tipo">Cinturón</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="gaseoso"><span class="dr-planeta-img" style="--t: 1" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="dr-planeta-nombre">V</span><span class="dr-planeta-tipo">Gaseoso</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="helado"><span class="dr-planeta-img" style="--t: 0.6" data-planeta-tipo="helado" data-planeta-semilla="1206"></span><span class="dr-planeta-nombre">VI</span><span class="dr-planeta-tipo">Helado</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="rocoso"><span class="dr-planeta-img" style="--t: 0.5" data-planeta-tipo="rocoso" data-planeta-semilla="1207"></span><span class="dr-planeta-nombre">VII</span><span class="dr-planeta-tipo">Rocoso</span></li>
+                        </ul>
+                    </li>
+                    <li class="dr-sistema cw-franja" data-brillo="enana-roja" tabindex="0" data-control="OtroJugador" data-saltos="A-07, A-14, A-17">
+                        <div class="dr-sistema-estrella">
+                            <span class="dr-estrella" data-estrella-tipo="enana-roja" data-estrella-semilla="9" aria-hidden="true"></span>
+                            <span class="dr-sistema-nombre" data-enlace="/sector.html#sis-A-09">A-09</span>
+                            <span class="dr-sistema-tipo">Enana roja · energía 60 %</span>
+                        </div>
+                        <ul class="dr-planetas">
+                            <li class="dr-planeta cw-franja centro" data-brillo="rocoso"><span class="dr-planeta-img" style="--t: 0.55" data-planeta-tipo="rocoso" data-planeta-semilla="901"></span><span class="dr-planeta-nombre">I</span><span class="dr-planeta-tipo">Rocoso</span></li>
+                            <li class="dr-planeta otro cw-franja centro" data-brillo="oceanico"><span class="dr-planeta-img" style="--t: 0.8" data-planeta-tipo="oceanico" data-planeta-semilla="902"></span><span class="dr-planeta-nombre">II</span><span class="dr-planeta-tipo">Oceánico</span><span class="dr-planeta-dueno">OtroJugador</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="gaseoso"><span class="dr-planeta-img" style="--t: 1" data-planeta-tipo="gaseoso" data-planeta-semilla="903"></span><span class="dr-planeta-nombre">III</span><span class="dr-planeta-tipo">Gaseoso</span></li>
+                        </ul>
+                    </li>
+                    <li class="dr-sistema cw-franja" data-brillo="naranja" tabindex="0" data-control="OtroJugador" data-saltos="A-12, C-03 (Sector 5), B-01 (Sector 1)">
+                        <div class="dr-sistema-estrella">
+                            <span class="dr-estrella" data-estrella-tipo="naranja" data-estrella-semilla="15" aria-hidden="true"></span>
+                            <span class="dr-sistema-nombre" data-enlace="/sector.html#sis-A-15">A-15</span>
+                            <span class="dr-sistema-tipo">Naranja · energía 85 %</span>
+                        </div>
+                        <ul class="dr-planetas">
+                            <li class="dr-planeta cw-franja centro" data-brillo="rocoso"><span class="dr-planeta-img" style="--t: 0.5" data-planeta-tipo="rocoso" data-planeta-semilla="1501"></span><span class="dr-planeta-nombre">I</span><span class="dr-planeta-tipo">Rocoso</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="desertico"><span class="dr-planeta-img" style="--t: 0.7" data-planeta-tipo="desertico" data-planeta-semilla="1502"></span><span class="dr-planeta-nombre">II</span><span class="dr-planeta-tipo">Desértico</span></li>
+                            <li class="dr-planeta otro cw-franja centro" data-brillo="continental"><span class="dr-planeta-img" style="--t: 0.8" data-planeta-tipo="continental" data-planeta-semilla="1503"></span><span class="dr-planeta-nombre">III</span><span class="dr-planeta-tipo">Continental</span><span class="dr-planeta-dueno">OtroJugador</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="cinturon"><span class="dr-planeta-img cinturon" style="--t: 0.95"></span><span class="dr-planeta-nombre">IV</span><span class="dr-planeta-tipo">Cinturón</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="gaseoso"><span class="dr-planeta-img" style="--t: 1" data-planeta-tipo="gaseoso" data-planeta-semilla="1505"></span><span class="dr-planeta-nombre">V</span><span class="dr-planeta-tipo">Gaseoso</span></li>
+                        </ul>
+                    </li>
+                    <li class="dr-sistema cw-franja" data-brillo="gigante-azul" tabindex="0" data-control="OtroJugador" data-saltos="A-14, A-09">
+                        <div class="dr-sistema-estrella">
+                            <span class="dr-estrella" data-estrella-tipo="gigante-azul" data-estrella-semilla="17" aria-hidden="true"></span>
+                            <span class="dr-sistema-nombre" data-enlace="/sector.html#sis-A-17">A-17</span>
+                            <span class="dr-sistema-tipo">Gigante azul · energía 160 %</span>
+                        </div>
+                        <p class="dr-sin-explorar">Sin explorar: no se conocen sus planetas.</p>
+                    </li>
+                </ul>
+            </details>
+
+            <details class="dr-sector cw-franja" open>
+                <summary>
+                    <span class="dr-sector-img" data-sector-tipo="periferia" data-sector-semilla="5" aria-hidden="true"></span>
+                    <h4>Sector 5</h4>
+                    <span class="dr-sector-tipo">Periferia · 3 sistemas · 1 colonia tuya</span>
+                    <div class="dr-sector-domina">
+                        Domina <strong>tu dominio</strong>
+                        <div class="dr-barra" style="--valor: 73%" role="img" aria-label="Tu poder político en el sector: 22 de 30"></div>
+                        Tu poder político: <strong>22</strong> de 30
+                    </div>
+                </summary>
+                <ul class="dr-sistemas">
+                    <li class="dr-sistema cw-franja" data-brillo="enana-blanca" tabindex="0" data-control="tuyo" data-saltos="C-15, C-02, C-03">
+                        <div class="dr-sistema-estrella">
+                            <span class="dr-estrella" data-estrella-tipo="enana-blanca" data-estrella-semilla="7" aria-hidden="true"></span>
+                            <span class="dr-sistema-nombre">C-07</span>
+                            <span class="dr-sistema-tipo">Enana blanca · energía 50 %</span>
+                        </div>
+                        <ul class="dr-planetas">
+                            <li class="dr-planeta cw-franja centro" data-brillo="rocoso"><span class="dr-planeta-img" style="--t: 0.5" data-planeta-tipo="rocoso" data-planeta-semilla="701"></span><span class="dr-planeta-nombre">I</span><span class="dr-planeta-tipo">Rocoso</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="volcanico"><span class="dr-planeta-img" style="--t: 0.65" data-planeta-tipo="volcanico" data-planeta-semilla="702"></span><span class="dr-planeta-nombre">II</span><span class="dr-planeta-tipo">Volcánico</span></li>
+                            <li class="dr-planeta tuyo cw-franja centro" data-brillo="helado"><span class="dr-planeta-img" style="--t: 0.6" data-planeta-tipo="helado" data-planeta-semilla="10854"></span><span class="dr-planeta-nombre">III</span><span class="dr-planeta-tipo">Helado</span><span class="dr-planeta-dueno">Colonia 3</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="gaseoso"><span class="dr-planeta-img" style="--t: 1" data-planeta-tipo="gaseoso" data-planeta-semilla="704"></span><span class="dr-planeta-nombre">IV</span><span class="dr-planeta-tipo">Gaseoso</span></li>
+                        </ul>
+                    </li>
+                    <li class="dr-sistema cw-franja" data-brillo="gigante-roja" tabindex="0" data-control="tuyo" data-saltos="C-07, C-11">
+                        <div class="dr-sistema-estrella">
+                            <span class="dr-estrella" data-estrella-tipo="gigante-roja" data-estrella-semilla="2" aria-hidden="true"></span>
+                            <span class="dr-sistema-nombre">C-02</span>
+                            <span class="dr-sistema-tipo">Gigante roja · energía 90 %</span>
+                        </div>
+                        <ul class="dr-planetas">
+                            <li class="dr-planeta cw-franja centro" data-brillo="volcanico"><span class="dr-planeta-img" style="--t: 0.6" data-planeta-tipo="volcanico" data-planeta-semilla="201"></span><span class="dr-planeta-nombre">I</span><span class="dr-planeta-tipo">Volcánico</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="desertico"><span class="dr-planeta-img" style="--t: 0.75" data-planeta-tipo="desertico" data-planeta-semilla="202"></span><span class="dr-planeta-nombre">II</span><span class="dr-planeta-tipo">Desértico</span></li>
+                            <li class="dr-planeta cw-franja centro" data-brillo="cinturon"><span class="dr-planeta-img cinturon" style="--t: 0.95"></span><span class="dr-planeta-nombre">III</span><span class="dr-planeta-tipo">Cinturón</span></li>
+                        </ul>
+                    </li>
+                    <li class="dr-sistema cw-franja" data-brillo="enana-roja" tabindex="0" data-control="tuyo" data-saltos="C-02, D-23 (Sector 6)">
+                        <div class="dr-sistema-estrella">
+                            <span class="dr-estrella" data-estrella-tipo="enana-roja" data-estrella-semilla="11" aria-hidden="true"></span>
+                            <span class="dr-sistema-nombre">C-11</span>
+                            <span class="dr-sistema-tipo">Enana roja · energía 60 %</span>
+                        </div>
+                        <p class="dr-sin-explorar">Sin explorar: no se conocen sus planetas.</p>
+                    </li>
+                </ul>
+            </details>
+        </section>
+
+        <!-- Tarjeta de la estrella del sistema señalado (la pinta dominio-estrella.js) -->
+        <aside class="orn-panel cw-franja seccion sc-planeta-tarjeta" id="dr-estrella" aria-label="Estrella del sistema señalado" aria-live="polite"></aside>
+        </div>
+    </main>
+</div>
+
+<script src="/js/colonias-nav.js" defer></script>
+<script src="/js/imagenes-guardadas.js" defer></script>
+<script src="/js/planeta-3d.js" defer></script>
+<script src="/js/astros.js" defer></script>
+<script src="/js/planetas-miniaturas.js" defer></script>
+<script src="/js/sector-imagen.js" defer></script>
+<script src="/js/dominio-estrella.js" defer></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => DominioEstrella.crear(
+        document.getElementById('dr-estrella'), document.querySelector('.dr-cuerpo')));
+</script>
+<script src="/herramientas.js" defer></script>
+</body>
+</html>

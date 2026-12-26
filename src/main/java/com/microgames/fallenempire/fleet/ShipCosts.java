@@ -12,6 +12,8 @@ import com.microgames.fallenempire.colony.rules.Shares;
 import com.microgames.fallenempire.fleet.catalog.ShipCost;
 import com.microgames.fallenempire.fleet.catalog.ShipCostRepository;
 import com.microgames.fallenempire.fleet.rules.ShipCostDraft;
+import com.microgames.fallenempire.fleet.rules.ShipRecipes;
+import com.microgames.fallenempire.fleet.rules.ShipyardRules;
 
 /**
  * Coste estratégico de cada clase de nave (docs/plan-colonias.md 5.1): el guardado en {@link ShipCost} o, si la clase
@@ -51,14 +53,19 @@ public class ShipCosts {
         return classes.findByCode(classCode).map(this::of);
     }
 
-    /** Borrador de la clase según su valor; civil si es de carga. */
+    /** Borrador de la clase: su receta propia ({@link ShipRecipes}) o, si no tiene, según su valor (civil si es de carga). */
     public static ShipCostDraft.Draft draft(ShipClass c) {
-        return ShipCostDraft.of(value(c), civil(c));
+        return ShipRecipes.of(c.getCode()).orElseGet(() -> ShipCostDraft.of(value(c), civil(c)));
     }
 
     /** Si se construye en astilleros: las clases estáticas (velocidad 0, las de las defensas) no. */
     public static boolean buildable(ShipClass c) {
         return c.getSpeed() > 0;
+    }
+
+    /** Si se puede encargar ahora: se construye en astilleros y está entre las que ofrecen. */
+    public static boolean offered(ShipClass c) {
+        return buildable(c) && ShipyardRules.offered(c.getCode());
     }
 
     public static boolean civil(ShipClass c) {
@@ -80,6 +87,35 @@ public class ShipCosts {
             }
         }
         return n;
+    }
+
+    /**
+     * Subida de créditos × 10 (24-12-2026) en los costes ya guardados: solo los créditos o el mantenimiento que siguen
+     * siendo los del borrador anterior de su clase. Devuelve cuántas clases cambia.
+     */
+    public int ensureCreditScale() {
+        int n = 0;
+        for (ShipClass c : classes.findAllByOrderById()) {
+            ShipCost saved = costs.findByClassCode(c.getCode()).orElse(null);
+            if (saved != null && scaleCredits(saved, c)) {
+                costs.save(saved);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static boolean scaleCredits(ShipCost saved, ShipClass c) {
+        ShipCostDraft.Draft d = draft(c);
+        boolean credits = saved.getCredits() == ShipCostDraft.oldCredits(value(c)) && saved.getCredits() != d.credits();
+        boolean upkeep = saved.getUpkeep() == ShipCostDraft.oldUpkeep(value(c)) && saved.getUpkeep() != d.upkeep();
+        if (credits) {
+            saved.setCredits(d.credits());
+        }
+        if (upkeep) {
+            saved.setUpkeep(d.upkeep());
+        }
+        return credits || upkeep;
     }
 
     public static Map<String, Integer> inputs(String text) {

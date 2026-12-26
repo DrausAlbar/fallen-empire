@@ -50,6 +50,8 @@ const MapaGalaxia = (() => {
     const CAPAS_INICIALES = {
         reticula: true, territorio: true, nebulosas: true, rutas: true, logistica: true, flotas: true, nombres: true,
     };
+    const MS_POR_CUADRO = 1000 / 30;
+    const BRILLO_RUTA = [200, 215, 255];   // resplandor de las rutas entre sectores
     const FLOTA_PX = [4, 8];        // px mínimo y máximo de la punta al centro del triángulo de una flota
 
     const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -163,7 +165,7 @@ const MapaGalaxia = (() => {
         const px = 384, c = lienzo(px, px), g = c.getContext('2d');
         const img = new Image();
         const lista = new Promise(ok => { img.onload = ok; img.onerror = ok; });
-        img.src = SectorImagen.imagen(sector.tipo, semilla, px, px);
+        SectorImagen.imagen(sector.tipo, semilla, px, px).then(url => { img.src = url; });
         return lista.then(() => {
             g.drawImage(img, 0, 0);
             g.globalCompositeOperation = 'destination-in';
@@ -177,27 +179,47 @@ const MapaGalaxia = (() => {
         });
     }
 
-    // imágenes de estrella con el motor 3D: VARIANTES por tipo (sin WebGL, null y se dibuja un círculo)
-    function imagenesEstrellas() {
-        const res = {};
-        if (typeof PlanetaMotor === 'undefined') return Promise.resolve(res);
-        const esperas = [];
+    // la imagen de una estrella sin explorar: apagada una vez aquí (un filtro en cada cuadro es muy lento en Firefox)
+    function apagar(img) {
+        const c = lienzo(SPRITE_PX, SPRITE_PX), g = c.getContext('2d');
+        g.filter = 'saturate(0.35)';
+        g.drawImage(img, 0, 0, SPRITE_PX, SPRITE_PX);
+        return c;
+    }
+
+    async function imagenEstrella(tipo, v) {
+        const p = PlanetaMotor.parametrosEstrella(tipo, 100 + v * 37);
+        const url = await Astros.imagen(p, SPRITE_PX, v * 5);
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return { img, apagada: apagar(img), url, tamano: p.tamano };
+    }
+
+    // imágenes de estrella con el motor 3D: VARIANTES por tipo (sin WebGL, ninguna y se dibuja un círculo)
+    async function imagenesEstrellas() {
+        if (typeof PlanetaMotor === 'undefined') return {};
         try {
-            Object.keys(RADIO_ESTRELLA).forEach(tipo => {
-                res[tipo] = [];
-                for (let v = 0; v < VARIANTES; v++) {
-                    const p = PlanetaMotor.parametrosEstrella(tipo, 100 + v * 37);
-                    const img = new Image();
-                    esperas.push(new Promise(ok => { img.onload = ok; img.onerror = ok; }));
-                    img.src = PlanetaMotor.instantanea(p, SPRITE_PX, v * 5);
-                    res[tipo].push({ img, url: img.src, tamano: p.tamano });
-                }
-            });
+            const tipos = await Promise.all(Object.keys(RADIO_ESTRELLA).map(async tipo =>
+                [tipo, await Promise.all(Array.from({ length: VARIANTES }, (_, v) => imagenEstrella(tipo, v)))]));
+            return Object.fromEntries(tipos);
         } catch (e) {
             console.warn('Mapa sin estrellas en 3D:', e.message);
-            return Promise.resolve({});
+            return {};
         }
-        return Promise.all(esperas).then(() => res);
+    }
+
+    // traza el camino actual con un resplandor alrededor: dos trazos anchos y tenues debajo del suyo. Sustituye a
+    // shadowBlur, que es lento (sobre todo en Firefox). alfa = opacidad del trazo
+    function trazarConBrillo(g, color, alfa, ancho, brillo) {
+        [[brillo * 1.5, 0.13], [brillo * 0.7, 0.2]].forEach(([mas, a]) => {
+            g.strokeStyle = rgba(color, a * alfa);
+            g.lineWidth = ancho + mas;
+            g.stroke();
+        });
+        g.strokeStyle = rgba(color, alfa);
+        g.lineWidth = ancho;
+        g.stroke();
     }
 
     // ---------- Territorio: celdas de Voronoi recortadas a un círculo ----------
@@ -460,9 +482,14 @@ const MapaGalaxia = (() => {
         function dibujarTerritorio(g) {
             // relleno: todas las celdas opacas en una capa aparte y luego, de una vez, con transparencia (sin costuras)
             const capaT = dibujarTerritorio.capa || (dibujarTerritorio.capa = lienzo(1, 1));
-            capaT.width = cache.width;
-            capaT.height = cache.height;
             const t = capaT.getContext('2d');
+            if (capaT.width !== cache.width || capaT.height !== cache.height) {
+                capaT.width = cache.width;
+                capaT.height = cache.height;
+            } else {
+                t.setTransform(1, 0, 0, 1, 0, 0);
+                t.clearRect(0, 0, capaT.width, capaT.height);
+            }
             t.setTransform(dpr, 0, 0, dpr, 0, 0);
             sistemas.forEach(s => {
                 if (!s.control) return;
@@ -486,10 +513,6 @@ const MapaGalaxia = (() => {
                 g.save();
                 trazarCelda(g, pol);
                 g.clip();
-                g.strokeStyle = rgba(col, 0.85);
-                g.lineWidth = BORDE_TERRITORIO * 2;
-                g.shadowColor = rgba(col, 0.9);
-                g.shadowBlur = 6;
                 g.beginPath();
                 pol.forEach((p, i) => {
                     const q = pol[(i + 1) % pol.length];
@@ -499,7 +522,7 @@ const MapaGalaxia = (() => {
                     g.moveTo(x1, y1);
                     g.lineTo(x2, y2);
                 });
-                g.stroke();
+                trazarConBrillo(g, col, 0.85, BORDE_TERRITORIO * 2, 6);
                 g.restore();
             });
         }
@@ -537,14 +560,12 @@ const MapaGalaxia = (() => {
                 const a = r.entreSectores ? 0.75 : 0.38;
                 grad.addColorStop(0, rgba(colorEstrella(r.sa), a));
                 grad.addColorStop(1, rgba(colorEstrella(r.sb), a));
+                trazarRuta(g, r);
+                if (r.entreSectores) trazarConBrillo(g, BRILLO_RUTA, 0.4, ancho * 2.1, 6);
                 g.strokeStyle = grad;
                 g.lineWidth = r.entreSectores ? ancho * 2.1 : ancho;
-                g.shadowColor = r.entreSectores ? 'rgba(200,215,255,0.6)' : 'transparent';
-                g.shadowBlur = r.entreSectores ? 6 : 0;
-                trazarRuta(g, r);
                 g.stroke();
             });
-            g.shadowBlur = 0;
         }
 
         function rehacerCache() {
@@ -570,38 +591,26 @@ const MapaGalaxia = (() => {
                 const s = sectores.get(sectorElegido);
                 const [x, y] = aPantalla(s.x, s.y);
                 g.save();
-                g.strokeStyle = rgba(colores.acento, 0.8);
-                g.lineWidth = 1.5;
                 g.setLineDash([10, 8]);
                 g.lineDashOffset = quieto ? 0 : -t * 10;
-                g.shadowColor = rgba(colores.acento, 1);
-                g.shadowBlur = 10;
                 g.beginPath();
                 g.arc(x, y, s.r * 1.05 * cam.z, 0, Math.PI * 2);
-                g.stroke();
+                trazarConBrillo(g, colores.acento, 0.8, 1.5, 8);
                 g.restore();
             }
             // rutas de la estrella señalada o elegida
             [hover, elegido].filter(Boolean).forEach(id => {
                 g.save();
-                g.strokeStyle = rgba(colores.acento, 0.9);
-                g.lineWidth = 2;
-                g.shadowColor = rgba(colores.acento, 1);
-                g.shadowBlur = 10;
-                rutasDe(id).forEach(r => { trazarRuta(g, r); g.stroke(); });
+                rutasDe(id).forEach(r => { trazarRuta(g, r); trazarConBrillo(g, colores.acento, 0.9, 2, 8); });
                 g.restore();
             });
             // rutas con piratas: pulso rojo
             rutas.filter(r => r.estado === 'piratas').forEach(r => {
                 g.save();
                 const pulso = quieto ? 0.7 : 0.45 + 0.4 * Math.sin(t * 3);
-                g.strokeStyle = rgba(colores.peligro, pulso);
-                g.lineWidth = 3;
                 g.setLineDash([4, 5]);
-                g.shadowColor = rgba(colores.peligro, 1);
-                g.shadowBlur = 12;
                 trazarRuta(g, r);
-                g.stroke();
+                trazarConBrillo(g, colores.peligro, pulso, 3, 10);
                 g.restore();
             });
         }
@@ -614,15 +623,11 @@ const MapaGalaxia = (() => {
                     const r = rutas.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
                     if (!r) continue;
                     g.save();
-                    g.strokeStyle = rgba(colores.acento, 0.95);
-                    g.lineWidth = 2;
                     g.lineCap = 'round';
                     g.setLineDash([2, 9]);
                     g.lineDashOffset = quieto ? 0 : -(t * 22 + n * 4);
-                    g.shadowColor = rgba(colores.acento, 1);
-                    g.shadowBlur = 6;
                     trazarRuta(g, r, r.a !== a);
-                    g.stroke();
+                    trazarConBrillo(g, colores.acento, 0.95, 2, 2.5);
                     g.restore();
                 }
             });
@@ -659,12 +664,11 @@ const MapaGalaxia = (() => {
                 const col = colorEstrella(s);
                 g.save();
                 g.globalAlpha = s.vision ? brillo : brillo * 0.55;
-                if (!s.vision) g.filter = 'saturate(0.35)';
                 const variantes = estrellasImg[s.estrella];
                 if (variantes && variantes.length) {
                     const v = variantes[s.semilla % variantes.length];
                     const tam = (rp * 2) / v.tamano;
-                    g.drawImage(v.img, x - tam / 2, y - tam / 2, tam, tam);
+                    g.drawImage(s.vision ? v.img : v.apagada, x - tam / 2, y - tam / 2, tam, tam);
                 } else {
                     const h = g.createRadialGradient(x, y, 0, x, y, rp * 3);
                     h.addColorStop(0, 'rgba(255,255,255,1)');
@@ -730,7 +734,12 @@ const MapaGalaxia = (() => {
             g.restore();
         }
 
+        // Quieto, el mapa va a MS_POR_CUADRO (solo laten las estrellas y avanzan los envíos); al moverlo, a todo lo que dé
+        let ultimoCuadro = -Infinity;
         function cuadro(ms) {
+            requestAnimationFrame(cuadro);
+            if (!animacion && !sucio && ms - ultimoCuadro < MS_POR_CUADRO - 1) return;
+            ultimoCuadro = ms;
             const t = ms / 1000;
             if (animacion) avanzarAnimacion(ms);
             if (sucio) rehacerCache();
@@ -741,7 +750,6 @@ const MapaGalaxia = (() => {
             if (capas.logistica) dibujarFlujos(ctx, t);
             dibujarEstrellas(ctx, t);
             if (capas.flotas) dibujarFlotas(ctx);
-            requestAnimationFrame(cuadro);
         }
 
         // flotas: un triángulo por flota (las tuyas con tu color, las ajenas con el de peligro). Paradas, encima de su
@@ -776,11 +784,10 @@ const MapaGalaxia = (() => {
                 g.lineTo(0, lado * 0.35);
                 g.lineTo(-lado * 0.8, lado * 0.75);
                 g.closePath();
+                g.lineJoin = 'round';
+                trazarConBrillo(g, col, 0.35, 1, 5);
                 g.fillStyle = rgba(col, 0.95);
-                g.shadowColor = rgba(col, 1);
-                g.shadowBlur = 6;
                 g.fill();
-                g.shadowBlur = 0;
                 g.lineWidth = 1;
                 g.strokeStyle = 'rgba(0,0,0,0.65)';
                 g.stroke();

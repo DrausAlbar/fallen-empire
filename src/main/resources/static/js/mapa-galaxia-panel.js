@@ -39,6 +39,16 @@ const MapaPanel = (() => {
         return e;
     }
 
+    // Icono de un recurso (los mismos que el fragmento fe_rec de fragments/fe_fr.html)
+    const ICONOS_RECURSOS = new URL('../images/resources/v1/', document.currentScript.src).href;
+    function iconoRecurso(codigo) {
+        const img = el('img', 'fe-rec');
+        img.alt = '';
+        img.onerror = () => { img.style.visibility = 'hidden'; };
+        img.src = ICONOS_RECURSOS + encodeURIComponent(codigo) + '.svg';
+        return img;
+    }
+
     function crear(raiz, datos, mapa, opciones = {}) {
         const cuerpo = raiz.querySelector('.mp-panel-cuerpo') || raiz;
         const porId = new Map(datos.sistemas.map(s => [s.id, s]));
@@ -174,7 +184,9 @@ const MapaPanel = (() => {
                 const ul = el('ul', 'mp-flujos');
                 datos.flujos.forEach(f => {
                     const li = el('li');
-                    li.append(el('strong', null, f.nombre));
+                    const mercancia = el('strong', null, f.nombre);
+                    if (f.codigo) mercancia.prepend(iconoRecurso(f.codigo));
+                    li.append(mercancia);
                     const camino = el('span', 'mp-camino');
                     f.camino.forEach((id, i) => {
                         if (i) camino.append(el('span', 'flecha', '→'));
@@ -229,9 +241,9 @@ const MapaPanel = (() => {
             const img = el('span', 'mp-panel-img');
             try {
                 if (typeof PlanetaMotor !== 'undefined') {
-                    const url = PlanetaMotor.instantanea(PlanetaMotor.parametrosEstrella(s.estrella, s.semilla),
-                        IMAGEN_ESTRELLA_PX, 2);
-                    img.style.backgroundImage = `url("${url}")`;
+                    Astros.imagen(PlanetaMotor.parametrosEstrella(s.estrella, s.semilla), IMAGEN_ESTRELLA_PX, 2)
+                        .then(url => { img.style.backgroundImage = `url("${url}")`; })
+                        .catch(() => { /* sin 3D: se queda el dibujo de reserva del CSS */ });
                 }
             } catch (e) { /* sin 3D: se queda el dibujo de reserva del CSS */ }
             img.style.setProperty('--c', colorEstrella(s));
@@ -317,8 +329,11 @@ const MapaPanel = (() => {
                 const log = seccion('Tu logística por aquí');
                 const ul2 = el('ul', 'mp-lista');
                 const nombre = sid => (porId.get(sid) || { nombre: sid }).nombre;
-                pasan.forEach(f => ul2.append(el('li', null,
-                    `${f.nombre}: ${nombre(f.camino[0])} → ${nombre(f.camino[f.camino.length - 1])}`)));
+                pasan.forEach(f => {
+                    const li = el('li', null, `${f.nombre}: ${nombre(f.camino[0])} → ${nombre(f.camino[f.camino.length - 1])}`);
+                    if (f.codigo) li.prepend(iconoRecurso(f.codigo));
+                    ul2.append(li);
+                });
                 log.append(ul2);
             }
         }
@@ -351,7 +366,9 @@ const MapaPanel = (() => {
             const sum = el('summary');
             const n = b.moons.length;
             sum.append(el('strong', null, b.name), el('span', null, `${b.typeName} · ${b.sizeName.toLowerCase()} · `
-                + `${b.habitabilityPercent} % habitable · ${b.districts.length} distritos`
+                + (b.orbitBand ? `órbita ${b.orbitBand.toLowerCase()} · ` : '')
+                + `${b.habitable ? 'habitable' : 'no habitable'} · ${b.districts.length} distritos · `
+                + `orbital de ${b.orbitalSlots} cupos`
                 + (n ? ` · ${n} ${n === 1 ? 'luna' : 'lunas'}` : '')));
             if (b.home) sum.append(el('span', 'natal', 'planeta natal'));
             d.append(sum);
@@ -359,10 +376,12 @@ const MapaPanel = (() => {
             const ul = el('ul', 'distritos');
             b.districts.forEach(dist => {
                 const li = el('li');
-                li.append(el('span', null, `${dist.position}. ${dist.kinds.join(' · ')}`));
+                li.append(el('span', null, `${dist.position}. ` + [dist.zones[0], dist.kind, ...dist.zones.slice(1)].filter(Boolean).join(' · ')
+                    + ` · urbanizable: ${dist.urbanizability.toLowerCase()} (${dist.slots} cupos)`));
                 dist.sources.forEach(src => {
                     const f = el('span', 'fuente');
-                    f.title = `${src.richness} (fuente del distrito ${src.kind.toLowerCase()})`;
+                    f.title = `${src.richness} (yacimiento del distrito ${src.kind.toLowerCase()})`;
+                    if (src.code) f.append(iconoRecurso(src.code));
                     f.append(src.resource + ' ', el('span', 'estrellas', '★'.repeat(src.stars)));
                     li.append(f);
                 });
@@ -382,8 +401,9 @@ const MapaPanel = (() => {
             const img = el('span', 'mp-panel-img');
             if (typeof SectorImagen !== 'undefined') {
                 const i = datos.sectores.indexOf(sec);
-                img.style.backgroundImage = `url("${SectorImagen.imagen(sec.tipo, sec.semilla ?? 31 + i * 17,
-                    IMAGEN_SECTOR[0], IMAGEN_SECTOR[1])}")`;
+                SectorImagen.imagen(sec.tipo, sec.semilla ?? 31 + i * 17,
+                    IMAGEN_SECTOR[0], IMAGEN_SECTOR[1])
+                    .then(url => { img.style.backgroundImage = `url("${url}")`; });
             }
             const textos = el('div');
             textos.append(el('p', 'mp-panel-etiqueta', 'Sector'), el('h2', 'mp-panel-h', sec.nombre),

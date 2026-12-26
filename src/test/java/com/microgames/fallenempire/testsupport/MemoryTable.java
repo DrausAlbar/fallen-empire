@@ -7,8 +7,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Tabla en memoria para los tests puros (sin Spring ni BD) que pasan por repositorios: filas por identidad, ids nuevos
@@ -126,8 +128,8 @@ public final class MemoryTable<T> {
     }
 
     /**
-     * Consulta derivada por nombre: condiciones unidas con And (igualdad o LessThan[Equal] / GreaterThan[Equal]) y, si
-     * lleva, OrderBy de una propiedad.
+     * Consulta derivada por nombre: condiciones unidas con And (igualdad, LessThan[Equal] / GreaterThan[Equal] o
+     * StartingWith) y, si lleva, OrderBy de una o varias propiedades (SlotAscIdAsc).
      */
     private Object derived(Method method, Object[] a) {
         String m = method.getName();
@@ -151,11 +153,15 @@ public final class MemoryTable<T> {
             found.removeIf(r -> !matches(property(r, prop), op, expected));
         }
         if (order != null) {
-            boolean desc = order.endsWith("Desc");
-            String prop = order.replaceAll("(Asc|Desc)$", "");
-            Comparator<T> cmp = Comparator.comparing(r -> (Comparable<Object>) property(r, prop),
-                    Comparator.nullsFirst(Comparator.naturalOrder()));
-            found.sort(desc ? cmp.reversed() : cmp);
+            Comparator<T> all = null;
+            for (String part : order.split("(?<=Asc|Desc)(?=[A-Z])")) {
+                String prop = part.replaceAll("(Asc|Desc)$", "");
+                Comparator<T> cmp = Comparator.comparing(r -> (Comparable<Object>) property(r, prop),
+                        Comparator.nullsFirst(Comparator.naturalOrder()));
+                cmp = part.endsWith("Desc") ? cmp.reversed() : cmp;
+                all = all == null ? cmp : all.thenComparing(cmp);
+            }
+            found.sort(all);
         }
         Class<?> ret = method.getReturnType();
         if (m.startsWith("exists")) {
@@ -179,7 +185,7 @@ public final class MemoryTable<T> {
 
     /** Comparaciones que entiende, además de la igualdad (las más largas primero). */
     private static final List<String> OPERATORS = List.of("LessThanEqual", "GreaterThanEqual", "LessThan",
-            "GreaterThan");
+            "GreaterThan", "StartingWith");
 
     private static String operator(String condition) {
         return OPERATORS.stream().filter(condition::endsWith).findFirst().orElse("");
@@ -188,6 +194,9 @@ public final class MemoryTable<T> {
     private static boolean matches(Object actual, String op, Object expected) {
         if (op.isEmpty()) {
             return same(actual, expected);
+        }
+        if (op.equals("StartingWith")) {
+            return actual != null && ((String) actual).startsWith((String) expected);
         }
         double x = ((Number) actual).doubleValue();
         double y = ((Number) expected).doubleValue();
@@ -211,17 +220,30 @@ public final class MemoryTable<T> {
         if (entity == null) {
             return null;
         }
+        Step step = STEPS.computeIfAbsent(entity.getClass(), c -> new ConcurrentHashMap<>())
+                .computeIfAbsent(pascal, p -> step(entity.getClass(), p));
+        Object v = get(step.field(), entity);
+        return step.rest().isEmpty() ? v : property(v, step.rest());
+    }
+
+    /** El campo por el que empieza una propiedad y lo que queda por leer dentro de él (vacío: nada). */
+    private record Step(Field field, String rest) {
+    }
+
+    /** Los pasos ya resueltos, por clase y propiedad: buscarlos en cada lectura hacía lentas las pruebas. */
+    private static final Map<Class<?>, Map<String, Step>> STEPS = new ConcurrentHashMap<>();
+
+    private static Step step(Class<?> type, String pascal) {
         String[] words = pascal.split("(?=[A-Z])");
         for (int k = words.length; k >= 1; k--) {
             String fieldName = Character.toLowerCase(words[0].charAt(0)) + words[0].substring(1)
                     + String.join("", java.util.Arrays.copyOfRange(words, 1, k));
-            Field f = field(entity.getClass(), fieldName);
+            Field f = field(type, fieldName);
             if (f != null) {
-                Object v = get(f, entity);
-                return k == words.length ? v : property(v, String.join("", java.util.Arrays.copyOfRange(words, k, words.length)));
+                return new Step(f, String.join("", java.util.Arrays.copyOfRange(words, k, words.length)));
             }
         }
-        throw new IllegalArgumentException(entity.getClass().getSimpleName() + " no tiene la propiedad " + pascal);
+        throw new IllegalArgumentException(type.getSimpleName() + " no tiene la propiedad " + pascal);
     }
 
     private static Field field(Class<?> c, String name) {

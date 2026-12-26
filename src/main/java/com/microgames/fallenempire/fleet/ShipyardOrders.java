@@ -11,6 +11,7 @@ import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyBuilding;
 import com.microgames.fallenempire.colony.ColonyBuildingRepository;
 import com.microgames.fallenempire.colony.ColonyStocks;
+import com.microgames.fallenempire.colony.ColonyStore;
 import com.microgames.fallenempire.colony.Empire;
 import com.microgames.fallenempire.colony.EmpireRepository;
 import com.microgames.fallenempire.colony.catalog.ConstructionKind;
@@ -91,6 +92,9 @@ public class ShipyardOrders {
         if (c.isEmpty()) {
             return List.of("Esa clase de nave no existe.");
         }
+        if (!ShipCosts.offered(c.get())) {
+            return List.of(ShipyardRules.NOT_OFFERED);
+        }
         List<ShipOrder> queue = orders.findByColonyIdOrderById(colony.getId());
         String problem = ShipyardRules.quantityProblem(quantity, queue.size());
         if (problem != null) {
@@ -98,7 +102,7 @@ public class ShipyardOrders {
         }
         Optional<Empire> empire = empires.findByPlayerId(player.getId());
         if (empire.isEmpty()) {
-            return List.of("No tienes imperio en esta partida.");
+            return List.of("No tienes un Dominio en esta partida.");
         }
         ShipCosts.Cost cost = costs.of(c.get());
         long credits = (long) cost.credits() * quantity;
@@ -131,8 +135,8 @@ public class ShipyardOrders {
         }
         int n = o.getRemaining();
         empires.findByPlayerId(player.getId()).ifPresent(e -> e.setCredits(e.getCredits() + o.getUnitCredits() * n));
-        ShipyardRules.times(ShipCosts.inputs(o.getUnitInputs()), n)
-                .forEach((code, q) -> stocks.add(o.getColony(), code, q));
+        ColonyStore store = stocks.open(o.getColony());
+        ShipyardRules.times(ShipCosts.inputs(o.getUnitInputs()), n).forEach((code, q) -> store.add(code, q));
         boolean wasRunning = o.running();
         Colony colony = o.getColony();
         orders.delete(o);

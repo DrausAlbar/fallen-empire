@@ -31,7 +31,7 @@ import com.microgames.fallenempire.player.PlayerAccountRepository;
 @Service
 public class DiplomacyOrders {
 
-    static final String NO_EMPIRE = "No tienes imperio en esa partida.";
+    static final String NO_EMPIRE = "No tienes un Dominio en esa partida.";
     static final String NO_PLAYER = "Ese jugador no está en la partida.";
     static final String NO_TREATY = "Ese tratado no existe o no es tuyo.";
     static final String NOT_YOURS = "Esa propuesta no es para ti.";
@@ -242,7 +242,7 @@ public class DiplomacyOrders {
                 .ifPresent(e -> {
                     e.setProtectedUntilGameSeconds(a.now());
                     log.add(a.game(), a.player(), a.now(), LogKind.ALERT, "Pierdes la protección de novato",
-                            "Has declarado una guerra: tu imperio ya no está protegido.");
+                            "Has declarado una guerra: tu Dominio ya no está protegido.");
                 });
         return List.of();
     }

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<!-- Maqueta: muestra de efectos de luz de estrella para el fondo de los sistemas, para elegir viéndolos en movimiento.
+     Estilos en efectos.css y el clic de la opción 7 en efectos.js (solo maqueta). -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Efectos de estrella (muestra)</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <link rel="stylesheet" href="/efectos.css">
+    <link rel="stylesheet" href="/herramientas.css">
+</head>
+<body class="cw orn-imperial">
+<main class="ef-pagina">
+    <header>
+        <h1 class="orn-titulo">
+            <svg class="orn-ala" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+            <span>Efectos de estrella</span>
+            <svg class="orn-ala der" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+        </h1>
+        <p>Una franja de sistema por opción, en movimiento. Las opciones 1 a 7 usan la misma estrella amarilla para compararlas.</p>
+    </header>
+
+    <h2 class="ef-grupo">El que se usó antes</h2>
+    <ul class="ef-lista">
+        <li class="ef-franja cw-franja cw-luz-estrella" data-brillo="amarilla" style="--luz-x: 56px">
+            
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>0 · Anterior</h3><p>Halo que respira y destello horizontal (retirados de las páginas).</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+    </ul>
+
+    <h2 class="ef-grupo">Continuos</h2>
+    <ul class="ef-lista">
+        <li class="ef-franja cw-franja ef-rayos" data-brillo="amarilla">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>1 · Rayos de corona</h3><p>Haces de luz en abanico que giran muy despacio.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-ondas" data-brillo="amarilla">
+            <span class="ef-capa" aria-hidden="true"></span><span class="ef-capa" aria-hidden="true"></span><span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>2 · Ondas de pulso</h3><p>Anillos que nacen en la estrella, se expanden y se apagan.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-viento" data-brillo="amarilla">
+            <span class="ef-capa" aria-hidden="true"></span><span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>3 · Viento estelar</h3><p>Partículas diminutas que se alejan de la estrella.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-polvo" data-brillo="amarilla">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>4 · Polvo a la deriva</h3><p>Bruma tenue del color de la estrella que se desplaza despacio.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-chispa" data-brillo="amarilla">
+            
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>5 · Luz por la órbita</h3><p>Una chispa recorre la órbita desde la estrella hasta el último planeta.</p></div>
+            <div class="ef-orbita"><span class="ef-capa" aria-hidden="true"></span><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+    </ul>
+
+    <h2 class="ef-grupo">Al interactuar</h2>
+    <ul class="ef-lista">
+        <li class="ef-franja cw-franja ef-barrido" data-brillo="amarilla">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>6 · Barrido al pasar el ratón</h3><p>Quieto; al pasar el ratón cruza un reflejo de luz.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-encendido" data-brillo="amarilla">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>7 · Encendido al elegir</h3><p>Pulsa la franja: la estrella la ilumina y queda algo más brillante.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+    </ul>
+
+    <h2 class="ef-grupo">8 · Según el tipo de estrella</h2>
+    <ul class="ef-lista">
+        <li class="ef-franja cw-franja ef-tipo-pulsar" data-brillo="pulsar">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="pulsar" data-estrella-semilla="33" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>Púlsar</h3><p>Haz de faro que barre el fondo.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-tipo-azul" data-brillo="gigante-azul">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="gigante-azul" data-estrella-semilla="17" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>Gigante azul</h3><p>Rayos intensos, algo más rápidos.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-tipo-roja" data-brillo="enana-roja">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="enana-roja" data-estrella-semilla="9" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>Enana roja</h3><p>Parpadeo leve e irregular.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-tipo-gigante" data-brillo="gigante-roja">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="gigante-roja" data-estrella-semilla="2" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>Gigante roja</h3><p>Halo grande que se hincha despacio.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+        <li class="ef-franja cw-franja ef-tipo-blanca" data-brillo="enana-blanca">
+            <span class="ef-capa" aria-hidden="true"></span>
+            <span class="ef-estrella" data-estrella-tipo="enana-blanca" data-estrella-semilla="7" aria-hidden="true"></span>
+            <div class="ef-texto"><h3>Enana blanca</h3><p>Centelleo fino en cruz.</p></div>
+            <div class="ef-orbita"><span class="ef-planeta" data-planeta-tipo="volcanico" data-planeta-semilla="1201"></span><span class="ef-planeta" data-planeta-tipo="desertico" data-planeta-semilla="8284"></span><span class="ef-planeta" data-planeta-tipo="continental" data-planeta-semilla="1234"></span><span class="ef-planeta" data-planeta-tipo="gaseoso" data-planeta-semilla="1205"></span><span class="ef-planeta" data-planeta-tipo="helado" data-planeta-semilla="1206"></span></div>
+        </li>
+    </ul>
+</main>
+
+<script src="/js/imagenes-guardadas.js" defer></script>
+<script src="/js/planeta-3d.js" defer></script>
+<script src="/js/astros.js" defer></script>
+<script src="/js/planetas-miniaturas.js" defer></script>
+<script src="/efectos.js" defer></script>
+<script src="/herramientas.js" defer></script>
+</body>
+</html>

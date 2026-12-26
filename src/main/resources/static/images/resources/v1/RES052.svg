@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Armas de naves -->
+  <rect x="20" y="11" width="26" height="5.5" rx="1.5" fill="#a7b6c6"/>
+  <rect x="20" y="14" width="26" height="2.5" rx="1" fill="#6b7b8d"/>
+  <rect x="20" y="21" width="26" height="5.5" rx="1.5" fill="#a7b6c6"/>
+  <rect x="20" y="24" width="26" height="2.5" rx="1" fill="#6b7b8d"/>
+  <rect x="40" y="9.5" width="6" height="8.5" rx="1.5" fill="#e2873a"/>
+  <rect x="40" y="19.5" width="6" height="8.5" rx="1.5" fill="#e2873a"/>
+  <path d="M4 14 L12 6 H25 L31 13 V26 L26 31 H4 Z" fill="#6f8197"/>
+  <path d="M4 14 L12 6 H25 L31 13 Z" fill="#a9bacd"/>
+  <path d="M4 24 H31 V26 L26 31 H4 Z" fill="#4e5e72"/>
+  <rect x="9" y="16" width="10" height="4" rx="1.5" fill="#ff5a4a"/>
+  <rect x="8" y="31" width="18" height="5" fill="#8797a9"/>
+  <path d="M3 36 H34 L38 44 H0 Z" fill="#5a6a7d"/>
+  <path d="M3 36 H34 L35.5 39 H1.5 Z" fill="#8fa0b3"/>
+</svg>

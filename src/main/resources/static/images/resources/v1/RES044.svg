@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Raciones -->
+  <path d="M8 6 H40 L38.5 24 L40 43 H8 L9.5 24 Z" fill="#8b9a52"/>
+  <path d="M33 6 H40 L38.5 24 L40 43 H33 Z" fill="#697639"/>
+  <rect x="7" y="3" width="34" height="5" rx="1" fill="#b5c27a"/>
+  <rect x="7" y="41" width="34" height="4" rx="1" fill="#59642f"/>
+  <rect x="13" y="14" width="22" height="21" rx="1.5" fill="#ece5c4"/>
+  <path d="M19.5 18 V31 M17 18 V21.5 A2.5 2.5 0 0 0 22 21.5 V18" fill="none" stroke="#5b6630" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="29" cy="20.5" rx="2.6" ry="3.5" fill="#5b6630"/>
+  <path d="M29 23 V31" fill="none" stroke="#5b6630" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

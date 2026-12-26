@@ -120,7 +120,7 @@ public class EmpireFounding {
             empire.setProtectedUntilGameSeconds(at + game.getColony().getNewcomerCycles() * ImperialCalendar.CYCLE_SECONDS);
         }
         colonies.save(new Colony(game, player, home.get(), null, home.get().getName(), at));
-        log.add(game, player, at, LogKind.REPORT, "Nace tu imperio", "Tu imperio empieza en el sector "
+        log.add(game, player, at, LogKind.REPORT, "Nace tu Dominio", "Tu Dominio empieza en el sector "
                 + sector.getName() + ". El planeta natal, " + home.get().getName() + ", es tu primera colonia.");
         listeners.forEach(l -> l.founded(game, empire, at));
         return Optional.of(empire);

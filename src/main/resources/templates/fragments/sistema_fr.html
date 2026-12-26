@@ -14,7 +14,7 @@
     </header>
     <dl class="sc-pl-datos">
         <div><dt>Tipo</dt><dd th:text="${b.typeName() + ' · ' + b.sizeName()}"></dd></div>
-        <div><dt>Habitabilidad</dt><dd th:text="${b.habitability() + ' %'}"></dd></div>
+        <div><dt>Habitable</dt><dd th:text="${b.habitable() ? 'Sí' : 'No'}"></dd></div>
         <div th:unless="${#strings.isEmpty(b.population())}"><dt>Población</dt><dd th:text="${b.population()}"></dd></div>
     </dl>
     <section class="sc-pl-bloque" th:unless="${b.traits().isEmpty()}">
@@ -31,8 +31,8 @@
     </section>
     <section class="sc-pl-bloque" th:unless="${b.sources().isEmpty()}">
         <h4>Yacimientos</h4>
-        <ul class="sc-pl-lista"><li th:each="s : ${b.sources()}"><svg
-                th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><th:block th:text="${s}"></th:block></li></ul>
+        <ul class="sc-pl-lista"><li th:each="s : ${b.sources()}"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${s.code()})}"><th:block
+                th:text="${s.label()}"></th:block></li></ul>
     </section>
     <section class="sc-pl-bloque" th:unless="${b.moons().isEmpty()}">
         <h4>Lunas</h4>

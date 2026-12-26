@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Propulsores -->
+  <path d="M13 27 C11 36 19 40 24 47 C29 40 37 36 35 27 Z" fill="#2f8dff"/>
+  <path d="M17 27 C16 34 21 37 24 42.5 C27 37 32 34 31 27 Z" fill="#7fdcff"/>
+  <path d="M20.5 27 C20 31 23 33 24 36.5 C25 33 28 31 27.5 27 Z" fill="#ffffff"/>
+  <path d="M18 12 H30 C31 18 37 22 39 28 H9 C11 22 17 18 18 12 Z" fill="#8b9bad"/>
+  <path d="M26 12 H30 C31 18 37 22 39 28 H29 C29.5 22 27 18 26 12 Z" fill="#5b6a7c"/>
+  <path d="M18 12 H21 C20 18 16 22 15 28 H9 C11 22 17 18 18 12 Z" fill="#c7d3df"/>
+  <rect x="8" y="26" width="32" height="3.5" rx="1.5" fill="#e58a35"/>
+  <rect x="14" y="2" width="20" height="10" rx="2" fill="#a8b7c6"/>
+  <rect x="26" y="2" width="8" height="10" rx="2" fill="#6e7e90"/>
+  <rect x="14" y="5.5" width="20" height="2.5" fill="#e58a35"/>
+</svg>

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +22,16 @@ import com.microgames.fallenempire.economy.ReferencePrices;
 import com.microgames.fallenempire.economy.catalog.Recipe;
 import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutput;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceScope;
+import com.microgames.fallenempire.economy.catalog.ResourceTier;
+import com.microgames.fallenempire.economy.rules.BatchRates;
 import com.microgames.fallenempire.economy.rules.PriceModel;
+import com.microgames.fallenempire.economy.rules.ProcessingCost;
 
 /**
  * Pestaña Economía → Producción y precios (docs/plan-colonias.md 4.6b): precios base de las materias primas, lotes
@@ -38,9 +45,11 @@ public class AdminEconomyService {
     private final RecipeRepository recipes;
     private final RecipeInputRepository inputs;
     private final ProductionBuildingRepository buildings;
+    private final RecipeOutputRepository outputs;
 
     public AdminEconomyService(ResourceRepository resources, RecipeRepository recipes, RecipeInputRepository inputs,
-                               ProductionBuildingRepository buildings) {
+                               ProductionBuildingRepository buildings, RecipeOutputRepository outputs) {
+        this.outputs = outputs;
         this.resources = resources;
         this.recipes = recipes;
         this.inputs = inputs;
@@ -53,8 +62,8 @@ public class AdminEconomyService {
     public record RawRow(String code, String name, String tier, String basePrice, String price) {
     }
 
-    public record RecipeRow(String code, String product, String building, String output, int pulses,
-                            String ingredients, String price) {
+    public record RecipeRow(String code, String product, String building, String output, int pulses, String perPulse,
+                            String ingredients, String price, String coproducts) {
     }
 
     public record ExtractionRow(String code, String name, String perPulse, String resources) {
@@ -64,7 +73,7 @@ public class AdminEconomyService {
     }
 
     public record Page(List<RawRow> raws, List<RecipeRow> recipes, List<ExtractionRow> extraction,
-                       List<NeedRow> needs, List<Option> tiers, int valueAddedPercent) {
+                       List<NeedRow> needs, List<Option> tiers, String valueAdded, int minProductSharePercent) {
     }
 
     @Transactional(readOnly = true)
@@ -74,19 +83,26 @@ public class AdminEconomyService {
         Map<Long, List<RecipeInput>> byRecipe = new HashMap<>();
         inputs.findAll().forEach(i -> byRecipe.computeIfAbsent(i.getRecipe().getId(), k -> new ArrayList<>()).add(i));
         byRecipe.values().forEach(l -> l.sort(Comparator.comparingInt(RecipeInput::getPosition)));
-        Map<String, Double> prices = PriceModel.prices(nodes(all, allRecipes, byRecipe));
+        Map<Long, List<RecipeOutput>> outputsByRecipe = RecipeOutput.byRecipe(outputs.findAll());
+        Map<String, Double> prices = PriceModel.prices(ReferencePrices.nodes(all, allRecipes, byRecipe,
+                outputsByRecipe));
         Set<Long> withRecipe = new HashSet<>();
         allRecipes.forEach(r -> withRecipe.add(r.getProduct().getId()));
 
+        // Materias primas: sin receta, o extraíbles aunque tengan receta (el vegetal de la granja hidropónica).
         List<RawRow> raws = all.stream()
-                .filter(r -> !withRecipe.contains(r.getId()) && r.getScope() != ResourceScope.PROGRESS)
+                .filter(r -> (!withRecipe.contains(r.getId()) || r.getExtractionBuilding() != null)
+                        && r.getScope() != ResourceScope.PROGRESS)
                 .map(r -> new RawRow(r.getCode(), r.getName(), r.getTier().name(), number(r.getBasePrice()),
                         money(prices.get(r.getCode()))))
                 .toList();
         List<RecipeRow> recipeRows = allRecipes.stream().map(r -> new RecipeRow(r.getCode(), r.getProduct().getName(),
                 r.getBuilding().getName(), number(r.getOutputQuantity()), r.getPulsesPerBatch(),
+                number(BatchRates.lotsPerPulse(r.getProduct().getTier()) * r.getOutputQuantity()
+                        / Math.max(1, r.getPulsesPerBatch())),
                 ingredients(byRecipe.getOrDefault(r.getId(), List.of())),
-                money(prices.get(r.getProduct().getCode())))).toList();
+                money(prices.get(r.getProduct().getCode())),
+                coproducts(outputsByRecipe.getOrDefault(r.getId(), List.of())))).toList();
         Map<String, List<String>> extracted = new HashMap<>();
         all.stream().filter(r -> r.getExtractionBuilding() != null).forEach(r -> extracted
                 .computeIfAbsent(r.getExtractionBuilding().getCode(), k -> new ArrayList<>()).add(r.getName()));
@@ -101,7 +117,15 @@ public class AdminEconomyService {
                         number(r.getNeedPer1000())))
                 .toList();
         List<Option> tiers = Arrays.stream(NeedTier.values()).map(t -> new Option(t.name(), t.getLabel())).toList();
-        return new Page(raws, recipeRows, extraction, needs, tiers, (int) Math.round(PriceModel.VALUE_ADDED * 100));
+        return new Page(raws, recipeRows, extraction, needs, tiers, valueAdded(),
+                (int) Math.round(PriceModel.MIN_PRODUCT_SHARE * 100));
+    }
+
+    /** El aumento de valor de cada nivel de producto, para la explicación de la pestaña. */
+    private static String valueAdded() {
+        return Stream.of(ResourceTier.T2, ResourceTier.T3, ResourceTier.T4)
+                .map(t -> t.name() + " " + Math.round(ProcessingCost.valueAdded(t) * 100) + " %")
+                .collect(Collectors.joining(", "));
     }
 
     /** Precio de referencia de cada recurso (por código). */
@@ -111,13 +135,8 @@ public class AdminEconomyService {
         List<Recipe> allRecipes = recipes.findAll();
         Map<Long, List<RecipeInput>> byRecipe = new HashMap<>();
         inputs.findAll().forEach(i -> byRecipe.computeIfAbsent(i.getRecipe().getId(), k -> new ArrayList<>()).add(i));
-        return PriceModel.prices(nodes(all, allRecipes, byRecipe));
-    }
-
-    /** El catálogo en la forma que lee el modelo de precios. */
-    static Map<String, PriceModel.Node> nodes(List<Resource> all, List<Recipe> allRecipes,
-                                              Map<Long, List<RecipeInput>> byRecipe) {
-        return ReferencePrices.nodes(all, allRecipes, byRecipe);
+        return PriceModel.prices(ReferencePrices.nodes(all, allRecipes, byRecipe,
+                RecipeOutput.byRecipe(outputs.findAll())));
     }
 
     @Transactional
@@ -155,9 +174,9 @@ public class AdminEconomyService {
                 continue;
             }
             Double o = parse(out, 0.001, "la cantidad por lote de " + r.getCode(), errors);
-            Double p = parse(pulses, 1, "los pulsos por lote de " + r.getCode(), errors);
+            Double p = parse(pulses, 1, "los turnos por lote de " + r.getCode(), errors);
             if (p != null && p != Math.floor(p)) {
-                errors.add("Los pulsos por lote de " + r.getCode() + " tienen que ser un número entero.");
+                errors.add("Los turnos por lote de " + r.getCode() + " tienen que ser un número entero.");
             } else if (o != null && p != null) {
                 changes.add(() -> {
                     r.setOutputQuantity(o);
@@ -246,6 +265,14 @@ public class AdminEconomyService {
         List<String> parts = new ArrayList<>();
         for (RecipeInput i : list) {
             parts.add((i.getQuantity() == null ? "?" : number(i.getQuantity())) + " × " + i.getResource().getName());
+        }
+        return String.join(" + ", parts);
+    }
+
+    private static String coproducts(List<RecipeOutput> list) {
+        List<String> parts = new ArrayList<>();
+        for (RecipeOutput o : list) {
+            parts.add(number(o.getQuantity()) + " × " + o.getResource().getName());
         }
         return String.join(" + ", parts);
     }

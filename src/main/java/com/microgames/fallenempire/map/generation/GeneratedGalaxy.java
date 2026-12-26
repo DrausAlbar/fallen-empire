@@ -28,22 +28,27 @@ public record GeneratedGalaxy(long seed, String templateCode, int width, int hei
     }
 
     /**
-     * Planeta o luna: índice de su sistema y de su planeta ({@code -1} si es un planeta), órbita, tipo, tamaño,
-     * habitabilidad con los rasgos aplicados, si es planeta natal, rasgos y distritos.
+     * Planeta o luna: índice de su sistema y de su planeta ({@code -1} si es un planeta), órbita, tipo, tamaño, zona
+     * orbital (la de su planeta si es una luna; vacía si el catálogo no tiene), si es habitable, si es planeta natal, rasgos y distritos.
      */
     public record Body(int system, int parent, int orbit, String name, String typeCode, String sizeCode,
-                       int habitabilityPercent, boolean home, List<String> traits, List<District> districts) {
+                       String orbitBand, boolean habitable, boolean home, List<String> traits,
+                       List<District> districts) {
 
         public boolean isMoon() {
             return parent >= 0;
         }
     }
 
-    /** Distrito natural: posición (1..n), sus tipos y una fuente por cada tipo que la trae. */
-    public record District(int position, List<String> kinds, List<Source> sources) {
+    /**
+     * Distrito natural: posición (1..n), terreno y sus cupos, clima y características (el clima primero) y sus yacimientos,
+     * por cupo.
+     */
+    public record District(int position, String kindCode, int slots, List<String> zones,
+                           List<Source> sources) {
     }
 
-    /** Fuente: tipo de distrito que la trae, recurso, nivel de riqueza y su rendimiento. */
-    public record Source(String kindCode, String resourceCode, String richnessCode, int yieldPercent) {
+    /** Yacimiento: cupo del distrito (1..n), terreno que lo trae, recurso, nivel de riqueza y su rendimiento. */
+    public record Source(int slot, String kindCode, String resourceCode, String richnessCode, int yieldPercent) {
     }
 }

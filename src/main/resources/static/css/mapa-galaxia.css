@@ -171,7 +171,6 @@
     font-family: system-ui, sans-serif;
     font-size: 0.82rem;
     pointer-events: none;
-    backdrop-filter: blur(3px);
 }
 
 .mp-ficha-cab {
@@ -227,9 +226,8 @@
     flex-wrap: wrap;
     border: 1px solid color-mix(in srgb, var(--orn) 40%, transparent);
     border-radius: 6px;
-    background: color-mix(in srgb, var(--orn-superficie) 85%, transparent);
+    background: color-mix(in srgb, var(--orn-superficie) 90%, transparent);
     overflow: hidden;
-    backdrop-filter: blur(3px);
 }
 
 .mp-boton,

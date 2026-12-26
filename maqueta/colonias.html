@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<!-- Maqueta de la página de colonias. Mismas reglas que index.html (servir con node maqueta/servir.js). Plantilla común
+     en css/colonias-web.css (cabecera corta con el jugador, barra de recursos y barra vertical); lo propio
+     de esta página en css/colonias-lista.css. Datos de relleno: nombres de recursos y planetas del catálogo real,
+     cantidades inventadas. -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Mis colonias</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <link rel="stylesheet" href="/css/colonias-lista.css">
+    <link rel="stylesheet" href="/herramientas.css">
+</head>
+<body class="cw orn-imperial">
+
+<header class="cw-banner corto">
+    <div class="cw-banner-fondo" id="cw-banner-fondo"></div>
+    <span class="cw-banner-hueco">Imagen de cabecera · 1920 × 260</span>
+
+    <nav class="orn-nav cw-nav" aria-label="Principal">
+        <a href="/">Inicio</a>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn activo" aria-expanded="false" aria-controls="menu-colonias">Colonias</button>
+            <ul class="cw-menu-lista" id="menu-colonias">
+                <li><a href="/resumen.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Resumen</a></li>
+                <li><a href="/colonias.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis colonias</a></li>
+                <li><a href="/dominio.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Dominio</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Recursos</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Construcciones</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-flotas">Flotas</button>
+            <ul class="cw-menu-lista" id="menu-flotas">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis flotas</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Astillero</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Logística</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-diplomacia">Diplomacia</button>
+            <ul class="cw-menu-lista" id="menu-diplomacia">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Facciones</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Tratados</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Alianzas</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-galaxia">Galaxia</button>
+            <ul class="cw-menu-lista" id="menu-galaxia">
+                <li><a href="/mapa.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mapa</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Sectores</a></li>
+                <li><a href="/planetas.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Planetas (prueba)</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Crónica del imperio</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Datos del jugador -->
+    <section class="cw-jugador" aria-label="Jugador">
+        <div class="cw-avatar">Avatar</div>
+        <div>
+            <h1 class="cw-jugador-nombre">NombreDeJugador</h1>
+            <p class="cw-jugador-alianza"><span class="etiqueta">[TAG]</span>Nombre de la alianza</p>
+            <ul class="cw-titulos" aria-label="Títulos">
+                <li class="cw-titulo principal"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Título principal</li>
+                <li class="cw-titulo"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Gobernador de sector</li>
+                <li class="cw-titulo"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Fundador</li>
+            </ul>
+        </div>
+
+        <!-- El lugar que se está viendo. En el juego solo va el que toque: dominio en las páginas generales (como esta),
+             sistema, planeta o sector en las suyas. En la maqueta se cambia desde el panel de pruebas. -->
+        <section class="cw-lugar" data-lugar="dominio" aria-label="Tu dominio">
+            <svg class="cw-lugar-emblema" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-medallon"/></svg>
+            <p class="cw-lugar-etiqueta">Tu dominio</p>
+            <h2 class="cw-lugar-nombre">Dominio de NombreDeJugador</h2>
+            <ul class="cw-lugar-datos">
+                <li>3 colonias · 2 sistemas · 2 sectores</li>
+                <li>19 650 habitantes · 4 flotas</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Sectores dominados:</span> Sector 5 (Periferia)</p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="sistema" aria-label="Sistema" hidden>
+            <span class="cw-lugar-imagen" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Sistema</p>
+            <h2 class="cw-lugar-nombre">A-12</h2>
+            <ul class="cw-lugar-datos">
+                <li>Estrella amarilla · energía solar 100 %</li>
+                <li>7 planetas · Sector 4 (Brazo espiral)</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="planeta" aria-label="Planeta" hidden>
+            <span class="cw-lugar-imagen" data-planeta-tipo="continental" data-planeta-semilla="1234" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Planeta</p>
+            <h2 class="cw-lugar-nombre">A-12 III</h2>
+            <ul class="cw-lugar-datos">
+                <li>Continental · Grande · habitabilidad 80 %</li>
+                <li>Colonia natal de NombreDeJugador</li>
+                <li>Sistema A-12 · Sector 4</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="sector" aria-label="Sector" hidden>
+            <span class="cw-lugar-imagen sector" data-sector-tipo="brazo-espiral" data-sector-semilla="4" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Sector</p>
+            <h2 class="cw-lugar-nombre">Sector 4</h2>
+            <ul class="cw-lugar-datos">
+                <li>Brazo espiral · 7 sistemas</li>
+                <li>Tu poder político: 34 de 120</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+    </section>
+</header>
+
+<!-- Recursos globales del dominio (el nombre "Dominio" puede cambiar con las políticas: en el juego saldrá del modelo) -->
+<div class="cw-recursos" aria-label="Recursos del dominio">
+    <ul>
+        <li class="cw-rec creditos" title="Créditos"><img class="fe-rec" src="/images/resources/v1/creditos.svg" alt=""><span class="valor">1 245 300</span><span class="nombre">Créditos</span></li>
+        <li class="cw-rec investigacion" title="Investigación"><img class="fe-rec" src="/images/resources/v1/RES059.svg" alt=""><span class="valor">3480</span><span class="nombre">Investigación</span></li>
+        <li class="cw-rec politico" title="Control político"><img class="fe-rec" src="/images/resources/v1/RES060.svg" alt=""><span class="valor">212</span><span class="nombre">Control político</span></li>
+        <li class="cw-rec diplomatico" title="Influencia diplomática"><img class="fe-rec" src="/images/resources/v1/RES061.svg" alt=""><span class="valor">95</span><span class="nombre">Influencia diplomática</span></li>
+        <li class="cw-rec vacio" title="Hueco para un recurso futuro"><svg aria-hidden="true"><use href="/images/icons/recursos.svg#rec-vacio"/></svg><span class="valor">—</span></li>
+        <li class="cw-rec vacio" title="Hueco para un recurso futuro"><svg aria-hidden="true"><use href="/images/icons/recursos.svg#rec-vacio"/></svg><span class="valor">—</span></li>
+    </ul>
+</div>
+
+
+<div class="cw-principal">
+    <nav class="cw-vnav" aria-label="Secciones">
+        <h3>Colonias</h3>
+        <ul>
+            <li><a href="/resumen.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Resumen</a></li>
+            <li><a href="/colonias.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis colonias</a></li>
+            <li><a href="/dominio.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Dominio</a>
+                <ul class="cw-vnav-sub" aria-label="Dominio">
+                    <li><a href="/dominio.html">Sectores</a></li>
+                    <li><a href="/sector.html">Sistemas</a></li>
+                    <li><a href="/colonias.html" class="activo" aria-current="page">Colonias</a></li>
+                </ul>
+            </li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Producción</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Almacenes</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Población</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Construcciones</a></li>
+        </ul>
+        <h3>Dominio</h3>
+        <ul>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Investigación</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Políticas</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Comercio</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Logística</a></li>
+        </ul>
+    </nav>
+
+    <main class="cw-centro">
+        <h2 class="orn-titulo">
+            <svg class="orn-ala" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+            <span>Mis colonias</span>
+            <svg class="orn-ala der" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+        </h2>
+        <p class="cl-resumen">
+            <span><strong>3</strong> colonias</span>
+            <span><strong>19 650</strong> habitantes</span>
+            <span><strong>2</strong> sistemas</span>
+        </p>
+        <section class="orn-panel cw-franja seccion cl-marco" aria-label="Colonias">
+        <div class="cl-lista">
+            <article class="cw-franja cl-colonia" data-brillo="continental">
+                <header>
+                    <span class="cl-planeta" style="--planeta: #4CAF50" data-planeta-tipo="continental" data-planeta-semilla="1234" aria-hidden="true"></span>
+                    <h3>Colonia natal</h3>
+                    <span class="cl-estado">Capital</span>
+                </header>
+                <p class="cl-lugar">Sistema A-12 · Sector 4</p>
+                <dl class="cl-datos">
+                    <div><dt>Planeta</dt><dd>Continental · Grande</dd></div>
+                    <div><dt>Población</dt><dd>12 400</dd></div>
+                    <div><dt>Distritos</dt><dd>11 / 11</dd></div>
+                    <div><dt>Poder político</dt><dd>34</dd></div>
+                </dl>
+            </article>
+            <article class="cw-franja cl-colonia" data-brillo="desertico">
+                <header>
+                    <span class="cl-planeta" style="--planeta: #E0B050" data-planeta-tipo="desertico" data-planeta-semilla="8284" aria-hidden="true"></span>
+                    <h3>Colonia 2</h3>
+                    <span class="cl-estado crece">En crecimiento</span>
+                </header>
+                <p class="cl-lugar">Sistema A-12 · Sector 4</p>
+                <dl class="cl-datos">
+                    <div><dt>Planeta</dt><dd>Desértico · Mediano</dd></div>
+                    <div><dt>Población</dt><dd>4850</dd></div>
+                    <div><dt>Distritos</dt><dd>5 / 8</dd></div>
+                    <div><dt>Poder político</dt><dd>12</dd></div>
+                </dl>
+            </article>
+            <article class="cw-franja cl-colonia" data-brillo="helado">
+                <header>
+                    <span class="cl-planeta" style="--planeta: #B3E5FC" data-planeta-tipo="helado" data-planeta-semilla="10854" aria-hidden="true"></span>
+                    <h3>Colonia 3</h3>
+                    <span class="cl-estado nueva">Recién fundada</span>
+                </header>
+                <p class="cl-lugar">Sistema C-07 · Sector 5</p>
+                <dl class="cl-datos">
+                    <div><dt>Planeta</dt><dd>Helado · Pequeño</dd></div>
+                    <div><dt>Población</dt><dd>2400</dd></div>
+                    <div><dt>Distritos</dt><dd>2 / 5</dd></div>
+                    <div><dt>Poder político</dt><dd>6</dd></div>
+                </dl>
+            </article>
+        </div>
+        </section>
+    </main>
+</div>
+
+<script src="/js/colonias-nav.js" defer></script>
+<script src="/js/imagenes-guardadas.js" defer></script>
+<script src="/js/planeta-3d.js" defer></script>
+<script src="/js/astros.js" defer></script>
+<script src="/js/planetas-miniaturas.js" defer></script>
+<script src="/js/sector-imagen.js" defer></script>
+<script src="/herramientas.js" defer></script>
+</body>
+</html>

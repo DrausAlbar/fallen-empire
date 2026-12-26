@@ -6,6 +6,7 @@ import static com.microgames.fallenempire.battle.core.doc.DocText.section;
 import java.util.List;
 
 import com.microgames.fallenempire.battle.core.doc.DocSection;
+import com.microgames.fallenempire.colony.rules.PopulationRules;
 import com.microgames.fallenempire.fleet.rules.ColonizationRules;
 
 /** Ficha de la pestaña Mecánicas (modo colonias): colonización, subcolonias y base estelar (paso 9.1). */
@@ -23,8 +24,9 @@ public final class ColonizationDoc {
                                 + "libre de su sistema (no una luna, ni el natal de un sector inicial, ni en el núcleo "
                                 + "imperial o las zonas de facción). La colonia nace con su distrito orbital, que es la "
                                 + "base del planeta."),
-                        rule("Colonos", (long) ColonizationRules.SETTLERS + " × habitabilidad", "Un gigante gaseoso "
-                                + "o un cinturón (habitabilidad 0) empieza sin población: vive de su distrito orbital."),
+                        rule("Colonos", (long) ColonizationRules.SETTLERS + " en un planeta habitable, "
+                                + (long) PopulationRules.MIN_POPULATION + " en los demás", "En un planeta no habitable "
+                                + "solo se queda ese mínimo, que vive en su distrito orbital."),
                         rule("Colonia lunar", "obra del distrito orbital, nivel único", "Al terminar funda la "
                                 + "subcolonia de la luna libre de ese planeta, que se ve como una sección del planeta. "
                                 + "Sin nave colonia."),

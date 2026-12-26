@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Procesadores -->
+  <rect x="11" y="3" width="3" height="42" rx="1" fill="#e0b443"/>
+  <rect x="3" y="11" width="42" height="3" rx="1" fill="#e0b443"/>
+  <rect x="17" y="3" width="3" height="42" rx="1" fill="#e0b443"/>
+  <rect x="3" y="17" width="42" height="3" rx="1" fill="#e0b443"/>
+  <rect x="22.5" y="3" width="3" height="42" rx="1" fill="#e0b443"/>
+  <rect x="3" y="22.5" width="42" height="3" rx="1" fill="#e0b443"/>
+  <rect x="28" y="3" width="3" height="42" rx="1" fill="#e0b443"/>
+  <rect x="3" y="28" width="42" height="3" rx="1" fill="#e0b443"/>
+  <rect x="34" y="3" width="3" height="42" rx="1" fill="#e0b443"/>
+  <rect x="3" y="34" width="42" height="3" rx="1" fill="#e0b443"/>
+  <rect x="7" y="7" width="34" height="34" rx="3" fill="#2d7d62"/>
+  <rect x="12" y="12" width="24" height="24" rx="2" fill="#c8d3de"/>
+  <path d="M12 34 L34 12 L36 14 L36 36 L14 36 Z" fill="#9cabba"/>
+  <rect x="18" y="18" width="12" height="12" rx="1.5" fill="#1f4f9c"/>
+  <rect x="20.5" y="20.5" width="7" height="7" rx="1" fill="#53d8ff"/>
+</svg>

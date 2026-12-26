@@ -25,6 +25,7 @@ import com.microgames.fallenempire.fleet.MapFleetRepository;
 import com.microgames.fallenempire.fleet.MapFleetShip;
 import com.microgames.fallenempire.fleet.MapFleetShipRepository;
 import com.microgames.fallenempire.fleet.rules.Routes;
+import com.microgames.fallenempire.game.engine.EmpireLog;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.rules.ImperialCalendar;
 import com.microgames.fallenempire.logistics.LogisticsOrder;
@@ -49,7 +50,7 @@ import com.microgames.fallenempire.warfare.view.SiegeViewService;
  * Página Resumen ({@link SummaryView}): lo que pide atención en todo el dominio. Combates y ataques salen de los
  * encuentros abiertos, las flotas hostiles que viajan hacia un sistema con colonia tuya (como en el mapa: una flota
  * que va a un sistema que ves) y los asedios declarados (tuyos y contra tus colonias); comercio y rutas, de las órdenes
- * logísticas. Cada sección en su función; {@link #page} las junta.
+ * logísticas. Cada sección en su función; {@link #page} da la que se pide.
  */
 @Service
 public class SummaryViewService {
@@ -73,13 +74,17 @@ public class SummaryViewService {
     private final Diplomacy diplomacy;
     private final ColonyDefenses defenses;
     private final SiegeViewService sieges;
+    private final DomainSides sides;
+    private final EmpireLog log;
 
     public SummaryViewService(DomainFrameService frames, ColonyRepository colonies, MapFleetRepository fleets,
                               MapFleetShipRepository ships, EncounterRepository encounters,
                               LogisticsOrderRepository logistics, ResourceRepository resources,
                               GalaxyRepository galaxies, StarSystemRepository systems, HyperlaneRepository lanes,
                               MapControl control, Diplomacy diplomacy, ColonyDefenses defenses,
-                              SiegeViewService sieges) {
+                              SiegeViewService sieges, DomainSides sides, EmpireLog log) {
+        this.sides = sides;
+        this.log = log;
         this.frames = frames;
         this.colonies = colonies;
         this.fleets = fleets;
@@ -113,17 +118,23 @@ public class SummaryViewService {
         }
     }
 
-    /** La página del jugador, o vacío si no tiene dominio en la partida. */
+    /**
+     * Una sección del Resumen del jugador, o vacío si no tiene dominio en la partida. Los combates se calculan siempre:
+     * la barra lateral dice cuántos hay.
+     */
     @Transactional(readOnly = true)
-    public Optional<SummaryView.Page> page(long gameId, long userId) {
+    public Optional<SummaryView.Page> page(long gameId, long userId, DomainSides.SummarySection section) {
         Optional<DomainFrameService.Owner> owner = frames.owner(gameId, userId);
         if (owner.isEmpty()) {
             return Optional.empty();
         }
         DomainFrameService.Owner o = owner.get();
         Known k = known(o, userId);
-        DomainFrame frame = frames.frame(o, DomainNav.Page.SUMMARY, frames.domainPlace(o));
-        return Optional.of(new SummaryView.Page(frame, combat(o.game(), k, userId), trade(k)));
+        SummaryView.Combat combat = combat(o.game(), k, userId);
+        DomainFrame frame = frames.general(o, DomainNav.Page.SUMMARY,
+                sides.summary(o, section, log.unseen(o.player()), combat.count()));
+        return Optional.of(new SummaryView.Page(frame, section, combat,
+                section == DomainSides.SummarySection.TRADE ? trade(k) : null));
     }
 
     private Known known(DomainFrameService.Owner o, long userId) {
@@ -426,8 +437,8 @@ public class SummaryViewService {
             tone = SummaryView.OK;
         }
         String unit = resource == null ? "u" : DomainText.unit(resource.getUnit());
-        return new SummaryView.RouteRow(resource == null ? o.getResourceCode() : resource.getName(),
-                o.getOrigin().getName(), o.getDestination().getName(), path,
+        return new SummaryView.RouteRow(o.getResourceCode(),
+                resource == null ? o.getResourceCode() : resource.getName(), o.getOrigin().getName(), o.getDestination().getName(), path,
                 DomainText.number(Math.round(o.getPerCycle())) + " " + unit, percent, tone, reason,
                 o.getFleet() == null ? "—" : o.getFleet().getName());
     }

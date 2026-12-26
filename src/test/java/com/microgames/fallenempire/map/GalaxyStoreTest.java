@@ -82,7 +82,7 @@ class GalaxyStoreTest {
             }
         }
         for (DistrictSource s : sources.rows()) {
-            assertTrue(s.getDistrict().kindCodes().contains(s.getKindCode()), "la fuente es de un tipo del distrito");
+            assertEquals(s.getDistrict().getKindCode(), s.getKindCode(), "el yacimiento es del tipo del distrito");
         }
     }
 }

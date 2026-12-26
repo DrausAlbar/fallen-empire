@@ -25,11 +25,13 @@ public class MoonColonyEffect implements ConstructionEffect {
     private final PlanetRepository planets;
     private final ColonyRepository colonies;
     private final EmpireLog log;
+    private final ColonyStart start;
 
-    public MoonColonyEffect(PlanetRepository planets, ColonyRepository colonies, EmpireLog log) {
+    public MoonColonyEffect(PlanetRepository planets, ColonyRepository colonies, EmpireLog log, ColonyStart start) {
         this.planets = planets;
         this.colonies = colonies;
         this.log = log;
+        this.start = start;
     }
 
     @Override
@@ -54,7 +56,8 @@ public class MoonColonyEffect implements ConstructionEffect {
             return;
         }
         Colony sub = colonies.save(new Colony(game, colony.getOwner(), moon.get(), colony, moon.get().getName(), at));
-        sub.setPopulation(PopulationRules.START_POPULATION * moon.get().getHabitabilityPercent() / 100.0);
+        sub.setPopulation(PopulationRules.founders(PopulationRules.START_POPULATION, moon.get().isHabitable()));
+        start.found(sub);
         log.add(game, colony.getOwner(), at, LogKind.REPORT, "Nueva subcolonia: " + sub.getName(),
                 "La colonia lunar de " + colony.getName() + " funda la subcolonia de su luna.");
     }

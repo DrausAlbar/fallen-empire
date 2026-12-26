@@ -7,6 +7,10 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.colony.catalog.ConstructionKind;
+import com.microgames.fallenempire.colony.catalog.ConstructionType;
+import com.microgames.fallenempire.colony.rules.DistrictBonus;
+import com.microgames.fallenempire.colony.rules.SpecializationRules;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.entities.GamePlayer;
 import com.microgames.fallenempire.game.entities.GameStatus;
@@ -14,7 +18,7 @@ import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
 
 /**
- * Encargar y cancelar obras desde la pantalla de colonia, con la partida bloqueada (el tic no puede terminar la obra a
+ * Encargar y cancelar obras y demoliciones desde la pantalla de colonia, con la partida bloqueada (el tic no puede terminar la obra a
  * la vez). Solo con la partida en curso: antes, el reloj está parado.
  */
 @Service
@@ -66,38 +70,48 @@ public class ConstructionService {
         return orders.cancel(game.get(), player.get(), c.get(), game.get().currentGameSeconds(Instant.now()));
     }
 
+    /** Encarga demoler el último nivel de un edificio de esa colonia. */
+    @Transactional
+    public List<String> demolish(long gameId, long userId, long colonyId, long buildingId) {
+        Optional<Game> game = games.findByIdForUpdate(gameId);
+        Optional<GamePlayer> player = players.findByGameIdAndUserId(gameId, userId);
+        Optional<ColonyBuilding> found = building(gameId, colonyId, buildingId);
+        List<String> problems = problems(game, player, found.isPresent());
+        if (!problems.isEmpty()) {
+            return problems;
+        }
+        return orders.demolish(game.get(), player.get(), found.get(), game.get().currentGameSeconds(Instant.now()));
+    }
+
+    private Optional<ColonyBuilding> building(long gameId, long colonyId, long buildingId) {
+        return buildings.findById(buildingId)
+                .filter(x -> x.getColony().getId() == colonyId && x.getColony().getGame().getId() == gameId);
+    }
+
     /**
-     * Reparto de la producción de un edificio entre sus recetas, en porcentajes (se normalizan al producir; todo a 0
-     * vuelve al reparto a partes iguales). Se puede cambiar en cualquier momento.
+     * Elige la receta en la que se especializa un edificio ({@link SpecializationRules}) o, en un gobierno de distrito, la
+     * especialización de su distrito ({@link DistrictBonus}): la primera vez, gratis en un edificio y con
+     * coste en un distrito; cambiarla cuesta créditos (y tiempo, en el distrito). Con la partida bloqueada, porque paga.
      */
     @Transactional
-    public List<String> allocate(long gameId, long userId, long colonyId, long buildingId,
-                                 java.util.Map<String, Integer> percents) {
+    public List<String> specialize(long gameId, long userId, long colonyId, long buildingId, String choice) {
+        Optional<Game> game = games.findByIdForUpdate(gameId);
         Optional<GamePlayer> player = players.findByGameIdAndUserId(gameId, userId);
-        Optional<ColonyBuilding> b = buildings.findById(buildingId)
-                .filter(x -> x.getColony().getId() == colonyId && x.getColony().getGame().getId() == gameId);
-        if (player.isEmpty() || b.isEmpty() || !b.get().getColony().getOwner().getId().equals(player.get().getId())) {
+        Optional<ColonyBuilding> found = building(gameId, colonyId, buildingId);
+        List<String> problems = problems(game, player, found.isPresent());
+        if (!problems.isEmpty()) {
+            return problems;
+        }
+        ColonyBuilding b = found.get();
+        if (!b.getColony().getOwner().getId().equals(player.get().getId())) {
             return List.of("Ese edificio no es tuyo.");
         }
         ColonyEconomy.Catalog catalog = economy.catalog();
-        var type = catalog.types().get(b.get().getTypeCode());
-        if (type == null || type.getProductionBuilding() == null || type.getProductionBuilding().isEmpty()) {
-            return List.of("Ese edificio no produce.");
-        }
-        java.util.Set<String> codes = new java.util.HashSet<>();
-        catalog.lines(type.getProductionBuilding()).forEach(l -> codes.add(l.code()));
-        java.util.Map<String, Double> values = new java.util.LinkedHashMap<>();
-        for (var e : percents.entrySet()) {
-            if (!codes.contains(e.getKey())) {
-                return List.of("Esa receta no es de este edificio.");
-            }
-            if (e.getValue() < 0 || e.getValue() > 100) {
-                return List.of("Cada parte va de 0 a 100.");
-            }
-            values.put(e.getKey(), e.getValue().doubleValue());
-        }
-        b.get().setAllocation(com.microgames.fallenempire.colony.rules.Shares.format(values));
-        return List.of();
+        ConstructionType t = catalog.types().get(b.getTypeCode());
+        return t != null && t.getKind() == ConstructionKind.DISTRICT_OFFICE
+                ? orders.specializeDistrict(game.get(), player.get(), b, t, choice,
+                        game.get().currentGameSeconds(Instant.now()))
+                : orders.specialize(player.get(), b, catalog, choice);
     }
 
     static List<String> problems(Optional<Game> game, Optional<GamePlayer> player, boolean found) {

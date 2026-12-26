@@ -170,10 +170,10 @@
     pointer-events: none;
     background: var(--orn);
     --t: calc(32px * var(--orn-escala));
-    -webkit-mask: var(--orn-remate) left 8px center / var(--t) var(--t) no-repeat,
-                  var(--orn-remate) right 8px center / var(--t) var(--t) no-repeat;
-            mask: var(--orn-remate) left 8px center / var(--t) var(--t) no-repeat,
-                  var(--orn-remate) right 8px center / var(--t) var(--t) no-repeat;
+    -webkit-mask: var(--orn-remate) left 8px top 50% / var(--t) var(--t) no-repeat,
+                  var(--orn-remate) right 8px top 50% / var(--t) var(--t) no-repeat;
+            mask: var(--orn-remate) left 8px top 50% / var(--t) var(--t) no-repeat,
+                  var(--orn-remate) right 8px top 50% / var(--t) var(--t) no-repeat;
 }
 
 .orn-nav a {

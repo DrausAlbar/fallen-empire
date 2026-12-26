@@ -67,8 +67,7 @@ y **Pendiente**.
   **fijos, sin mezcla con el tema**, para que se distingan igual en los 11 temas. Misma luz y saturación (oklch
   0.76–0.82 / 0.11–0.12) y tonos repartidos: T0 Infraestructura cian, T1 Materias primas terracota, T2 Refinados
   violeta, T3 Componentes rosa, T4 Manufacturados lima. Contraste mínimo contra la base más clara de los temas: 8:1.
-  Se usan en los botones de categoría (piloto y cuenta), la tarjeta flotante (fondo de franja con el brillo del tier desde arriba a la izquierda, opaco; filete, título,
-  subtítulo, unidades y líneas en su tono) y los grupos de la
+  Se usan en las filas del almacén y del Inventario, las tarjetas flotantes de recurso y los grupos de la
   pestaña Recursos del sector (brillo, borde y título). En el panel de la maqueta salen en la muestra de la paleta.
 - **Tamaño de los adornos**: una sola variable, `--orn-escala` (0.8). Escala también los bordes del marco, para que
   las esquinas sigan encajando.
@@ -79,9 +78,9 @@ y **Pendiente**.
   las estrellas. Barra de enlaces encima, con menús que se abren hacia abajo (clic, flechas, Escape).
 - **Página de colonias** (plantilla de las interiores): cabecera corta con avatar, nombre, alianza y títulos; barra de
   recursos globales centrada (créditos, investigación, control político, influencia diplomática y huecos para
-  futuros); botones de categoría centrados y redondeados (**sin Infraestructura**) que abren una **tarjeta flotante**
-  sin empujar la página; barra vertical a la izquierda y centro con las colonias (provisional: es lo siguiente a
-  mejorar).
+  futuros); barra vertical a la izquierda y centro con las colonias (provisional: es lo siguiente a
+  mejorar). Los botones de categoría de mercancías que iban bajo los recursos se quitaron el 25-12-2026 (usuario): las
+  existencias de todo el dominio están en el Inventario.
 - **Cabecera del jugador a todo el ancho**: avatar y datos pegados a la izquierda del todo, el lugar a la derecha del
   todo (sin ancho máximo centrado).
 - **Franja: el fondo de los bloques** (pieza común `.cw-franja` en `colonias-web.css`; nació en los sistemas de
@@ -173,15 +172,19 @@ y **Pendiente**.
 |---|---|
 | `static/images/ornaments/<set>/` | `esquina.svg`, `esquina-inf.svg`, `borde-barra.svg`, `remate.svg` (máscaras) y `ornamentos.svg` (`orn-medallon`, `orn-ala`, `orn-rombo`, en `currentColor`) |
 | `static/css/fe-ornaments.css` | Paleta, sets, escala y clases de adornos (`.orn-panel`, `.orn-nav`, `.orn-sep`, `.orn-titulo`) |
-| `static/css/colonias-web.css` | Plantilla común: fondo, banner, barra y menús, jugador, recursos, categorías, barra vertical |
+| `static/css/colonias-web.css` | Plantilla común: fondo, banner, barra y menús, jugador, recursos, barra vertical |
 | `static/css/colonias-lista.css` | Tarjetas de colonia (provisional) |
 | `static/css/dominio-resumen.css` | Resumen (avisos de combate, tablas de comercio, avisos de sectores) y Dominio (sectores con sistemas y planetas) (`dr-*`) |
-| `static/js/colonias-nav.js` / `colonias-recursos.js` | Menús de la barra / tarjetas de categoría |
+| `static/js/colonias-nav.js` | Menús de la barra |
 | `static/js/dominio-estrella.js` | Tarjeta de la estrella de la página Dominio (`DominioEstrella.crear(tarjeta, contenedor)`) |
 | `static/js/sector-vista.js` / `static/css/sector.css` | Página de un sector (`SectorVista.crear(datos, { balance, selector, sistema, planeta })`) |
 | `static/js/colonias-pestanas.js` | Pestañas (`.cw-pestanas`, estilos en `colonias-web.css`) |
-| `static/images/icons/recursos.svg` | Iconos de los recursos globales |
+| `static/images/resources/v1/` | Iconos de todos los recursos, en sus propios colores: uno por código (`RES000.svg`…) y `creditos.svg`. Se ponen con `fe_rec(codigo)` de `fe_fr.html` (tamaño en `fe-icons.css`); catálogo en `maqueta/iconos/recursos.html` |
+| `static/images/terrains/` / `static/css/terrenos.css` | Paisaje de cada terreno (`TER01.svg`…) y del distrito orbital (`ORB.svg`; máscara de 900×150 que se repite) / colores de climas y terrenos (`data-clima`, `data-terreno`) y su uso en la barra del distrito |
+| `static/images/icons/recursos.svg` | Iconos antiguos de los recursos globales, de un solo color: el juego ya no los usa; las maquetas, solo el hueco vacío |
 | `static/js/planeta-3d.js` | Motor de planetas en 3D |
+| `static/js/astros.js` / `static/js/astros-hilo.js` | Dibujan planetas y estrellas en un hilo aparte, sin parar la página: `Astros.imagen(p, px, segundos)` (imagen fija guardada) y `Astros.girar(canvas, p)`. Si el navegador no puede, en la propia página |
+| `static/js/imagenes-guardadas.js` | Guarda en el navegador (IndexedDB) las imágenes de astros y sectores para no repetirlas en cada página. **Al cambiar cómo se dibujan, subir su `VERSION`** |
 | `static/js/planetas-miniaturas.js` | Pone el planeta o la estrella en elementos con `data-planeta-tipo`/`-semilla` o `data-estrella-tipo`/`-semilla`; lo pintado después se añade con `Miniaturas.observar(raiz)` |
 | `static/js/sector-imagen.js` | Imagen de un sector (canvas 2D, con semilla) para `data-sector-tipo`/`-semilla`; tipos SEC01–SEC08 |
 | `static/js/mapa-galaxia.js` / `static/css/mapa-galaxia.css` | Mapa de la galaxia (componente: `MapaGalaxia.crear(elemento, datos, { alElegir, ornamentos })`) y estilos de su pantalla y panel |
@@ -194,6 +197,17 @@ y **Pendiente**.
 
 Técnica de los adornos: lo que se estira (marcos, barra) va como **máscara CSS** con el color de fondo del tema; las
 piezas de tamaño fijo van con `<use>` y `currentColor`.
+
+## Rendimiento (Firefox)
+
+Medido con las maquetas; Firefox es el que más lo nota. Reglas al añadir efectos:
+
+- Nada de `backdrop-filter` en barras fijas ni `background-attachment: fixed`: las estrellas del fondo van en su
+  propia capa fija (`body.cw::before`).
+- En lienzos que se redibujan, ni `shadowBlur` ni `filter` por cuadro: `trazarConBrillo` y dibujos preparados. El mapa
+  va a 30 cuadros por segundo si nadie lo mueve.
+- El programa de los planetas tarda ~4 s en compilarse y Firefox lo repite en cada página: siempre por `astros.js`.
+- Pendiente: al desplazar Dominio en Firefox se pierden algunos cuadros; lo que más pesa son las máscaras de los adornos.
 
 ## Planetas en 3D (`planeta-3d.js`)
 
@@ -281,19 +295,19 @@ antes de empezar).
 
 | Maqueta | Juego | Estado |
 |---|---|---|
-| marco común (barra, jugador, lugar, recursos, categorías, barra vertical) | `fragments/colonias_fr.html` + `DomainFrameService` → `DomainFrame` | **hecho** |
+| marco común (barra, jugador, lugar, recursos, barra vertical) | `fragments/colonias_fr.html` + `DomainFrameService` → `DomainFrame` | **hecho** |
 | `colonias.html` (Mis colonias) | `empire.html`, `ColonyController` `GET /games/{id}/empire`, `ColoniesViewService` → `ColoniesView` | **hecho** (con la clasificación debajo) |
-| `dominio.html` | `domain.html`, `DomainController` `GET /games/{id}/domain`, `DomainViewService` → `DomainView` | **hecho** |
+| `dominio.html` (en el juego, Sectores) | `domain.html`, `DomainController` `GET /games/{id}/domain`, `DomainViewService` → `DomainView` | **hecho** |
 | `sector.html` (vista de un sistema) | `system.html`, `GET /games/{id}/systems/{systemId}`, `SystemViewService` → `SystemView` | **hecho** el sistema; falta el sector (selector y balance) |
-| futura `planeta.html` | `colony.html` + `colony_fr.html` (`/games/{id}/colonies/{colonyId}`) | pendiente |
+| (sin maqueta) | `colony.html` + `planeta_fr.html` + `colony_fr.html` (astillero), `ColonyFrameService`, `ColonyOverview` | **hecha** (24-12-2026) |
 | `mapa.html` | `galaxy.html`, `MapController` `GET /games/{id}/map` (+ `/map/data` JSON), `GalaxyMapService` → `GalaxyMap`, `js/mapa.js` | **hecho** (el SVG antiguo, `galaxy.js` y `galaxy.css`, borrado) |
 | `resumen.html` | `summary.html`, `DomainController` `GET /games/{id}/summary`, `SummaryViewService` → `SummaryView` | **hecho** (con huecos, ver abajo) |
-| menús Flotas, Diplomacia, Registro | `fleets.html`, `diplomacy.html`, `logistics.html`, `empire-log.html` | antiguas, enlazadas |
+| menús Flotas, Diplomacia, Logística (sin maqueta) | `fleets.html`, `diplomacy.html`, `logistics.html`; marco con `DomainFrameService.frame(gameId, userId, page)` | **en el marco nuevo** (23-12-2026) |
 
 ### Cómo está montado
 
 - **Código** (todo en `colony/view`, solo lo usan los controladores): `DomainFrameService` monta el marco (dueño de
-  la partida, jugador, alianza, recursos globales, existencias por categoría, el dominio como lugar) y cada página
+  la partida, jugador, alianza, recursos globales, el dominio como lugar) y cada página
   tiene su servicio y sus records, que lo incluyen. Piezas puras: `DomainNav` (enlaces y página actual),
   `DomainText` (cifras: miles con espacio duro desde 10 000, signo, plurales, unidades) y `AstroVisuals` (código del
   catálogo → clave de dibujo: PLA01 → `continental`, EST03 → `amarilla`, SEC06 → `inicial`; tamaño relativo `--t`).
@@ -327,11 +341,28 @@ antes de empezar).
 
 - **Enlaces a páginas que aún no existen**: se ven apagados ("Próximamente"), en su sitio, para que la barra tenga
   ya su forma. Al pasar una página, se le pone su dirección en `DomainNav`.
-- Menús: Colonias = Resumen, Mis colonias, Dominio, Recursos, Construcciones y **Registro** (el registro del
-  jugador, que no estaba en la maqueta); Diplomacia = Facciones y **Tratados y alianzas** (un solo enlace: hoy es una
-  sola página); Inicio → la página de la partida. Barra vertical: grupo Colonias y grupo del dominio (Investigación,
-  Políticas, Comercio, Logística, Registro). **Sin subenlaces** bajo Dominio hasta que existan Sector y la
-  reorganización de enlaces.
+- **Barra de arriba** (25-12-2026, dictada por el usuario; `DomainNav`): **Resumen** (enlace) · **Dominio** (Colonias,
+  Sistemas, Sectores) · **Recursos** (Inventario, Logística) · **Flotas** (enlace) · **Diplomacia** (Alianza; Facción,
+  Contactos y Mensajes, apagados) · **Galaxia** (enlace: por ahora, el mapa). El menú Dominio lleva el nombre del dominio.
+  - Sistemas (`systems.html`, `GET /games/{id}/systems`): solo los que tienen colonias del jugador. Sectores es la página
+    que antes se llamaba Dominio (`domain.html`). Comparten `fragments/dominio_fr.html`.
+  - Inventario (antes Almacenes) abre el total del dominio (`storage-total.html`).
+  - El **registro** es la primera sección del Resumen; `/log` redirige a él.
+- **Barra lateral** (25-12-2026, dictada por el usuario; `DomainSides`): enlaza **lo relacionado con donde se está**. No
+  hay pestañas en las páginas: cada una es un enlace de aquí, con su dirección. Un enlace puede llevar un número de aviso
+  (`DomainNav.Badge`).
+  - **Resumen**: Registro (sucesos sin ver), Combates y ataques (cuántos), Comercio y rutas, Sectores
+    (`/summary`, `/summary/combat`, `/summary/trade`, `/summary/sectors`). Solo abrir el registro lo marca como visto.
+  - **Dominio**: Colonias, Sistemas, Sectores, y la lista de lo que enseña la página (tus colonias, sistemas o sectores).
+  - **Una colonia** (su página, `/storage/{id}`, `/colonies/{id}/logistics` y `/trade/{id}`): Planeta, Almacén, Logística, Comercio, Astillero (si
+    tiene) y su sistema; debajo, el Inventario del dominio y tus colonias: cambiar de colonia deja en la misma página. Arriba se marca Dominio. Una
+    luna usa el almacén de su planeta, y su logística enseña las órdenes de ese almacén.
+  - **Un sistema**: tus colonias en él y tus sistemas.
+  - **Recursos**: Inventario y Logística de todo, y lo mismo de cada colonia. Comercio abre el de la primera colonia.
+  - **Flotas**: cada flota lleva a su tarjeta.
+  - **Diplomacia**: Alianza (`/diplomacy`, con las invitaciones) y Tratados (`/diplomacy/treaties`, con las propuestas).
+  - Apagados: Investigación, Políticas (Dominio); Producción, Población, Construcciones (colonia); Producción
+    (Recursos); Facción, Contactos, Mensajes (Diplomacia).
 - **Recursos globales**: créditos reales; investigación, control político e influencia diplomática aún no existen y
   se ven apagados con "—" (sin los dos huecos vacíos de la maqueta).
 - **Categorías**: todas las mercancías de cada tier, en el orden del catálogo, sumando los almacenes de las colonias
@@ -396,6 +427,18 @@ antes de empezar).
   (`GalaxyViewService`, que decide la visión). Lo elegido queda en `#cuerpo-p<id>`; por defecto, tu colonia.
   En el nav marca Dominio. Es la base de la futura página del sector (que añadirá el selector y el balance).
 
+### Páginas antiguas pasadas al marco nuevo (23-12-2026)
+
+- Flotas, logística, diplomacia ("Tratados y alianzas"), registro y la página de una colonia ya no usan Bootstrap ni la
+  cabecera antigua (`coHead`/`coFlash` borrados de `colony_fr.html`, que solo guarda el astillero): marco común, barra
+  vertical, paneles `.orn-panel.cw-franja.seccion.dr-seccion` y tarjetas en franja con el color de su estado.
+- **Piezas comunes nuevas** en `colonias-web.css`: formularios (`.cw-form`, `.cw-campo`, `.cw-control`), `.cw-explica`,
+  `.cw-suave`, `.cw-aviso.aviso`/`.info`. Reutilizan las piezas `dr-*` de `dominio-resumen.css` (sección, cifras,
+  estado, acciones, barra, datos, nota, vacío; nueva `.dr-accion.peligro`), que esas páginas enlazan.
+- Texto: "imperios" → "dominios" en diplomacia (término Dominio).
+- Arreglado al pasarlo: en flotas, el panel de la estación de mercado y el del asedio no salían nunca (`th:if` se
+  evalúa antes que `th:with`).
+
 ### Siguiente: página del sector
 
 `SectorVista.crear(datos, {...})` lee un objeto con la forma de `maqueta/sector-datos.js`: hacer un servicio que dé
@@ -413,18 +456,50 @@ progreso (investigación, control político, influencia), avisos de sector, sald
 - [ ] Eventos solares (cuando existan en el juego): usar los efectos de la muestra como señal visual. Ideas: llamarada
   = ondas de pulso rápidas e intensas; viento solar fuerte = viento estelar acelerado; tormenta = parpadeo; actividad
   alta = rayos más intensos.
-- [ ] **Página del planeta** (`planeta.html`): la siguiente; la abre el botón "Entrar al planeta" de la página del sector.
+- [x] **Página del planeta** (24-12-2026, hecha directamente en el juego, `colony.html`). Todo en **un solo marco** con los
+  separadores del set entre secciones. Arriba, los recursos en una fila de grupos pequeños: **básicas** (los **créditos**, los
+  primeros), **confort** y **lujo**, con la **producción** debajo; cada uno, solo su icono y `lo que hay / lo que cabe` (25-12-2026, pedido por
+  el usuario; antes, consumo / balance), con un punto si tiene aviso. Los créditos no llevan capacidad y la energía enseña su reserva; el agua y los alimentos suman la suya.
+  Los **avisos** (se agota, faltan ingredientes…) van en una línea bajo los recursos (`plAvisosRecursos`), no en la tarjeta. Al señalar un recurso sale su
+  **tarjeta flotante**: producción, consumo y balance de la colonia por turno. Es la misma (`FlowCards`, `flotantes_fr.html`,
+  `css/flotantes.css`, `colonia-flotantes.js`) en lo que produce y consume cada edificio y en el almacén. Debajo, de
+  izquierda a derecha: el planeta en 3D girando sin interacción (`planeta-vivo.js`), sus datos y los edificios con su icono y su nivel
+  (llevan a su distrito; al señalarlos, tarjeta con nivel, distrito, producción y consumo), con las obras y el almacén. Después, los distritos, en vertical y con una barra cada uno: al pulsar uno se abren sus edificios y espacios libres
+  (`<details>`; `colonia-distritos.js` recuerda los abiertos). Cada edificio tiene su tarjeta;
+  `colonia-trabajadores.js` cambia solo los trozos `data-pieza` sin recargar. Las cifras salen de `ColonyFlows`, con la misma cuenta
+  (`ColonyOutput`) que la etapa de producción.
+- [x] **Tarjeta de un edificio** (24-12-2026, orden dictado por el usuario; `planeta_fr :: plTarjeta`): icono, nombre, nivel y, a la
+  derecha, la especialidad (desde el nivel 3 se abre debajo para elegirla); trabajadores y el interruptor **Automáticos**
+  (apagarlo fija los grupos que hay); **Produce** y **Consume** con iconos y cantidades por turno, de ese edificio
+  (`ColonyFlows.report`, `BuildingCards`; en rojo lo que falta; el consumo incluye energía y mantenimiento en créditos); una
+  fila por producción con sus grupos y + / −; y al pie, lo que cuesta subirlo (en rojo lo que no se puede pagar) con el
+  botón "Subir a nivel N". Iconos en `images/icons/edificios.svg`, uno propio por edificio (los
+  almacenes, según lo que guardan); cuál lleva cada uno, en `BuildingIcons`, y `BuildingIconsTest` avisa si falta alguno.
+- [x] **Espacio libre y menú de construir** (25-12-2026, pedido por el usuario). Un espacio sin edificio es una parcela
+  dibujada (`images/districts/parcela.svg`, en `currentColor`: toma el color del terreno; ámbar si hay una obra) con el
+  alto de los edificios de su fila (`planeta_fr :: plRanura`, `plLibre`). Al pulsarla se abre dentro la tarjeta de
+  **categorías** (`ConstructionCategory`), y al elegir una, sus edificios con coste, duración y efectos del distrito. La
+  tarjeta no crece: la lista se desplaza dentro. El menú viene una vez por distrito en un `<template>` (`plMenu`,
+  `BuildMenu`) y `colonia-construir.js` lo copia en la parcela; Escape vuelve y luego cierra. Necesita JavaScript.
+- [x] **Almacenes** (25-12-2026, `storage.html`, `almacenes.css`; reglas en [almacenes.md](almacenes.md)). Arriba, el espacio general; el paso de los botones (10, 100, 1000) queda a la vista
+  al bajar; una tabla con las reservas de infraestructura y cada tipo de almacén, con «Repartir lo libre» en cada uno, y, al final, "Añadir recurso" con los que no se enseñan.
+  `colonia-trabajadores.js` envía también estos formularios (`data-por-detras`).
+- [x] **Comercio** (25-12-2026, `trade.html`, `comercio.css`, `comercio.js`): las rutas del jugador (ocupadas y libres) y los
+  formularios de comprar y vender al Imperio Caído. No está en la barra de arriba: se llega por la lateral.
 - [ ] Sector: páginas de los demás sectores (en la maqueta solo el 4) y enlace "Ver sector" desde el panel del mapa.
 - [ ] **Centro de la página de colonias**: rehacer la información de cada colonia (siguiente paso del diseño). El
   planeta en la tarjeta se ve pequeño: ajustarlo ahí.
 - [ ] Planetas: cinturón de asteroides (no es esfera), lunas en órbita, aspecto según los rasgos del catálogo
   (contaminación, radiación…), luces de ciudades según la población real de la colonia, ciudades de día algo más
   marcadas si hace falta.
-- [ ] **Reorganizar el trazado de enlaces** (barra vertical y menús de arriba). Pedido por el usuario. Problema de
-  partida: en la barra vertical, el enlace "Dominio" (página de sectores, grupo Colonias) choca con el encabezado del
-  grupo "Dominio" (Investigación, Políticas, Comercio, Logística).
+- [x] Reorganizar los menús de arriba (25-12-2026).
+- [x] Barra lateral según el lugar que se ve (25-12-2026).
+- [ ] Diplomacia: páginas de Facción, Contactos (amigos) y Mensajes. Logística: ampliarla (lo dirá el usuario).
+- [x] **Yacimientos por espacio y demoler** (25-12-2026). Cada espacio con yacimiento lo enseña debajo (tachado si otro
+  edificio lo tapa) y su menú de construir incluye el extractor; hay un menú por yacimiento distinto y otro para los demás
+  espacios (`data-menu`). "Demoler" va al pie de la tarjeta. Paisajes TER08–TER14 y colores de ZON15–ZON17.
 - [ ] Barra de enlaces en móvil: menú plegable (ahora pasa a varias filas).
 - [ ] Decidir si `maqueta/` se guarda en git o va a `.gitignore`.
 - [ ] Pasar la maqueta a Thymeleaf: hechos el marco, Mis colonias, Dominio y el mapa; faltan Sector, planeta y
   Resumen (ver "Paso al juego").
-- [ ] Cuenta de entradas nuevas del registro en la barra de enlaces (la tenía el mapa antiguo).
+- [ ] Cuenta de entradas nuevas del registro en la barra de arriba (en la lateral del Resumen ya sale).

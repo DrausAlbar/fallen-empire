@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Productos agrícolas -->
+  <g transform="rotate(-27 24 45)">
+  <path d="M24 45 V14" fill="none" stroke="#c98d23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 29 C17 28 16 24 17 21 C22 22 24 25 24 29 Z" fill="#ffd257"/>
+  <path d="M24 29 C31 28 32 24 31 21 C26 22 24 25 24 29 Z" fill="#e3a02c"/>
+  <path d="M24 23 C17 22 16 18 17 15 C22 16 24 19 24 23 Z" fill="#ffd257"/>
+  <path d="M24 23 C31 22 32 18 31 15 C26 16 24 19 24 23 Z" fill="#e3a02c"/>
+  <path d="M24 17 C17 16 16 12 17 9 C22 10 24 13 24 17 Z" fill="#ffd257"/>
+  <path d="M24 17 C31 16 32 12 31 9 C26 10 24 13 24 17 Z" fill="#e3a02c"/>
+  <path d="M24 11 C20.5 8 21.5 4 24 1 C26.5 4 27.5 8 24 11 Z" fill="#ffe08a"/>
+  </g>
+  <g transform="rotate(27 24 45)">
+  <path d="M24 45 V14" fill="none" stroke="#c98d23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 29 C17 28 16 24 17 21 C22 22 24 25 24 29 Z" fill="#ffd257"/>
+  <path d="M24 29 C31 28 32 24 31 21 C26 22 24 25 24 29 Z" fill="#e3a02c"/>
+  <path d="M24 23 C17 22 16 18 17 15 C22 16 24 19 24 23 Z" fill="#ffd257"/>
+  <path d="M24 23 C31 22 32 18 31 15 C26 16 24 19 24 23 Z" fill="#e3a02c"/>
+  <path d="M24 17 C17 16 16 12 17 9 C22 10 24 13 24 17 Z" fill="#ffd257"/>
+  <path d="M24 17 C31 16 32 12 31 9 C26 10 24 13 24 17 Z" fill="#e3a02c"/>
+  <path d="M24 11 C20.5 8 21.5 4 24 1 C26.5 4 27.5 8 24 11 Z" fill="#ffe08a"/>
+  </g>
+  <path d="M24 45 V14" fill="none" stroke="#c98d23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 29 C17 28 16 24 17 21 C22 22 24 25 24 29 Z" fill="#ffd257"/>
+  <path d="M24 29 C31 28 32 24 31 21 C26 22 24 25 24 29 Z" fill="#e3a02c"/>
+  <path d="M24 23 C17 22 16 18 17 15 C22 16 24 19 24 23 Z" fill="#ffd257"/>
+  <path d="M24 23 C31 22 32 18 31 15 C26 16 24 19 24 23 Z" fill="#e3a02c"/>
+  <path d="M24 17 C17 16 16 12 17 9 C22 10 24 13 24 17 Z" fill="#ffd257"/>
+  <path d="M24 17 C31 16 32 12 31 9 C26 10 24 13 24 17 Z" fill="#e3a02c"/>
+  <path d="M24 11 C20.5 8 21.5 4 24 1 C26.5 4 27.5 8 24 11 Z" fill="#ffe08a"/>
+  <path d="M18.5 33 H29.5 L28.5 38 H19.5 Z" fill="#d3503c"/>
+</svg>

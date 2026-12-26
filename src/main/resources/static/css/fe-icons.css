@@ -13,3 +13,23 @@
 
 /* En el color de acento del tema del perfil */
 .fe-ico.acento { color: var(--mg-accent); }
+
+/* Icono de un recurso (images/resources, fragmento fe_rec): lleva sus colores, no sigue el tema */
+.fe-rec {
+    width: 1.5em;
+    height: 1.5em;
+    margin-right: 0.45em;
+    flex-shrink: 0;
+    vertical-align: -0.4em;
+}
+
+/* Dentro de algo con data-tier (que pone --tier, colonias-web.css): línea del color del tier bajo el icono, con un
+   brillo que sube por detrás */
+[data-tier] .fe-rec {
+    box-sizing: content-box;
+    padding: 2px 3px 5px;
+    vertical-align: -0.55em;
+    background:
+        linear-gradient(to right, transparent, var(--tier) 25% 75%, transparent) bottom / 100% 2px no-repeat,
+        radial-gradient(ellipse 60% 85% at 50% 100%, color-mix(in srgb, var(--tier) 38%, transparent), transparent) no-repeat;
+}

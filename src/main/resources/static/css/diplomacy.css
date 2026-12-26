@@ -1,19 +1,36 @@
-/* Pantalla de diplomacia (diplomacy.html) */
-.dp-block { margin-bottom: 1.5rem; }
-.dp-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
-.dp-actions form { margin: 0; }
-.dp-propose { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin-top: .8rem; }
-.dp-propose h5 { flex-basis: 100%; margin: 0; }
-.dp-propose label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; }
-.dp-propose .dp-check { flex-direction: row; align-items: center; }
-.dp-propose .co-small { flex-basis: 100%; }
-.dp-types { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem;
-    margin: .4rem 0 0; font-size: .8rem; opacity: .85; }
-.dp-types dt { font-weight: 600; }
-.dp-types dd { margin: 0; }
-.dp-rel { display: inline-block; padding: 0 .45rem; border-radius: .6rem; border: 1px solid currentColor;
-    font-size: .8rem; }
-.dp-rel-ally { color: #22C55E; }
-.dp-rel-war { color: #EF4444; }
-.dp-rel-soon { color: #F59E0B; }
-.dp-rel-neutral { opacity: .75; }
+/* Alianza y tratados (diplomacy.html), web de colonias. Piezas comunes en dominio-resumen.css (sección, estado,
+   acciones, subtítulos) y colonias-web.css (tablas, formularios); la paleta, en fe-ornaments.css. Prefijo dp-. */
+
+/* tablas anchas: se desplazan solas en pantallas estrechas */
+.dp-tabla { overflow-x: auto; }
+
+/* el primer subtítulo de una sección, pegado a la cabecera */
+.dr-sub.dp-primero { margin-top: 0; }
+
+.dp-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.dp-acciones form { margin: 0; }
+
+/* relación con otro dominio: la etiqueta de estado con su color */
+.dp-rel-ally { --estado: var(--orn-ok); }
+.dp-rel-war { --estado: var(--orn-peligro); }
+.dp-rel-soon { --estado: var(--orn-aviso); }
+.dp-rel-neutral { --estado: var(--orn-texto-suave); }
+
+/* qué hace cada tratado, bajo el formulario */
+.dp-tipos {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 14px 0 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.8rem;
+}
+.dp-tipos dt { color: var(--orn-claro); font-weight: 600; }
+.dp-tipos dd { margin: 0; }
+
+.dp-nombre { min-width: 240px; }

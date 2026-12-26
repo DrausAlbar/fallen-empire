@@ -1,9 +1,10 @@
-// Tarjeta de la estrella en la página Dominio (misma idea y estilos que la tarjeta del planeta de la página del
+// Tarjeta de la estrella en las páginas Sectores y Sistemas (misma idea y estilos que la tarjeta del planeta de la página del
 // sector, css/sector.css). Muestra el sistema elegido: se elige pulsando su franja (o Intro / espacio con el foco);
 // el botón de la tarjeta lleva a su página. Lee los datos de la propia fila:
 //   <li class="dr-sistema" data-control="tuyo|OtroJugador|…" data-saltos="A-05, A-15, I-23 (Sector 9)"
 //       data-estrella-nombre="Amarilla" tabindex="0">  con dentro .dr-estrella (data-estrella-tipo/-semilla),
 //       .dr-sistema-nombre (data-enlace: su página, si la tiene; data-enlace-texto: el texto del botón) y los planetas.
+//       Fuera de un .dr-sector, su sector va en data-sector.
 //   DominioEstrella.crear(tarjeta, contenedor); la tarjeta puede llevar data-energia-max (la estrella más fuerte del
 //   catálogo, escala de la barra). El rombo de las listas se copia de uno de la página (set y ruta del juego).
 (() => {
@@ -47,7 +48,7 @@
             nombre: nombre.textContent.trim(),
             tipo, semilla: estrella.dataset.estrellaSemilla, energia,
             tipoNombre: li.dataset.estrellaNombre || '',
-            sector: li.closest('.dr-sector')?.querySelector('h4')?.textContent.trim() || '',
+            sector: li.closest('.dr-sector')?.querySelector('h4')?.textContent.trim() || li.dataset.sector || '',
             explorado: !li.querySelector('.dr-sin-explorar'),
             planetas: planetas.length,
             tuyas: planetas.filter(p => p.classList.contains('tuyo')).map(p => p.querySelector('.dr-planeta-dueno').textContent),

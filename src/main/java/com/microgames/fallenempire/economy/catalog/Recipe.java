@@ -11,8 +11,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * Receta de un recurso: qué edificio lo fabrica y con qué ingredientes ({@link RecipeInput}). Cada recurso tiene como
- * mucho una. Las cantidades por lote se equilibrarán más adelante (P5c).
+ * Receta de un recurso: qué edificio lo fabrica, con qué ingredientes ({@link RecipeInput}) y qué coproductos da además
+ * ({@link RecipeOutput}). Cada recurso tiene como mucho una; puede salir además como coproducto de otras. Las
+ * cantidades por lote se equilibrarán más adelante (P5c).
  */
 @Entity
 @Table(name = "fe_recipe")

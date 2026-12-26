@@ -12,6 +12,7 @@ public class PlanetSize extends PlaceEntry {
     @Column(nullable = false)
     private int districts;
 
+
     protected PlanetSize() {
     }
 

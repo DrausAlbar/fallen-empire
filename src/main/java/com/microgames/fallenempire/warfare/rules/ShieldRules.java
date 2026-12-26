@@ -11,7 +11,7 @@ import com.microgames.fallenempire.game.rules.ImperialCalendar;
 public final class ShieldRules {
 
     public static final String PEACE = "Periodo de paz: aún no se puede asediar.";
-    public static final String TARGET_SHIELDED = "Ese imperio está bajo protección de novato.";
+    public static final String TARGET_SHIELDED = "Ese Dominio está bajo protección de novato.";
 
     private ShieldRules() {
     }

@@ -46,9 +46,9 @@ public final class SystemView {
      * @param parent    numeral de su planeta, si es una luna (vacío si no)
      */
     public record Body(String key, String numeral, String name, String model, String brillo, long seed, double scale,
-                       boolean belt, String typeName, String sizeName, int habitability, String owner,
+                       boolean belt, String typeName, String sizeName, boolean habitable, String owner,
                        String ownerName, long colonyId, String population, List<String> traits,
-                       List<String> districts, List<String> sources, String parent, List<Body> moons) {
+                       List<String> districts, List<Source> sources, String parent, List<Body> moons) {
 
         public boolean moon() {
             return !parent.isEmpty();
@@ -61,5 +61,9 @@ public final class SystemView {
 
     /** Una flota en el sistema o de camino: tuya o de otro, dónde está y sus naves. */
     public record FleetRow(String name, boolean mine, String owner, String where, String detail) {
+    }
+
+    /** Un yacimiento: código del recurso (el de su icono) y texto ("Hematita · Rica ★★"). */
+    public record Source(String code, String label) {
     }
 }

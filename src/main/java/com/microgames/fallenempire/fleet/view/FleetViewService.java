@@ -123,7 +123,7 @@ public class FleetViewService {
                 .map(o -> new FleetViews.Option(String.valueOf(o.getId()), o.getName())).toList();
         return new FleetViews.FleetRow(f.getId(), f.getName(), where, f.moving(), next, destination, jumps,
                 f.getStance().name(), f.getStance().getLabel(), orders.speed(f), ships, mergeWith, f.busy(),
-                orders.cargoCapacity(f), cargo(f), f.isEngaged(),
+                orders.cargoCapacity(f), f.loaded() ? f.getCargoResource() : "", cargo(f), f.isEngaged(),
                 f.getRetreatSystemId() == null ? "" : Optional.ofNullable(byId.get(f.getRetreatSystemId()))
                         .map(StarSystem::getName).orElse(""),
                 f.getStance().getDescription(),

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Circuitos integrados -->
+  <g transform="rotate(-28 24 24)">
+  <rect x="7" y="9" width="3.6" height="30" rx="1" fill="#d3b04c"/>
+  <rect x="14.5" y="9" width="3.6" height="30" rx="1" fill="#d3b04c"/>
+  <rect x="22.2" y="9" width="3.6" height="30" rx="1" fill="#d3b04c"/>
+  <rect x="29.9" y="9" width="3.6" height="30" rx="1" fill="#d3b04c"/>
+  <rect x="37.4" y="9" width="3.6" height="30" rx="1" fill="#d3b04c"/>
+  <rect x="3" y="14" width="42" height="20" rx="2" fill="#4a5768"/>
+  <rect x="3" y="14" width="42" height="8" rx="2" fill="#66768a"/>
+  <path d="M3 20.5 A3.5 3.5 0 0 1 3 27.5 Z" fill="#2d3744"/>
+  <rect x="13" y="20" width="22" height="2" rx="1" fill="#c7d3e0"/>
+  <rect x="13" y="25" width="14" height="2" rx="1" fill="#93a3b5"/>
+  </g>
+</svg>

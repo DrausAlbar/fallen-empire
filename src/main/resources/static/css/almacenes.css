@@ -1,0 +1,227 @@
+/* Almacenes (storage-total.html y storage.html), web de colonias. Piezas comunes en dominio-resumen.css (sección, barra, acciones) y
+   colonias-web.css (franja, tabla, formularios); la paleta, en fe-ornaments.css. Prefijo al-. */
+
+.al-nota { max-width: 80ch; margin: 0; color: var(--orn-texto); font-size: 0.88rem; }
+
+/* espacio general */
+.al-espacios { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 32px; margin-top: 18px; }
+.al-espacio h4 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 8px;
+    color: var(--orn-texto-fuerte);
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+.al-espacio > p:last-child { margin: 4px 0 0; color: var(--orn-texto-suave); font-size: 0.8rem; }
+
+.al-cuenta {
+    display: flex;
+    gap: 5px;
+    margin: 5px 0 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+.al-cuenta strong { color: var(--orn-texto-fuerte); font-weight: 600; }
+.al-cuenta .libre { margin-left: auto; }
+
+/* cuánto cambian los botones + y −: a la vista mientras se baja por los grupos */
+.al-pasos { position: sticky; top: 8px; z-index: 5; width: fit-content; margin: 0 auto 22px; }
+.al-pasos fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 7px 12px;
+    border: 1px solid color-mix(in srgb, var(--orn) 45%, transparent);
+    border-radius: 6px;
+    background: var(--orn-superficie);
+}
+.al-pasos legend { float: left; margin-right: 8px; padding: 0; color: var(--orn-texto); font-size: 0.84rem; }
+.al-paso { position: relative; cursor: pointer; }
+.al-paso input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.al-paso span {
+    display: block;
+    min-width: 3.4em;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--orn) 40%, transparent);
+    border-radius: 5px;
+    color: var(--orn-texto);
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+.al-paso input:checked + span { border-color: var(--orn); background: color-mix(in srgb, var(--orn) 26%, transparent); color: var(--orn-texto-fuerte); }
+.al-paso input:focus-visible + span { outline: 2px solid var(--orn); outline-offset: 2px; }
+
+/* ---------- Franjas: una línea por recurso, como los distritos del planeta ----------
+   Borde de acento a la izquierda y brillo de fondo en el color del nivel del recurso (data-tier); lleno o casi lleno, en
+   el del aviso. */
+.al-tabla-caja { container-type: inline-size; overflow-x: auto; }
+.al-franjas { border-collapse: separate; border-spacing: 0 4px; table-layout: fixed; }
+.al-franjas th, .al-franjas td { box-sizing: border-box; }
+.al-franjas thead th { padding-block: 0 4px; border-bottom: 0; }
+.al-franjas tbody tr:not(.al-tipo) {
+    --color: var(--estado, var(--tier, var(--orn)));
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color) 15%, transparent), transparent 34%),
+        color-mix(in srgb, var(--orn-texto) 4%, transparent);
+}
+.al-franjas tbody tr:not(.al-tipo):hover { background-color: color-mix(in srgb, var(--color) 10%, transparent); }
+.al-franjas tbody tr:hover td { background: none; }
+.al-franjas tbody td {
+    height: 38px;
+    padding: 2px 10px;
+    border: solid color-mix(in srgb, var(--color) 28%, transparent);
+    border-width: 1px 0;
+}
+.al-franjas tbody td:first-child { border-left: 3px solid var(--color); border-radius: 6px 0 0 6px; }
+.al-franjas tbody td:last-child { border-right-width: 1px; border-radius: 0 6px 6px 0; }
+.al-franjas tr.peligro { --estado: var(--orn-peligro); }
+.al-franjas tr.aviso { --estado: var(--orn-aviso); }
+.al-franjas .mercancia { color: var(--orn-texto-fuerte); }
+.al-franjas .mercancia[data-flotante]:focus-visible { outline: 2px solid var(--orn); outline-offset: -2px; }
+.al-franjas thead td { padding: 0; border: 0; }
+.al-franjas .mercancia .fe-rec { width: 1.4em; height: 1.4em; margin-right: 8px; padding-block: 1px 4px; }
+.al-franjas small { color: var(--orn-texto-suave); font-size: 0.74rem; }
+
+/* la barra de lo guardado: en el color de la franja, con luz en la punta, y su cuenta al lado */
+.al-tabla-caja .dr-barra, .al-conjunto .dr-barra {
+    height: 8px;
+    border: 1px solid color-mix(in srgb, var(--color, var(--orn)) 35%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, #000 45%, transparent);
+}
+.al-tabla-caja .dr-barra::before, .al-conjunto .dr-barra::before {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color, var(--orn)) 45%, transparent), var(--color, var(--orn)));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--color, var(--orn)) 60%, transparent);
+}
+.al-nivel { display: flex; align-items: center; gap: 10px; }
+.al-nivel .dr-barra { flex: 1 1 60px; min-width: 40px; }
+.al-nivel > span { flex: none; min-width: 5.6em; color: var(--orn-texto-suave); }
+.al-nivel strong { color: var(--estado, var(--orn-texto-fuerte)); font-weight: 600; }
+.al-nivel .al-cuenta { flex: none; min-width: 14em; margin: 0; }
+
+/* cada categoría: su nombre y su espacio, en una línea */
+.al-franjas .al-tipo th { padding: 14px 2px 2px; border: 0; letter-spacing: normal; text-transform: none; }
+.al-tipo th > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 18px; }
+.al-tipo h4 {
+    margin: 0;
+    color: var(--orn);
+    font-family: var(--orn-fuente);
+    font-size: 0.86rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+/* adorno bajo el nombre: la misma tira del set que en los títulos de la barra lateral (.cw-vnav h3) */
+.al-tipo h4::after {
+    --t: calc(8px * var(--orn-escala));
+    content: "";
+    display: block;
+    width: 190px;
+    height: var(--t);
+    margin-top: 4px;
+    background: linear-gradient(to right, var(--orn), color-mix(in srgb, var(--orn) 30%, transparent) 70%, transparent);
+    -webkit-mask: var(--orn-borde-barra) left center / var(--t) var(--t) repeat-x;
+            mask: var(--orn-borde-barra) left center / var(--t) var(--t) repeat-x;
+}
+.al-conjunto > header { align-items: flex-end; }
+.al-grupo-espacio { width: min(320px, 100%); }
+.al-tipo .al-grupo-espacio { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 10px; width: auto; }
+.al-tipo .dr-barra { flex: none; width: 130px; height: 6px; }
+.al-tipo .al-cuenta { margin: 0; font-weight: 400; }
+.al-tipo .al-cuenta .libre { margin-left: 8px; }
+.al-grupo-espacio small { color: var(--orn-aviso); font-weight: 400; }
+.al-repartir { margin: 0; }
+.al-repartir .dr-accion { padding: 2px 9px; font-size: 0.76rem; font-weight: 400; }
+.al-repartir .dr-accion:disabled { opacity: 0.35; cursor: default; }
+/* la infraestructura no tiene espacio que repartir: encima de los objetivos, para qué son */
+.al-tipo .al-para { width: calc(38% - 22px); color: var(--orn-texto-suave); font-size: 0.8rem; font-weight: 400; }
+
+/* la tabla de una colonia */
+.al-tabla { min-width: 820px; }
+.al-tabla th:nth-child(1) { width: 20%; }
+.al-tabla th:nth-child(2) { width: 22%; }
+.al-tabla th:nth-child(3) { width: 20%; }
+.al-tabla th:nth-child(5) { width: 48px; }
+.al-tabla td.num { white-space: normal; }
+.al-tabla .num small { margin-left: 6px; }
+.al-tabla small.al-parados { display: block; color: var(--orn-aviso); line-height: 1.2; }
+.al-topes { white-space: nowrap; }
+.al-topes small { margin-left: 6px; }
+.al-tabla th:nth-child(4), .al-tabla .al-topes, .al-tabla .al-reserva { padding-left: 24px; }
+
+.al-saldo.bien { color: var(--orn-ok); }
+.al-saldo.mal { color: var(--orn-peligro); }
+
+.al-limite { display: inline-grid; grid-template-columns: 26px 4.4em 26px; align-items: center; gap: 2px; text-align: center; }
+.al-limite output { color: var(--orn-texto-fuerte); font-weight: 600; }
+.al-limite button {
+    height: 26px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--orn) 55%, transparent);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--orn) 10%, transparent);
+    color: var(--orn-claro);
+    font: inherit;
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.al-limite button:hover:not(:disabled) { background: color-mix(in srgb, var(--orn) 26%, transparent); }
+.al-limite button:focus-visible { outline: 2px solid var(--orn); outline-offset: 2px; }
+.al-limite button:disabled { opacity: 0.35; cursor: default; }
+
+/* todo el dominio: las colonias y dónde está cada recurso */
+.al-colonias, .al-total { min-width: 640px; }
+.al-colonias th:nth-child(1) { width: 20%; }
+.al-colonias th:nth-child(2) { width: 44%; }
+.al-total th:nth-child(1) { width: 26%; }
+.al-total th:nth-child(2), .al-total th:nth-child(3) { width: 13%; }
+.al-total th:nth-child(4), .al-total td:nth-child(4) { padding-left: 32px; }
+.al-donde { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; color: var(--orn-texto-suave); }
+.al-donde a { color: var(--orn-texto); text-decoration: none; }
+.al-donde a:hover, .al-donde a:focus-visible { color: var(--orn); text-decoration: underline; }
+.al-donde strong { color: var(--estado, var(--orn-texto-fuerte)); font-weight: 600; }
+
+/* reservas de infraestructura: hasta dónde se llenan antes que el almacén; Guardar solo aparece al trabajar en esa fila */
+.al-reserva > div { display: flex; align-items: center; gap: 12px; }
+.al-objetivo { display: flex; flex: none; align-items: center; gap: 8px; margin: 0; }
+.al-objetivo .cw-control { width: 7em; padding: 2px 6px; font-size: 0.8rem; }
+.al-objetivo .dr-accion { padding: 2px 9px; font-size: 0.76rem; opacity: 0; }
+.al-franjas tr:hover .al-objetivo .dr-accion, .al-objetivo:focus-within .dr-accion { opacity: 1; }
+@media (hover: none) { .al-objetivo .dr-accion { opacity: 1; } }
+
+/* quitar de la lista un recurso a 0 que no se espera */
+.al-fuera { display: flex; margin: 0; }
+.al-quitar {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-left: auto;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--orn-peligro) 45%, transparent);
+    border-radius: 5px;
+    background: none;
+    color: var(--orn-peligro);
+    font: inherit;
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.al-quitar:hover { background: color-mix(in srgb, var(--orn-peligro) 22%, transparent); }
+.al-quitar:focus-visible { outline: 2px solid var(--orn-peligro); outline-offset: 2px; }
+
+/* con poco sitio: la cuenta bajo su barra y sin la nota de los edificios */
+@container (max-width: 1060px) {
+    .al-nivel { flex-direction: column; align-items: stretch; gap: 2px; }
+    .al-nivel .dr-barra { flex: none; }
+    .al-tabla .num small { display: block; margin: 0; line-height: 1.2; }
+    .al-topes small { display: none; }
+    .al-tabla th:nth-child(1) { width: 24%; }
+    .al-tabla th:nth-child(2) { width: 20%; }
+    .al-tabla th:nth-child(3) { width: 20%; }
+}

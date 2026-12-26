@@ -1,5 +1,6 @@
 package com.microgames.fallenempire.map.generation;
 
+import com.microgames.fallenempire.map.catalog.DistrictKind;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -18,11 +20,16 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 import com.microgames.fallenempire.economy.catalog.Resource;
+import com.microgames.fallenempire.map.catalog.DistrictRules;
 import com.microgames.fallenempire.map.catalog.GalaxyTemplate;
+import com.microgames.fallenempire.map.catalog.HomeLayout;
+import com.microgames.fallenempire.map.catalog.OrbitZones;
 import com.microgames.fallenempire.map.catalog.PlaceCatalog;
 import com.microgames.fallenempire.map.catalog.SectorRole;
+import com.microgames.fallenempire.map.catalog.WeightTable;
 import com.microgames.fallenempire.map.catalog.seed.PlaceCatalogFixture;
 import com.microgames.fallenempire.map.generation.GeneratedGalaxy.Body;
+import com.microgames.fallenempire.map.generation.GeneratedGalaxy.District;
 import com.microgames.fallenempire.map.generation.GeneratedGalaxy.Lane;
 import com.microgames.fallenempire.map.generation.GeneratedGalaxy.Source;
 import com.microgames.fallenempire.map.generation.GeneratedGalaxy.SystemSpot;
@@ -87,7 +94,7 @@ class GalaxyGeneratorTest {
     }
 
     @Test
-    void cadaSistemaTieneTodosLosRecursosExtraibles() {
+    void cadaSistemaTieneLosRecursosQueSusPlanetasPuedenDar() {
         Set<String> all = catalog.extractable().stream().map(Resource::getCode).collect(Collectors.toSet());
         assertFalse(all.isEmpty());
         for (long seed : SEEDS) {
@@ -96,16 +103,21 @@ class GalaxyGeneratorTest {
                 int system = s;
                 Set<String> found = map.bodies().stream().filter(b -> b.system() == system)
                         .flatMap(b -> sources(b).stream()).map(Source::resourceCode).collect(Collectors.toSet());
-                assertTrue(found.containsAll(all), "semilla " + seed + ", " + map.systems().get(s).name()
-                        + " no tiene " + diff(all, found));
+                Set<String> hostable = all.stream().filter(r -> hostable(map, system, r)).collect(Collectors.toSet());
+                assertTrue(found.containsAll(hostable), "semilla " + seed + ", " + map.systems().get(s).name()
+                        + " no tiene " + diff(hostable, found));
             }
         }
     }
 
     @Test
-    void cadaInicioTieneUnPlanetaNatalConTodo() {
+    void cadaInicioTieneElPlanetaNatalDeSuPlantilla() {
         GalaxyTemplate g = catalog.galaxy(TEMPLATE).orElseThrow();
-        Set<String> all = catalog.extractable().stream().map(Resource::getCode).collect(Collectors.toSet());
+        List<HomeLayout.Entry> layout = HomeLayout.parse(g.getHomeDistricts());
+        List<String> deposits = layout.stream().flatMap(e -> e.deposits().stream()).map(HomeLayout.Deposit::resource)
+                .toList();
+        assertEquals(11, deposits.size());
+        String temperate = OrbitZones.temperate(catalog).orElseThrow().getCode();
         for (long seed : SEEDS) {
             GeneratedGalaxy map = generate(5, seed);
             List<Body> homes = map.bodies().stream().filter(Body::home).toList();
@@ -119,13 +131,185 @@ class GalaxyGeneratorTest {
                 assertEquals(g.getHomePlanetType(), home.typeCode());
                 assertEquals(g.getHomePlanetSize(), home.sizeCode());
                 assertTrue(home.traits().isEmpty());
-                List<String> resources = sources(home).stream().map(Source::resourceCode).toList();
-                assertEquals(all, new HashSet<>(resources));
-                assertEquals(all.size(), resources.size(), "una fuente de cada recurso");
-                assertTrue(sources(home).stream().allMatch(src -> src.richnessCode().equals(g.getHomeRichness())));
+                assertTrue(home.habitable());
+                assertEquals(temperate, home.orbitBand());
+                assertEquals(layout.size(), home.districts().size());
+                for (int i = 0; i < layout.size(); i++) {
+                    HomeLayout.Entry e = layout.get(i);
+                    District d = home.districts().get(i);
+                    assertEquals(e.kind(), d.kindCode());
+                    assertEquals(e.zones(), d.zones());
+                    assertEquals(e.deposits().stream().map(x -> x.resource() + "/"
+                            + (x.richness().isEmpty() ? g.getHomeRichness() : x.richness())).toList(),
+                            d.sources().stream().map(s -> s.resourceCode() + "/" + s.richnessCode()).toList());
+                    assertEquals(IntStream.rangeClosed(1, e.deposits().size()).boxed().toList(),
+                            d.sources().stream().map(Source::slot).toList(), "los primeros cupos");
+                }
+                assertEquals(deposits, sources(home).stream().map(Source::resourceCode).toList());
+                int star = home.system();
+                assertTrue(catalog.star(map.systems().get(star).starTypeCode()).orElseThrow().hasHabitableZone(),
+                        "el natal va en una estrella con franja habitable");
             }
             assertEquals(5, homeSectors.size());
         }
+    }
+
+    @Test
+    void losDistritosSiguenSusReglas() {
+        for (long seed : SEEDS) {
+            GeneratedGalaxy map = generate(4, seed);
+            for (Body b : map.bodies()) {
+                assertFalse(b.orbitBand().isEmpty(), b.name() + " sin zona orbital");
+                boolean hasClimate = !climates(map, b).isEmpty();
+                for (District d : b.districts()) {
+                    DistrictKind terrain = catalog.district(d.kindCode()).orElseThrow();
+                    assertEquals(DistrictRules.slots(catalog, d.kindCode(), d.zones()), d.slots(), b.name());
+                    List<Integer> places = d.sources().stream().map(Source::slot).toList();
+                    assertEquals(places.stream().distinct().sorted().toList(), places, "uno por cupo, en orden");
+                    assertTrue(places.stream().allMatch(p -> p >= 1 && p <= d.slots()), b.name() + " " + places);
+                    d.sources().forEach(s -> assertEquals(d.kindCode(), s.kindCode()));
+                    List<String> climates = d.zones().stream()
+                            .filter(z -> catalog.zone(z).orElseThrow().isClimate()).toList();
+                    assertEquals(hasClimate ? 1 : 0, climates.size(), b.name() + " " + d.zones());
+                    assertEquals(climates, d.zones().stream().limit(climates.size()).toList(), "el clima, el primero");
+                    assertTrue(d.zones().size() - climates.size() <= DistrictRules.MAX_FEATURES, d.zones().toString());
+                    if (!terrain.getFixedClimate().isEmpty()) {
+                        assertEquals(List.of(terrain.getFixedClimate()), climates, terrain.getName());
+                    }
+                    assertTrue(climates.stream().allMatch(z -> !terrain.getFixedClimate().isEmpty()
+                            || catalog.zone(z).orElseThrow().isHabitable() == b.habitable()), b.name() + " " + climates);
+                    if (!terrain.getFixedFeature().isEmpty()) {
+                        assertTrue(d.zones().contains(terrain.getFixedFeature()), terrain.getName());
+                    }
+                    assertTrue(d.zones().stream().noneMatch(terrain.blockedZoneCodes()::contains),
+                            terrain.getName() + " " + d.zones());
+                    String fixed = DistrictRules.fixedDeposit(catalog, d.zones());
+                    if (!fixed.isEmpty()) {
+                        assertTrue(d.sources().stream().anyMatch(s -> s.resourceCode().equals(fixed)), b.name());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void losAsteroidesNoTienenGasesNiLosGaseososOxigeno() {
+        Set<String> gases = catalog.extractable("FAM03").stream().map(Resource::getCode).collect(Collectors.toSet());
+        assertEquals(Set.of("RES008", "RES009", "RES010", "RES011"), gases);
+        int giants = 0;
+        for (long seed : SEEDS) {
+            for (Body b : generate(4, seed).bodies()) {
+                for (District d : b.districts()) {
+                    List<String> found = d.sources().stream().map(Source::resourceCode).toList();
+                    if (d.kindCode().equals("TER06")) {
+                        assertTrue(found.stream().noneMatch(gases::contains), b.name() + " " + found);
+                    }
+                    if (d.kindCode().equals("TER07")) {
+                        giants++;
+                        assertTrue(gases.containsAll(found) && !found.contains("RES011"), b.name() + " " + found);
+                    }
+                }
+            }
+        }
+        assertTrue(giants > 0, "salen gaseosos");
+    }
+
+    @Test
+    void enClimaAbrasadorNoHayYacimientosDeAgua() {
+        int scorching = 0;
+        for (long seed : SEEDS) {
+            for (Body b : generate(4, seed).bodies()) {
+                for (District d : b.districts()) {
+                    if (d.zones().contains("ZON13")) {
+                        scorching++;
+                        assertTrue(d.sources().stream().noneMatch(s -> s.resourceCode().equals("RES000")), b.name());
+                    }
+                }
+            }
+        }
+        assertTrue(scorching > 0, "salen distritos abrasadores");
+        Map<String, Double> families = DistrictRules.families(catalog, "TER01", List.of("ZON13"));
+        assertEquals(Set.of("FAM01", "FAM02"), families.keySet());
+        assertEquals(50 / 60.0, families.get("FAM01"), 1e-9, "la parte del agua se reparte");
+    }
+
+    @Test
+    void losPlanetasGrandesTienenPolosYVariosClimas() {
+        int several = 0;
+        for (long seed : SEEDS) {
+            for (Body b : generate(4, seed).bodies()) {
+                if (b.home()) {
+                    continue;
+                }
+                List<String> climates = b.districts().stream().flatMap(d -> d.zones().stream())
+                        .filter(z -> catalog.zone(z).orElseThrow().isClimate()).toList();
+                DistrictRules.polarClimate(catalog, b.typeCode(), b.habitable(), b.districts().size()).ifPresent(polar ->
+                        assertTrue(climates.contains(polar), b.name() + " sin polo: " + climates));
+                several += new HashSet<>(climates).size() > 1 ? 1 : 0;
+            }
+        }
+        assertTrue(several > 0, "hay planetas con varios climas");
+    }
+
+    @Test
+    void unoDeCadaCuatroPlanetasEsHabitable() {
+        long planets = 0;
+        long habitable = 0;
+        for (long seed : SEEDS) {
+            List<Body> bodies = generate(6, seed).bodies().stream().filter(b -> !b.home() && !b.isMoon()).toList();
+            planets += bodies.size();
+            habitable += bodies.stream().filter(Body::habitable).count();
+        }
+        double share = (double) habitable / planets;
+        assertTrue(share > 0.18 && share < 0.33, "habitables: " + share);
+    }
+
+    @Test
+    void losDistritosTienenVariosYacimientosDentroDeLoQueDiceSuTerreno() {
+        long several = 0;
+        for (long seed : SEEDS) {
+            GeneratedGalaxy map = generate(4, seed);
+            for (Body b : map.bodies()) {
+                for (District d : b.districts()) {
+                    several += d.sources().size() > 1 ? 1 : 0;
+                    if (!b.home()) {
+                        assertTrue(d.sources().size() >= DistrictRules.minDeposits(
+                                catalog.district(d.kindCode()).orElseThrow(), d.slots()), b.name() + " " + d);
+                    }
+                }
+            }
+        }
+        assertTrue(several > 0);
+    }
+
+    @Test
+    void laOrbitaDecideLaZonaYPesaEnElTipoDePlaneta() {
+        long innerHot = 0;
+        long innerAll = 0;
+        long outerCold = 0;
+        long outerAll = 0;
+        for (long seed : SEEDS) {
+            GeneratedGalaxy map = generate(6, seed);
+            for (Body b : map.bodies()) {
+                if (b.isMoon() || b.home()) {
+                    continue;
+                }
+                int offset = catalog.orbit(b.orbitBand()).orElseThrow().getOffset();
+                boolean hot = b.typeCode().equals("PLA05") || b.typeCode().equals("PLA03");
+                boolean cold = b.typeCode().equals("PLA04") || b.typeCode().equals("PLA07");
+                if (offset < 0) {
+                    innerAll++;
+                    innerHot += hot ? 1 : 0;
+                } else if (offset > 0) {
+                    outerAll++;
+                    outerCold += cold ? 1 : 0;
+                }
+            }
+        }
+        double hotInside = (double) innerHot / innerAll;
+        double coldOutside = (double) outerCold / outerAll;
+        assertTrue(hotInside > 0.4, "volcánicos y desérticos dentro: " + hotInside);
+        assertTrue(coldOutside > 0.4, "helados y gaseosos fuera: " + coldOutside);
     }
 
     @Test
@@ -202,6 +386,22 @@ class GalaxyGeneratorTest {
 
     // ---------- Ayudas ----------
 
+    /** Los climas que pueden salir en ese cuerpo. */
+    private Set<String> climates(GeneratedGalaxy map, Body b) {
+        return DistrictRules.climates(catalog, b.typeCode(), b.habitable(), b.orbitBand(),
+                map.systems().get(b.system()).starTypeCode()).keySet();
+    }
+
+    /** Si algún cuerpo del sistema puede dar ese recurso: uno de sus terrenos puede traer yacimientos de su familia. */
+    private boolean hostable(GeneratedGalaxy map, int system, String resource) {
+        String family = catalog.extractable().stream().filter(r -> r.getCode().equals(resource)).findFirst()
+                .orElseThrow().getFamily().getCode();
+        return map.bodies().stream().filter(b -> b.system() == system && !b.home()
+                && catalog.weight(WeightTable.PLANET_RESOURCES, b.typeCode(), resource) > 0).anyMatch(b -> climates(map, b)
+                .stream().flatMap(z -> DistrictRules.terrains(catalog, b.typeCode(), z).keySet().stream())
+                .anyMatch(k -> DistrictRules.carries(catalog, catalog.district(k).orElseThrow(), family)));
+    }
+
     private static long count(GeneratedGalaxy map, SectorRole role) {
         return map.sectors().stream().filter(s -> s.role() == role).count();
     }
@@ -257,8 +457,10 @@ class GalaxyGeneratorTest {
             int system = s;
             map.bodies().stream().filter(b -> b.system() == system)
                     .forEach(b -> out.add((b.isMoon() ? "  luna " : " ") + b.orbit() + " " + b.typeCode() + " "
-                            + b.sizeCode() + " " + b.habitabilityPercent() + " " + b.home() + " " + b.traits() + " "
-                            + b.districts().stream().map(d -> d.kinds() + "" + d.sources()).toList()));
+                            + b.sizeCode() + " " + b.habitable() + " " + b.home() + " " + b.traits() + " "
+                            + b.orbitBand() + " " + " "
+                            + b.districts().stream().map(d -> d.kindCode() + d.zones() + d.sources())
+                            .toList()));
         }
         return out;
     }

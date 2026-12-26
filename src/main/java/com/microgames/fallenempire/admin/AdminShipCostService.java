@@ -30,7 +30,7 @@ import com.microgames.fallenempire.game.rules.ImperialCalendar;
 public class AdminShipCostService {
 
     /** Filas de mercancía en el formulario de cada clase. */
-    public static final int INPUT_ROWS = 8;
+    public static final int INPUT_ROWS = 14;
     static final int MIN_SECONDS = 60;
     static final int MAX_SECONDS = 10_000_000;
     static final int MAX_CREDITS = 10_000_000;
@@ -60,7 +60,7 @@ public class AdminShipCostService {
 
     public record Row(String code, String name, String value, boolean civil, boolean coloniesOnly, int cargo,
                       int buildSeconds, String buildTime, int credits, String upkeep, List<Input> inputs,
-                      String goodsPrice, String draft, boolean stored) {
+                      String goodsPrice, String draft, boolean stored, boolean offered) {
     }
 
     public record Page(List<Row> rows, List<Option> goods, int inputRows) {
@@ -85,12 +85,13 @@ public class AdminShipCostService {
                     .mapToDouble(e -> prices.getOrDefault(e.getKey(), 0.0) * e.getValue()).sum();
             ShipCostDraft.Draft d = ShipCosts.draft(c);
             String draft = ImperialCalendar.duration(d.buildSeconds()) + " · " + d.credits() + " cr · "
-                    + number(d.upkeep()) + " cr/pulso · " + d.inputs().values().stream().mapToInt(Integer::intValue).sum()
+                    + number(d.upkeep()) + " cr/turno · "
+                    + "" + d.inputs().values().stream().mapToInt(Integer::intValue).sum()
                     + " mercancías";
             rows.add(new Row(c.getCode(), c.getName(), number(ShipCosts.value(c)), ShipCosts.civil(c),
                     c.isColoniesOnly(), c.getCargoCapacity(), cost.buildSeconds(),
                     ImperialCalendar.duration(cost.buildSeconds()), cost.credits(), number(cost.upkeep()), inputs,
-                    number(goodsPrice), draft, cost.stored()));
+                    number(goodsPrice), draft, cost.stored(), ShipCosts.offered(c)));
         }
         return new Page(rows, goods, INPUT_ROWS);
     }
@@ -105,7 +106,7 @@ public class AdminShipCostService {
         List<String> errors = new ArrayList<>();
         int seconds = (int) number(form, "buildSeconds", "Tiempo (s)", MIN_SECONDS, MAX_SECONDS, true, errors);
         int credits = (int) number(form, "credits", "Créditos", 0, MAX_CREDITS, true, errors);
-        double upkeep = number(form, "upkeep", "Mantenimiento por pulso", 0, MAX_UPKEEP, false, errors);
+        double upkeep = number(form, "upkeep", "Mantenimiento por turno", 0, MAX_UPKEEP, false, errors);
         Map<String, Integer> inputs = new LinkedHashMap<>();
         for (int i = 0; i < INPUT_ROWS; i++) {
             String code = form.getOrDefault("in_" + i, "").trim();

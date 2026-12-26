@@ -20,6 +20,7 @@ import com.microgames.fallenempire.map.PlanetRepository;
 import com.microgames.fallenempire.map.PlanetTraitRepository;
 import com.microgames.fallenempire.map.StarSystem;
 import com.microgames.fallenempire.map.StarSystemRepository;
+import com.microgames.fallenempire.map.catalog.DistrictRules;
 import com.microgames.fallenempire.map.catalog.PlaceCatalog;
 import com.microgames.fallenempire.map.catalog.PlaceCatalogLoader;
 import com.microgames.fallenempire.map.catalog.PlaceKind;
@@ -96,14 +97,17 @@ public class GalaxyViewService {
                 .map(t -> c.name(PlaceKind.TRAIT, t.getTraitCode())).toList();
         List<GalaxyViews.DistrictView> districtViews = new ArrayList<>();
         for (PlanetDistrict d : districts.findByPlanetIdOrderByPosition(p.getId())) {
-            List<GalaxyViews.SourceView> sourceViews = sources.findByDistrictIdOrderById(d.getId()).stream()
+            List<GalaxyViews.SourceView> sourceViews = sources.findByDistrictIdOrderBySlotAscIdAsc(d.getId()).stream()
                     .map(src -> source(c, src)).toList();
-            districtViews.add(new GalaxyViews.DistrictView(d.getPosition(),
-                    d.kindCodes().stream().map(k -> c.name(PlaceKind.DISTRICT, k)).toList(), sourceViews));
+            districtViews.add(new GalaxyViews.DistrictView(d.getPosition(), c.name(PlaceKind.DISTRICT, d.getKindCode()),
+                    DistrictRules.urbanizability(c, d.getKindCode(), d.zoneCodes())
+                            .getLabel(), d.getSlots(),
+                    d.zoneCodes().stream().map(z -> c.name(PlaceKind.ZONE, z)).toList(), sourceViews));
         }
         return new GalaxyViews.BodyView(p.getId(), p.getName(), c.name(PlaceKind.PLANET, p.getTypeCode()),
-                c.name(PlaceKind.SIZE, p.getSizeCode()), p.getHabitabilityPercent(), p.isHome(), traitNames,
-                districtViews, moons);
+                c.name(PlaceKind.SIZE, p.getSizeCode()),
+                p.getOrbitBand().isEmpty() ? "" : c.name(PlaceKind.ORBIT, p.getOrbitBand()), p.isHabitable(),
+                DistrictRules.ORBITAL_SLOTS, p.isHome(), traitNames, districtViews, moons);
     }
 
     private static GalaxyViews.SourceView source(PlaceCatalog c, DistrictSource s) {
@@ -111,8 +115,8 @@ public class GalaxyViewService {
                 .map(Resource::getName).findFirst().orElse(s.getResourceCode());
         int stars = c.richness().stream().filter(r -> r.getCode().equals(s.getRichnessCode()))
                 .mapToInt(RichnessLevel::getStars).findFirst().orElse(0);
-        return new GalaxyViews.SourceView(resource, c.name(PlaceKind.RICHNESS, s.getRichnessCode()), stars,
-                c.name(PlaceKind.DISTRICT, s.getKindCode()));
+        return new GalaxyViews.SourceView(s.getResourceCode(), resource,
+                c.name(PlaceKind.RICHNESS, s.getRichnessCode()), stars, c.name(PlaceKind.DISTRICT, s.getKindCode()));
     }
 
     private static String color(PlaceCatalog c, StarSystem s) {

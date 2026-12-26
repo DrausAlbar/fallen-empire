@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Drogas recreativas -->
+  <path d="M19 25 C20 33 17 38 16 42 C19 46 30 46 33 42 C31 38 29 33 30 25 Z" fill="#f1dcf2"/>
+  <path d="M26 25 H30 C29 33 31 38 33 42 C31 44.5 28 45 25 45 C28 39 27 32 26 25 Z" fill="#c7a3d1"/>
+  <path d="M3 24 C4 11 13 3 24 3 C36 3 44 12 45 24 C40 30 8 30 3 24 Z" fill="#a13fe0"/>
+  <path d="M31 4.5 C39 7.5 44.3 15 45 24 C43 26.5 37 28 30 28.4 C36 21 36 12 31 4.5 Z" fill="#7427b0"/>
+  <ellipse cx="24" cy="25.5" rx="15" ry="2.8" fill="#5e2190"/>
+  <ellipse cx="14" cy="15" rx="3.6" ry="4.5" fill="#ff7bd5"/>
+  <ellipse cx="25" cy="10.5" rx="4.6" ry="3.4" fill="#5cf0e0"/>
+  <ellipse cx="27" cy="19.5" rx="3.2" ry="2.5" fill="#ffe066"/>
+  <ellipse cx="38" cy="18" rx="2.5" ry="3.6" fill="#ff7bd5"/>
+</svg>

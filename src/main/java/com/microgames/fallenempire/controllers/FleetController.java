@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.microgames.fallenempire.colony.view.DomainFrameService;
+import com.microgames.fallenempire.colony.view.DomainNav;
+import com.microgames.fallenempire.colony.view.DomainSides;
 import com.microgames.fallenempire.fleet.FleetService;
 import com.microgames.fallenempire.factions.TradeOrders;
 import com.microgames.fallenempire.factions.view.MarketViewService;
@@ -39,10 +42,14 @@ public class FleetController {
     private final SiegeOrders siegeOrders;
     private final MarketViewService markets;
     private final TradeOrders trade;
+    private final DomainFrameService frames;
+    private final DomainSides sides;
 
     public FleetController(FleetViewService views, FleetService fleets, EncounterViewService encounters,
                            SiegeViewService sieges, SiegeOrders siegeOrders, MarketViewService markets,
-                           TradeOrders trade) {
+                           TradeOrders trade, DomainFrameService frames, DomainSides sides) {
+        this.sides = sides;
+        this.frames = frames;
         this.markets = markets;
         this.trade = trade;
         this.encounters = encounters;
@@ -56,11 +63,13 @@ public class FleetController {
     public String page(@PathVariable Long id, @AuthenticationPrincipal GamePrincipal principal,
                        RedirectAttributes flash, Model model) {
         Optional<FleetViews.FleetsPage> page = views.page(id, principal.getUserId());
-        if (page.isEmpty()) {
-            flash.addFlashAttribute("errors", List.of("No tienes imperio en esa partida."));
+        Optional<DomainFrameService.Owner> owner = frames.owner(id, principal.getUserId());
+        if (page.isEmpty() || owner.isEmpty()) {
+            flash.addFlashAttribute("errors", List.of("No tienes colonias en esa partida."));
             return "redirect:/games/" + id;
         }
         model.addAttribute("page", page.get());
+        model.addAttribute("frame", frames.general(owner.get(), DomainNav.Page.FLEETS, sides.fleets(owner.get())));
         model.addAttribute("encounters", encounters.open(id, principal.getUserId()));
         model.addAttribute("sieges", sieges.byFleet(id, principal.getUserId()));
         model.addAttribute("shieldNote", sieges.shieldNote(id, principal.getUserId()));

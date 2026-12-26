@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Medicamentos -->
+  <g transform="rotate(-42 20 20)">
+  <path d="M20 11 H9 A9 9 0 0 0 9 29 H20 Z" fill="#e8453f"/>
+  <path d="M20 11 H31 A9 9 0 0 1 31 29 H20 Z" fill="#f1f5f8"/>
+  <path d="M0.6 23 A9 9 0 0 0 9 29 H20 V23 Z" fill="#b02c2e"/>
+  <path d="M20 23 H39.5 A9 9 0 0 1 31 29 H20 Z" fill="#c2ced8"/>
+  <rect x="7" y="13.5" width="9" height="2.6" rx="1.3" fill="#ffb3ab"/>
+  </g>
+  <ellipse cx="35" cy="37" rx="10.5" ry="8" fill="#2b8f86"/>
+  <ellipse cx="35" cy="35" rx="10.5" ry="8" fill="#5cd6c6"/>
+  <path d="M29 37.5 L41 32.5" fill="none" stroke="#2b8f86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

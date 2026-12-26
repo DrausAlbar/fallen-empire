@@ -58,7 +58,7 @@ public class DiplomacyViewService {
         this.accounts = accounts;
     }
 
-    /** Cabecera: los mismos campos que la del imperio, para la cabecera común (fragments/colony_fr.html). */
+    /** Cabecera: la partida y si ya ha empezado (la página lleva además el marco de la web de colonias, DomainFrame). */
     public record Head(long gameId, String gameName, String date, long credits, boolean running) {
     }
 

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Sistemas (web de colonias, docs/web-colonias.md): los sistemas donde el jugador tiene colonias, con sus planetas, y al
+     lado la tarjeta de la estrella del elegido, con el enlace a su página. Las mismas piezas que Sectores
+     (fragments/dominio_fr.html). page = DomainView.SystemsPage, frame = su DomainFrame. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Sistemas', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+    <link rel="stylesheet" th:href="@{/css/sector.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Sistemas')}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+
+        <p class="dr-entradilla">
+            <span th:each="x : ${page.figures()}"><strong th:text="${x.value()}">0</strong> <th:block
+                    th:text="${x.label()}"></th:block></span>
+        </p>
+
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dr-sistemas-titulo">
+            <header>
+                <h3 id="dr-sistemas-titulo">Sistemas con colonias</h3>
+                <ul class="dr-leyenda">
+                    <li class="tuyo">Tu colonia</li>
+                    <li class="otro">Colonia de otro jugador</li>
+                    <li class="libre">Sin colonizar</li>
+                </ul>
+            </header>
+
+            <div class="dr-cuerpo">
+                <ul class="dr-sistemas dr-lista-sistemas">
+                    <th:block th:each="l : ${page.systems()}"><li th:replace="~{fragments/dominio_fr.html :: dmSistema(${l.system()}, ${l.sector()})}"></li></th:block>
+                </ul>
+
+                <div th:replace="~{fragments/ornaments_fr.html :: separador_v}"></div>
+
+                <div th:replace="~{fragments/dominio_fr.html :: dmEstrella(${page.maxSolar()})}"></div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+<script th:src="@{/js/dominio-estrella.js}" defer></script>
+<script th:src="@{/js/dominio.js}" defer></script>
+</body>
+</html>

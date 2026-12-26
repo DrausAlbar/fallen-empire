@@ -6,7 +6,7 @@
     <th:block th:replace="~{fragments/admin_fr.html :: saveNotice}"></th:block>
     <p class="adm-note mb-3">Lo que cuesta una nave de cada clase en el modo colonias: mercancías del almacén de la
         colonia, créditos del imperio y tiempo con un astillero de nivel 1 (cada nivel más lo acorta). El mantenimiento
-        se paga en créditos en cada pulso. El borrador sale del valor de la clase; las de carga son civiles.</p>
+        se paga en créditos en cada turno de trabajo. El borrador sale del valor de la clase (el del carguero ligero es su receta); las de carga son civiles.</p>
 
     <div class="con-grid">
         <form th:each="r : ${scPage.rows()}" method="post" th:action="@{/admin/ship-costs/{c}(c=${r.code()})}"
@@ -16,6 +16,7 @@
                 <span class="adm-note small" th:text="${'valor ' + r.value()}"></span>
                 <span class="sc-tag" th:if="${r.civil()}" th:text="${'civil · carga ' + r.cargo()}"></span>
                 <span class="sc-tag" th:if="${r.coloniesOnly()}">solo colonias</span>
+                <span class="sc-tag" th:unless="${r.offered()}">no se ofrece en los astilleros</span>
                 <span class="sc-tag sc-draft" th:unless="${r.stored()}">borrador sin guardar</span>
             </div>
             <div class="con-fields">
@@ -24,7 +25,7 @@
                 <span class="adm-note small align-self-end" th:text="${r.buildTime()}"></span>
                 <label>Créditos <input class="form-control form-control-sm eco-num" name="credits"
                                        th:value="${r.credits()}" required></label>
-                <label>Mantenimiento por pulso <input class="form-control form-control-sm eco-num" name="upkeep"
+                <label>Mantenimiento por turno <input class="form-control form-control-sm eco-num" name="upkeep"
                                                       th:value="${r.upkeep()}" required></label>
             </div>
             <div class="adm-note small mt-2">Mercancías por nave · precio de referencia

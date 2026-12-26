@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Control político -->
+  <path d="M24 3 L45 15 L3 15 Z" fill="#ffd666"/>
+  <path d="M24 3 L45 15 L24 15 Z" fill="#e0a52c"/>
+  <rect x="4" y="15" width="40" height="4" fill="#c98a1c"/>
+  <rect x="7" y="19" width="6" height="17" fill="#f7e6bd"/>
+  <rect x="11" y="19" width="2" height="17" fill="#c9ab6b"/>
+  <rect x="16" y="19" width="6" height="17" fill="#f7e6bd"/>
+  <rect x="20" y="19" width="2" height="17" fill="#c9ab6b"/>
+  <rect x="26" y="19" width="6" height="17" fill="#f7e6bd"/>
+  <rect x="30" y="19" width="2" height="17" fill="#c9ab6b"/>
+  <rect x="35" y="19" width="6" height="17" fill="#f7e6bd"/>
+  <rect x="39" y="19" width="2" height="17" fill="#c9ab6b"/>
+  <rect x="5" y="36" width="38" height="4" fill="#e8b843"/>
+  <rect x="2" y="40" width="44" height="5" fill="#c98a1c"/>
+  <circle cx="24" cy="10.5" r="2.6" fill="#c0392f"/>
+</svg>

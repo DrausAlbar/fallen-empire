@@ -13,7 +13,7 @@ public final class SiegeRules {
 
     public static final String NOT_STOPPED = "La flota tiene que estar parada en el sistema de la colonia.";
     public static final String NOT_ARMED = "Solo una flota armada puede asediar.";
-    public static final String NOT_HOSTILE = "La colonia tiene que ser de otro imperio y estar en el sistema de la flota.";
+    public static final String NOT_HOSTILE = "La colonia tiene que ser de otro Dominio y estar en el sistema de la flota.";
     public static final String NOT_READY = "Ese objetivo de asedio aún no funciona.";
     public static final String NOT_ALLOWED = "La protección de la partida no permite ese objetivo contra esta colonia.";
 

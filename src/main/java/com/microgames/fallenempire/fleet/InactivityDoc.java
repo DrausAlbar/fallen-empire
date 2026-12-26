@@ -24,7 +24,7 @@ public final class InactivityDoc {
                                 "Se cuenta desde la última visita o, si nunca entró, desde que se unió."),
                         rule("Flotas", InactivityRules.DEFENSIVE.getLabel(),
                                 "Solo las flotas paradas sin tarea; las de logística siguen con la suya."),
-                        rule("Vuelta", "deja de estar inactivo en el pulso siguiente",
+                        rule("Vuelta", "deja de estar inactivo en el turno de trabajo siguiente",
                                 "Las posturas se quedan como estén. Si no vuelve, pasará a pirata (fase 10)."),
                         rule("Clasificación", "se marca como inactivo", "Sigue puntuando.")),
                 List.of());

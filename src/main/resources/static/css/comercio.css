@@ -1,0 +1,55 @@
+/* Comercio (trade.html), web de colonias. Piezas comunes en dominio-resumen.css (sección, estado, acciones, barra, ruta) y
+   colonias-web.css (franja, formularios); la paleta, en fe-ornaments.css. Prefijo cm-. */
+
+.cm-nota { margin: 0 0 14px; color: var(--orn-texto-suave); font-size: 0.86rem; }
+.cm-nota strong { color: var(--orn-texto-fuerte); }
+
+/* las rutas del jugador: las ocupadas y, con borde discontinuo, las libres */
+.cm-rutas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.cm-ruta {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--estado, var(--orn)) 35%, transparent);
+    border-left: 3px solid var(--estado, var(--orn));
+    border-radius: 6px;
+}
+.cm-ruta.compra { --estado: var(--orn-info); }
+.cm-ruta.venta { --estado: var(--orn-ok); }
+.cm-ruta.libre {
+    align-items: center;
+    justify-content: center;
+    min-height: 110px;
+    border: 1px dashed color-mix(in srgb, var(--orn) 35%, transparent);
+    color: var(--orn-texto-suave);
+    font-size: 0.86rem;
+}
+.cm-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cm-cabecera h4 { margin: 0; color: var(--orn-texto-fuerte); font-size: 0.95rem; font-weight: 600; }
+.cm-ruta .dr-ruta { margin: 0; color: var(--orn-texto); font-size: 0.86rem; white-space: normal; }
+.cm-pie {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin: 0;
+    color: var(--orn-texto-suave);
+    font-size: 0.8rem;
+}
+.cm-pie strong { color: var(--orn-texto-fuerte); }
+
+/* comprar y vender, lado a lado si caben */
+.cm-formas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 18px; }
+.cm-formas .cw-form + .cm-nota { margin: 12px 0 0; }
+
+/* lo que cuesta o da la operación, y lo que cabe; en ámbar si no se puede */
+.cm-cuenta { flex-basis: 100%; margin: 0; color: var(--orn-texto); font-size: 0.86rem; }
+.cm-cuenta.aviso { color: var(--orn-aviso); }

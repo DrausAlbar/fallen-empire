@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Carbono -->
+  <path d="M16.2 9 L24 13.5 M24 13.5 L24 22.5 M24 22.5 L16.2 27 M16.2 27 L8.4 22.5 M8.4 22.5 L8.4 13.5 M16.2 9 L8.4 13.5 M31.8 9 L39.6 13.5 M39.6 13.5 L39.6 22.5 M39.6 22.5 L31.8 27 M24 22.5 L31.8 27 M24 13.5 L31.8 9 M31.8 27 L31.8 36 M31.8 36 L24 40.5 M24 40.5 L16.2 36 M16.2 27 L16.2 36" fill="none" stroke="#5fc3b2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="16.2" cy="9" r="4" fill="#465160"/>
+  <circle cx="15.8" cy="8.6" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="14.8" cy="7.3" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 14.8 7.3)"/>
+  <circle cx="24" cy="13.5" r="4" fill="#465160"/>
+  <circle cx="23.6" cy="13.1" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="22.6" cy="11.8" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 22.6 11.8)"/>
+  <circle cx="24" cy="22.5" r="4" fill="#465160"/>
+  <circle cx="23.6" cy="22.1" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="22.6" cy="20.8" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 22.6 20.8)"/>
+  <circle cx="16.2" cy="27" r="4" fill="#465160"/>
+  <circle cx="15.8" cy="26.6" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="14.8" cy="25.3" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 14.8 25.3)"/>
+  <circle cx="8.4" cy="22.5" r="4" fill="#465160"/>
+  <circle cx="8.1" cy="22.1" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="7" cy="20.8" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 7 20.8)"/>
+  <circle cx="8.4" cy="13.5" r="4" fill="#465160"/>
+  <circle cx="8.1" cy="13.1" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="7" cy="11.8" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 7 11.8)"/>
+  <circle cx="31.8" cy="9" r="4" fill="#465160"/>
+  <circle cx="31.4" cy="8.6" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="30.4" cy="7.3" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 30.4 7.3)"/>
+  <circle cx="39.6" cy="13.5" r="4" fill="#465160"/>
+  <circle cx="39.2" cy="13.1" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="38.2" cy="11.8" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 38.2 11.8)"/>
+  <circle cx="39.6" cy="22.5" r="4" fill="#465160"/>
+  <circle cx="39.2" cy="22.1" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="38.2" cy="20.8" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 38.2 20.8)"/>
+  <circle cx="31.8" cy="27" r="4" fill="#465160"/>
+  <circle cx="31.4" cy="26.6" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="30.4" cy="25.3" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 30.4 25.3)"/>
+  <circle cx="31.8" cy="36" r="4" fill="#465160"/>
+  <circle cx="31.4" cy="35.6" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="30.4" cy="34.3" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 30.4 34.3)"/>
+  <circle cx="24" cy="40.5" r="4" fill="#465160"/>
+  <circle cx="23.6" cy="40.1" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="22.6" cy="38.8" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 22.6 38.8)"/>
+  <circle cx="16.2" cy="36" r="4" fill="#465160"/>
+  <circle cx="15.8" cy="35.6" r="3.4" fill="#6e7b8c"/>
+  <ellipse cx="14.8" cy="34.3" rx="1.2" ry="0.8" fill="#e6edf5" transform="rotate(-40 14.8 34.3)"/>
+</svg>

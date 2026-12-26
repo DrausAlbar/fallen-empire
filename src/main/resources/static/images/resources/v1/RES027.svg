@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Alimentos procesados -->
+  <path d="M8 10 V39 A16 6 0 0 0 40 39 V10 Z" fill="#c3ced8"/>
+  <path d="M8 16 V35 A16 6 0 0 0 40 35 V16 A16 6 0 0 1 8 16 Z" fill="#e0483c"/>
+  <path d="M32 20.5 A16 6 0 0 0 40 16 V35 A16 6 0 0 1 32 40 Z" fill="#ab2b28"/>
+  <ellipse cx="24" cy="10" rx="16" ry="6" fill="#eaf0f5"/>
+  <ellipse cx="24" cy="10" rx="12.5" ry="4.2" fill="#a5b2bf"/>
+  <ellipse cx="23" cy="30" rx="6.5" ry="6" fill="#ffcf4a"/>
+  <path d="M23 25 C20 25 18.5 23.5 18.5 22.3 C21 22 22.5 23 23 25 C23.5 23 25 22 27.5 22.3 C27.5 23.5 26 25 23 25 Z" fill="#4fae45"/>
+</svg>

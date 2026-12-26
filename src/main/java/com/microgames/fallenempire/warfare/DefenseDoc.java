@@ -16,7 +16,7 @@ public final class DefenseDoc {
 
     public static DocSection doc() {
         return section("col-defensas", "fa-shield-halved", "Defensas",
-                "Las construcciones de tipo Defensa (batería planetaria en distritos industriales, plataforma orbital "
+                "Las construcciones de tipo Defensa (batería planetaria en distritos naturales, menos en capas de nubes; plataforma orbital "
                         + "en el distrito orbital) ponen unidades de una clase estática del catálogo de naves en los "
                         + "combates de su sistema, del lado del dueño de la colonia.",
                 List.of(
@@ -27,8 +27,8 @@ public final class DefenseDoc {
                         rule("Combate", "como una flota de la colonia", "Disparan y reciben fuego con las fórmulas "
                                 + "del combate automático y suman valor en los cálculos de retirada. Nunca se retiran ni "
                                 + "interceptan."),
-                        rule("Reparación", DefenseRules.REPAIR_UNITS_PER_PULSE + " unidad por pulso y edificio",
-                                "Solo en pulsos sin combate en el sistema. El edificio nunca pierde niveles."),
+                        rule("Reparación", DefenseRules.REPAIR_UNITS_PER_PULSE + " unidad por turno y edificio",
+                                "Solo en turnos sin combate en el sistema. El edificio nunca pierde niveles."),
                         rule("Astilleros", "no construyen clases estáticas", "Las clases de velocidad 0 (las de "
                                 + "las defensas) no se encargan en astilleros.")),
                 List.of());

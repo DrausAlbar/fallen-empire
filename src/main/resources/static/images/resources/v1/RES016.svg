@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Acero -->
+  <path d="M4 33 L16 33 L19 43 L1 43 Z" fill="#7f95ab"/>
+  <path d="M16 33 L22 29 L26 38 L19 43 Z" fill="#556a80"/>
+  <path d="M4 33 L10 29 L22 29 L16 33 Z" fill="#c9d8e6"/>
+  <path d="M25 33 L37 33 L40 43 L22 43 Z" fill="#7f95ab"/>
+  <path d="M37 33 L43 29 L47 38 L40 43 Z" fill="#556a80"/>
+  <path d="M25 33 L31 29 L43 29 L37 33 Z" fill="#c9d8e6"/>
+  <path d="M14.5 20.5 L26.5 20.5 L29.5 30.5 L11.5 30.5 Z" fill="#7f95ab"/>
+  <path d="M26.5 20.5 L32.5 16.5 L36.5 25.5 L29.5 30.5 Z" fill="#556a80"/>
+  <path d="M14.5 20.5 L20.5 16.5 L32.5 16.5 L26.5 20.5 Z" fill="#c9d8e6"/>
+</svg>

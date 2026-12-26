@@ -19,6 +19,7 @@ import com.microgames.fallenempire.colony.Empire;
 import com.microgames.fallenempire.colony.EmpireRepository;
 import com.microgames.fallenempire.economy.ReferencePrices;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.factions.catalog.Faction;
@@ -75,7 +76,8 @@ class TradeOrdersTest {
         classes.repository(FleetShipClassRepository.class).save(hauler);
         ReferencePrices prices = new ReferencePrices(f.catalog.economy.resources.repository(ResourceRepository.class),
                 f.catalog.economy.recipes.repository(RecipeRepository.class),
-                f.catalog.economy.inputs.repository(RecipeInputRepository.class));
+                f.catalog.economy.inputs.repository(RecipeInputRepository.class),
+                f.catalog.economy.outputs.repository(RecipeOutputRepository.class));
         markets = new Markets(f.galaxies.repository(GalaxyRepository.class),
                 f.systems.repository(StarSystemRepository.class), factions.repository(FactionRepository.class),
                 f.catalog.economy.resources.repository(ResourceRepository.class), prices);

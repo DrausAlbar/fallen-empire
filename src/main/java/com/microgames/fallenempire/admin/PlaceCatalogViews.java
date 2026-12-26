@@ -14,6 +14,7 @@ import com.microgames.fallenempire.map.catalog.PlaceOdds;
 import com.microgames.fallenempire.map.catalog.PlanetType;
 import com.microgames.fallenempire.map.catalog.SectorType;
 import com.microgames.fallenempire.map.catalog.StarType;
+import com.microgames.fallenempire.map.catalog.Urbanizability;
 import com.microgames.fallenempire.map.catalog.WeightTable;
 
 /**
@@ -54,7 +55,7 @@ final class PlaceCatalogViews {
                             g.getHomeRichness()).toLowerCase(ES))));
         }
         return new PlaceViews.Table("Galaxias", "Cuántos sectores de cada clase tiene la galaxia y cómo es el "
-                + "planeta natal (tiene una fuente de cada recurso).", List.of("Plantilla", "Jugadores",
+                + "planeta natal (sus distritos los fija la plantilla).", List.of("Plantilla", "Jugadores",
                 "Neutrales", "Mezcla de neutrales", "Zonas de facción", "Planeta natal"), rows);
     }
 
@@ -62,20 +63,22 @@ final class PlaceCatalogViews {
     private static PlaceViews.Table sectors(PlaceCatalog c) {
         List<String> planets = c.columns(WeightTable.STAR_PLANETS);
         List<String> head = new ArrayList<>(List.of("Tipo de sector", "Papel", "Sistemas", "Planetas por sistema",
-                "Planetas por sector"));
+                "Planetas por sector", "Habitables"));
         planets.forEach(p -> head.add(c.name(PlaceKind.PLANET, p)));
         List<PlaceViews.Row> rows = new ArrayList<>();
         for (SectorType s : c.sectors()) {
             double perSystem = PlaceOdds.planetsPerSystem(c, s.getCode());
             double systems = (s.getMinSystems() + s.getMaxSystems()) / 2.0;
             List<String> cells = new ArrayList<>(List.of(s.getName(), s.getRole().getLabel(),
-                    s.getMinSystems() + "–" + s.getMaxSystems(), decimal(perSystem), decimal(perSystem * systems)));
+                    s.getMinSystems() + "–" + s.getMaxSystems(), decimal(perSystem), decimal(perSystem * systems),
+                    percent(PlaceOdds.habitableInSector(c, s.getCode()))));
             Map<String, Double> share = PlaceOdds.planetsInSector(c, s.getCode());
             planets.forEach(p -> cells.add(percent(share.getOrDefault(p, 0.0))));
             rows.add(new PlaceViews.Row(PlaceKind.SECTOR.getSlug(), s.getCode(), cells));
         }
         return new PlaceViews.Table("Sectores: qué planetas salen", "Estrellas del sector × planetas de cada "
-                + "estrella, pesando más las estrellas con más planetas. Sin contar las lunas.", head, rows);
+                + "estrella, pesando más las estrellas con más planetas. Sin contar las lunas. Habitables: parte de los "
+                + "planetas, sin contar los rasgos.", head, rows);
     }
 
     private static PlaceViews.Table stars(PlaceCatalog c) {
@@ -94,22 +97,30 @@ final class PlaceCatalogViews {
                 + "cada estrella.", head, rows);
     }
 
-    /** Cada tipo de planeta: distritos medios y probabilidad final de cada tipo de distrito. */
+    /** Cada tipo de planeta: distritos medios, parte de cada terreno y de cada urbanizabilidad. */
     private static PlaceViews.Table planets(PlaceCatalog c) {
         List<String> kinds = c.codes(PlaceKind.DISTRICT);
-        List<String> head = new ArrayList<>(List.of("Tipo de planeta", "Habitabilidad", "Distritos medios",
+        List<String> head = new ArrayList<>(List.of("Tipo de planeta", "Habitable", "Distritos medios",
                 "Lunas medias"));
         kinds.forEach(k -> head.add(c.name(PlaceKind.DISTRICT, k)));
+        for (Urbanizability u : Urbanizability.values()) {
+            head.add("Urb. " + u.getLabel().toLowerCase());
+        }
         List<PlaceViews.Row> rows = new ArrayList<>();
         for (PlanetType p : c.planets()) {
-            List<String> cells = new ArrayList<>(List.of(p.getName(), p.getHabitabilityPercent() + " %",
+            List<String> cells = new ArrayList<>(List.of(p.getName(), percent(PlaceOdds.habitableChance(c, p.getCode())),
                     decimal(PlaceOdds.averageDistricts(c, p.getCode())), decimal(PlaceOdds.averageMoons(p))));
             Map<String, Double> chance = PlaceOdds.districtKinds(c, p.getCode());
             kinds.forEach(k -> cells.add(percent(chance.getOrDefault(k, 0.0))));
+            Map<Urbanizability, Double> urban = PlaceOdds.urbanizability(c, p.getCode());
+            for (Urbanizability u : Urbanizability.values()) {
+                cells.add(percent(urban.getOrDefault(u, 0.0)));
+            }
             rows.add(new PlaceViews.Row(PlaceKind.PLANET.getSlug(), p.getCode(), cells));
         }
-        return new PlaceViews.Table("Planetas: distritos", "Probabilidad de que un distrito tenga cada tipo, "
-                + "después de las exclusiones (un distrito puede tener varios tipos).", head, rows);
+        return new PlaceViews.Table("Planetas: terrenos", "Parte de los distritos de cada terreno y de cada "
+                + "urbanizabilidad, según los climas que le salen. Habitable: probabilidad de serlo, con las órbitas en las "
+                + "que aparece y sin contar los rasgos.", head, rows);
     }
 
     /** Fuentes medias de cada familia por planeta: de dónde sale cada cosa. */
@@ -126,13 +137,13 @@ final class PlaceCatalogViews {
             cells.add(c.name(PlaceKind.RESOURCE, topResource(c, p.getCode())));
             rows.add(new PlaceViews.Row(PlaceKind.PLANET.getSlug(), p.getCode(), cells));
         }
-        return new PlaceViews.Table("Planetas: fuentes por familia", "Fuentes medias de cada familia en un planeta "
-                + "de ese tipo. La riqueza de cada fuente la pone el sector; el generador se asegura de que cada "
+        return new PlaceViews.Table("Planetas: yacimientos por familia", "Yacimientos medios de cada familia en un planeta "
+                + "de ese tipo. La riqueza de cada uno la pone el sector; el generador se asegura de que cada "
                 + "sistema tenga todos los recursos.", head, rows);
     }
 
     private static String topResource(PlaceCatalog c, String planet) {
-        return PlaceOdds.shares(c, WeightTable.PLANET_RESOURCES, planet).entrySet().stream()
+        return PlaceOdds.sourcesByResource(c, planet).entrySet().stream()
                 .max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("—");
     }
 
@@ -152,7 +163,8 @@ final class PlaceCatalogViews {
                 total += v;
                 String shown = table.getMode() == WeightTable.Mode.WEIGHT && v > 0
                         ? percent(share.getOrDefault(col.value(), 0.0)) : "";
-                cells.add(new PlaceViews.Cell(cellKey(row, col.value()), v == 0 ? "" : plain(v), shown));
+                boolean blank = table.getMode() == WeightTable.Mode.FACTOR ? !c.has(table, row, col.value()) : v == 0;
+                cells.add(new PlaceViews.Cell(cellKey(row, col.value()), blank ? "" : plain(v), shown));
             }
             String totalText = table.getMode() == WeightTable.Mode.WEIGHT ? number(total) : "";
             rows.add(new PlaceViews.MatrixRow(row, c.name(table.getRows(), row), cells, totalText));
@@ -170,6 +182,7 @@ final class PlaceCatalogViews {
             case WEIGHT -> "Pesos relativos: cuenta la parte de cada uno en su fila (debajo, en %). Vacío = 0.";
             case PERCENT -> "Probabilidad de 0 a 100, independiente en cada columna. Vacío = 0.";
             case RICHNESS -> "Riqueza en % (100 = normal). No puede faltar ninguna.";
+            case FACTOR -> "Multiplicador en % (100 = no cambia; 0 = nunca). Vacío = 100.";
         };
     }
 

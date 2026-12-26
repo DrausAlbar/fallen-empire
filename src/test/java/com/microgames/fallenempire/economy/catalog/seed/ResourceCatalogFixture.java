@@ -7,6 +7,8 @@ import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
 import com.microgames.fallenempire.economy.catalog.Recipe;
 import com.microgames.fallenempire.economy.catalog.RecipeInput;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutput;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceFamily;
@@ -23,14 +25,20 @@ public final class ResourceCatalogFixture {
     public final MemoryTable<Recipe> recipes = new MemoryTable<>("fe_recipe", 1);
     public final MemoryTable<RecipeInput> inputs = new MemoryTable<>("fe_recipe_input", 1);
     public final MemoryTable<ResourceFamily> families = new MemoryTable<>("fe_resource_family", 1);
+    public final MemoryTable<RecipeOutput> outputs = new MemoryTable<>("fe_recipe_output", 1);
 
     /** Tablas sembradas con el catálogo inicial. */
     public static ResourceCatalogFixture seeded() {
         ResourceCatalogFixture f = new ResourceCatalogFixture();
-        ResourceCatalogBaseline.seed(f.buildings.repository(ProductionBuildingRepository.class),
-                f.groups.repository(MarketGroupRepository.class), f.resources.repository(ResourceRepository.class),
-                f.recipes.repository(RecipeRepository.class), f.inputs.repository(RecipeInputRepository.class),
-                f.families.repository(ResourceFamilyRepository.class));
+        f.seed();
         return f;
+    }
+
+    /** Otro arranque: vuelve a pasar el seeder sobre las mismas tablas. */
+    public void seed() {
+        ResourceCatalogBaseline.seed(buildings.repository(ProductionBuildingRepository.class),
+                groups.repository(MarketGroupRepository.class), resources.repository(ResourceRepository.class),
+                recipes.repository(RecipeRepository.class), inputs.repository(RecipeInputRepository.class),
+                families.repository(ResourceFamilyRepository.class), outputs.repository(RecipeOutputRepository.class));
     }
 }

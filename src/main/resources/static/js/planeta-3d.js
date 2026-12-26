@@ -8,7 +8,11 @@
 // Uso:
 //   const motor = new PlanetaMotor.Motor(canvas);          // un lienzo vivo (se puede girar)
 //   motor.dibujar(PlanetaMotor.parametros('continental', 42), segundos);
+//   const motor = await PlanetaMotor.Motor.crear(canvas);   // lo mismo sin parar la página mientras se compila
 //   const url = PlanetaMotor.instantanea(parametros, 128);  // imagen fija (para listas: un solo lienzo para todas)
+// Las páginas del juego lo usan a través de js/astros.js, que dibuja en un hilo aparte y guarda las imágenes. Este
+// archivo se carga también en ese hilo: fuera de crearLienzo no debe tocar la página.
+// Al cambiar cómo se dibuja un astro, subir VERSION en js/imagenes-guardadas.js.
 //   PlanetaMotor.parametrosEstrella('gigante-azul', 7)        // también dibuja estrellas
 const PlanetaMotor = (() => {
     'use strict';
@@ -393,23 +397,59 @@ void main() {
     // la semilla (un número entero) pasa a un desplazamiento en el espacio del ruido
     const desplazamiento = s => [((s * 12.9898) % 97) + 0.31, ((s * 78.233) % 89) + 0.57, ((s * 37.719) % 83) + 0.13];
 
+    const MS_ENTRE_CONSULTAS = 30;   // cada cuánto se mira si la tarjeta gráfica ha terminado de compilar
+
     class Motor {
+        // Compila el programa parando la página hasta que acaba (la primera vez pueden ser segundos). En las páginas del
+        // juego se usa Motor.crear, que espera sin pararla.
         constructor(canvas, opciones = {}) {
+            this.encargarPrograma(canvas, opciones);
+            this.prepararPrograma();
+        }
+
+        // Promesa con un motor listo. La tarjeta compila por su cuenta y aquí solo se pregunta de vez en cuando; en un
+        // navegador que no lo permita, se compila como en el constructor.
+        static async crear(canvas, opciones = {}) {
+            const motor = Object.create(Motor.prototype);
+            motor.encargarPrograma(canvas, opciones);
+            await motor.programaCompilado();
+            motor.prepararPrograma();
+            return motor;
+        }
+
+        // encarga compilar y enlazar sin preguntar por el resultado: preguntar es lo que obliga a esperar
+        encargarPrograma(canvas, opciones) {
             this.canvas = canvas;
             const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true,
                 preserveDrawingBuffer: !!opciones.conservar, antialias: false });
             if (!gl) throw new Error('Este navegador no tiene WebGL');
             this.gl = gl;
-            const programa = gl.createProgram();
-            [[gl.VERTEX_SHADER, VERTICES], [gl.FRAGMENT_SHADER, FRAGMENTOS]].forEach(([tipo, codigo]) => {
+            this.enParalelo = gl.getExtension('KHR_parallel_shader_compile');
+            const programa = this.programa = gl.createProgram();
+            this.sombreadores = [[gl.VERTEX_SHADER, VERTICES], [gl.FRAGMENT_SHADER, FRAGMENTOS]].map(([tipo, codigo]) => {
                 const s = gl.createShader(tipo);
                 gl.shaderSource(s, codigo);
                 gl.compileShader(s);
-                if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
                 gl.attachShader(programa, s);
+                return s;
             });
             gl.linkProgram(programa);
-            if (!gl.getProgramParameter(programa, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(programa));
+        }
+
+        async programaCompilado() {
+            const { gl, programa, enParalelo } = this;
+            while (enParalelo && !gl.isContextLost()
+                    && !gl.getProgramParameter(programa, enParalelo.COMPLETION_STATUS_KHR)) {
+                await new Promise(listo => setTimeout(listo, MS_ENTRE_CONSULTAS));
+            }
+        }
+
+        prepararPrograma() {
+            const { gl, programa } = this;
+            if (!gl.getProgramParameter(programa, gl.LINK_STATUS)) {
+                const errores = this.sombreadores.map(s => gl.getShaderInfoLog(s)).filter(Boolean);
+                throw new Error(errores.join('\n') || gl.getProgramInfoLog(programa) || 'No se pudo compilar el planeta');
+            }
             gl.useProgram(programa);
             // un triángulo que cubre todo el lienzo
             gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -488,17 +528,69 @@ void main() {
 
     // Imagen fija de un planeta (PNG en data URL). Usa un único lienzo oculto para todas: así una lista de cien
     // planetas no abre cien contextos WebGL (los navegadores admiten unos 16 por página).
-    let oculto = null;
-    function instantanea(p, px = 128, segundos = 0) {
-        if (!oculto) {
-            const c = document.createElement('canvas');
-            oculto = new Motor(c, { conservar: true });
-        }
+    const crearLienzo = () => (typeof document === 'undefined'
+        ? new OffscreenCanvas(1, 1) : document.createElement('canvas'));
+    const OPCIONES_OCULTO = { conservar: true };
+    let oculto = null, ocultoPedido = null;
+
+    // el motor oculto, creado sin parar la página; quien lo pida a la vez espera al mismo
+    function prepararOculto() {
+        ocultoPedido ??= Motor.crear(crearLienzo(), OPCIONES_OCULTO)
+            .then(motor => { oculto ??= motor; });
+        return ocultoPedido;
+    }
+
+    function pintarOculto(p, px, segundos) {
+        oculto ??= new Motor(crearLienzo(), OPCIONES_OCULTO);
         oculto.canvas.width = px;
         oculto.canvas.height = px;
         oculto.dibujar(p, segundos);
-        return oculto.canvas.toDataURL('image/png');
+        return oculto.canvas;
     }
 
-    return { Motor, TIPOS, ESTRELLAS, parametros, parametrosEstrella, instantanea };
+    function instantanea(p, px = 128, segundos = 0) {
+        return pintarOculto(p, px, segundos).toDataURL('image/png');
+    }
+
+    // Lo mismo en un Blob y compilando sin esperas (sirve también en un hilo aparte)
+    async function imagenBlob(p, px, segundos) {
+        await prepararOculto();
+        const lienzo = pintarOculto(p, px, segundos);
+        return lienzo.convertToBlob ? lienzo.convertToBlob({ type: 'image/png' }) : ImagenesGuardadas.aBlob(lienzo);
+    }
+
+    // Planeta que gira solo en un lienzo: promesa con { cambiar({ ancho, alto, visible }) }, para avisarle de su tamaño
+    // en píxeles y de si se ve (si no, se para). quieto: un solo dibujo, sin girar.
+    const MS_POR_CUADRO = 1000 / 30;   // 30 cuadros por segundo bastan y gastan la mitad
+    async function girar(canvas, p, quieto = false) {
+        const motor = await Motor.crear(canvas);
+        let visible = true, pedido = 0, ultimo = -Infinity;
+        const pintar = ahora => {
+            ultimo = ahora;
+            motor.dibujar(p, quieto ? 0 : ahora / 1000);
+        };
+        const cuadro = ahora => {
+            pedido = visible ? requestAnimationFrame(cuadro) : 0;
+            if (ahora - ultimo >= MS_POR_CUADRO - 1) pintar(ahora);
+        };
+        const seguir = () => {
+            if (visible && !quieto && !pedido) pedido = requestAnimationFrame(cuadro);
+        };
+        const medir = (ancho, alto) => {
+            if (!ancho || !alto || (canvas.width === ancho && canvas.height === alto)) return;
+            canvas.width = ancho;
+            canvas.height = alto;
+            pintar(performance.now());   // cambiar el tamaño borra el lienzo
+        };
+        seguir();
+        return {
+            cambiar(datos) {
+                medir(datos.ancho, datos.alto);
+                visible = datos.visible ?? visible;
+                seguir();
+            },
+        };
+    }
+
+    return { Motor, TIPOS, ESTRELLAS, parametros, parametrosEstrella, instantanea, imagenBlob, girar };
 })();

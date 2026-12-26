@@ -33,9 +33,13 @@ public final class ResourceViews {
     public record Layer(int depth, List<Link> items) {
     }
 
-    /** Cadena de un recurso: ingredientes → recurso → recetas donde se usa, y la cadena completa a cada lado. */
+    /**
+     * Cadena de un recurso: ingredientes → recurso → recetas donde se usa, y la cadena completa a cada lado;
+     * {@code coproducts}: lo que su receta da además; {@code alsoFrom}: recetas que lo dan como coproducto.
+     */
     public record Chain(List<Link> inputs, String recipeCode, String building, String recipeNotes, String extractedBy,
-                        List<Link> uses, List<Layer> upstream, List<Link> raw, List<Layer> downstream) {
+                        List<Link> uses, List<Layer> upstream, List<Link> raw, List<Layer> downstream,
+                        List<Link> coproducts, List<Link> alsoFrom) {
     }
 
     public record Detail(String code, String name, String tier, String scope, int depth, List<AdminView.Stat> facts,
@@ -49,8 +53,10 @@ public final class ResourceViews {
     /** Formulario de un recurso (nuevo o existente), con los valores como texto. */
     public record Form(String code, boolean isNew, String name, String tier, String group, String subcategory,
                        String unit, String scope, String marketGroup, String volatility, String strategicValue,
-                       String extractionBuilding, String family, boolean hasRecipe, String recipeCode, String building,
-                       String recipeNotes, String notes, List<IngredientRow> ingredients) {
+                       String extractionBuilding, String family, String storageType, boolean hasRecipe, String recipeCode,
+                       String building,
+                       String recipeNotes, String notes, List<IngredientRow> ingredients,
+                       List<IngredientRow> coproducts) {
     }
 
     /** Opción de un selector. */
@@ -64,8 +70,8 @@ public final class ResourceViews {
     /** Listas de opciones del formulario. */
     public record Choices(List<Choice> tiers, List<Choice> groups, List<Choice> units, List<Choice> scopes,
                           List<Choice> marketGroups, List<Choice> volatilities, List<Choice> strategicValues,
-                          List<Choice> buildings, List<Choice> families, List<ChoiceGroup> resources,
-                          int maxIngredients) {
+                          List<Choice> buildings, List<Choice> families, List<Choice> storageTypes, List<ChoiceGroup> resources,
+                          int maxIngredients, int maxCoproducts) {
     }
 
     /** Edificio de producción con lo que extrae o genera y lo que fabrica (sale de recursos y recetas). */

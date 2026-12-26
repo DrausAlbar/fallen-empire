@@ -16,12 +16,17 @@ import java.util.TreeMap;
  * Cadena de producción del catálogo, sin base de datos: los ingredientes de cada recurso, en qué recetas se usa, su
  * profundidad real (0 si no se fabrica; si no, 1 + la de su ingrediente más profundo), todo lo que necesita aguas
  * arriba (hasta las materias primas), todo lo que depende de él aguas abajo, y si una receta cerraría un ciclo
- * (A necesita B y B necesita A: el catálogo no lo admite). Todo va por código de recurso y en orden de código.
+ * (A necesita B y B necesita A: el catálogo no lo admite). Los coproductos dicen de dónde más sale un recurso, sin
+ * cambiar profundidades ni cadenas. Todo va por código de recurso y en orden de código.
  */
 public final class ResourceGraph {
 
     /** Ingrediente de una receta: el recurso y su cantidad por lote (null = por definir). */
     public record Input(Resource resource, Double quantity) {
+    }
+
+    /** Coproducto de una receta: el recurso y su cantidad por lote. */
+    public record Output(Resource resource, double quantity) {
     }
 
     /** Recursos de una misma profundidad dentro de una cadena. */
@@ -32,6 +37,8 @@ public final class ResourceGraph {
     private final Map<String, Recipe> recipeByProduct = new HashMap<>();
     private final Map<String, List<Input>> inputsByProduct = new HashMap<>();
     private final Map<String, List<Resource>> productsUsing = new HashMap<>();
+    private final Map<String, List<Output>> coproductsByProduct = new HashMap<>();
+    private final Map<String, List<Resource>> coproductOf = new HashMap<>();
     private final Map<String, Integer> depths = new HashMap<>();
 
     private ResourceGraph() {
@@ -39,7 +46,23 @@ public final class ResourceGraph {
 
     public static ResourceGraph of(Collection<Resource> resources, Collection<Recipe> recipes,
                                    Collection<RecipeInput> inputs) {
+        return of(resources, recipes, inputs, List.of());
+    }
+
+    /** Con los coproductos de las recetas: no cambian profundidades ni cadenas, solo de dónde más sale un recurso. */
+    public static ResourceGraph of(Collection<Resource> resources, Collection<Recipe> recipes,
+                                   Collection<RecipeInput> inputs, Collection<RecipeOutput> outputs) {
         ResourceGraph g = new ResourceGraph();
+        List<RecipeOutput> byPosition = new ArrayList<>(outputs);
+        byPosition.sort(Comparator.comparing((RecipeOutput o) -> o.getRecipe().getProduct().getCode())
+                .thenComparingInt(RecipeOutput::getPosition));
+        for (RecipeOutput o : byPosition) {
+            Resource p = o.getRecipe().getProduct();
+            g.coproductsByProduct.computeIfAbsent(p.getCode(), k -> new ArrayList<>())
+                    .add(new Output(o.getResource(), o.getQuantity()));
+            g.coproductOf.computeIfAbsent(o.getResource().getCode(), k -> new ArrayList<>()).add(p);
+        }
+        g.coproductOf.values().forEach(list -> list.sort(Comparator.comparing(Resource::getCode)));
         for (Resource r : resources) {
             g.byCode.put(r.getCode(), r);
         }
@@ -81,12 +104,22 @@ public final class ResourceGraph {
         return inputsByProduct.getOrDefault(code, List.of());
     }
 
+    /** Coproductos de su receta, en su orden (vacío si no tiene receta o no da ninguno). */
+    public List<Output> coproductsOf(String code) {
+        return coproductsByProduct.getOrDefault(code, List.of());
+    }
+
+    /** Recursos cuya receta lo da como coproducto, por código. */
+    public List<Resource> coproductOf(String code) {
+        return coproductOf.getOrDefault(code, List.of());
+    }
+
     /** Recursos cuya receta lo usa como ingrediente, por código. */
     public List<Resource> usedIn(String code) {
         return productsUsing.getOrDefault(code, List.of());
     }
 
-    /** Profundidad real: 0 si no tiene receta; si no, 1 + la de su ingrediente más profundo. */
+    /** Profundidad real: 0 si es materia prima (sin receta, o extraíble); si no, 1 + la de su ingrediente más profundo. */
     public int depth(String code) {
         return depth(code, new HashSet<>());
     }
@@ -95,6 +128,10 @@ public final class ResourceGraph {
         Integer known = depths.get(code);
         if (known != null) {
             return known;
+        }
+        if (base(code)) {
+            depths.put(code, 0);
+            return 0;
         }
         if (!visiting.add(code)) {
             return 0; // ciclo: no debería existir (lo impide wouldCreateCycle); cortarlo aquí evita un bucle
@@ -122,7 +159,7 @@ public final class ResourceGraph {
         Set<String> seen = new HashSet<>();
         collectUpstream(code, seen);
         seen.remove(code);
-        return seen.stream().filter(c -> inputsOf(c).isEmpty()).sorted().map(byCode::get).toList();
+        return seen.stream().filter(this::base).sorted().map(byCode::get).toList();
     }
 
     /** Todo lo que lo necesita aguas abajo (directa o indirectamente), por capas de profundidad, de menor a mayor. */
@@ -172,13 +209,23 @@ public final class ResourceGraph {
         return false;
     }
 
+    /** Lo que necesita aguas arriba; no sigue más allá de una materia prima ({@link #base}). */
     private void collectUpstream(String code, Set<String> seen) {
-        if (!seen.add(code)) {
-            return;
-        }
         for (Input in : inputsOf(code)) {
-            collectUpstream(in.resource().getCode(), seen);
+            String c = in.resource().getCode();
+            if (seen.add(c) && !base(c)) {
+                collectUpstream(c, seen);
+            }
         }
+    }
+
+    /**
+     * Si en una cadena cuenta como materia prima: no se fabrica, o se extrae aunque también tenga receta (el vegetal de
+     * la granja hidropónica sigue siendo materia prima de lo que lo usa).
+     */
+    private boolean base(String code) {
+        Resource r = byCode.get(code);
+        return inputsOf(code).isEmpty() || (r != null && r.getExtractionBuilding() != null);
     }
 
     private void collectDownstream(String code, Set<String> seen) {

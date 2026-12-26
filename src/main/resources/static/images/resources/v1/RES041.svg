@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Explosivos -->
+  <rect x="6" y="14" width="11" height="31" rx="2" fill="#e24a3b"/>
+  <rect x="13" y="14" width="4" height="31" rx="2" fill="#a92b26"/>
+  <ellipse cx="11.5" cy="15" rx="5.5" ry="2.2" fill="#f7c9a8"/>
+  <rect x="31" y="14" width="11" height="31" rx="2" fill="#e24a3b"/>
+  <rect x="38" y="14" width="4" height="31" rx="2" fill="#a92b26"/>
+  <ellipse cx="36.5" cy="15" rx="5.5" ry="2.2" fill="#f7c9a8"/>
+  <rect x="18.5" y="14" width="11" height="31" rx="2" fill="#f2604f"/>
+  <rect x="25.5" y="14" width="4" height="31" rx="2" fill="#b8322b"/>
+  <ellipse cx="24" cy="15" rx="5.5" ry="2.2" fill="#f7c9a8"/>
+  <rect x="5" y="23" width="38" height="5" rx="1" fill="#4f5b69"/>
+  <rect x="5" y="34" width="38" height="5" rx="1" fill="#4f5b69"/>
+  <path d="M24 14 C24 8 29 9 32 7" fill="none" stroke="#c9b48c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M35.5 0.5 L36.9 4.2 L40.7 3.5 L38.2 6.5 L40.7 9.5 L36.9 8.8 L35.5 12.5 L34.1 8.8 L30.3 9.5 L32.8 6.5 L30.3 3.5 L34.1 4.2 Z" fill="#ff9a2e"/>
+  <circle cx="35.5" cy="6.5" r="2.2" fill="#fff1a8"/>
+</svg>

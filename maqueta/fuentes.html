@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- Maqueta: prueba de la letra Orbitron (Google Fonts, licencia OFL) frente a la letra actual del set de adornos.
+     Solo para ver cómo queda; no cambia nada de la web. Carga la letra desde fonts.googleapis.com. -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Prueba de letra: Orbitron</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap">
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <style>
+        .fx { max-width: 1200px; margin: 0 auto; padding: 40px 24px 80px; }
+        .fx h1 { margin: 0 0 6px; color: var(--orn); font: 700 2.4rem Orbitron, sans-serif; letter-spacing: 0.08em; }
+        .fx > p { margin: 0 0 30px; color: var(--orn-texto-suave); }
+        .fx-pesos { display: grid; gap: 10px; margin-bottom: 34px; }
+        .fx-pesos div { display: grid; grid-template-columns: 90px 1fr; align-items: baseline; gap: 18px; }
+        .fx-pesos span { color: var(--orn-texto-suave); font-size: 0.8rem; }
+        .fx-pesos strong { color: var(--orn-texto-fuerte); font-family: Orbitron, sans-serif; font-size: 1.6rem; letter-spacing: 0.04em; }
+        .fx-comparar { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .fx-comparar h2 { margin: 0 0 14px; color: var(--orn-2); font: 600 0.75rem system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; }
+        .fx-caja { padding: 26px 30px; }
+        .fx-titulo { margin: 0 0 4px; color: var(--orn); font-size: 1.9rem; letter-spacing: 0.08em; text-transform: uppercase; }
+        .fx-sub { margin: 0 0 18px; color: var(--orn-texto-fuerte); font-size: 1.3rem; }
+        .fx-cifras { display: flex; gap: 26px; margin: 0 0 18px; color: var(--orn-texto-suave); font-size: 0.85rem; }
+        .fx-cifras b { display: block; color: var(--orn-texto-fuerte); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+        .fx-texto { margin: 0; color: var(--orn-texto); line-height: 1.55; }
+        .orbitron .fx-titulo, .orbitron .fx-sub, .orbitron .fx-cifras b { font-family: Orbitron, sans-serif; }
+        .actual .fx-titulo, .actual .fx-sub, .actual .fx-cifras b { font-family: var(--orn-fuente); }
+        .fx-texto-orbitron { font-family: Orbitron, sans-serif; font-size: 0.85rem; }
+    </style>
+</head>
+<body class="cw orn-imperial">
+<main class="fx">
+    <h1>Orbitron</h1>
+    <p>Letra geométrica de aire espacial (Matt McInerney, Google Fonts, licencia libre OFL). Pesos del 400 al 900. Sin cursiva.</p>
+
+    <section class="fx-pesos" aria-label="Pesos">
+        <div><span>400 · normal</span><strong style="font-weight: 400">Sector 4 · A-12 III · 12 400 habitantes</strong></div>
+        <div><span>500</span><strong style="font-weight: 500">Sector 4 · A-12 III · 12 400 habitantes</strong></div>
+        <div><span>600</span><strong style="font-weight: 600">Sector 4 · A-12 III · 12 400 habitantes</strong></div>
+        <div><span>700 · negrita</span><strong style="font-weight: 700">Sector 4 · A-12 III · 12 400 habitantes</strong></div>
+        <div><span>900</span><strong style="font-weight: 900">Sector 4 · A-12 III · 12 400 habitantes</strong></div>
+        <div><span>Acentos</span><strong style="font-weight: 500">Ñandú · Órbita · Energía · Política · ¿Qué? ¡Ya!</strong></div>
+        <div><span>Cifras</span><strong style="font-weight: 500">0123456789 · +1800 / −1250 · 85 % · 3480</strong></div>
+    </section>
+
+    <div class="fx-comparar">
+        <div class="orbitron">
+            <h2>Con Orbitron</h2>
+            <section class="orn-panel cw-franja seccion fx-caja">
+                <p class="fx-titulo">Dominio</p>
+                <p class="fx-sub">A-12 · Sistema natal</p>
+                <p class="fx-cifras"><span><b>3</b>colonias</span><span><b>19 650</b>habitantes</span><span><b>100 %</b>energía</span></p>
+                <p class="fx-texto">Texto corrido en la letra normal de la web, para ver cómo convive.</p>
+                <p class="fx-texto fx-texto-orbitron">Y en Orbitron: estable y equilibrada, es la referencia de la energía solar.</p>
+            </section>
+        </div>
+        <div class="actual">
+            <h2>Letra actual (set imperial)</h2>
+            <section class="orn-panel cw-franja seccion fx-caja">
+                <p class="fx-titulo">Dominio</p>
+                <p class="fx-sub">A-12 · Sistema natal</p>
+                <p class="fx-cifras"><span><b>3</b>colonias</span><span><b>19 650</b>habitantes</span><span><b>100 %</b>energía</span></p>
+                <p class="fx-texto">Texto corrido en la letra normal de la web, para ver cómo convive.</p>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- Inventario de todo el dominio (web de colonias, docs/almacenes.md): la suma, el almacén de cada colonia y una tabla con
+     cada recurso, por tipos, y dónde está. El espacio se reparte en la página de cada colonia (storage.html). Piezas comunes en
+     fragments/almacenes_fr.html. page = StorageView.Total, frame = DomainFrame. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Inventario', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+    <link rel="stylesheet" th:href="@{/css/almacenes.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal" th:with="g=${frame.gameId()}">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Inventario')}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
+
+        <section class="orn-panel cw-franja seccion dr-seccion al-conjunto" aria-labelledby="al-colonias">
+            <header>
+                <h3 id="al-colonias">Colonias</h3>
+                <div class="al-grupo-espacio">
+                    <th:block th:replace="~{fragments/almacenes_fr.html :: alMedidor(${page.space()}, 'Todos los almacenes')}"></th:block>
+                </div>
+            </header>
+            <div class="al-tabla-caja">
+            <table class="cw-tabla al-franjas al-colonias">
+                <thead><tr><th scope="col">Colonia</th><th scope="col">Almacén</th><th scope="col">Estado</th>
+                    <td></td></tr></thead>
+                <tbody>
+                <tr th:each="c : ${page.stores()}">
+                    <td class="mercancia" th:text="${c.name()}"></td>
+                    <td><div class="al-nivel"><th:block th:replace="~{fragments/almacenes_fr.html :: alMedidor(${c.space()}, ${'Almacén de ' + c.name()})}"></th:block></div></td>
+                    <td><span th:if="${c.full() > 0}" class="peligro"><span class="dr-estado"
+                            th:text="${c.full() == 1 ? '1 recurso lleno' : c.full() + ' recursos llenos'}"></span></span>
+                        <span th:unless="${c.full() > 0}" class="cw-suave">Con sitio</span></td>
+                    <td class="num"><a class="dr-enlace" th:href="@{/games/{g}/storage/{c}(g=${g},c=${c.id()})}">Repartir el espacio →</a></td>
+                </tr>
+                </tbody>
+            </table>
+            </div>
+        </section>
+
+        <p class="dr-vacio" th:if="${#lists.isEmpty(page.groups())}">No hay nada guardado.</p>
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="al-recursos"
+                 th:unless="${#lists.isEmpty(page.groups())}">
+            <header><h3 id="al-recursos">Recursos</h3></header>
+            <div class="al-tabla-caja">
+            <table class="cw-tabla al-franjas al-total">
+                <thead><tr><th scope="col">Recurso</th><th scope="col" class="num">Guardado</th>
+                    <th scope="col" class="num">Por turno</th><th scope="col">Dónde</th></tr></thead>
+                <tbody th:each="gr : ${page.groups()}">
+                <tr class="al-tipo"><th colspan="4" scope="rowgroup"><h4 th:text="${gr.name()}">Tipo</h4></th></tr>
+                <tr th:each="r : ${gr.rows()}" th:data-tier="${r.tier()}">
+                    <td class="mercancia"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.code()})}"><th:block th:text="${r.name()}"></th:block></td>
+                    <td class="num"><strong th:text="${r.amount()}">0</strong></td>
+                    <td class="num"><span class="al-saldo" th:classappend="${r.netState()}" th:text="${r.net()}"></span></td>
+                    <td><ul class="al-donde">
+                        <li th:each="w : ${r.where()}" th:classappend="${w.full()} ? 'peligro'"><a
+                                th:href="@{/games/{g}/storage/{c}(g=${g},c=${w.colonyId()})}" th:text="${w.colony()}"></a>
+                            <strong th:text="${w.amount()}"></strong><th:block th:if="${w.full()}"> · lleno</th:block></li>
+                    </ul></td>
+                </tr>
+                </tbody>
+            </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+</body>
+</html>

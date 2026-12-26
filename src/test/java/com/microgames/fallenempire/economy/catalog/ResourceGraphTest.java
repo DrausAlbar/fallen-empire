@@ -67,6 +67,18 @@ class ResourceGraphTest {
     }
 
     @Test
+    void unRecursoExtraibleConRecetaSigueSiendoMateriaPrima() {
+        // La mena también se puede fabricar con agua (como el vegetal en la granja hidropónica), pero se extrae.
+        ore.setExtractionBuilding(new ProductionBuilding("BLD003", "Mina", "Extracción"));
+        recipe(ore, water);
+        ResourceGraph g = graph();
+        assertEquals(0, g.depth("RES001"));
+        assertEquals(1, g.depth("RES002"), "el metal sigue a un paso de sus materias primas");
+        assertEquals(List.of("RES000", "RES001"), codes(g.rawMaterials("RES004")));
+        assertEquals(List.of("RES000"), codes(g.rawMaterials("RES001")), "su propia receta sí se ve");
+    }
+
+    @Test
     void detectaLasRecetasQueCerrarianUnCiclo() {
         ResourceGraph g = graph();
         assertTrue(g.wouldCreateCycle("RES001", List.of("RES004")), "la mena no puede hacerse con máquinas");

@@ -1,14 +1,22 @@
 package com.microgames.fallenempire.colony;
 
+import com.microgames.fallenempire.map.catalog.DistrictZoneRepository;
+import com.microgames.fallenempire.map.catalog.DistrictKindRepository;
 import java.util.List;
 import java.lang.reflect.Field;
 import java.time.Instant;
 
+import com.microgames.fallenempire.colony.catalog.ConstructionModifier;
+import com.microgames.fallenempire.colony.catalog.ConstructionModifierRepository;
 import com.microgames.fallenempire.colony.catalog.ConstructionType;
+import com.microgames.fallenempire.colony.catalog.seed.ConstructionVariantsBaseline;
 import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
 import com.microgames.fallenempire.colony.catalog.seed.ConstructionCatalogBaseline;
+import com.microgames.fallenempire.colony.rules.BuildCosts;
+import com.microgames.fallenempire.colony.rules.ColonyLayout;
 import com.microgames.fallenempire.economy.catalog.ProductionBuildingRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeInputRepository;
+import com.microgames.fallenempire.economy.catalog.RecipeOutputRepository;
 import com.microgames.fallenempire.economy.catalog.RecipeRepository;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
 import com.microgames.fallenempire.game.engine.EmpireLog;
@@ -39,6 +47,7 @@ import com.microgames.fallenempire.map.Sector;
 import com.microgames.fallenempire.map.SectorRepository;
 import com.microgames.fallenempire.map.StarSystem;
 import com.microgames.fallenempire.map.StarSystemRepository;
+import com.microgames.fallenempire.map.catalog.DistrictRules;
 import com.microgames.fallenempire.map.catalog.seed.PlaceCatalogFixture;
 import com.microgames.fallenempire.map.generation.GalaxyGenerator;
 import com.microgames.fallenempire.testsupport.MemoryTable;
@@ -66,6 +75,7 @@ public final class ColonyFixture {
     public final MemoryTable<EmpireLogEntry> logs = new MemoryTable<>("fe_empire_log", 1);
     public final MemoryTable<GameEvent> events = new MemoryTable<>("fe_game_event", 1);
     public final MemoryTable<ConstructionType> types = new MemoryTable<>("fe_construction_type", 1);
+    public final MemoryTable<ConstructionModifier> modifiers = new MemoryTable<>("fe_construction_modifier", 1);
     public final MemoryTable<ColonyBuilding> buildings = new MemoryTable<>("fe_colony_building", 1);
     public final MemoryTable<ColonyConstruction> constructions = new MemoryTable<>("fe_colony_construction", 1);
     public final MemoryTable<ColonyStock> stocks = new MemoryTable<>("fe_colony_stock", 1);
@@ -76,12 +86,17 @@ public final class ColonyFixture {
     public final GameEventQueue queue;
     public final EmpireFounding founding;
     public final ColonySites sites;
+    public final ColonyStart start;
     public final ConstructionOrders orders;
     public final ColonyStocks warehouse;
     public final ColonyEconomy economy;
     public final StarterColony starter;
     public final ColonyProductionStep production;
     public final ColonyPopulationStep population;
+    public final ColonyFlows flows;
+    public final ColonyOutput output;
+    public final ColonyCrews crews;
+    public final ColonyStops stops;
 
     public ColonyFixture(int seats) {
         try {
@@ -102,6 +117,8 @@ public final class ColonyFixture {
                 new MemoryTable<PlanetTrait>("fe_planet_trait", 1).repository(PlanetTraitRepository.class)))
                 .save(game, GalaxyGenerator.generate(catalog.catalog(), "GAL01", seats, 7L, GalaxyService.NAMES));
         ConstructionCatalogBaseline.seed(types.repository(ConstructionTypeRepository.class));
+        ConstructionVariantsBaseline.seed(types.repository(ConstructionTypeRepository.class),
+                modifiers.repository(ConstructionModifierRepository.class));
         log = new EmpireLog(logs.repository(EmpireLogRepository.class), players.repository(GamePlayerRepository.class));
         queue = new GameEventQueue(events.repository(GameEventRepository.class));
         founding = new EmpireFounding(players.repository(GamePlayerRepository.class),
@@ -110,29 +127,41 @@ public final class ColonyFixture {
                 colonies.repository(ColonyRepository.class), log, java.util.List.of());
         sites = new ColonySites(districts.repository(PlanetDistrictRepository.class),
                 sources.repository(DistrictSourceRepository.class),
-                catalog.economy.resources.repository(ResourceRepository.class));
+                catalog.economy.resources.repository(ResourceRepository.class),
+                catalog.districts.repository(DistrictKindRepository.class),
+                catalog.zones.repository(DistrictZoneRepository.class));
+        start = new ColonyStart(types.repository(ConstructionTypeRepository.class),
+                buildings.repository(ColonyBuildingRepository.class), sites);
+        economy = new ColonyEconomy(types.repository(ConstructionTypeRepository.class),
+                catalog.economy.recipes.repository(RecipeRepository.class),
+                catalog.economy.inputs.repository(RecipeInputRepository.class),
+                catalog.economy.resources.repository(ResourceRepository.class),
+                buildings.repository(ColonyBuildingRepository.class),
+                catalog.economy.outputs.repository(RecipeOutputRepository.class),
+                modifiers.repository(ConstructionModifierRepository.class),
+                districts.repository(PlanetDistrictRepository.class));
+        warehouse = new ColonyStocks(colonies.repository(ColonyRepository.class),
+                stocks.repository(ColonyStockRepository.class), buildings.repository(ColonyBuildingRepository.class),
+                economy, sites);
         orders = new ConstructionOrders(types.repository(ConstructionTypeRepository.class),
                 buildings.repository(ColonyBuildingRepository.class),
                 constructions.repository(ColonyConstructionRepository.class),
                 empires.repository(EmpireRepository.class), sites, queue, log,
                 List.of(new MoonColonyEffect(planets.repository(PlanetRepository.class),
-                                colonies.repository(ColonyRepository.class), log),
-                        new SystemBaseEffect(systemBases.repository(SystemBaseRepository.class), log)));
-        warehouse = new ColonyStocks(colonies.repository(ColonyRepository.class),
-                stocks.repository(ColonyStockRepository.class), buildings.repository(ColonyBuildingRepository.class),
-                types.repository(ConstructionTypeRepository.class));
-        economy = new ColonyEconomy(types.repository(ConstructionTypeRepository.class),
-                catalog.economy.recipes.repository(RecipeRepository.class),
-                catalog.economy.inputs.repository(RecipeInputRepository.class),
-                catalog.economy.resources.repository(ResourceRepository.class),
-                buildings.repository(ColonyBuildingRepository.class));
-        starter = new StarterColony(colonies.repository(ColonyRepository.class), warehouse);
-        production = new ColonyProductionStep(colonies.repository(ColonyRepository.class),
-                buildings.repository(ColonyBuildingRepository.class), sites,
-                sources.repository(DistrictSourceRepository.class),
-                catalog.economy.buildings.repository(ProductionBuildingRepository.class), warehouse, economy);
+                                colonies.repository(ColonyRepository.class), log, start),
+                        new SystemBaseEffect(systemBases.repository(SystemBaseRepository.class), log)),
+                warehouse, catalog.economy.resources.repository(ResourceRepository.class));
+        starter = new StarterColony(colonies.repository(ColonyRepository.class), warehouse, start);
+        crews = new ColonyCrews(buildings.repository(ColonyBuildingRepository.class), sites, warehouse);
+        output = new ColonyOutput(buildings.repository(ColonyBuildingRepository.class), sites,
+                catalog.economy.buildings.repository(ProductionBuildingRepository.class), economy, crews);
+        StopNotices notices = new StopNotices(log, catalog.economy.resources.repository(ResourceRepository.class));
+        stops = new ColonyStops(output, warehouse, economy);
+        production = new ColonyProductionStep(colonies.repository(ColonyRepository.class), warehouse, economy, output,
+                notices);
+        flows = new ColonyFlows(output, economy, warehouse);
         population = new ColonyPopulationStep(colonies.repository(ColonyRepository.class),
-                empires.repository(EmpireRepository.class), warehouse, economy);
+                empires.repository(EmpireRepository.class), warehouse, economy, log, notices);
     }
 
     public GamePlayer join(long userId) {
@@ -149,6 +178,36 @@ public final class ColonyFixture {
                 .filter(s -> !founding.taken(game).contains(s.getId())).findFirst().orElseThrow();
         founding.choose(game, p, free.getId(), NOW);
         return colonies.rows().stream().filter(c -> c.getOwner() == p).findFirst().orElseThrow();
+    }
+
+    /** Mete en el almacén mercancías de sobra para obras de los primeros niveles. */
+    public void supply(Colony colony) {
+        for (String code : List.of(BuildCosts.METAL, BuildCosts.STEEL, BuildCosts.METAL_PLATES, BuildCosts.STRUCTURAL)) {
+            put(colony, code, 1000);
+        }
+    }
+
+    /** Mete esa cantidad en el almacén sin mirar si cabe, con sitio de sobra para que siga entrando. */
+    public void put(Colony colony, String code, double amount) {
+        Colony root = ColonyStocks.warehouseOf(colony);
+        ColonyStockRepository repo = stocks.repository(ColonyStockRepository.class);
+        ColonyStock line = repo.findByColonyIdAndResourceCode(root.getId(), code)
+                .orElseGet(() -> repo.save(new ColonyStock(root, code)));
+        line.setAmount(line.getAmount() + amount);
+        line.setAssigned(line.getAssigned() + (int) Math.ceil(amount / 10) * 10 + 1000);
+    }
+
+    /** Pone un centro de gobierno de ese nivel en la última ranura del orbital. */
+    public ColonyBuilding government(Colony colony, int level) {
+        return buildings.repository(ColonyBuildingRepository.class).save(new ColonyBuilding(colony,
+                ColonyLayout.ORBITAL_POSITION, DistrictRules.ORBITAL_SLOTS, ConstructionCatalogBaseline.GOVERNMENT_CODE,
+                level));
+    }
+
+    /** Los edificios de la colonia en esa posición y ranura. */
+    public java.util.Optional<ColonyBuilding> building(Colony colony, int position, int slot) {
+        return buildings.repository(ColonyBuildingRepository.class)
+                .findByColonyIdAndPositionAndSlot(colony.getId(), position, slot);
     }
 
     /** La posición del primer distrito del planeta de la colonia cuya fuente es ese recurso. */

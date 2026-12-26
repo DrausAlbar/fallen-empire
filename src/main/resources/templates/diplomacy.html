@@ -1,198 +1,99 @@
 <!DOCTYPE html>
+<!-- Alianza (web de colonias, docs/web-colonias.md): marco común de fragments/colonias_fr.html, las invitaciones a una
+     alianza y la del jugador, o fundar una. Los tratados, en treaties.html. Piezas comunes en dominio-resumen.css y
+     colonias-web.css (tablas, formularios); las propias, en diplomacy.css. page = DiplomacyViewService.Page,
+     frame = DomainFrame. -->
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
-
-<head th:replace="~{fragments/fe_fr.html :: fe_head}">
-    Error: Head -fe
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Alianza', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+    <link rel="stylesheet" th:href="@{/css/diplomacy.css}">
 </head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
 
-<body>
-<header th:replace="~{fragments/fe_fr.html :: fe_header_bare}"></header>
+<div class="cw-principal" th:with="g=${frame.gameId()}">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
 
-<main class="co-page">
-<link rel="stylesheet" th:href="@{/css/colony.css}">
-<link rel="stylesheet" th:href="@{/css/diplomacy.css}">
-    <div th:replace="~{fragments/colony_fr.html :: coHead(${page.head()}, 'Diplomacia')}"></div>
-    <div th:replace="~{fragments/colony_fr.html :: coFlash}"></div>
-    <p class="co-note">Sin tratados, los imperios son neutrales: sus flotas se cruzan sin combatir y nadie puede
-        asediar a otro. Para atacar hay que declarar la guerra, que empieza dentro de
-        <b th:text="${page.warNotice()}"></b> y se anuncia a todos. Un tratado roto también avisa a todos y deja de
-        valer pasado ese plazo.</p>
-    <p class="co-warn" th:unless="${page.free()}">Tu alianza no permite tratados libres: los tratados con otros
-        imperios los firma su líder.</p>
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Alianza')}"></h2>
+        <th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block>
 
-    <!-- Propuestas recibidas y enviadas -->
-    <section class="dp-block" th:unless="${#lists.isEmpty(page.incoming()) and #lists.isEmpty(page.invites())}">
-        <h4 class="co-section">Propuestas recibidas</h4>
-        <table class="co-table">
-            <thead><tr><th>De</th><th>Tratado</th><th>Detalle</th><th>Caduca en</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="p : ${page.incoming()}">
-                <td th:text="${p.player()}"></td>
-                <td th:text="${p.type()}"></td>
-                <td class="co-small" th:text="${p.detail()}"></td>
-                <td th:text="${p.expires()}"></td>
-                <td class="dp-actions">
-                    <form method="post" th:action="@{/games/{id}/diplomacy/treaties/{t}/accept(id=${page.head().gameId()},t=${p.id()})}">
-                        <button type="submit" class="fe-btn">Aceptar</button></form>
-                    <form method="post" th:action="@{/games/{id}/diplomacy/treaties/{t}/reject(id=${page.head().gameId()},t=${p.id()})}">
-                        <button type="submit" class="fe-btn">Rechazar</button></form>
-                </td>
-            </tr>
-            <tr th:each="i : ${page.invites()}">
-                <td th:text="${i.alliance()}"></td>
-                <td>Entrar en la alianza</td>
-                <td></td>
-                <td th:text="${i.expires()}"></td>
-                <td class="dp-actions">
-                    <form method="post" th:action="@{/games/{id}/diplomacy/alliance/invites/{m}(id=${page.head().gameId()},m=${i.memberId()})}">
-                        <input type="hidden" name="accept" value="true">
-                        <button type="submit" class="fe-btn">Entrar</button></form>
-                    <form method="post" th:action="@{/games/{id}/diplomacy/alliance/invites/{m}(id=${page.head().gameId()},m=${i.memberId()})}">
-                        <input type="hidden" name="accept" value="false">
-                        <button type="submit" class="fe-btn">Rechazar</button></form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-
-    <section class="dp-block" th:unless="${#lists.isEmpty(page.outgoing())}">
-        <h4 class="co-section">Propuestas enviadas</h4>
-        <table class="co-table">
-            <thead><tr><th>A</th><th>Tratado</th><th>Detalle</th><th>Caduca en</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="p : ${page.outgoing()}">
-                <td th:text="${p.player()}"></td>
-                <td th:text="${p.type()}"></td>
-                <td class="co-small" th:text="${p.detail()}"></td>
-                <td th:text="${p.expires()}"></td>
-                <td class="dp-actions">
-                    <form method="post" th:action="@{/games/{id}/diplomacy/treaties/{t}/reject(id=${page.head().gameId()},t=${p.id()})}">
-                        <button type="submit" class="fe-btn">Retirar</button></form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-
-    <!-- Imperios de la partida -->
-    <section class="dp-block">
-        <h4 class="co-section">Imperios</h4>
-        <p class="co-note" th:if="${#lists.isEmpty(page.others())}">No hay otros imperios en la partida.</p>
-        <table class="co-table" th:unless="${#lists.isEmpty(page.others())}">
-            <thead><tr><th>Jugador</th><th>Alianza</th><th>Relación</th><th>Tratados</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="o : ${page.others()}">
-                <td th:text="${o.name()}"></td>
-                <td th:text="${o.alliance()}"></td>
-                <td><span class="dp-rel" th:classappend="${'dp-rel-' + o.relationKind()}" th:text="${o.relation()}"></span></td>
-                <td class="co-small" th:text="${#strings.listJoin(o.treaties(), ', ')}"></td>
-                <td class="dp-actions">
-                    <form method="post" th:if="${o.invitable()}"
-                          th:action="@{/games/{id}/diplomacy/alliance/invite(id=${page.head().gameId()})}">
-                        <input type="hidden" name="player" th:value="${o.playerId()}">
-                        <button type="submit" class="fe-btn">Invitar a la alianza</button></form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-
-        <form method="post" class="co-box dp-propose" th:unless="${#lists.isEmpty(page.others())}"
-              th:action="@{/games/{id}/diplomacy/propose(id=${page.head().gameId()})}">
-            <h5>Proponer un tratado o declarar la guerra</h5>
-            <label>Imperio
-                <select class="form-select form-select-sm" name="player">
-                    <option th:each="o : ${page.others()}" th:unless="${o.allied()}" th:value="${o.playerId()}"
-                            th:text="${o.name()}"></option>
-                </select></label>
-            <label>Tratado
-                <select class="form-select form-select-sm" name="type">
-                    <option th:each="t : ${page.types()}" th:value="${t.value()}" th:text="${t.label()}"
-                            th:title="${t.description()}"></option>
-                </select></label>
-            <label>Ciclos <span class="co-small">(no agresión)</span>
-                <input class="form-control form-control-sm" type="number" name="cycles" th:min="${page.minCycles()}"
-                       th:max="${page.maxCycles()}" th:value="${page.defaultCycles()}"></label>
-            <label>Tributo % <span class="co-small">(protectorado)</span>
-                <input class="form-control form-control-sm" type="number" name="tribute" th:min="${page.minTribute()}"
-                       th:max="${page.maxTribute()}" th:value="${page.defaultTribute()}"></label>
-            <label>Papel <span class="co-small">(protectorado)</span>
-                <select class="form-select form-select-sm" name="role">
-                    <option value="protector">Yo protejo</option>
-                    <option value="vassal">Yo soy el vasallo</option>
-                </select></label>
-            <button type="submit" class="fe-btn">Enviar</button>
-            <dl class="dp-types">
-                <th:block th:each="t : ${page.types()}">
-                    <dt th:text="${t.label()}"></dt>
-                    <dd th:text="${t.description()}"></dd>
-                </th:block>
-            </dl>
-        </form>
-    </section>
-
-    <!-- Tratados en vigor -->
-    <section class="dp-block">
-        <h4 class="co-section">Tus tratados</h4>
-        <p class="co-note" th:if="${#lists.isEmpty(page.treaties())}">No tienes tratados en vigor.</p>
-        <table class="co-table" th:unless="${#lists.isEmpty(page.treaties())}">
-            <thead><tr><th>Con</th><th>Tratado</th><th>Detalle</th><th>Estado</th><th></th></tr></thead>
-            <tbody>
-            <tr th:each="t : ${page.treaties()}">
-                <td th:text="${t.player()}"></td>
-                <td th:text="${t.type()}"></td>
-                <td class="co-small" th:text="${t.detail()}"></td>
-                <td th:text="${t.status()}"></td>
-                <td class="dp-actions">
-                    <form method="post" th:if="${t.breakable()}"
-                          th:action="@{/games/{id}/diplomacy/treaties/{x}/break(id=${page.head().gameId()},x=${t.id()})}">
-                        <button type="submit" class="fe-btn">Romper</button></form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-
-    <!-- Alianza -->
-    <section class="dp-block">
-        <h4 class="co-section">Alianza</h4>
-        <th:block th:if="${page.alliance() != null}" th:with="a=${page.alliance()}">
-            <p class="co-note"><b th:text="${a.name()}"></b> · líder <b th:text="${a.leader()}"></b> ·
-                <span th:text="${a.freeTreaties() ? 'tratados libres' : 'los tratados los firma el líder'}"></span></p>
-            <table class="co-table">
-                <thead><tr><th>Miembro</th><th>Estado</th></tr></thead>
-                <tbody>
-                <tr th:each="m : ${a.members()}">
-                    <td><span th:text="${m.name()}"></span> <span class="co-tag" th:if="${m.leader()}">Líder</span></td>
-                    <td th:text="${m.status()}"></td>
-                </tr>
-                </tbody>
-            </table>
-            <div class="dp-actions">
-                <form method="post" th:if="${a.amLeader()}"
-                      th:action="@{/games/{id}/diplomacy/alliance/free(id=${page.head().gameId()})}">
-                    <input type="hidden" name="free" th:value="${!a.freeTreaties()}">
-                    <button type="submit" class="fe-btn"
-                            th:text="${a.freeTreaties() ? 'Firmar yo los tratados' : 'Permitir tratados libres'}"></button></form>
-                <form method="post" th:unless="${a.leaving()}"
-                      th:action="@{/games/{id}/diplomacy/alliance/leave(id=${page.head().gameId()})}">
-                    <button type="submit" class="fe-btn">Salir de la alianza</button></form>
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dp-invitaciones"
+                 th:unless="${#lists.isEmpty(page.invites())}">
+            <header><h3 id="dp-invitaciones">Invitaciones</h3></header>
+            <div class="dp-tabla">
+                <table class="cw-tabla">
+                    <thead><tr><th>Alianza</th><th>Invitación</th><th>Caduca en</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="i : ${page.invites()}">
+                        <td th:text="${i.alliance()}"></td>
+                        <td class="mercancia">Entrar en la alianza</td>
+                        <td class="num" th:text="${i.expires()}"></td>
+                        <td><div class="dp-acciones">
+                            <form method="post" th:action="@{/games/{g}/diplomacy/alliance/invites/{m}(g=${g},m=${i.memberId()})}">
+                                <input type="hidden" name="accept" value="true">
+                                <button type="submit" class="dr-accion principal">Entrar</button></form>
+                            <form method="post" th:action="@{/games/{g}/diplomacy/alliance/invites/{m}(g=${g},m=${i.memberId()})}">
+                                <input type="hidden" name="accept" value="false">
+                                <button type="submit" class="dr-accion">Rechazar</button></form>
+                        </div></td>
+                    </tr>
+                    </tbody>
+                </table>
             </div>
-            <p class="co-small">Los miembros no se combaten, comparten lo que ven, pasan libremente por sus sistemas, se
-                defienden si atacan a uno y ganan juntos: sus puntos de sector se suman.</p>
-        </th:block>
-        <form method="post" class="co-box dp-propose" th:if="${page.alliance() == null}"
-              th:action="@{/games/{id}/diplomacy/alliance(id=${page.head().gameId()})}">
-            <h5>Fundar una alianza</h5>
-            <label>Nombre <input class="form-control form-control-sm" name="name" maxlength="40" required></label>
-            <label class="dp-check"><input type="checkbox" name="free" value="true" checked> Tratados libres</label>
-            <button type="submit" class="fe-btn">Fundar</button>
-            <p class="co-small">Con tratados libres cada miembro firma con quien quiera; si no, los firma el líder por
-                todos.</p>
-        </form>
-    </section>
-</main>
+        </section>
 
-<footer th:replace="~{fragments/fe_fr.html :: fe_footer_bare}"></footer>
+        <!-- Alianza -->
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="dp-alianza">
+            <header>
+                <h3 id="dp-alianza">Alianza</h3>
+                <ul class="dr-cifras" th:if="${page.alliance() != null}" th:with="a=${page.alliance()}">
+                    <li><strong th:text="${a.name()}"></strong></li>
+                    <li>líder <strong th:text="${a.leader()}"></strong></li>
+                    <li th:text="${a.freeTreaties() ? 'tratados libres' : 'los tratados los firma el líder'}"></li>
+                </ul>
+            </header>
+            <th:block th:if="${page.alliance() != null}" th:with="a=${page.alliance()}">
+                <div class="dp-tabla">
+                    <table class="cw-tabla">
+                        <thead><tr><th>Miembro</th><th>Estado</th></tr></thead>
+                        <tbody>
+                        <tr th:each="m : ${a.members()}">
+                            <td><span th:text="${m.name()}"></span> <span class="dr-estado" th:if="${m.leader()}">Líder</span></td>
+                            <td th:text="${m.status()}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="dr-acciones">
+                    <form method="post" th:if="${a.amLeader()}"
+                          th:action="@{/games/{g}/diplomacy/alliance/free(g=${g})}">
+                        <input type="hidden" name="free" th:value="${!a.freeTreaties()}">
+                        <button type="submit" class="dr-accion"
+                                th:text="${a.freeTreaties() ? 'Firmar yo los tratados' : 'Permitir tratados libres'}"></button></form>
+                    <form method="post" th:unless="${a.leaving()}"
+                          th:action="@{/games/{g}/diplomacy/alliance/leave(g=${g})}">
+                        <button type="submit" class="dr-accion peligro">Salir de la alianza</button></form>
+                </div>
+                <p class="dr-nota">Los miembros no se combaten, comparten lo que ven, pasan libremente por sus
+                    sistemas, se defienden si atacan a uno y ganan juntos: sus puntos de sector se suman.</p>
+            </th:block>
+            <th:block th:if="${page.alliance() == null}">
+                <h4 class="dr-sub dp-primero">Fundar una alianza</h4>
+                <form method="post" class="cw-form" th:action="@{/games/{g}/diplomacy/alliance(g=${g})}">
+                    <label class="cw-campo dp-nombre">Nombre <input class="cw-control" name="name" maxlength="40" required></label>
+                    <label class="cw-campo check"><input type="checkbox" name="free" value="true" checked>
+                        Tratados libres</label>
+                    <button type="submit" class="dr-accion principal">Fundar</button>
+                </form>
+                <p class="dr-nota">Con tratados libres cada miembro firma con quien quiera; si no, los firma el líder
+                    por todos.</p>
+            </th:block>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
 </body>
 </html>

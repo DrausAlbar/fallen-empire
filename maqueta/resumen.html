@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<!-- Maqueta del resumen: combates y ataques, comercio y rutas, y avisos de los sectores con colonias (edificios
+     terminados, almacenes, suministros…), una sección por pestaña. Misma plantilla que colonias.html (css/colonias-web.css); lo propio de esta página en
+     css/dominio-resumen.css. Datos de relleno: tipos del catálogo real, nombres y cifras inventados. -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Resumen</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <link rel="stylesheet" href="/css/dominio-resumen.css">
+    <link rel="stylesheet" href="/herramientas.css">
+</head>
+<body class="cw orn-imperial">
+
+<header class="cw-banner corto">
+    <div class="cw-banner-fondo" id="cw-banner-fondo"></div>
+    <span class="cw-banner-hueco">Imagen de cabecera · 1920 × 260</span>
+
+    <nav class="orn-nav cw-nav" aria-label="Principal">
+        <a href="/">Inicio</a>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn activo" aria-expanded="false" aria-controls="menu-colonias">Colonias</button>
+            <ul class="cw-menu-lista" id="menu-colonias">
+                <li><a href="/resumen.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Resumen</a></li>
+                <li><a href="/colonias.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis colonias</a></li>
+                <li><a href="/dominio.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Dominio</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Recursos</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Construcciones</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-flotas">Flotas</button>
+            <ul class="cw-menu-lista" id="menu-flotas">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis flotas</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Astillero</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Logística</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-diplomacia">Diplomacia</button>
+            <ul class="cw-menu-lista" id="menu-diplomacia">
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Facciones</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Tratados</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Alianzas</a></li>
+            </ul>
+        </div>
+        <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+        <div class="cw-menu">
+            <button type="button" class="cw-menu-btn" aria-expanded="false" aria-controls="menu-galaxia">Galaxia</button>
+            <ul class="cw-menu-lista" id="menu-galaxia">
+                <li><a href="/mapa.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mapa</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Sectores</a></li>
+                <li><a href="/planetas.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Planetas (prueba)</a></li>
+                <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Crónica del imperio</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Datos del jugador -->
+    <section class="cw-jugador" aria-label="Jugador">
+        <div class="cw-avatar">Avatar</div>
+        <div>
+            <h1 class="cw-jugador-nombre">NombreDeJugador</h1>
+            <p class="cw-jugador-alianza"><span class="etiqueta">[TAG]</span>Nombre de la alianza</p>
+            <ul class="cw-titulos" aria-label="Títulos">
+                <li class="cw-titulo principal"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Título principal</li>
+                <li class="cw-titulo"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Gobernador de sector</li>
+                <li class="cw-titulo"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Fundador</li>
+            </ul>
+        </div>
+
+        <!-- El lugar que se está viendo. En el juego solo va el que toque: dominio en las páginas generales (como esta),
+             sistema, planeta o sector en las suyas. En la maqueta se cambia desde el panel de pruebas. -->
+        <section class="cw-lugar" data-lugar="dominio" aria-label="Tu dominio">
+            <svg class="cw-lugar-emblema" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-medallon"/></svg>
+            <p class="cw-lugar-etiqueta">Tu dominio</p>
+            <h2 class="cw-lugar-nombre">Dominio de NombreDeJugador</h2>
+            <ul class="cw-lugar-datos">
+                <li>3 colonias · 2 sistemas · 2 sectores</li>
+                <li>19 650 habitantes · 4 flotas</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Sectores dominados:</span> Sector 5 (Periferia)</p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="sistema" aria-label="Sistema" hidden>
+            <span class="cw-lugar-imagen" data-estrella-tipo="amarilla" data-estrella-semilla="12" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Sistema</p>
+            <h2 class="cw-lugar-nombre">A-12</h2>
+            <ul class="cw-lugar-datos">
+                <li>Estrella amarilla · energía solar 100 %</li>
+                <li>7 planetas · Sector 4 (Brazo espiral)</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="planeta" aria-label="Planeta" hidden>
+            <span class="cw-lugar-imagen" data-planeta-tipo="continental" data-planeta-semilla="1234" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Planeta</p>
+            <h2 class="cw-lugar-nombre">A-12 III</h2>
+            <ul class="cw-lugar-datos">
+                <li>Continental · Grande · habitabilidad 80 %</li>
+                <li>Colonia natal de NombreDeJugador</li>
+                <li>Sistema A-12 · Sector 4</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+
+        <section class="cw-lugar" data-lugar="sector" aria-label="Sector" hidden>
+            <span class="cw-lugar-imagen sector" data-sector-tipo="brazo-espiral" data-sector-semilla="4" aria-hidden="true"></span>
+            <p class="cw-lugar-etiqueta">Sector</p>
+            <h2 class="cw-lugar-nombre">Sector 4</h2>
+            <ul class="cw-lugar-datos">
+                <li>Brazo espiral · 7 sistemas</li>
+                <li>Tu poder político: 34 de 120</li>
+            </ul>
+            <p class="cw-lugar-domina"><span class="etiqueta">Domina el sector:</span> OtroJugador <span class="alianza">[ALI] Alianza rival</span></p>
+        </section>
+    </section>
+</header>
+
+<!-- Recursos globales del dominio (el nombre "Dominio" puede cambiar con las políticas: en el juego saldrá del modelo) -->
+<div class="cw-recursos" aria-label="Recursos del dominio">
+    <ul>
+        <li class="cw-rec creditos" title="Créditos"><img class="fe-rec" src="/images/resources/v1/creditos.svg" alt=""><span class="valor">1 245 300</span><span class="nombre">Créditos</span></li>
+        <li class="cw-rec investigacion" title="Investigación"><img class="fe-rec" src="/images/resources/v1/RES059.svg" alt=""><span class="valor">3480</span><span class="nombre">Investigación</span></li>
+        <li class="cw-rec politico" title="Control político"><img class="fe-rec" src="/images/resources/v1/RES060.svg" alt=""><span class="valor">212</span><span class="nombre">Control político</span></li>
+        <li class="cw-rec diplomatico" title="Influencia diplomática"><img class="fe-rec" src="/images/resources/v1/RES061.svg" alt=""><span class="valor">95</span><span class="nombre">Influencia diplomática</span></li>
+        <li class="cw-rec vacio" title="Hueco para un recurso futuro"><svg aria-hidden="true"><use href="/images/icons/recursos.svg#rec-vacio"/></svg><span class="valor">—</span></li>
+        <li class="cw-rec vacio" title="Hueco para un recurso futuro"><svg aria-hidden="true"><use href="/images/icons/recursos.svg#rec-vacio"/></svg><span class="valor">—</span></li>
+    </ul>
+</div>
+
+
+<div class="cw-principal">
+    <nav class="cw-vnav" aria-label="Secciones">
+        <h3>Colonias</h3>
+        <ul>
+            <li><a href="/resumen.html" class="activo" aria-current="page"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Resumen</a></li>
+            <li><a href="/colonias.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Mis colonias</a></li>
+            <li><a href="/dominio.html"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Dominio</a>
+                <ul class="cw-vnav-sub" aria-label="Dominio">
+                    <li><a href="/dominio.html">Sectores</a></li>
+                    <li><a href="/sector.html">Sistemas</a></li>
+                    <li><a href="/colonias.html">Colonias</a></li>
+                </ul>
+            </li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Producción</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Almacenes</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Población</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Construcciones</a></li>
+        </ul>
+        <h3>Dominio</h3>
+        <ul>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Investigación</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Políticas</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Comercio</a></li>
+            <li><a href="#"><svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>Logística</a></li>
+        </ul>
+    </nav>
+
+    <main class="cw-centro">
+        <h2 class="orn-titulo">
+            <svg class="orn-ala" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+            <span>Resumen</span>
+            <svg class="orn-ala der" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+        </h2>
+
+        <!-- Pestañas: cambian la sección que se ve debajo (js/colonias-pestanas.js). El número es de sucesos abiertos. -->
+        <div class="cw-pestanas" role="tablist" aria-label="Secciones del resumen">
+            <button type="button" class="cw-pestana" role="tab" id="pes-combates" aria-controls="combates" aria-selected="true">
+                Combates y ataques <span class="aviso-num peligro" aria-label="3 sucesos">3</span>
+            </button>
+            <button type="button" class="cw-pestana" role="tab" id="pes-comercio" aria-controls="comercio" aria-selected="false">Comercio y rutas</button>
+            <button type="button" class="cw-pestana" role="tab" id="pes-sectores" aria-controls="sectores" aria-selected="false">
+                Sectores <span class="aviso-num aviso" aria-label="8 avisos">8</span>
+            </button>
+        </div>
+
+        <!-- 1. Combates y ataques -->
+        <section class="orn-panel cw-franja seccion dr-seccion" id="combates" role="tabpanel" aria-labelledby="pes-combates">
+            <header>
+                <h3 id="dr-combates">Combates y ataques</h3>
+                <ul class="dr-cifras">
+                    <li><strong>1</strong> combate en curso</li>
+                    <li><strong>1</strong> ataque en camino</li>
+                    <li><strong>1</strong> asedio tuyo</li>
+                </ul>
+            </header>
+            <div class="dr-alertas">
+                <article class="cw-franja dr-alerta peligro">
+                    <h4>Combate en A-15</h4>
+                    <span class="dr-estado">En combate</span>
+                    <p class="dr-donde">Sistema A-15 · Sector 4 · ronda 14</p>
+                    <span class="dr-tiempo">Siguiente ronda en 3 min</span>
+                    <dl class="dr-datos">
+                        <div><dt>Tu flota:</dt><dd>1.ª Flota (9 naves)</dd></div>
+                        <div><dt>Contra:</dt><dd class="dr-rival">Piratas (≈ 6 naves)</dd></div>
+                        <div><dt>Postura:</dt><dd>Combatir con prudencia</dd></div>
+                    </dl>
+                    <div class="dr-fuerzas">
+                        <span class="tuyo">Tus fuerzas 62 %</span>
+                        <div class="dr-fuerzas-barra" style="--tuyo: 62%" role="img" aria-label="Tus fuerzas 62 %, las suyas 38 %"></div>
+                        <span class="suyo">38 % suyas</span>
+                    </div>
+                    <div class="dr-acciones">
+                        <button type="button" class="dr-accion principal">Ver combate</button>
+                        <button type="button" class="dr-accion">Cambiar postura</button>
+                        <button type="button" class="dr-accion">Enviar refuerzos</button>
+                        <button type="button" class="dr-accion">Retirarse</button>
+                    </div>
+                </article>
+
+                <article class="cw-franja dr-alerta aviso">
+                    <h4>Ataque en camino a Colonia 2</h4>
+                    <span class="dr-estado">Ataque entrante</span>
+                    <p class="dr-donde">A-12 II · Sistema A-12 · Sector 4</p>
+                    <span class="dr-tiempo">Llega en 2 h 14 min</span>
+                    <dl class="dr-datos">
+                        <div><dt>Atacante:</dt><dd><span class="dr-rival">OtroJugador</span> <span class="dr-alianza">[ALI] Alianza rival</span></dd></div>
+                        <div><dt>Intención:</dt><dd>Bloquear</dd></div>
+                        <div><dt>Fuerza estimada:</dt><dd>≈ 7 naves</dd></div>
+                        <div><dt>Defensas:</dt><dd>2 baterías orbitales</dd></div>
+                    </dl>
+                    <p class="dr-nota">Protección imperial: la colonia no se puede saquear ni conquistar, pero sí bloquear.</p>
+                    <div class="dr-acciones">
+                        <button type="button" class="dr-accion principal">Preparar defensa</button>
+                        <button type="button" class="dr-accion">Ver flota enemiga</button>
+                    </div>
+                </article>
+
+                <article class="cw-franja dr-alerta info">
+                    <h4>Bloqueo de A-15 III</h4>
+                    <span class="dr-estado">Asedio tuyo</span>
+                    <p class="dr-donde">Colonia de <span class="dr-rival">OtroJugador</span> · Sistema A-15 · Sector 4</p>
+                    <span class="dr-tiempo">Quedan 5 h 40 min</span>
+                    <dl class="dr-datos">
+                        <div><dt>Tu flota:</dt><dd>2.ª Flota (5 naves)</dd></div>
+                        <div><dt>Objetivo:</dt><dd>Cortar la salida de mercancías y la logística</dd></div>
+                    </dl>
+                    <div class="dr-fuerzas">
+                        <span class="tuyo">Progreso</span>
+                        <div class="dr-barra" style="--valor: 53%" role="img" aria-label="Progreso del bloqueo: 53 %"></div>
+                        <span>53 %</span>
+                    </div>
+                    <div class="dr-acciones">
+                        <button type="button" class="dr-accion principal">Ver asedio</button>
+                        <button type="button" class="dr-accion">Levantar el bloqueo</button>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- 2. Comercio y rutas -->
+        <section class="orn-panel cw-franja seccion dr-seccion" id="comercio" role="tabpanel" aria-labelledby="pes-comercio" hidden>
+            <header>
+                <h3 id="dr-comercio">Comercio y rutas</h3>
+                <ul class="dr-cifras">
+                    <li><strong>6</strong> cargueros (4 en ruta)</li>
+                    <li><strong>4</strong> órdenes logísticas</li>
+                    <li>cumplimiento medio <strong>74 %</strong></li>
+                    <li>mercado, 7 días: <strong class="dr-saldo ingreso">+48 200</strong> créditos</li>
+                </ul>
+            </header>
+
+            <h4 class="dr-sub">Órdenes logísticas</h4>
+            <div class="dr-tabla-envoltura">
+                <table class="cw-tabla">
+                    <thead>
+                        <tr><th>Mercancía</th><th>Ruta</th><th class="num">Por día</th><th>Cumplimiento</th><th class="num">Cargueros</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="mercancia">Acero</td>
+                            <td class="dr-ruta">Colonia natal<span class="flecha">→</span>Colonia 2<small>Dentro de A-12</small></td>
+                            <td class="num">120 t</td>
+                            <td class="ok"><div class="dr-cumple"><div class="dr-barra" style="--valor: 100%"></div><span>100 %</span></div></td>
+                            <td class="num">1</td>
+                        </tr>
+                        <tr>
+                            <td class="mercancia">Alimentos procesados</td>
+                            <td class="dr-ruta">Colonia natal<span class="flecha">→</span>Colonia 3<small>A-12 → A-14 → C-03 → C-07 · 3 saltos</small></td>
+                            <td class="num">80 t</td>
+                            <td class="aviso"><div class="dr-cumple"><div class="dr-barra" style="--valor: 64%"></div><span>64 %</span></div><span class="dr-motivo">Faltan naves</span></td>
+                            <td class="num">2</td>
+                        </tr>
+                        <tr>
+                            <td class="mercancia">Hidrógeno</td>
+                            <td class="dr-ruta">Colonia 3<span class="flecha">→</span>Colonia natal<small>C-07 → C-03 → A-14 → A-12 · 3 saltos</small></td>
+                            <td class="num">200 u</td>
+                            <td class="ok"><div class="dr-cumple"><div class="dr-barra" style="--valor: 100%"></div><span>100 %</span></div></td>
+                            <td class="num">2</td>
+                        </tr>
+                        <tr>
+                            <td class="mercancia">Combustible</td>
+                            <td class="dr-ruta">Colonia natal<span class="flecha">→</span>Mercado imperial<small>A-12 → A-15 → B-01 · 2 saltos</small></td>
+                            <td class="num">50 u</td>
+                            <td class="peligro"><div class="dr-cumple"><div class="dr-barra" style="--valor: 30%"></div><span>30 %</span></div><span class="dr-motivo">Piratas en A-15</span></td>
+                            <td class="num">1</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h4 class="dr-sub">Operaciones de mercado recientes</h4>
+            <div class="dr-tabla-envoltura">
+                <table class="cw-tabla">
+                    <thead>
+                        <tr><th>Operación</th><th>Mercado</th><th class="num">Cantidad</th><th class="num">Créditos</th><th class="num">Hace</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Venta de <span class="mercancia">Hematita</span></td><td>Mercado imperial (núcleo)</td><td class="num">400 t</td><td class="num dr-saldo ingreso">+18 400</td><td class="num">3 h</td></tr>
+                        <tr><td>Compra de <span class="mercancia">Procesadores</span></td><td>Estación legitimista</td><td class="num">60 u</td><td class="num dr-saldo gasto">−9 600</td><td class="num">9 h</td></tr>
+                        <tr><td>Venta de <span class="mercancia">Alimentos procesados</span></td><td>Estación autonomista</td><td class="num">250 t</td><td class="num dr-saldo ingreso">+11 250</td><td class="num">1 d</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h4 class="dr-sub">Contratos con otros jugadores</h4>
+            <p class="dr-vacio">Sin contratos activos.</p>
+        </section>
+
+        <!-- 3. Avisos de los sectores con colonias: lo que pasa en ellos (construcciones, almacenes, suministros…) -->
+        <section class="orn-panel cw-franja seccion dr-seccion" id="sectores" role="tabpanel" aria-labelledby="pes-sectores" hidden>
+            <header>
+                <h3 id="dr-sectores">Avisos de los sectores</h3>
+                <ul class="dr-cifras">
+                    <li><strong>8</strong> avisos</li>
+                    <li><strong>2</strong> urgentes</li>
+                    <li><a class="dr-enlace" href="/dominio.html">Ver los sectores en Dominio →</a></li>
+                </ul>
+            </header>
+
+            <div class="dr-avisos-sector">
+                <h4 class="dr-sub">Sector 4 · Brazo espiral</h4>
+                <ul class="dr-avisos">
+                    <li class="cw-franja dr-aviso peligro">
+                        <span class="dr-aviso-tipo">Suministro</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Suministro cortado: Combustible</strong>
+                            <span>Orden Colonia natal → Mercado imperial · piratas en A-15</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 40 min</span>
+                        <button type="button" class="dr-accion">Ver orden</button>
+                    </li>
+                    <li class="cw-franja dr-aviso peligro">
+                        <span class="dr-aviso-tipo">Suministro</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Colonia 2: alimentos para 9 h</strong>
+                            <span>A-12 II · consume 140 t/día y recibe 80 t/día</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 1 h</span>
+                        <button type="button" class="dr-accion">Ver colonia</button>
+                    </li>
+                    <li class="cw-franja dr-aviso aviso">
+                        <span class="dr-aviso-tipo">Almacén</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Almacén casi lleno: Hematita al 96 %</strong>
+                            <span>Colonia natal · A-12 III · la mina se detendrá en 1 h 10 min</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 2 h</span>
+                        <button type="button" class="dr-accion">Ver almacén</button>
+                    </li>
+                    <li class="cw-franja dr-aviso ok">
+                        <span class="dr-aviso-tipo">Construcción</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Refinería metalúrgica terminada</strong>
+                            <span>Colonia natal · A-12 III · ya produce Acero</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 20 min</span>
+                        <button type="button" class="dr-accion">Ver colonia</button>
+                    </li>
+                    <li class="cw-franja dr-aviso info">
+                        <span class="dr-aviso-tipo">Sector</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Flota desconocida en A-17</strong>
+                            <span>Detectada por los sensores de Colonia natal · 4 firmas</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 3 h</span>
+                        <button type="button" class="dr-accion">Ver sistema</button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="dr-avisos-sector">
+                <h4 class="dr-sub">Sector 5 · Periferia</h4>
+                <ul class="dr-avisos">
+                    <li class="cw-franja dr-aviso aviso">
+                        <span class="dr-aviso-tipo">Almacén</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Almacén lleno: Hidrógeno al 100 %</strong>
+                            <span>Colonia 3 · C-07 III · la gasífera está parada</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 5 h</span>
+                        <button type="button" class="dr-accion">Ver almacén</button>
+                    </li>
+                    <li class="cw-franja dr-aviso ok">
+                        <span class="dr-aviso-tipo">Construcción</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Planta alimentaria terminada</strong>
+                            <span>Colonia 3 · C-07 III</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 6 h</span>
+                        <button type="button" class="dr-accion">Ver colonia</button>
+                    </li>
+                    <li class="cw-franja dr-aviso info">
+                        <span class="dr-aviso-tipo">Sector</span>
+                        <div class="dr-aviso-texto">
+                            <strong>Tu poder político en el sector sube a 22 de 30</strong>
+                            <span>Sigues dominando el Sector 5</span>
+                        </div>
+                        <span class="dr-aviso-hace">hace 1 d</span>
+                    </li>
+                </ul>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="/js/colonias-nav.js" defer></script>
+<script src="/js/colonias-pestanas.js" defer></script>
+<script src="/js/imagenes-guardadas.js" defer></script>
+<script src="/js/planeta-3d.js" defer></script>
+<script src="/js/astros.js" defer></script>
+<script src="/js/planetas-miniaturas.js" defer></script>
+<script src="/js/sector-imagen.js" defer></script>
+<script src="/herramientas.js" defer></script>
+</body>
+</html>

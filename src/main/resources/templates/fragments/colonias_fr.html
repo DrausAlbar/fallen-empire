@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
 <!-- Marco común de la web de colonias (docs/web-colonias.md). f = DomainFrame (colony/view/DomainFrameService).
      Estilos en css/fe-ornaments.css (paleta y adornos) y css/colonias-web.css (plantilla); menús en
-     js/colonias-nav.js y tarjetas de categoría en js/colonias-recursos.js.
+     js/colonias-nav.js.
      Cada página: <head th:replace="~{fragments/colonias_fr.html :: cw_head('Título', ~{::link})}"> con sus <link>
      propios dentro, y <body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
      (ornSet elige el set de los adornos de fragments/ornaments_fr.html). -->
@@ -26,7 +26,7 @@
 </head>
 
 <!-- Lo de arriba de todas las páginas interiores: banner corto con la barra de enlaces y el jugador (con el lugar que
-     se está viendo), la barra de recursos globales y las categorías de mercancías -->
+     se está viendo) y la barra de recursos globales -->
 <th:block th:fragment="cw_arriba(f)">
 <header class="cw-banner corto">
     <div class="cw-banner-fondo"></div>
@@ -77,43 +77,21 @@
     <ul>
         <li th:each="r : ${f.resources()}" class="cw-rec" th:classappend="${r.key() + (r.available() ? '' : ' vacio')}"
             th:title="${r.available() ? r.name() : r.name() + ' (próximamente)'}">
-            <svg aria-hidden="true"><use th:href="@{/images/icons/recursos.svg} + '#rec-' + ${r.key()}"/></svg>
+            <img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.icon()})}">
             <span class="valor" th:text="${r.value()}">0</span><span class="nombre" th:text="${r.name()}">Recurso</span>
         </li>
     </ul>
 </div>
-
-<!-- Categorías de mercancías: la suma de los almacenes de todas las colonias -->
-<section class="cw-cats" aria-label="Mercancías de todas las colonias por categoría">
-    <div class="cw-cats-botones">
-        <button th:each="t : ${f.tiers()}" type="button" class="cw-cat-btn" aria-expanded="false"
-                th:aria-controls="${t.id()}" th:data-tier="${t.tier()}"
-                th:title="${t.held() + ' de ' + t.lines().size() + ' con existencias'}"><th:block
-                th:text="${t.name()}"></th:block> <span class="cuenta" th:text="${t.held()}">0</span></button>
-    </div>
-    <div th:each="t : ${f.tiers()}" class="cw-cat-panel cw-franja" role="region" th:aria-label="${t.name()}"
-         th:id="${t.id()}" th:data-tier="${t.tier()}" hidden>
-        <header class="cw-cat-cabecera">
-            <h3 th:text="${t.name()}">Categoría</h3>
-            <span>Suma de todas las colonias</span>
-            <button type="button" class="cw-cat-cerrar" aria-label="Cerrar">×</button>
-        </header>
-        <ul>
-            <li th:each="s : ${t.lines()}" th:classappend="${s.empty()} ? 'cero'"><span th:text="${s.name()}"></span><span><span
-                    class="cantidad" th:text="${s.amount()}"></span><span class="unidad" th:text="${s.unit()}"></span></span></li>
-        </ul>
-    </div>
-</section>
 </th:block>
 
-<!-- Barra de enlaces de arriba (n = DomainNav.Nav): Inicio y los menús. Va dentro del banner (cw_arriba) o sola, en
+<!-- Barra de enlaces de arriba (n = DomainNav.Nav): enlaces directos y menús. Va dentro del banner (cw_arriba) o sola, en
      las páginas a pantalla completa como el mapa. -->
 <nav th:fragment="cw_nav(n)" class="orn-nav cw-nav" aria-label="Principal">
-    <a th:href="@{${n.home().href()}}" th:classappend="${n.home().active()} ? 'activo'"
-       th:attr="aria-current=${n.home().active()} ? 'page'" th:text="${n.home().label()}">Inicio</a>
-    <th:block th:each="m : ${n.menus()}">
-        <svg th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg>
-        <div class="cw-menu">
+    <th:block th:each="m, st : ${n.menus()}">
+        <th:block th:unless="${st.first}"><svg th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg></th:block>
+        <a th:if="${m.direct()}" th:href="@{${m.href()}}" th:classappend="${m.active()} ? 'activo'"
+           th:attr="aria-current=${m.active()} ? 'page'" th:text="${m.label()}">Resumen</a>
+        <div class="cw-menu" th:unless="${m.direct()}">
             <button type="button" class="cw-menu-btn" th:classappend="${m.active()} ? 'activo'"
                     aria-expanded="false" th:aria-controls="${m.id()}" th:text="${m.label()}">Menú</button>
             <ul class="cw-menu-lista" th:id="${m.id()}">
@@ -123,9 +101,9 @@
     </th:block>
 </nav>
 
-<!-- Barra vertical de la izquierda: grupos de enlaces -->
+<!-- Barra lateral: los enlaces de donde se está (DomainSides), por grupos; un grupo vacío no sale -->
 <nav th:fragment="cw_vnav(f)" class="cw-vnav" aria-label="Secciones">
-    <th:block th:each="g : ${f.nav().side()}">
+    <th:block th:each="g : ${f.nav().side()}" th:unless="${#lists.isEmpty(g.links())}">
         <h3 th:text="${g.title()}">Grupo</h3>
         <ul>
             <li th:each="l : ${g.links()}" th:insert="~{fragments/colonias_fr.html :: cw_enlace(${l})}"></li>
@@ -133,11 +111,13 @@
     </th:block>
 </nav>
 
-<!-- Un enlace de un menú o de la barra vertical (l = DomainNav.Link). Sin dirección: página que aún no existe. -->
+<!-- Un enlace de un menú o de la barra lateral (l = DomainNav.Link). Sin dirección: página que aún no existe. -->
 <th:block th:fragment="cw_enlace(l)">
     <a th:if="${l.available()}" th:href="@{${l.href()}}" th:classappend="${l.active()} ? 'activo'"
        th:attr="aria-current=${l.active()} ? 'page'"><svg th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><th:block
-            th:text="${l.label()}"></th:block></a>
+            th:text="${l.label()}"></th:block><span th:if="${l.badge() != null}" class="aviso-num"
+            th:classappend="${l.badge().tone()}" th:text="${l.badge().count()}"
+            th:aria-label="${l.badge().label()}" th:title="${l.badge().label()}">0</span></a>
     <span th:unless="${l.available()}" class="no-disponible" aria-disabled="true"
           th:title="${l.label() + ': próximamente'}"><svg th:replace="~{fragments/ornaments_fr.html :: rombo}"></svg><th:block
             th:text="${l.label()}"></th:block></span>
@@ -151,11 +131,12 @@
     </div>
 </th:block>
 
-<!-- Scripts comunes (al final del cuerpo): menús, categorías y dibujos de planetas, estrellas y sectores -->
+<!-- Scripts comunes (al final del cuerpo): menús y dibujos de planetas, estrellas y sectores -->
 <th:block th:fragment="cw_scripts">
     <script th:src="@{/js/colonias-nav.js}" defer></script>
-    <script th:src="@{/js/colonias-recursos.js}" defer></script>
+    <script th:src="@{/js/imagenes-guardadas.js}" defer></script>
     <script th:src="@{/js/planeta-3d.js}" defer></script>
+    <script th:src="@{/js/astros.js}" defer></script>
     <script th:src="@{/js/planetas-miniaturas.js}" defer></script>
     <script th:src="@{/js/sector-imagen.js}" defer></script>
 </th:block>

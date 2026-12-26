@@ -1,8 +1,8 @@
 /* Plantilla de la web de colonias: banner principal con imagen de fondo y, encima, la barra de enlaces con menús
    desplegables (static/js/colonias-nav.js). Los adornos y la paleta salen de fe-ornaments.css (enlazarlo antes):
    el set de adornos lo elige la clase .orn-<set> de <body>.
-   Páginas interiores: cabecera corta (.cw-banner.corto) con los datos del jugador, barra de recursos globales,
-   categorías de recursos (static/js/colonias-recursos.js) y cuerpo con barra vertical (.cw-principal). */
+   Páginas interiores: cabecera corta (.cw-banner.corto) con los datos del jugador, barra de recursos globales
+   y cuerpo con barra vertical (.cw-principal). */
 
 /* Fondo de toda la web: espacio negro con estrellas, fijo al desplazarse. Las piezas del contenido son
    translúcidas para que se vea detrás. Varias capas de puntos con tamaños de mosaico distintos (números primos
@@ -12,6 +12,17 @@ body.cw {
     color: var(--orn-texto);
     font-family: system-ui, "Segoe UI", sans-serif;
     background-color: color-mix(in srgb, var(--mg-base, #0f172a) 35%, #010205);
+}
+
+/* Estrellas del fondo, quietas al desplazar la página: van en su propia capa (con background-attachment: fixed el
+   navegador las repinta en cada paso del scroll, y en Firefox se nota) */
+body.cw::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    will-change: transform;
     background-image:
         radial-gradient(1.4px 1.4px at 23px 41px, #ffffffcc 50%, transparent 52%),
         radial-gradient(1px 1px at 97px 13px, #ffffffaa 50%, transparent 52%),
@@ -22,7 +33,6 @@ body.cw {
         radial-gradient(1.5px 1.5px at 17px 199px, color-mix(in srgb, var(--orn-claro) 80%, transparent) 50%, transparent 52%),
         radial-gradient(1.3px 1.3px at 277px 151px, color-mix(in srgb, var(--orn-3) 85%, #fff) 50%, transparent 52%);
     background-size: 173px 197px, 241px 211px, 311px 263px, 199px 229px, 257px 283px, 167px 271px, 347px 331px, 389px 359px;
-    background-attachment: fixed;
 }
 
 /* ---------- Banner principal ---------- */
@@ -32,6 +42,9 @@ body.cw {
     flex-direction: column;
     min-height: clamp(380px, 64vh, 680px);
     isolation: isolate;
+    /* por encima de lo que viene después (barra de recursos): los menús de la
+       barra de enlaces se abren hacia abajo y salen del banner. isolation encierra su z-index aquí dentro. */
+    z-index: 40;
 }
 
 /* Imagen de fondo: para ponerla, background-image en .cw-banner-fondo (o la clase con-imagen y la variable
@@ -141,8 +154,7 @@ body.cw {
 /* ---------- Barra de enlaces sobre la imagen ---------- */
 .cw-nav {
     z-index: 10;
-    background: linear-gradient(to bottom, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.45));
-    backdrop-filter: blur(3px);
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.56));
 }
 
 /* Botón que abre un menú: el mismo aspecto que los enlaces de la barra */
@@ -439,8 +451,7 @@ body.cw {
 /* ---------- Barra de recursos globales del dominio ---------- */
 .cw-recursos {
     border-block: 1px solid var(--orn-dim);
-    background: color-mix(in srgb, var(--orn-fondo) 72%, transparent);
-    backdrop-filter: blur(2px);
+    background: color-mix(in srgb, var(--orn-fondo) 84%, transparent);
 }
 
 .cw-recursos ul {
@@ -465,13 +476,9 @@ body.cw {
 
 .cw-rec:first-child { border-left: 1px solid color-mix(in srgb, var(--orn) 20%, transparent); }
 
+/* hueco sin recurso (solo en las maquetas) */
 .cw-rec svg { width: 18px; height: 18px; color: var(--orn); flex: none; }
-
-/* cada recurso global con su color (paleta en fe-ornaments.css) */
-.cw-rec.creditos svg { color: var(--rec-creditos); }
-.cw-rec.investigacion svg { color: var(--rec-investigacion); }
-.cw-rec.politico svg { color: var(--rec-politico); }
-.cw-rec.diplomatico svg { color: var(--rec-diplomatico); }
+.cw-rec .fe-rec { width: 24px; height: 24px; margin: 0; }
 
 .cw-rec .valor { font-family: var(--orn-fuente); font-weight: 600; color: var(--orn-texto-fuerte); }
 
@@ -483,152 +490,9 @@ body.cw {
 }
 
 /* huecos para recursos futuros */
+.cw-rec.vacio .fe-rec { filter: grayscale(0.7); opacity: 0.5; }
 .cw-rec.vacio svg,
 .cw-rec.vacio .valor { color: color-mix(in srgb, var(--orn) 30%, transparent); }
-
-/* ---------- Categorías de recursos: botones que abren la suma de todo el dominio ---------- */
-/* La tarjeta que se abre flota sobre la página (no la empuja hacia abajo). */
-.cw-cats {
-    position: relative;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 12px 24px 0;
-}
-
-.cw-cats-botones {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-}
-
-.cw-cat-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border: 1px solid color-mix(in srgb, var(--orn) 35%, transparent);
-    border-radius: 6px;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--orn) 12%, var(--orn-fondo)), color-mix(in srgb, var(--orn) 4%, var(--orn-fondo)));
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--orn) 18%, transparent), 0 1px 3px rgb(0 0 0 / 0.5);
-    color: var(--orn-texto);
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-
-.cw-cat-btn .cuenta {
-    padding: 0 6px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--orn-2) 20%, transparent);
-    color: var(--orn-2);
-    font-size: 0.7rem;
-    font-variant-numeric: tabular-nums;
-}
-
-/* flecha */
-.cw-cat-btn::after {
-    content: "";
-    width: 5px;
-    height: 5px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: translateY(-2px) rotate(45deg);
-    transition: transform 0.15s;
-}
-
-.cw-cat-btn:hover,
-.cw-cat-btn:focus-visible {
-    border-color: var(--orn-dim);
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--orn) 20%, var(--orn-fondo)), color-mix(in srgb, var(--orn) 8%, var(--orn-fondo)));
-    color: var(--orn);
-}
-
-.cw-cat-btn[aria-expanded="true"] {
-    border-color: var(--orn);
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--orn) 28%, var(--orn-fondo)), color-mix(in srgb, var(--orn) 14%, var(--orn-fondo)));
-    color: var(--orn);
-}
-
-.cw-cat-btn[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
-
-/* Tarjeta flotante con los recursos de la categoría */
-.cw-cat-panel {
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 50%;
-    translate: -50% 0;
-    z-index: 30;
-    width: min(920px, calc(100% - 48px));
-    box-sizing: border-box;
-    padding: 14px 20px 16px;
-    border: 1px solid var(--orn-dim);
-    border-top: 2px solid var(--orn);
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--orn-superficie) 92%, #000);
-    box-shadow: 0 18px 40px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(0 0 0 / 0.4);
-}
-
-.cw-cat-panel[hidden] { display: none; }
-
-.cw-cat-cabecera {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid color-mix(in srgb, var(--orn) 25%, transparent);
-}
-
-.cw-cat-cabecera h3 {
-    margin: 0;
-    font-family: var(--orn-fuente);
-    font-size: 0.95rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: var(--orn);
-}
-
-.cw-cat-cabecera span { flex: 1; font-size: 0.75rem; color: var(--orn-dim); }
-
-.cw-cat-cerrar {
-    width: 26px;
-    height: 26px;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    background: none;
-    color: var(--orn-texto);
-    font-size: 1.1rem;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.cw-cat-cerrar:hover,
-.cw-cat-cerrar:focus-visible { border-color: var(--orn-dim); color: var(--orn); }
-
-.cw-cat-panel ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 4px 24px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.cw-cat-panel li {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 4px 0;
-    border-bottom: 1px dotted color-mix(in srgb, var(--orn) 22%, transparent);
-    font-size: 0.88rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.cw-cat-panel .cantidad { color: var(--orn-texto-fuerte); }
-.cw-cat-panel .unidad { color: var(--orn-dim); font-size: 0.75rem; margin-left: 3px; }
 
 /* ---------- Cuerpo de las páginas interiores: barra vertical a la izquierda y contenido ---------- */
 /* Cuerpo a todo el ancho: la barra vertical pegada a la izquierda (con un margen hasta el borde de la web) y el
@@ -653,7 +517,9 @@ body.cw {
         radial-gradient(ellipse 260px 220px at 0% 0%, color-mix(in srgb, var(--orn) 16%, transparent), transparent 70%),
         color-mix(in srgb, #000 55%, var(--orn-fondo));
     box-shadow: 0 6px 22px #0008;
-    overflow: hidden;
+    /* con muchas colonias o flotas se desplaza por dentro */
+    max-height: calc(100vh - 32px);
+    overflow: hidden auto;
 }
 
 .cw-vnav h3 {
@@ -751,7 +617,7 @@ body.cw {
 
 @media (max-width: 860px) {
     .cw-principal { grid-template-columns: 1fr; }
-    .cw-vnav { position: static; border-right: 0; border-bottom: 1px solid var(--orn-dim); }
+    .cw-vnav { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--orn-dim); }
     .cw-jugador { flex-direction: column; text-align: center; }
     .cw-lugar { width: 100%; margin-left: 0; border-left: 0; border-top: 1px solid var(--orn-dim); text-align: left; }
     .cw-titulos { justify-content: center; }
@@ -823,6 +689,8 @@ body.cw {
 }
 
 /* aviso en la pestaña (p. ej. sucesos de combate): círculo con número, en el color de su estado */
+.cw-vnav .aviso-num { margin-left: auto; }
+.cw-vnav .aviso-num,
 .cw-pestana .aviso-num {
     min-width: 1.5em;
     padding: 1px 6px;
@@ -885,44 +753,13 @@ body.cw {
 [data-brillo="cinturon"]     { --brillo: #a08f7c; }
 
 /* ---------- Tiers de mercancías ----------
-   data-tier="0…4" pone --tier (colores fijos en fe-ornaments.css). Lo usan los botones y tarjetas de categoría y
+   data-tier="0…4" pone --tier (colores fijos en fe-ornaments.css). Lo usa
    cualquier pieza que muestre mercancías de un tier. */
 [data-tier="0"] { --tier: var(--tier-0); }
 [data-tier="1"] { --tier: var(--tier-1); }
 [data-tier="2"] { --tier: var(--tier-2); }
 [data-tier="3"] { --tier: var(--tier-3); }
 [data-tier="4"] { --tier: var(--tier-4); }
-
-/* botón de categoría: piloto del color de su tier a la izquierda y la cuenta en su color */
-.cw-cat-btn[data-tier]::before {
-    content: "";
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--tier);
-    box-shadow: 0 0 6px var(--tier);
-    transform: rotate(45deg);
-}
-.cw-cat-btn[data-tier] { border-color: color-mix(in srgb, var(--tier) 40%, transparent); }
-.cw-cat-btn[data-tier] .cuenta { background: color-mix(in srgb, var(--tier) 20%, transparent); color: var(--tier); }
-.cw-cat-btn[data-tier][aria-expanded="true"] { border-color: var(--tier); }
-
-/* tarjeta flotante de la categoría: título y filete en el color del tier */
-.cw-cat-panel[data-tier] { --brillo: var(--tier); border-top: 3px solid var(--tier); }
-/* fondo de franja con el brillo del tier entrando desde arriba a la izquierda (opaco: flota sobre la página) */
-.cw-cat-panel.cw-franja {
-    background:
-        radial-gradient(ellipse 620px 260px at 0% 0%, color-mix(in srgb, var(--brillo) 28%, transparent), transparent 72%),
-        var(--franja-base);
-}
-.cw-cat-panel[data-tier] .cw-cat-cabecera h3 { color: var(--tier); }
-/* el resto de la tarjeta también en el tono del tier: subtítulo, unidades y líneas */
-.cw-cat-panel[data-tier] .cw-cat-cabecera span,
-.cw-cat-panel[data-tier] .unidad { color: color-mix(in srgb, var(--tier) 65%, transparent); }
-.cw-cat-panel[data-tier] .cw-cat-cabecera { border-color: color-mix(in srgb, var(--tier) 35%, transparent); }
-.cw-cat-panel[data-tier] li { border-color: color-mix(in srgb, var(--tier) 18%, transparent); }
-.cw-cat-panel[data-tier] { border-inline-color: color-mix(in srgb, var(--tier) 45%, transparent); border-bottom-color: color-mix(in srgb, var(--tier) 45%, transparent); }
 
 /* ---------- Miniaturas de estrella sin recuadro ----------
    Las miniaturas se amplían (background-size 130–160 %) para que la estrella llene su hueco, y eso recorta la imagen:
@@ -1064,5 +901,60 @@ body.cw {
     text-transform: uppercase;
 }
 
-/* mercancía de una tarjeta de categoría sin existencias */
-.cw-cat-panel li.cero { opacity: 0.45; }
+/* ---------- Formularios y textos de las páginas de gestión (pieza común) ----------
+   Flotas, logística, diplomacia, colonia… (las que vienen de las páginas antiguas):
+   - .cw-form: fila de campos que se reparte y baja de línea; .cw-campo: etiqueta pequeña con su control debajo;
+     .cw-control: input y select con el aspecto del set. Los botones son .dr-accion (dominio-resumen.css).
+   - .cw-explica: párrafo que explica la página; .cw-suave: texto pequeño y apagado.
+   - .cw-aviso.aviso: aviso amarillo (la partida aún no ha empezado…). */
+.cw-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 12px;
+    margin: 0;
+}
+
+.cw-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--orn-texto-suave);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.cw-campo.check { flex-direction: row; align-items: center; gap: 8px; text-transform: none; font-size: 0.84rem; }
+
+.cw-control {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 5px 9px;
+    border: 1px solid color-mix(in srgb, var(--orn) 35%, transparent);
+    border-radius: 5px;
+    background: color-mix(in srgb, #000 55%, var(--orn-fondo));
+    color: var(--orn-texto-fuerte);
+    font: inherit;
+    font-size: 0.86rem;
+    text-transform: none;
+    letter-spacing: normal;
+}
+.cw-control:hover { border-color: color-mix(in srgb, var(--orn) 60%, transparent); }
+.cw-control:focus-visible { outline: 2px solid var(--orn); outline-offset: 1px; border-color: var(--orn); }
+select.cw-control option { background: var(--orn-fondo); color: var(--orn-texto-fuerte); }
+/* anchos por defecto, sin especificidad (:where): cada página puede cambiarlos con una sola clase */
+:where(input.cw-control[type="number"], input.cw-control.corto) { width: 7rem; }
+.cw-campo.check input { accent-color: var(--orn); }
+
+.cw-explica {
+    margin: 0 0 18px;
+    color: var(--orn-texto);
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+.cw-explica strong { color: var(--orn-texto-fuerte); }
+
+.cw-suave { color: var(--orn-texto-suave); font-size: 0.8rem; }
+
+.cw-aviso.aviso { --estado: var(--orn-aviso); }
+.cw-aviso.info { --estado: var(--orn-info); }

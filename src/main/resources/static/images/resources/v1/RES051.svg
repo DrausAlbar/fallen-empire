@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Sistemas de láser -->
+  <g transform="translate(5 4) scale(.88)">
+  <g transform="rotate(-35 24 24)">
+  <rect x="27" y="19.5" width="26" height="9" rx="4" fill="#ff3b4e" opacity="0.35"/>
+  <rect x="27" y="21.7" width="25" height="4.6" rx="2" fill="#ff4d5e"/>
+  <rect x="27" y="23" width="25" height="2" rx="1" fill="#ffe3e3"/>
+  <rect x="-3" y="15" width="24" height="18" rx="3" fill="#7d8da0"/>
+  <rect x="-3" y="27" width="24" height="6" rx="3" fill="#566577"/>
+  <rect x="0" y="18" width="14" height="3" rx="1.5" fill="#cfdae5"/>
+  <path d="M21 17 L30 20 V28 L21 31 Z" fill="#a9b8c7"/>
+  <rect x="5" y="12" width="3.5" height="24" rx="1" fill="#3f4d5e"/>
+  <rect x="12" y="12" width="3.5" height="24" rx="1" fill="#3f4d5e"/>
+  </g>
+  <path d="M41 5.5 L42.5 10.5 L47.5 12 L42.5 13.5 L41 18.5 L39.5 13.5 L34.5 12 L39.5 10.5 Z" fill="#ffd0d0"/>
+  <path d="M9 36 H25 L28 45 H6 Z" fill="#4c5a6b"/>
+  </g>
+</svg>

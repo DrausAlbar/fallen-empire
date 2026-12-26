@@ -11,6 +11,7 @@ import com.microgames.fallenempire.colony.ColonyBuildingRepository;
 import com.microgames.fallenempire.colony.ColonyConstructionRepository;
 import com.microgames.fallenempire.colony.ColonyFixture;
 import com.microgames.fallenempire.colony.ColonyRepository;
+import com.microgames.fallenempire.colony.ExpectedGoods;
 import com.microgames.fallenempire.colony.EmpireRepository;
 import com.microgames.fallenempire.colony.SystemBaseRepository;
 import com.microgames.fallenempire.colony.catalog.ConstructionTypeRepository;
@@ -30,6 +31,7 @@ import com.microgames.fallenempire.fleet.MapFleetShipRepository;
 import com.microgames.fallenempire.game.entities.Game;
 import com.microgames.fallenempire.game.repository.GamePlayerRepository;
 import com.microgames.fallenempire.game.repository.GameRepository;
+import com.microgames.fallenempire.logistics.LogisticsIncoming;
 import com.microgames.fallenempire.logistics.LogisticsOrder;
 import com.microgames.fallenempire.logistics.LogisticsOrderRepository;
 import com.microgames.fallenempire.map.DistrictSourceRepository;
@@ -82,6 +84,8 @@ final class DomainViewFixture {
     final MemoryTable<Faction> factions = new MemoryTable<>("fe_faction", 1);
     final MemoryTable<Encounter> encounters = new MemoryTable<>("fe_encounter", 1);
     final MemoryTable<LogisticsOrder> logistics = new MemoryTable<>("fe_logistics_order", 1);
+    final ExpectedGoods expected = new ExpectedGoods(f.warehouse, f.flows, f.stops,
+            List.of(new LogisticsIncoming(logistics.repository(LogisticsOrderRepository.class))));
     final MemoryTable<MapFleetShip> fleetShips = new MemoryTable<>("fe_map_fleet_ship", 1);
     /** Relaciones entre jugadores (lo que diría la diplomacia): por defecto, todos contra todos. */
     Relations relations = Relations.freeForAll();
@@ -92,6 +96,7 @@ final class DomainViewFixture {
 
     final PlaceCatalogLoader loader;
     final DomainFrameService frames;
+    final DomainSides sides;
     final ColoniesViewService colonies;
     final DomainViewService domains;
     final GalaxyMapService maps;
@@ -105,22 +110,18 @@ final class DomainViewFixture {
         games.repository(GameRepository.class).save(f.game);
         var c = f.catalog;
         ResourceRepository resources = c.economy.resources.repository(ResourceRepository.class);
-        loader = new PlaceCatalogLoader(c.galaxies.repository(GalaxyTemplateRepository.class),
-                c.sectors.repository(SectorTypeRepository.class), c.stars.repository(StarTypeRepository.class),
-                c.planets.repository(PlanetTypeRepository.class), c.sizes.repository(PlanetSizeRepository.class),
-                c.districts.repository(DistrictKindRepository.class), c.traits.repository(TraitTypeRepository.class),
-                c.richness.repository(RichnessLevelRepository.class),
-                c.economy.families.repository(ResourceFamilyRepository.class), resources,
-                c.weights.repository(PlaceWeightRepository.class));
+        loader = c.loader(resources);
         frames = new DomainFrameService(games.repository(GameRepository.class),
                 f.players.repository(GamePlayerRepository.class), f.empires.repository(EmpireRepository.class),
                 accounts.repository(PlayerAccountRepository.class), members.repository(AllianceMemberRepository.class),
-                f.colonies.repository(ColonyRepository.class), f.warehouse, resources,
+                f.colonies.repository(ColonyRepository.class),
                 fleets.repository(MapFleetRepository.class), f.galaxies.repository(GalaxyRepository.class),
                 f.sectors.repository(SectorRepository.class));
+        sides = new DomainSides(f.colonies.repository(ColonyRepository.class),
+                fleets.repository(MapFleetRepository.class));
         colonies = new ColoniesViewService(frames, f.colonies.repository(ColonyRepository.class),
                 f.buildings.repository(ColonyBuildingRepository.class),
-                f.constructions.repository(ColonyConstructionRepository.class), f.warehouse, f.economy, loader);
+                f.constructions.repository(ColonyConstructionRepository.class), f.warehouse, f.economy, loader, sides);
         ControlStep control = new ControlStep(f.galaxies.repository(GalaxyRepository.class),
                 f.sectors.repository(SectorRepository.class), f.systems.repository(StarSystemRepository.class),
                 f.colonies.repository(ColonyRepository.class), f.buildings.repository(ColonyBuildingRepository.class),
@@ -134,7 +135,7 @@ final class DomainViewFixture {
         domains = new DomainViewService(frames, f.colonies.repository(ColonyRepository.class),
                 f.galaxies.repository(GalaxyRepository.class), f.systems.repository(StarSystemRepository.class),
                 f.planets.repository(PlanetRepository.class), f.lanes.repository(HyperlaneRepository.class), loader,
-                (gameId, userId) -> seen, owners, control);
+                (gameId, userId) -> seen, owners, control, sides);
         FactionCatalogBaseline.seed(factions.repository(FactionRepository.class));
         StartViewService starts = new StartViewService(games.repository(GameRepository.class),
                 f.players.repository(GamePlayerRepository.class), f.empires.repository(EmpireRepository.class),
@@ -156,7 +157,7 @@ final class DomainViewFixture {
                 f.systems.repository(StarSystemRepository.class), f.lanes.repository(HyperlaneRepository.class), owners,
                 (gameId, now) -> relations, new ColonyDefenses(f.colonies.repository(ColonyRepository.class),
                         f.buildings.repository(ColonyBuildingRepository.class),
-                        f.types.repository(ConstructionTypeRepository.class)), sieges);
+                        f.types.repository(ConstructionTypeRepository.class)), sieges, sides, f.log);
         GalaxyViewService details = new GalaxyViewService(f.systems.repository(StarSystemRepository.class),
                 f.planets.repository(PlanetRepository.class), f.districts.repository(PlanetDistrictRepository.class),
                 f.sources.repository(DistrictSourceRepository.class),
@@ -169,7 +170,7 @@ final class DomainViewFixture {
                 f.systemBases.repository(SystemBaseRepository.class), new ColonyDefenses(
                         f.colonies.repository(ColonyRepository.class),
                         f.buildings.repository(ColonyBuildingRepository.class),
-                        f.types.repository(ConstructionTypeRepository.class)), loader, owners, details);
+                        f.types.repository(ConstructionTypeRepository.class)), loader, owners, details, sides);
     }
 
     private void account(long id, String name) {

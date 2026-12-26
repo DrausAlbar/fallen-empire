@@ -1,5 +1,7 @@
 package com.microgames.fallenempire.logistics.rules;
 
+import java.util.List;
+
 import com.microgames.fallenempire.game.rules.ImperialCalendar;
 
 /**
@@ -13,6 +15,8 @@ public final class LogisticsRules {
     public static final int MIN_PRIORITY = 1;
     public static final int MAX_PRIORITY = 5;
     public static final double MAX_PER_CYCLE = 10_000_000;
+    /** Espacio de almacén que se puede asignar en el destino al crear una orden. */
+    public static final List<Integer> ASSIGN_STEPS = List.of(100, 500, 1000);
 
     private LogisticsRules() {
     }

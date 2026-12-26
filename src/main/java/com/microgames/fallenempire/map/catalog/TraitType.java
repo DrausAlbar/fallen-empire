@@ -7,7 +7,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
 /**
- * Rasgo de planeta: modifica en % la habitabilidad, la riqueza de una familia, los distritos o la energía; su
+ * Rasgo de planeta: modifica la probabilidad de ser habitable (puntos), la riqueza de una familia, la probabilidad de
+ * una característica de sus distritos, el número de distritos o la energía; su
  * descripción va en las notas. La probabilidad de cada rasgo en cada tipo de planeta, en
  * {@link WeightTable#PLANET_TRAITS}. Los negativos nunca salen en el planeta natal.
  */
@@ -22,6 +23,10 @@ public class TraitType extends PlaceEntry {
     /** Familia de recursos, si modifica la riqueza de una (código; vacío si no). */
     @Column(nullable = false, length = 10)
     private String family = "";
+
+    /** Característica de distrito, si cambia su probabilidad (código; vacío si no). */
+    @Column(nullable = false, length = 10, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String zone = "";
 
     /** Cuánto modifica, en % (+50, -30…). */
     @Column(nullable = false)
@@ -41,6 +46,8 @@ public class TraitType extends PlaceEntry {
     public void setTarget(TraitTarget target) { this.target = target; }
     public String getFamily() { return family; }
     public void setFamily(String family) { this.family = family; }
+    public String getZone() { return zone; }
+    public void setZone(String zone) { this.zone = zone == null ? "" : zone; }
     public int getModifierPercent() { return modifierPercent; }
     public void setModifierPercent(int modifierPercent) { this.modifierPercent = modifierPercent; }
     public boolean isNegative() { return negative; }

@@ -2,6 +2,8 @@ package com.microgames.fallenempire.fleet.view;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +15,8 @@ import com.microgames.fallenempire.battle.entities.ShipClass;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyRepository;
 import com.microgames.fallenempire.colony.ColonyStocks;
+import com.microgames.fallenempire.colony.ColonyStore;
+import com.microgames.fallenempire.colony.StorageLoss;
 import com.microgames.fallenempire.colony.EmpireRepository;
 import com.microgames.fallenempire.economy.catalog.Resource;
 import com.microgames.fallenempire.economy.catalog.ResourceRepository;
@@ -57,7 +61,8 @@ public class ShipyardViewService {
                               boolean affordable) {
     }
 
-    public record OrderRow(long id, String name, int remaining, boolean running, String next, long refundCredits) {
+    public record OrderRow(long id, String name, int remaining, boolean running, String next, long refundCredits,
+                           String loss) {
     }
 
     public record ShipyardView(int level, List<ClassOption> classes, List<OrderRow> queue, int queueMax,
@@ -78,7 +83,7 @@ public class ShipyardViewService {
         List<ClassOption> options = new ArrayList<>();
         if (level > 0) {
             for (ShipClass sc : classes.findAllByOrderById()) {
-                if (!ShipCosts.buildable(sc)) {
+                if (!ShipCosts.offered(sc)) {
                     continue;
                 }
                 ShipCosts.Cost cost = costs.of(sc);
@@ -95,16 +100,22 @@ public class ShipyardViewService {
             }
         }
         long now = c.getGame().currentGameSeconds(Instant.now());
-        List<OrderRow> queue = orders.findByColonyIdOrderById(c.getId()).stream().map(o -> row(o, now)).toList();
+        ColonyStore store = stocks.open(c);
+        Map<String, String> names = new HashMap<>();
+        resources.findAll().forEach(r -> names.put(r.getCode(), r.getName()));
+        List<OrderRow> queue = orders.findByColonyIdOrderById(c.getId()).stream().map(o -> row(o, now, store, names)).toList();
         return Optional.of(new ShipyardView(level, options, queue, ShipyardRules.MAX_QUEUE,
                 ShipyardRules.MAX_QUANTITY));
     }
 
-    private OrderRow row(ShipOrder o, long now) {
+    private OrderRow row(ShipOrder o, long now, ColonyStore store, Map<String, String> names) {
+        Map<String, Double> refund = new LinkedHashMap<>();
+        ShipyardRules.times(ShipCosts.inputs(o.getUnitInputs()), o.getRemaining())
+                .forEach((code, q) -> refund.put(code, q.doubleValue()));
         String name = classes.findByCode(o.getClassCode()).map(ShipClass::getName).orElse(o.getClassCode());
         String next = o.running() ? ImperialCalendar.duration(Math.max(0, o.getEndsAtGameSeconds() - now)) : "";
         return new OrderRow(o.getId(), name, o.getRemaining(), o.running(), next,
-                o.getUnitCredits() * o.getRemaining());
+                o.getUnitCredits() * o.getRemaining(), StorageLoss.text(store.lost(refund), names));
     }
 
     static String number(double v) {

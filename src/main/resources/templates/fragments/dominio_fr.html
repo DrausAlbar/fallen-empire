@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Piezas comunes de las páginas Sectores (domain.html) y Sistemas (systems.html): la franja de un sistema con sus
+     planetas y la columna con la tarjeta de su estrella (js/dominio-estrella.js lee cada franja). -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<body>
+<!-- Un sistema (y = DomainView.SystemRow; sector = el nombre de su sector, vacío si ya está dentro de él) -->
+<li th:fragment="dmSistema(y, sector)" class="dr-sistema cw-franja" tabindex="0" th:data-sector="${sector}"
+    th:data-brillo="${y.brillo()}" th:data-control="${y.control()}" th:data-saltos="${y.jumps()}"
+    th:data-estrella-nombre="${y.starName()}">
+    <div class="dr-sistema-estrella">
+        <span class="dr-estrella" aria-hidden="true" th:data-estrella-tipo="${y.visual()}"
+              th:data-estrella-semilla="${y.seed()}"></span>
+        <span class="dr-sistema-nombre" th:text="${y.name()}"
+              th:data-enlace="@{/games/{g}/systems/{s}(g=${frame.gameId()},s=${y.id()})}"
+              data-enlace-texto="Gestionar el sistema">Sistema</span>
+        <span class="dr-sistema-tipo" th:text="${y.starName() + ' · energía ' + y.solar() + ' %'}"></span>
+        <span class="dr-sistema-sector" th:unless="${#strings.isEmpty(sector)}" th:text="${sector}"></span>
+    </div>
+    <ul class="dr-planetas" th:if="${y.visible()}">
+        <li th:each="p : ${y.planets()}" class="dr-planeta cw-franja centro"
+            th:classappend="${p.owner()}" th:data-brillo="${p.brillo()}">
+            <span th:if="${p.belt()}" class="dr-planeta-img cinturon"
+                  th:style="${'--t: ' + p.scale()}"></span>
+            <span th:unless="${p.belt()}" class="dr-planeta-img" th:style="${'--t: ' + p.scale()}"
+                  th:data-planeta-tipo="${p.model()}" th:data-planeta-semilla="${p.seed()}"></span>
+            <span class="dr-planeta-nombre" th:text="${p.numeral()}">I</span>
+            <span class="dr-planeta-tipo" th:text="${p.typeName()}">Tipo</span>
+            <span class="dr-planeta-dueno" th:unless="${#strings.isEmpty(p.owner())}"
+                  th:text="${p.ownerName()}"></span>
+        </li>
+    </ul>
+    <p class="dr-sin-explorar" th:unless="${y.visible()}">Sin visión: no se ven sus planetas.</p>
+</li>
+
+<!-- Columna derecha: la tarjeta de la estrella del sistema elegido (la pinta js/dominio-estrella.js, con el
+     botón a la página del sistema) y un separador que la cierra -->
+<div class="dr-lateral" th:fragment="dmEstrella(maxSolar)">
+    <aside class="sc-planeta-tarjeta" id="dr-estrella" aria-label="Estrella del sistema elegido"
+           aria-live="polite" th:data-energia-max="${maxSolar}"></aside>
+    <div th:replace="~{fragments/ornaments_fr.html :: separador}"></div>
+</div>
+</body>
+</html>

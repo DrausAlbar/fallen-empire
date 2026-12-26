@@ -1,82 +1,69 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
 <body>
-<!-- Cabecera común del imperio y de la colonia (empire.html, colony.html) -->
-    <div class="co-head" th:fragment="coHead(h, title)">
-        <h3 class="mb-0" th:text="${title}"></h3>
-        <span class="co-game" th:text="${h.gameName()}"></span>
-        <span class="co-credits" title="Créditos del imperio"><i class="fa-solid fa-coins"></i>
-            <span th:text="${h.credits()}"></span> cr</span>
-        <span class="ms-auto co-date"><i class="fa-regular fa-calendar"></i> <span th:text="${h.date()}"></span></span>
-        <a th:href="@{/games/{id}/empire(id=${h.gameId()})}">Mis colonias</a>
-        <a th:href="@{/games/{id}/domain(id=${h.gameId()})}">Dominio</a>
-        <a th:href="@{/games/{id}/fleets(id=${h.gameId()})}">Flotas</a>
-        <a th:href="@{/games/{id}/logistics(id=${h.gameId()})}">Logística</a>
-        <a th:href="@{/games/{id}/diplomacy(id=${h.gameId()})}">Diplomacia</a>
-        <a th:href="@{/games/{id}/map(id=${h.gameId()})}">Mapa</a>
-        <a th:href="@{/games/{id}/log(id=${h.gameId()})}">Registro</a>
-        <a th:href="@{/games/{id}(id=${h.gameId()})}">Partida</a>
-    </div>
-
-    <th:block th:fragment="coFlash">
-        <div class="co-flash co-flash-ok" th:if="${message}" th:text="${message}" role="status"></div>
-        <div class="co-flash co-flash-err" th:if="${errors}" role="alert">
-            <div th:each="e : ${errors}" th:text="${e}"></div>
-        </div>
-    </th:block>
-
-
-<!-- Astillero de la colonia (paso 5.2): encargar naves y su cola. y = ShipyardView, page = ColonyPage. -->
-<th:block th:fragment="coShipyard(y, page)">
-    <h4 class="co-section" id="co-shipyard">Astillero
-        <span class="co-small" th:if="${y.level() > 0}" th:text="${'nivel ' + y.level()}"></span></h4>
-    <p class="co-note" th:if="${y.level() == 0}">Esta colonia no tiene astillero: construye un astillero orbital en
+<!-- Astillero de la colonia (colony.html, web de colonias): encargar naves y su cola. y = ShipyardView,
+     page = ColonyPage. Estilos en colony.css (co-astillero) y las piezas comunes de dominio-resumen.css. -->
+<section th:fragment="coShipyard(y, page)" class="orn-panel cw-franja seccion dr-seccion" id="co-shipyard"
+         aria-labelledby="co-astillero" th:with="g=${page.head().gameId()}, c=${page.colonyId()}">
+    <header>
+        <h3 id="co-astillero">Astillero</h3>
+        <ul class="dr-cifras">
+            <li th:if="${y.level() > 0}">nivel <strong th:text="${y.level()}"></strong></li>
+            <li>pedidos <strong th:text="${y.queue().size() + ' / ' + y.queueMax()}"></strong></li>
+        </ul>
+    </header>
+    <p class="dr-vacio" th:if="${y.level() == 0}">Esta colonia no tiene astillero: construye un astillero orbital en
         el distrito orbital para encargar naves.</p>
-    <div class="co-yard" th:if="${y.level() > 0 or !#lists.isEmpty(y.queue())}">
-        <section class="co-box co-queue">
-            <h5>Pedidos <span class="co-small" th:text="${y.queue().size() + ' / ' + y.queueMax()}"></span></h5>
-            <div class="co-small" th:if="${#lists.isEmpty(y.queue())}">No hay naves en construcción.</div>
-            <ol th:unless="${#lists.isEmpty(y.queue())}">
-                <li th:each="o : ${y.queue()}" th:classappend="${o.running() ? 'co-running' : ''}">
-                    <div><b th:text="${o.name()}"></b> <span class="co-small" th:text="${'× ' + o.remaining()}"></span></div>
-                    <div class="co-small"><span th:text="${o.running() ? 'Siguiente nave en ' + o.next() : 'En espera'}"></span>
-                        <form method="post" class="d-inline"
-                              th:action="@{/games/{id}/colonies/{c}/ships/{o}/cancel(id=${page.head().gameId()},c=${page.colonyId()},o=${o.id()})}">
-                            <button type="submit" class="co-link-btn"
-                                    th:title="${'Cancelar y recuperar ' + o.refundCredits() + ' cr y sus mercancías'}">Cancelar</button>
-                        </form></div>
+    <div class="co-astillero" th:if="${y.level() > 0 or !#lists.isEmpty(y.queue())}">
+        <article class="cw-franja co-ficha">
+            <h4>Pedidos</h4>
+            <p class="cw-suave" th:if="${#lists.isEmpty(y.queue())}">No hay naves en construcción.</p>
+            <ol class="co-cola" th:unless="${#lists.isEmpty(y.queue())}">
+                <li th:each="o : ${y.queue()}" th:classappend="${o.running()} ? 'activa'">
+                    <strong th:text="${o.name()}"></strong> <span class="cw-suave" th:text="${'× ' + o.remaining()}"></span>
+                    <span class="co-cola-pie"><span class="cw-suave"
+                            th:text="${o.running() ? 'Siguiente nave en ' + o.next() : 'En espera'}"></span>
+                        <form method="post" th:action="@{/games/{g}/colonies/{c}/ships/{o}/cancel(g=${g},c=${c},o=${o.id()})}">
+                            <button type="submit" class="co-enlace-boton"
+                                    th:title="${'Cancelar y recuperar ' + o.refundCredits() + ' cr y sus mercancías'}"
+                                    th:attr="data-confirmar=${#strings.isEmpty(o.loss()) ? null : o.loss()}"
+                                    onclick="return !this.dataset.confirmar || confirm(this.dataset.confirmar)">Cancelar</button>
+                        </form></span>
                 </li>
             </ol>
-        </section>
-        <section class="co-box co-yard-classes" th:if="${y.level() > 0}">
-            <h5>Encargar naves</h5>
-            <table class="co-yard-table">
-                <thead><tr><th>Clase</th><th>Tiempo por nave</th><th>Créditos</th><th>Mercancías (hay)</th>
-                    <th>Mant./pulso</th><th></th></tr></thead>
-                <tbody>
-                <tr th:each="k : ${y.classes()}" th:classappend="${k.affordable() ? '' : 'co-short'}">
-                    <td><b th:text="${k.name()}"></b></td>
-                    <td th:text="${k.time()}"></td>
-                    <td th:text="${k.credits()}"></td>
-                    <td class="co-small"><span th:each="n, st : ${k.inputs()}"
-                            th:classappend="${n.enough() ? '' : 'co-missing'}"
-                            th:text="${n.name() + ' ' + n.need() + ' (' + n.have() + ')' + (st.last ? '' : ', ')}"></span></td>
-                    <td th:text="${k.upkeep()}"></td>
-                    <td>
-                        <form method="post" class="co-yard-form" th:if="${page.head().running()}"
-                              th:action="@{/games/{id}/colonies/{c}/ships(id=${page.head().gameId()},c=${page.colonyId()})}">
-                            <input type="hidden" name="classCode" th:value="${k.code()}">
-                            <input type="number" name="quantity" value="1" min="1" th:max="${y.maxQuantity()}"
-                                   class="form-control form-control-sm" th:aria-label="${'Cuántas naves ' + k.name()}">
-                            <button type="submit" class="fe-btn">Encargar</button>
-                        </form>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-            <div class="co-small">El coste de cada nave se paga entero al encargar; las naves aparecen en la flota de la
-                colonia en este sistema.</div>
-        </section>
+        </article>
+        <div class="co-clases" th:if="${y.level() > 0}">
+            <h4 class="dr-sub co-primero">Encargar naves</h4>
+            <div class="co-tabla">
+                <table class="cw-tabla">
+                    <thead><tr><th>Clase</th><th>Tiempo por nave</th><th class="num">Créditos</th>
+                        <th>Mercancías (hay)</th><th>Mant./turno</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="k : ${y.classes()}" th:classappend="${k.affordable()} ? '' : 'co-corto'">
+                        <td class="mercancia" th:text="${k.name()}"></td>
+                        <td th:text="${k.time()}"></td>
+                        <td class="num" th:text="${k.credits()}"></td>
+                        <td class="cw-suave"><span th:each="n, st : ${k.inputs()}"
+                                th:classappend="${n.enough()} ? '' : 'co-falta'"
+                                th:text="${n.name() + ' ' + n.need() + ' (' + n.have() + ')' + (st.last ? '' : ', ')}"></span></td>
+                        <td th:text="${k.upkeep()}"></td>
+                        <td>
+                            <form method="post" class="co-encargo" th:if="${page.head().running()}"
+                                  th:action="@{/games/{g}/colonies/{c}/ships(g=${g},c=${c})}">
+                                <input type="hidden" name="classCode" th:value="${k.code()}">
+                                <input type="number" name="quantity" value="1" min="1" th:max="${y.maxQuantity()}"
+                                       class="cw-control" th:aria-label="${'Cuántas naves ' + k.name()}">
+                                <button type="submit" class="dr-accion">Encargar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="dr-nota">El coste de cada nave se paga entero al encargar; las naves aparecen en la flota de la
+                colonia en este sistema.</p>
+        </div>
     </div>
-</th:block></body>
+</section>
+</body>
 </html>

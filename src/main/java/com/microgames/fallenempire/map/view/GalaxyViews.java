@@ -16,15 +16,24 @@ public final class GalaxyViews {
                                int solarEnergyPercent, boolean visible, List<BodyView> bodies) {
     }
 
-    /** Planeta o luna, con sus rasgos, sus distritos y las lunas que cuelgan de él. */
-    public record BodyView(long id, String name, String typeName, String sizeName, int habitabilityPercent,
-                           boolean home, List<String> traits, List<DistrictView> districts, List<BodyView> moons) {
+    /**
+     * Planeta o luna, con su zona orbital, si es habitable, los cupos de su distrito orbital, sus rasgos, sus distritos y las lunas que
+     * cuelgan de él.
+     */
+    public record BodyView(long id, String name, String typeName, String sizeName, String orbitBand,
+                           boolean habitable, int orbitalSlots, boolean home, List<String> traits,
+                           List<DistrictView> districts, List<BodyView> moons) {
     }
 
-    public record DistrictView(int position, List<String> kinds, List<SourceView> sources) {
+    /**
+     * Distrito: posición, terreno, urbanizabilidad, cupos, clima y características (nombres, el clima primero) y sus
+     * yacimientos, por cupo.
+     */
+    public record DistrictView(int position, String kind, String urbanizability, int slots, List<String> zones,
+                               List<SourceView> sources) {
     }
 
-    /** Fuente: recurso, nivel de riqueza (nombre y estrellas) y de qué tipo de distrito sale. */
-    public record SourceView(String resource, String richness, int stars, String kind) {
+    /** Yacimiento: recurso (código, el de su icono, y nombre), nivel de riqueza (nombre y estrellas) y de qué terreno sale. */
+    public record SourceView(String code, String resource, String richness, int stars, String kind) {
     }
 }

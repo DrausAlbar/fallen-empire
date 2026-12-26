@@ -3,7 +3,7 @@ package com.microgames.fallenempire.colony.view;
 import java.util.List;
 
 /**
- * Página Dominio de la web de colonias (domain.html, docs/web-colonias.md): los sectores donde el jugador tiene
+ * Páginas Sectores y Sistemas de la web de colonias (domain.html y systems.html, docs/web-colonias.md): los sectores donde el jugador tiene
  * colonias, cada uno con sus sistemas y los planetas de cada sistema en orden, y la tarjeta de la estrella del sistema
  * elegido (static/js/dominio-estrella.js, que lee los datos de cada fila). Records sin entidades.
  */
@@ -15,6 +15,15 @@ public final class DomainView {
     /** maxSolar: energía solar de la estrella más fuerte del catálogo (escala de la barra de la tarjeta). */
     public record Page(DomainFrame frame, List<ColoniesView.Figure> figures, List<SectorCard> sectors,
                        int maxSolar) {
+    }
+
+    /** Los sistemas donde el jugador tiene colonias. */
+    public record SystemsPage(DomainFrame frame, List<ColoniesView.Figure> figures, List<SystemLine> systems,
+                              int maxSolar) {
+    }
+
+    /** Un sistema de la lista, con el nombre de su sector ("Sector Ardent"). */
+    public record SystemLine(String sector, SystemRow system) {
     }
 
     /**

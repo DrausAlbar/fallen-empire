@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<!-- Almacenes (web de colonias, docs/almacenes.md): el almacén de una colonia, con sus lunas: espacio general y una
+     tabla con los recursos por categorías, el límite de cada uno y las reservas de infraestructura. Los trozos data-pieza se cambian sin recargar
+     (colonia-trabajadores.js). Piezas comunes en dominio-resumen.css y colonias-web.css; las propias, en almacenes.css.
+     page = StorageView.Page, frame = DomainFrame. -->
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/colonias_fr.html :: cw_head('Almacén', ~{::link})}">
+    <link rel="stylesheet" th:href="@{/css/dominio-resumen.css}">
+    <link rel="stylesheet" th:href="@{/css/almacenes.css}">
+    <link rel="stylesheet" th:href="@{/css/flotantes.css}">
+</head>
+<body class="cw" th:classappend="${'orn-' + frame.ornSet()}" th:with="ornSet=${frame.ornSet()}">
+<div th:replace="~{fragments/fe_fr.html :: fe_topbar}"></div>
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_arriba(${frame})}"></th:block>
+
+<div class="cw-principal" th:with="g=${frame.gameId()},c=${page.colonyId()}">
+    <nav th:replace="~{fragments/colonias_fr.html :: cw_vnav(${frame})}"></nav>
+
+    <main class="cw-centro">
+        <h2 th:replace="~{fragments/ornaments_fr.html :: titulo('Almacén')}"></h2>
+        <div data-pieza="avisos"><th:block th:replace="~{fragments/colonias_fr.html :: cw_avisos}"></th:block></div>
+
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="al-titulo" data-pieza="espacio">
+            <header>
+                <h3 id="al-titulo" th:text="${page.colonyName()}">Colonia</h3>
+                <ul class="dr-cifras">
+                    <li>Guardado <strong th:text="${page.stored()}">0</strong> de <strong th:text="${page.capacity()}">0</strong></li>
+                    <li th:if="${page.full() > 0}" class="peligro"><span class="dr-estado"
+                            th:text="${page.full() == 1 ? '1 recurso lleno' : page.full() + ' recursos llenos'}"></span></li>
+                </ul>
+            </header>
+            <p class="al-nota">Cada recurso guarda hasta su <strong>límite</strong>: el depósito de los edificios que lo usan más el
+                espacio que le asignes de su tipo de almacén. El espacio no se reparte solo: con «Repartir lo libre» va a partes
+                iguales a los recursos de ese tipo. Las reservas de infraestructura no se reparten: se llenan antes que el
+                almacén, hasta donde elijas, y los edificios no las gastan.
+                <th:block th:unless="${#strings.isEmpty(page.shared())}">Comparten este almacén:
+                    <strong th:text="${page.shared()}"></strong>.</th:block></p>
+            <div class="al-espacios" th:if="${page.general() != null}">
+                <div class="al-espacio">
+                    <h4><svg th:replace="~{fragments/fe_fr.html :: fe_ico('logistica')}"></svg> Espacio general</h4>
+                    <th:block th:replace="~{fragments/almacenes_fr.html :: alMedidor(${page.general()}, 'Espacio general')}"></th:block>
+                    <p>Sirve para cualquier recurso cuando su tipo se queda sin espacio.</p>
+                </div>
+            </div>
+        </section>
+
+        <form id="al-reparto" method="post" class="al-pasos" data-por-detras
+              th:action="@{/games/{g}/storage/{c}/limit(g=${g},c=${c})}">
+            <fieldset>
+                <legend>Los botones + y − cambian el límite de</legend>
+                <label th:each="s, st : ${page.steps()}" class="al-paso"><input type="radio" name="step" th:value="${s}"
+                        th:checked="${st.first}"><span th:text="${s}">10</span></label>
+            </fieldset>
+        </form>
+
+        <div class="al-grupos" data-pieza="grupos">
+            <p class="dr-vacio" th:if="${#lists.isEmpty(page.groups())}">Este almacén está vacío.</p>
+            <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="al-recursos"
+                     th:unless="${#lists.isEmpty(page.groups())}">
+                <header><h3 id="al-recursos">Recursos</h3></header>
+                <div class="al-tabla-caja">
+                <table class="cw-tabla al-franjas al-tabla"
+                       th:with="pie=${#strings.isEmpty(page.shared()) ? 'por turno de trabajo' : 'con sus lunas, por turno de trabajo'}">
+                    <thead>
+                    <tr><th scope="col">Recurso</th><th scope="col">Guardado</th><th scope="col" class="num">Por turno</th>
+                        <th scope="col">Límite</th><th scope="col" aria-label="Quitar de la lista"></th></tr>
+                    </thead>
+                    <tbody th:each="gr : ${page.groups()}">
+                    <tr class="al-tipo">
+                        <th colspan="5" scope="rowgroup"><div>
+                            <h4 th:text="${gr.name()}">Tipo</h4>
+                            <small class="al-para" th:if="${gr.space() == null}">Llenar antes que el almacén</small>
+                            <div class="al-grupo-espacio" th:if="${gr.space() != null}" title="Espacio repartido de este tipo. No cuenta el depósito propio de los edificios.">
+                                <th:block th:replace="~{fragments/almacenes_fr.html :: alMedidor(${gr.space()}, ${'Espacio de ' + gr.name()})}"></th:block>
+                                <small th:if="${gr.overflows()}">Usa también espacio general.</small>
+                                <form method="post" class="al-repartir" data-por-detras
+                                      th:action="@{/games/{g}/storage/{c}/share(g=${g},c=${c})}">
+                                    <button type="submit" name="type" th:value="${gr.key()}" class="dr-accion"
+                                            th:disabled="${!gr.shareable()}" th:data-foco="${'repartir-' + gr.key()}"
+                                            th:title="${gr.shareable() ? 'A partes iguales entre los recursos de este tipo' : 'No queda espacio libre de este tipo'}"
+                                            th:aria-label="${'Repartir el espacio libre de ' + gr.name()}">Repartir lo libre</button>
+                                </form>
+                            </div>
+                        </div></th>
+                    </tr>
+                    <tr th:each="r : ${gr.rows()}" th:classappend="${r.state()}" th:data-tier="${r.tier()}">
+                        <td class="mercancia" data-flotante="si" tabindex="0"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.code()})}"><th:block th:text="${r.name()}"></th:block><span th:replace="~{fragments/flotantes_fr.html :: flRecurso(${r.flow()}, ${pie})}"></span></td>
+                        <td class="al-guardado">
+                            <div class="al-nivel">
+                            <div class="dr-barra" th:style="${'--valor: ' + r.percent() + '%'}" role="progressbar" aria-valuemin="0"
+                                 aria-valuemax="100" th:aria-valuenow="${r.percent()}" th:aria-label="${'Lleno de ' + r.name()}"></div>
+                            <span><strong th:text="${r.amount()}">0</strong><th:block th:text="${' / ' + r.limit()}"></th:block></span></div>
+                            <small th:unless="${#strings.isEmpty(r.blocked())}" th:text="${r.blocked() + ' en camino'}" title="Sitio bloqueado para una compra que está en camino"></small>
+                            <small class="al-parados" th:unless="${#strings.isEmpty(r.stops())}" th:text="${r.stops()}"></small>
+                        </td>
+                        <td class="num"><span class="al-saldo" th:classappend="${r.flow().state()}" th:text="${r.flow().balance()}"></span>
+                            <small th:unless="${#strings.isEmpty(r.eta())}" th:text="${r.eta()}"></small></td>
+                        <td class="al-topes">
+                            <span class="al-limite">
+                                <button type="submit" form="al-reparto" name="less" th:value="${r.code()}" th:disabled="${!r.canLess()}"
+                                        th:data-foco="${'menos-' + r.code()}" th:data-otro="${'mas-' + r.code()}"
+                                        th:aria-label="${'Bajar el límite de ' + r.name()}">−</button>
+                                <output th:text="${r.limit()}"></output>
+                                <button type="submit" form="al-reparto" name="more" th:value="${r.code()}" th:disabled="${!r.canMore()}"
+                                        th:data-foco="${'mas-' + r.code()}" th:data-otro="${'menos-' + r.code()}"
+                                        th:aria-label="${'Subir el límite de ' + r.name()}">+</button>
+                            </span>
+                            <small th:unless="${#strings.isEmpty(r.own())}" th:text="${r.own() + ' de edificios'}"
+                                   title="Depósito que le dan los edificios que lo usan"></small>
+                        </td>
+                        <td>
+                            <form method="post" class="al-fuera" data-por-detras th:if="${r.removable()}"
+                                  th:action="@{/games/{g}/storage/{c}/remove(g=${g},c=${c})}">
+                                <button type="submit" class="al-quitar" name="resource" th:value="${r.code()}" title="Quitar de la lista"
+                                        th:data-foco="${'quitar-' + r.code()}" th:aria-label="${'Quitar ' + r.name() + ' de la lista'}">×</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:each="r : ${gr.reserves()}" th:data-tier="${r.tier()}">
+                        <td class="mercancia" th:data-flotante="${r.flow() != null} ? 'si'" th:tabindex="${r.flow() != null} ? '0'"><img th:replace="~{fragments/fe_fr.html :: fe_rec(${r.code()})}"><th:block th:text="${r.name()}"></th:block><th:block th:if="${r.flow() != null}"><span th:replace="~{fragments/flotantes_fr.html :: flRecurso(${r.flow()}, ${pie})}"></span></th:block></td>
+                        <td class="al-guardado">
+                            <div class="al-nivel">
+                            <div class="dr-barra" th:style="${'--valor: ' + r.space().percent() + '%'}" role="progressbar" aria-valuemin="0"
+                                 aria-valuemax="100" th:aria-valuenow="${r.space().percent()}" th:aria-label="${'Lleno de ' + r.name()}"></div>
+                            <span><strong th:text="${r.space().used()}">0</strong><th:block th:text="${' / ' + r.space().capacity()}"></th:block></span></div>
+                        </td>
+                        <td class="num"><span class="al-saldo" th:if="${r.flow() != null}" th:classappend="${r.flow().state()}" th:text="${r.flow().balance()}"></span>
+                            <small th:unless="${#strings.isEmpty(r.eta())}" th:text="${r.eta()}"></small></td>
+                        <td colspan="2" class="al-reserva"><div>
+                            <form method="post" class="al-objetivo" data-por-detras th:unless="${#lists.isEmpty(r.goals())}"
+                                  th:action="@{/games/{g}/storage/{c}/goal(g=${g},c=${c})}">
+                                <input type="hidden" name="resource" th:value="${r.code()}">
+                                <select name="goal" class="cw-control" th:aria-label="${'Llenar antes que el almacén: ' + r.name()}">
+                                    <option th:each="x : ${r.goals()}" th:value="${x.value()}" th:text="${x.label()}" th:selected="${x.chosen()}"></option>
+                                </select>
+                                <button type="submit" class="dr-accion" th:data-foco="${'objetivo-' + r.code()}">Guardar</button>
+                            </form>
+                            <small th:text="${r.note()}"></small></div></td>
+                    </tr>
+                    </tbody>
+                </table>
+                </div>
+            </section>
+        </div>
+
+        <section class="orn-panel cw-franja seccion dr-seccion" aria-labelledby="al-anadir" data-pieza="anadir">
+            <header><h3 id="al-anadir">Añadir recurso</h3></header>
+            <p class="cw-suave" th:if="${#lists.isEmpty(page.addable())}">Ya están todos.</p>
+            <form th:unless="${#lists.isEmpty(page.addable())}" method="post" class="cw-form" data-por-detras
+                  th:action="@{/games/{g}/storage/{c}/limit(g=${g},c=${c})}">
+                <label class="cw-campo">Recurso
+                    <select name="more" class="cw-control">
+                        <optgroup th:each="a : ${page.addable()}" th:label="${a.type()}">
+                            <option th:each="o : ${a.resources()}" th:value="${o.code()}" th:text="${o.name()}"></option>
+                        </optgroup>
+                    </select></label>
+                <label class="cw-campo">Límite
+                    <select name="step" class="cw-control">
+                        <option th:each="s : ${page.steps()}" th:value="${s}" th:text="${s}" th:selected="${s == 100}"></option>
+                    </select></label>
+                <button type="submit" class="dr-accion principal" data-foco="anadir">Añadir</button>
+            </form>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/colonias_fr.html :: cw_scripts}"></th:block>
+<script th:src="@{/js/colonia-flotantes.js}" defer></script>
+<script th:src="@{/js/colonia-trabajadores.js}" defer></script>
+</body>
+</html>

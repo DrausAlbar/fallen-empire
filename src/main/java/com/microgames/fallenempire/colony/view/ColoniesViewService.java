@@ -9,6 +9,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.microgames.fallenempire.colony.rules.Workforce;
 import com.microgames.fallenempire.colony.Colony;
 import com.microgames.fallenempire.colony.ColonyBuilding;
 import com.microgames.fallenempire.colony.ColonyBuildingRepository;
@@ -16,6 +17,7 @@ import com.microgames.fallenempire.colony.ColonyConstructionRepository;
 import com.microgames.fallenempire.colony.ColonyEconomy;
 import com.microgames.fallenempire.colony.ColonyRepository;
 import com.microgames.fallenempire.colony.ColonyStocks;
+import com.microgames.fallenempire.colony.ColonyStore;
 import com.microgames.fallenempire.colony.rules.ColonyLayout;
 import com.microgames.fallenempire.map.Planet;
 import com.microgames.fallenempire.map.catalog.PlaceCatalog;
@@ -24,7 +26,7 @@ import com.microgames.fallenempire.map.catalog.PlaceKind;
 import com.microgames.fallenempire.victory.rules.ControlRules;
 
 /**
- * Página "Mis colonias" (docs/web-colonias.md): el marco común con el dominio como lugar, las cifras del conjunto y
+ * Página "Colonias" (docs/web-colonias.md): el marco común con el dominio como lugar, las cifras del conjunto y
  * una tarjeta por colonia (planeta, población, distritos en uso, poder político, energía, almacén, edificios y obras).
  * Solo para quien tiene dominio en la partida.
  */
@@ -38,10 +40,13 @@ public class ColoniesViewService {
     private final ColonyStocks stocks;
     private final ColonyEconomy economy;
     private final PlaceCatalogLoader catalogs;
+    private final DomainSides sides;
 
     public ColoniesViewService(DomainFrameService frames, ColonyRepository colonies,
                                ColonyBuildingRepository buildings, ColonyConstructionRepository constructions,
-                               ColonyStocks stocks, ColonyEconomy economy, PlaceCatalogLoader catalogs) {
+                               ColonyStocks stocks, ColonyEconomy economy, PlaceCatalogLoader catalogs,
+                               DomainSides sides) {
+        this.sides = sides;
         this.frames = frames;
         this.colonies = colonies;
         this.buildings = buildings;
@@ -67,23 +72,23 @@ public class ColoniesViewService {
         for (Colony c : mine) {
             cards.add(card(c, catalog, eco, capital));
         }
-        DomainFrame frame = frames.frame(o, DomainNav.Page.COLONIES, frames.domainPlace(o));
+        DomainFrame frame = frames.general(o, DomainNav.Page.COLONIES,
+                sides.domain(o, DomainNav.Page.COLONIES));
         return Optional.of(new ColoniesView.Page(frame, figures(mine), cards));
     }
 
-    /** Colonias, habitantes y sistemas de todo el dominio. */
+    /** Colonias, grupos de población y sistemas de todo el dominio. */
     static List<ColoniesView.Figure> figures(List<Colony> mine) {
         Set<Long> systems = new LinkedHashSet<>();
-        double people = 0;
+        long groups = 0;
         for (Colony c : mine) {
             systems.add(c.getPlanet().getSystem().getId());
-            people += c.getPopulation();
+            groups += Workforce.groupsOf(c.getPopulation());
         }
-        long peopleRounded = Math.round(people);
         return List.of(
                 new ColoniesView.Figure(DomainText.number(mine.size()), mine.size() == 1 ? "colonia" : "colonias"),
-                new ColoniesView.Figure(DomainText.number(peopleRounded),
-                        peopleRounded == 1 ? "habitante" : "habitantes"),
+                new ColoniesView.Figure(DomainText.number(groups),
+                        groups == 1 ? "grupo de población" : "grupos de población"),
                 new ColoniesView.Figure(DomainText.number(systems.size()),
                         systems.size() == 1 ? "sistema" : "sistemas"));
     }
@@ -97,10 +102,12 @@ public class ColoniesViewService {
         String planet = catalog.name(PlaceKind.PLANET, p.getTypeCode()) + " · "
                 + catalog.name(PlaceKind.SIZE, p.getSizeCode());
         String place = "Sistema " + p.getSystem().getName() + " · Sector " + p.getSystem().getSector().getName();
-        String store = DomainText.number(Math.round(stocks.stored(c))) + " / " + DomainText.number(stocks.capacity(c));
+        ColonyStore open = stocks.open(c, eco);
+        String store = DomainText.number(Math.round(open.ledger().stored())) + " / "
+                + DomainText.number(open.warehouse().total());
         return new ColoniesView.ColonyCard(c.getId(), c.getName(), AstroVisuals.planet(p.getTypeCode()),
                 AstroVisuals.planetModel(p.getTypeCode()), p.getId(), tags(c, capital), place, planet,
-                DomainText.number(Math.round(c.getPopulation())), districts(built, p.getDistrictCount()),
+                DomainText.count(Workforce.groupsOf(c.getPopulation()), "grupo", "grupos"), districts(built, p.getDistrictCount()),
                 DomainText.number(power), DomainText.signed(energy), energy < 0, store,
                 DomainText.number(built.size()),
                 DomainText.number(constructions.findByColonyIdOrderById(c.getId()).size()));

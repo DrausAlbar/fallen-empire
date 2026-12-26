@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Calcopirita -->
+  <path d="M5 23.5 L16 29 L16 42 L5 36.5 Z" fill="#d9a024"/>
+  <path d="M27 23.5 L16 29 L16 42 L27 36.5 Z" fill="#a87314"/>
+  <path d="M16 18 L27 23.5 L16 29 L5 23.5 Z" fill="#ffe27a"/>
+  <path d="M20 15 L32 21 L32 36 L20 30 Z" fill="#e8b02c"/>
+  <path d="M44 15 L32 21 L32 36 L44 30 Z" fill="#b27a18"/>
+  <path d="M32 9 L44 15 L32 21 L20 15 Z" fill="#ffeda0"/>
+  <path d="M20 15 L32 21 L32 28 L20 22 Z" fill="#46b7a6" opacity="0.75"/>
+  <path d="M32 21 L44 15 L44 19 L32 25 Z" fill="#8a63c9" opacity="0.8"/>
+  <path d="M24 31.5 L33 36 L33 44 L24 39.5 Z" fill="#c98f1e"/>
+  <path d="M42 31.5 L33 36 L33 44 L42 39.5 Z" fill="#8e6bb8"/>
+  <path d="M33 27 L42 31.5 L33 36 L24 31.5 Z" fill="#ffd75c"/>
+</svg>

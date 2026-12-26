@@ -27,6 +27,19 @@ public class BattleSchemaCleanup {
 
     /** {tabla, columna}. Solo tablas del juego (fe_*). */
     private static final List<String[]> REMOVED_COLUMNS = List.of(
+            new String[] { "fe_planet_type", "habitability_percent" }, // 0.0.6m: planeta habitable sí/no, clima → terreno
+            new String[] { "fe_orbit_band", "habitability_points" },
+            new String[] { "fe_planet", "habitability_percent" },
+            new String[] { "fe_district_kind", "habitability_effect_percent" },
+            new String[] { "fe_district_kind", "source_families" },    //         varios yacimientos por distrito
+            new String[] { "fe_district_kind", "deposit_chance_percent" },
+            new String[] { "fe_colony_stock", "auto_grow" },           // 0.0.6m: sin aumento automático ni espacio dinámico
+            new String[] { "fe_colony_stock", "auto_cap" },
+            new String[] { "fe_colony", "water_reserve" },             // 0.0.6m: reservas por recurso (reserved)
+            new String[] { "fe_district_kind", "habitable" },          // 0.0.6m: climas, terrenos y urbanizabilidad
+            new String[] { "fe_district_kind", "habitability_factor_percent" },
+            new String[] { "fe_district_zone", "size_steps" },
+            new String[] { "fe_planet_district", "size_code" },
             new String[] { "fe_weapon", "reveal_gain" },               // 0.0.3f: el disparo emite (emission, emission_type)
             new String[] { "fe_weapon", "reveal_cap" },
             new String[] { "fe_equipment", "sensor_focus" },           // 0.0.3f: el radar ya no tiene foco (cono y frecuencia)
@@ -77,7 +90,10 @@ public class BattleSchemaCleanup {
             new String[] { "fe_order_type", "covert" },                 // 0.0.3f: sin misiones encubiertas antiguas
             new String[] { "fe_order_type", "covert_strike" },
             new String[] { "fe_order_type", "modifiers_on_station" },   // 0.0.3f: basta OrderTypeModifier.onStation
-            new String[] { "fe_order_type", "command_point_cost" });    // 0.0.3f: ninguna orden cuesta puntos de mando
+            new String[] { "fe_order_type", "command_point_cost" },     // 0.0.3f: ninguna orden cuesta puntos de mando
+            new String[] { "fe_district_kind", "excludes" },            // 0.0.6m: distritos nuevos (habitable por habitabilidad)
+            new String[] { "fe_district_kind", "fallback" },
+            new String[] { "fe_planet_district", "kinds" });            // 0.0.6m: un tipo por distrito (kind_code)
 
     /** Estadísticas de modificador que ya no existen: sus filas se borran antes de que Hibernate las lea. */
     private static final List<String> REMOVED_STATS = List.of("CLOSE_DETECTION",   // 0.0.2f
@@ -114,11 +130,15 @@ public class BattleSchemaCleanup {
         deleteRemovedStats();
         neutralizeRemovedBehaviors();
         copyAfterburnerThermal();
+        fixStorageLimits();
+        moveWaterReserve();
         dropRemovedColumns();
         dropRemovedTables();
+        deleteRemovedWeightTables();
         convertEnumColumns();
         renameStats();
         dropShipEquipmentUniqueKey();
+        dropSourceKindUniqueKey();
         remapThrottles();
     }
 
@@ -234,6 +254,27 @@ public class BattleSchemaCleanup {
         }
     }
 
+    /**
+     * 0.0.6m: sin espacio dinámico, lo que lo ocupaba (recursos sin espacio asignado ni aumento automático) se queda como
+     * límite, redondeado al paso del reparto. Una sola vez: en el mismo arranque que borra auto_grow.
+     */
+    private void fixStorageLimits() {
+        if (columnExists("fe_colony_stock", "auto_grow")) {
+            int n = jdbc.update("UPDATE fe_colony_stock SET assigned = CEIL(amount / 10) * 10"
+                    + " WHERE assigned = 0 AND auto_grow = FALSE AND amount > 0");
+            log.info("Espacio dinámico pasado a límites: {} recursos", n);
+        }
+    }
+
+    /** 0.0.6m: la reserva de agua de la colonia pasa a la línea del agua de su almacén. Antes de borrar water_reserve. */
+    private void moveWaterReserve() {
+        if (columnExists("fe_colony", "water_reserve") && columnExists("fe_colony_stock", "reserved")) {
+            int n = jdbc.update("UPDATE fe_colony_stock s JOIN fe_colony c ON c.id = s.colony_id"
+                    + " SET s.reserved = c.water_reserve WHERE s.resource_code = 'RES000' AND c.water_reserve > 0");
+            log.info("Reservas de agua pasadas al almacén: {} colonias", n);
+        }
+    }
+
     private boolean columnExists(String table, String column) {
         Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns "
                 + "WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", Integer.class, table, column);
@@ -268,20 +309,29 @@ public class BattleSchemaCleanup {
      * ajena de ship_class_id se apoyaba en ella.
      */
     private void dropShipEquipmentUniqueKey() {
+        dropUniqueKey("fe_ship_class_equipment", "ship_class_id", "equipment_id", "idx_fe_ship_class_equipment_class");
+    }
+
+    /** 0.0.6m: un distrito puede tener varios yacimientos de la misma familia; ahora la clave única es (distrito, cupo). */
+    private void dropSourceKindUniqueKey() {
+        dropUniqueKey("fe_district_source", "district_id", "kind_code", "idx_fe_district_source_district");
+    }
+
+    /** Quita la clave única de esas dos columnas; antes crea {@code index} sobre la primera, la de la clave ajena. */
+    private void dropUniqueKey(String table, String owner, String other, String index) {
         List<String> keys = jdbc.queryForList(
                 "SELECT index_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
-                        + "AND table_name = 'fe_ship_class_equipment' AND non_unique = 0 AND index_name <> 'PRIMARY' "
-                        + "GROUP BY index_name HAVING SUM(column_name = 'ship_class_id') = 1 "
-                        + "AND SUM(column_name = 'equipment_id') = 1 AND COUNT(*) = 2",
-                String.class);
+                        + "AND table_name = ? AND non_unique = 0 AND index_name <> 'PRIMARY' "
+                        + "GROUP BY index_name HAVING SUM(column_name = ?) = 1 "
+                        + "AND SUM(column_name = ?) = 1 AND COUNT(*) = 2",
+                String.class, table, owner, other);
         if (keys.isEmpty()) {
             return;
         }
-        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_fe_ship_class_equipment_class "
-                + "ON fe_ship_class_equipment (ship_class_id)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS " + index + " ON " + table + " (" + owner + ")");
         for (String key : keys) {
-            jdbc.execute("ALTER TABLE fe_ship_class_equipment DROP INDEX `" + key.replace("`", "") + "`");
-            log.info("Clave única retirada: fe_ship_class_equipment.{}", key);
+            jdbc.execute("ALTER TABLE " + table + " DROP INDEX `" + key.replace("`", "") + "`");
+            log.info("Clave única retirada: {}.{}", table, key);
         }
     }
 
@@ -305,6 +355,7 @@ public class BattleSchemaCleanup {
 
     /** Tablas fe_* que ya no tienen entidad (update nunca las borra). */
     private static final List<String> REMOVED_TABLES = List.of(
+            "fe_district_size",                                         // 0.0.6m: los cupos los da el terreno
             "fe_weapon_range",                                          // 0.0.2d: la distancia ya no usa tabla de eficacia
             "fe_battle_acquisition",                                    // 0.0.2d: fijaciones por arma y canal (fe_battle_lock)
             "fe_damage_multiplier");                                    // 0.0.2f: matriz de eficacia entre clases, siempre vacía
@@ -314,6 +365,22 @@ public class BattleSchemaCleanup {
             if (table.startsWith("fe_")) {
                 jdbc.execute("DROP TABLE IF EXISTS " + table);
             }
+        }
+    }
+
+    /** 0.0.6m: tablas de porcentajes de los tamaños de distrito: sin sus filas, Hibernate puede leer las demás. */
+    private static final List<String> REMOVED_WEIGHT_TABLES = List.of("SIZE_DISTRICT_SIZES", "PLANET_DIST_SIZES");
+
+    private void deleteRemovedWeightTables() {
+        try {
+            for (String table : REMOVED_WEIGHT_TABLES) {
+                int n = jdbc.update("DELETE FROM fe_place_weight WHERE weight_table = ?", table);
+                if (n > 0) {
+                    log.info("Porcentajes retirados: {} filas de {}", n, table);
+                }
+            }
+        } catch (DataAccessException e) {
+            // tabla aún sin crear
         }
     }
 

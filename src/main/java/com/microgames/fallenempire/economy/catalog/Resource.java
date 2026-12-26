@@ -15,7 +15,7 @@ import jakarta.persistence.Table;
 /**
  * Recurso del catálogo de economía (docs/plan-colonias.md, P5; diseño original en
  * docs/catalogo_economia_espacial_reparado.ods). Su origen es una receta ({@link Recipe}, si se fabrica), un edificio
- * que lo extrae o lo genera ({@link #getExtractionBuilding}, materias primas y energía) o ninguno (los de progreso).
+ * que lo extrae, lo cultiva o lo genera ({@link #getExtractionBuilding}, materias primas y energía) o ninguno (los de progreso).
  * Se edita en la herramienta de administración (pestaña Recursos).
  */
 @Entity
@@ -127,12 +127,30 @@ public class Resource {
     @Column(name = "need_per_1000", nullable = false, columnDefinition = "DOUBLE NOT NULL DEFAULT 0")
     private double needPer1000;
 
+    /** Tipo de almacén elegido en la herramienta; nulo = el de su grupo ({@link StorageType#automatic}). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "storage_type", length = 16, columnDefinition = "VARCHAR(16) NULL")
+    private StorageType storageType;
+
+    /** El almacén en el que se guarda: el elegido o, si no hay, el de su grupo. */
+    public StorageType getStorageType() { return storageType == null ? StorageType.automatic(group) : storageType; }
+    /** El elegido en la herramienta, o nulo si es el automático. */
+    public StorageType getChosenStorageType() { return storageType; }
+    public void setStorageType(StorageType storageType) { this.storageType = storageType; }
     public Double getBasePrice() { return basePrice; }
     public void setBasePrice(Double basePrice) { this.basePrice = basePrice; }
     public NeedTier getNeedTier() { return needTier; }
     public void setNeedTier(NeedTier needTier) { this.needTier = needTier; }
     public double getNeedPer1000() { return needPer1000; }
     public void setNeedPer1000(double needPer1000) { this.needPer1000 = needPer1000; }
+    /**
+     * Si se cultiva o se cría: lo da un edificio sin receta ni yacimiento (la granja). Un extraíble con familia sale de
+     * los yacimientos; la energía, que no es mercancía, tampoco cuenta.
+     */
+    public boolean isCultivated() {
+        return extractionBuilding != null && family == null && scope == ResourceScope.GOOD;
+    }
+
     public ResourceFamily getFamily() { return family; }
     public void setFamily(ResourceFamily family) { this.family = family; }
     public String getNotes() { return notes; }

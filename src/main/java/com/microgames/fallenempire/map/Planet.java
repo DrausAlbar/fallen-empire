@@ -12,8 +12,8 @@ import jakarta.persistence.Table;
 
 /**
  * Planeta o luna de un sistema. Una luna apunta a su planeta ({@link #getParent()}) y es una subcolonia del mismo dueño
- * (docs/plan-colonias.md 2.3). Guarda su tipo y tamaño (catálogo de lugares) y, copiados al generar, su habitabilidad
- * (con los rasgos ya aplicados) y su número de distritos. Sus distritos, fuentes y rasgos van en
+ * (docs/plan-colonias.md 2.3). Guarda su tipo y tamaño (catálogo de lugares) y, copiados al generar, su zona orbital,
+ * si es habitable y su número de distritos. Sus distritos, fuentes y rasgos van en
  * {@link PlanetDistrict}, {@link DistrictSource} y {@link PlanetTrait}.
  */
 @Entity
@@ -54,9 +54,13 @@ public class Planet {
     @Column(name = "size_code", nullable = false, length = 10)
     private String sizeCode;
 
-    /** Habitabilidad en % con los rasgos aplicados (0 = solo distrito orbital y hábitats). */
-    @Column(nullable = false)
-    private int habitabilityPercent;
+    /** Código de su zona orbital (ZOR1…; la de su planeta si es luna; vacío en mapas sin zonas orbitales). */
+    @Column(name = "orbit_band", nullable = false, columnDefinition = "VARCHAR(10) NOT NULL DEFAULT ''")
+    private String orbitBand = "";
+
+    /** Es habitable (sí o no): lo decide el generador con su tipo, su órbita y sus rasgos. */
+    @Column(nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT 0")
+    private boolean habitable;
 
     @Column(nullable = false)
     private int districtCount;
@@ -88,8 +92,10 @@ public class Planet {
     public String getName() { return name; }
     public String getTypeCode() { return typeCode; }
     public String getSizeCode() { return sizeCode; }
-    public int getHabitabilityPercent() { return habitabilityPercent; }
-    public void setHabitabilityPercent(int habitabilityPercent) { this.habitabilityPercent = habitabilityPercent; }
+    public boolean isHabitable() { return habitable; }
+    public void setHabitable(boolean habitable) { this.habitable = habitable; }
+    public String getOrbitBand() { return orbitBand; }
+    public void setOrbitBand(String orbitBand) { this.orbitBand = orbitBand == null ? "" : orbitBand; }
     public int getDistrictCount() { return districtCount; }
     public void setDistrictCount(int districtCount) { this.districtCount = districtCount; }
     public boolean isHome() { return home; }

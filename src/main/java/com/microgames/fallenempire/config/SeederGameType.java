@@ -49,6 +49,9 @@ public class SeederGameType {
                 colonies.setColony(ColonyRules.standard(COLONIES_GALAXY));
                 repository.save(colonies);
             }
+            repository.findByCode(GameService.COLONIES_TYPE_CODE)
+                    .filter(t -> t.getColony().ensureStartingCredits())
+                    .ifPresent(repository::save);
             // Los demás tipos se borraron (las partidas estándar y las de desarrollo); solo si nadie los usa.
             for (String old : java.util.List.of("STANDARD", "TEST")) {
                 repository.findByCode(old)

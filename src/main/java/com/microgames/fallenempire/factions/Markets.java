@@ -86,6 +86,13 @@ public class Markets {
                 && (role == SectorRole.IMPERIAL_CORE || f.getZone() == sector.getZone())).findFirst();
     }
 
+    /** Lo que comercia el Imperio Caído y a qué precio; vacío si no está en el catálogo. */
+    @Transactional(readOnly = true)
+    public List<Quote> imperialQuotes() {
+        return factions.findAllByOrderByCode().stream().filter(f -> f.role() == SectorRole.IMPERIAL_CORE).findFirst()
+                .map(this::quotes).orElse(List.of());
+    }
+
     /** Lo que comercia una facción, por código de recurso: mercancías de sus niveles con precio. */
     @Transactional(readOnly = true)
     public List<Quote> quotes(Faction f) {

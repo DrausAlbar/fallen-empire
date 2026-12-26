@@ -1,27 +1,111 @@
-/* Pantalla de flotas (fleets.html); usa también colony.css */
-.fl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .75rem; }
-.fl-head { display: flex; align-items: center; gap: .5rem; }
-.fl-rename { display: flex; gap: .3rem; flex: 1; }
-.fl-where { margin: .35rem 0; color: #F1F5F9; }
-.fl-where i { color: #22C55E; }
-.fl-moving i { color: var(--mg-accent, #38BDF8); }
-.fl-actions { display: flex; flex-direction: column; gap: .35rem; margin-top: .5rem; }
-.fl-row { display: flex; gap: .35rem; }
-.fl-row select { flex: 1; min-width: 0; }
-.fl-split { display: flex; flex-direction: column; gap: .3rem; margin-top: .3rem; font-size: .85rem; }
-.fl-actions summary { cursor: pointer; color: #CBD5E1; font-size: .9rem; }
+/* Mis flotas (fleets.html), web de colonias. Piezas comunes en dominio-resumen.css (sección, estado, acciones,
+   datos, nota) y colonias-web.css (franja, formularios); la paleta, en fe-ornaments.css. Prefijo fl-. */
 
-/* Encuentros hostiles (paso 7.1) */
-.fl-encounters { border-color: #e57373; margin-bottom: 1rem; }
-.fl-encounters h5 { color: #e57373; }
-.fl-encounters ul { margin: 0 0 .25rem; padding-left: 1.2rem; }
+/* encuentros hostiles: una tarjeta de aviso (.dr-alerta) con la lista de combates */
+.fl-encuentros { margin-bottom: 22px; }
+.fl-encuentros h4 i { color: var(--orn-peligro); margin-right: 4px; }
+.fl-encuentros-lista {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding-left: 18px;
+    font-size: 0.88rem;
+}
+.fl-encuentros-lista strong { color: var(--orn-texto-fuerte); margin-right: 6px; }
+.fl-encuentros .dr-nota a { color: var(--orn-claro); }
 
-/* Flotas trabadas en combate y posturas (paso 7.3) */
-.fl-engaged { color: #e57373; }
-.fl-row { flex-wrap: wrap; }
-.fl-row .co-small { flex-basis: 100%; }
-.fl-siege { display: flex; flex-direction: column; gap: .3rem; }
-.fl-market { display: flex; flex-direction: column; gap: .3rem; padding: .4rem .6rem;
-    border-left: 3px solid var(--fl-market-color, #94A3B8); border-radius: .25rem; background: rgba(148, 163, 184, .06); }
-.fl-market-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; }
-.fl-amount { max-width: 8rem; }
+/* rejilla de flotas: cada una es una franja con borde, el estado (combate, viaje) en su color */
+.fl-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 16px;
+}
+
+.fl-flota {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px 16px;
+    border: 1px solid color-mix(in srgb, var(--estado, var(--orn)) 35%, transparent);
+    border-left: 3px solid var(--estado, var(--orn));
+    border-radius: 6px;
+    --brillo: var(--estado, var(--orn));
+}
+
+.fl-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.fl-nombre { display: flex; flex: 1; gap: 6px; min-width: 0; }
+.fl-nombre .cw-control {
+    flex: 1;
+    font-family: var(--orn-fuente);
+    font-size: 0.95rem;
+    letter-spacing: 0.05em;
+}
+
+.fl-donde { margin: 0; color: var(--orn-texto); font-size: 0.9rem; }
+.fl-donde i { color: var(--estado, var(--orn-ok)); margin-right: 4px; }
+.fl-donde strong { color: var(--orn-texto-fuerte); font-weight: 600; }
+
+.fl-datos { margin-top: 0; }
+
+/* naves de la flota: clase y número, en fichas */
+.fl-naves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.82rem;
+}
+.fl-naves li {
+    padding: 2px 9px;
+    border: 1px solid color-mix(in srgb, var(--orn) 28%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--orn) 7%, transparent);
+    color: var(--orn-texto);
+}
+.fl-naves strong { color: var(--orn-texto-fuerte); font-variant-numeric: tabular-nums; }
+
+.fl-trabada { color: var(--orn-peligro); }
+.fl-flota .dr-nota { margin-top: 0; }
+.fl-flota .dr-nota a { color: var(--orn-claro); }
+
+/* órdenes: una fila de formulario por orden, separadas por un filete */
+.fl-ordenes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px dotted color-mix(in srgb, var(--orn) 25%, transparent);
+}
+.fl-ancho { flex: 1; min-width: 160px; }
+.fl-linea { flex-basis: 100%; }
+.fl-linea-flex { display: inline-flex; align-items: baseline; gap: 6px; flex: 1; }
+.fl-linea-flex i { color: var(--orn-aviso); }
+.fl-sin-margen { margin-top: 0; }
+.fl-ordenes form { margin: 0; }
+
+/* estación de mercado: filete con el color de la facción */
+.fl-mercado,
+.fl-asedio { display: flex; flex-direction: column; gap: 8px; }
+.fl-mercado {
+    padding: 8px 10px;
+    border-left: 3px solid var(--fl-mercado, var(--orn-2));
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--fl-mercado, var(--orn-2)) 8%, transparent);
+}
+.fl-mercado-cab { margin: 0; font-size: 0.86rem; }
+.fl-mercado-cab i { color: var(--fl-mercado, var(--orn-2)); margin-right: 4px; }
+.fl-mercado p.cw-suave { margin: 0; }
+
+/* dividir: plegable */
+.fl-dividir summary {
+    cursor: pointer;
+    color: var(--orn-claro);
+    font-size: 0.84rem;
+}
+.fl-dividir[open] summary { margin-bottom: 8px; }

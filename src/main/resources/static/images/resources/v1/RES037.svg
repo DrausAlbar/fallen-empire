@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Fibra óptica -->
+  <path d="M24 32 C21.1 22 9.8 20 5 13" fill="none" stroke="#ff6f61" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+  <circle cx="5" cy="13" r="3.3" fill="#ff6f61"/>
+  <circle cx="4.4" cy="12.4" r="1.4" fill="#ffffff"/>
+  <path d="M24 32 C22.5 22 16.5 20 14 6" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+  <circle cx="14" cy="6" r="3.3" fill="#ffd23f"/>
+  <circle cx="13.4" cy="5.4" r="1.4" fill="#ffffff"/>
+  <path d="M24 32 C24 22 24 20 24 3.5" fill="none" stroke="#5fe08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+  <circle cx="24" cy="3.5" r="3.3" fill="#5fe08a"/>
+  <circle cx="23.4" cy="2.9" r="1.4" fill="#ffffff"/>
+  <path d="M24 32 C25.5 22 31.5 20 34 6" fill="none" stroke="#4fc8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+  <circle cx="34" cy="6" r="3.3" fill="#4fc8ff"/>
+  <circle cx="33.4" cy="5.4" r="1.4" fill="#ffffff"/>
+  <path d="M24 32 C26.9 22 38.3 20 43 13" fill="none" stroke="#c486ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+  <circle cx="43" cy="13" r="3.3" fill="#c486ff"/>
+  <circle cx="42.4" cy="12.4" r="1.4" fill="#ffffff"/>
+  <rect x="18.5" y="29" width="11" height="8" rx="1.5" fill="#dfe7ef"/>
+  <rect x="16.5" y="34" width="15" height="12" rx="2" fill="#3f6fb5"/>
+  <rect x="26" y="34" width="5.5" height="12" rx="2" fill="#2b4f88"/>
+</svg>

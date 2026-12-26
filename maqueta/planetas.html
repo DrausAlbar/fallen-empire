@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- Maqueta: generador de planetas y estrellas en 3D (static/js/planeta-3d.js). Visor con controles para cada capa y galería
+     de miniaturas. Servir con node maqueta/servir.js. Página de pruebas: los controles (planetas.js/.css) no van al
+     juego; el motor sí. -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fallen Empire · Planetas y estrellas (prueba)</title>
+    <style>:root { --mg-accent: #FBBF24; --mg-base: #19130A; }</style>
+    <link rel="stylesheet" href="/css/fe-ornaments.css">
+    <link rel="stylesheet" href="/css/colonias-web.css">
+    <link rel="stylesheet" href="/planetas.css">
+    <link rel="stylesheet" href="/herramientas.css">
+</head>
+<body class="cw orn-imperial">
+
+<nav class="orn-nav cw-nav" aria-label="Principal">
+    <a href="/">Inicio</a>
+    <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+    <a href="/colonias.html">Mis colonias</a>
+    <svg class="orn-rombo" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-rombo"/></svg>
+    <a href="/planetas.html" class="activo" aria-current="page">Planetas (prueba)</a>
+</nav>
+
+<main class="pl-pagina">
+    <h1 class="orn-titulo">
+        <svg class="orn-ala" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+        <span>Generador de planetas y estrellas</span>
+        <svg class="orn-ala der" aria-hidden="true"><use href="/images/ornaments/imperial/ornamentos.svg#orn-ala"/></svg>
+    </h1>
+
+    <div class="pl-zona">
+        <div class="pl-visor">
+            <canvas id="pl-lienzo" aria-label="Planeta generado"></canvas>
+            <p class="pl-pista">Arrastra para girarlo</p>
+        </div>
+        <form class="orn-panel pl-controles" id="pl-controles" onsubmit="return false"></form>
+    </div>
+
+    <div class="orn-sep" aria-hidden="true">
+        <svg class="orn-ico"><use href="/images/ornaments/imperial/ornamentos.svg#orn-medallon"/></svg>
+    </div>
+
+    <h2 class="orn-titulo"><span>Galería</span></h2>
+    <p class="pl-nota">Miniaturas generadas una sola vez y guardadas como imagen (como irían en las listas del juego).
+        Pulsa una para abrirla en el visor.</p>
+    <p class="pl-nota"><button type="button" class="cw-boton" id="pl-tanda">Otra tanda</button></p>
+    <div class="pl-galeria" id="pl-galeria"></div>
+</main>
+
+<script src="/js/planeta-3d.js"></script>
+<script src="/planetas.js" defer></script>
+<script src="/herramientas.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Metal -->
+  <path d="M4 21 L31 21 L36 38 L1 38 Z" fill="#6f625d"/>
+  <path d="M31 21 L42 11 L47 27 L36 38 Z" fill="#473d3a"/>
+  <path d="M4 21 L15 11 L42 11 L31 21 Z" fill="#a3938b"/>
+  <path d="M10 19 L17 13 L36 13 L29 19 Z" fill="#5a3a30"/>
+  <path d="M12.5 18 L18 14.2 L33 14.2 L27.5 18 Z" fill="#d9673a"/>
+  <path d="M7 26 L14 25 L17 30 L12 33.5 L6 31.5 Z" fill="#b4522f"/>
+  <path d="M22 30 L29 28 L32 33.5 L25 35.5 Z" fill="#97432a"/>
+  <path d="M38 21 L42 17 L43.5 22.5 L40 27 Z" fill="#8a3d27"/>
+</svg>
